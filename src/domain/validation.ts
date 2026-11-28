@@ -400,6 +400,7 @@ const weekAnswersSchema = z.object({
   awayRide: z.boolean().optional(),
   wednesdayDone: z.boolean().optional(),
   relief: z.enum(WEEK_RELIEFS as [string, ...string[]]).optional(),
+  reliefUntil: z.string().refine(isISODate, { error: 'Semana no válida' }).optional(),
 });
 
 /** The Sunday/Wednesday questions (profiles.week_questions). */

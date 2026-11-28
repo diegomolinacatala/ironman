@@ -20,8 +20,8 @@ export const WEEK_PRIORITIES: readonly WeekPriority[] = ['together', 'mix', 'fle
 export const WEEK_LOADS: readonly WeekLoad[] = ['busy', 'normal', 'free'];
 /** «¿Bajo la carga?» answers (domain/weekRelief.ts). */
 export const WEEK_RELIEFS: readonly WeekRelief[] = ['reduce', 'keep'];
-/** Weeks of answers kept on the profile (the current one, the next one and a little history). */
-export const WEEK_ANSWERS_KEPT = 4;
+/** Weeks of answers kept on the profile: a little history plus an época's decision (up to 12 weeks, see `reliefEpochEnd`). */
+export const WEEK_ANSWERS_KEPT = 16;
 export const PLANS_MAX = 280;
 
 export const PRIORITY_LABELS: Readonly<Record<WeekPriority, string>> = {
@@ -74,6 +74,7 @@ function parseAnswers(raw: unknown): WeekAnswers | null {
     awayRide: bool(raw.awayRide),
     wednesdayDone: bool(raw.wednesdayDone),
     relief: oneOf(raw.relief, WEEK_RELIEFS),
+    reliefUntil: typeof raw.reliefUntil === 'string' && isISODate(raw.reliefUntil) ? startOfWeek(raw.reliefUntil) : undefined,
   });
 }
 

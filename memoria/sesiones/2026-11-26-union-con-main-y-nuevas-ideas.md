@@ -100,8 +100,8 @@ David no quiere que el plan baje la carga por su cuenta («si creo que puedo ent
 - **Sin decisión:** el plan se hace con la carga normal y aparece una tarjeta con la cifra («¿Bajo la carga? Te quito un 30 %…») en Hoy, en Plan y al revisar la propuesta. «Sí, bájala» prepara la semana ligera como propuesta. «No, puedo con todo» no vuelve a preguntar esa semana.
 - **Coach con IA, Claude e informe:** tienen la misma regla, preguntar y nunca recortar solos. Ven la decisión en `relief`.
 - **Lo que sigue igual porque ya eran propuestas o elecciones del atleta:** tiempo, «Suavizar», «Sí, vuelvo», «Muchas cosas» o «Más libre», readiness y enfermedad, y lesiones.
+- **Una vez por época (David, 28-11):** la respuesta puede valer para varias semanas (`weeks[].reliefUntil`, el lunes de la última semana cubierta). Los exámenes que duran varias semanas y la carga alta de «Tu contexto» se preguntan una vez, hasta un máximo de 12 semanas, y la tarjeta lo dice («Vale para todo el periodo, hasta el dom 13 dic»). El estrés y el sueño, que son del momento, se siguen preguntando semana a semana. La respuesta de una semana propia gana a la de la época. `WEEK_ANSWERS_KEPT` sube de 4 a 16 para que no se pierda. Sin migración.
 - **Pendiente:**
-  - con carga alta en «Tu contexto» pregunta cada semana;
   - Claude no puede guardar la decisión, porque no hay herramienta MCP para eso.
 
 También se unió la rama de métricas del FIT (`feat/metricas-fit`, PR #7 contra esta rama): potencia normalizada, IF, curva de potencia, desacople y deriva. No trae migraciones.

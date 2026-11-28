@@ -68,6 +68,28 @@ describe('exam week', () => {
     expect(reliefFor(makeProfile({ weekQuestions: withAnswers(null, LOAD_WEEK, { relief: 'keep' }) }), addDays(LOAD_WEEK, 7))).toBeNull();
   });
 
+  test('exams over two weeks: one answer covers the whole época, and a gap week asks again', () => {
+    const long = makeEvent({ id: 'long', kind: 'exam', title: 'Exámenes', startDate: addDays(LOAD_WEEK, 1), endDate: addDays(LOAD_WEEK, 9), startTime: null, durationMin: null, severity: 2 });
+    const next = addDays(LOAD_WEEK, 7);
+    const asked = planWeek(athlete({ lifeEvents: [long] })).reliefQuestion;
+    expect(asked?.until).toBe(next);
+    expect(asked?.question).toMatch(/ Vale para todo el periodo, hasta el dom 13 dic\.$/);
+    // One week only: no «periodo» sentence.
+    expect(planWeek(athlete({ lifeEvents: [exam()] })).reliefQuestion?.until).toBe(LOAD_WEEK);
+    expect(planWeek(athlete({ lifeEvents: [exam()] })).reliefQuestion?.question).not.toContain('periodo');
+    // The answer is stored with its end and the next week is not asked again.
+    const stored = withAnswers(null, LOAD_WEEK, { relief: 'keep', reliefUntil: asked?.until });
+    expect(weekQuestionsSchema.safeParse(stored).success).toBe(true);
+    const profile = makeProfile({ availability: AUTO, weekQuestions: stored });
+    expect(reliefFor(profile, next)).toBe('keep');
+    expect(reliefFor(profile, addDays(LOAD_WEEK, 14))).toBeNull();
+    expect(reliefFromRaw(stored, addDays(next, 2))).toBe('keep');
+    expect(planWeek(athlete({ profile, weekStart: next, lifeEvents: [long] })).reliefQuestion).toBeNull();
+    // A week's own answer wins over the época.
+    const own = withAnswers(stored, next, { relief: 'reduce' });
+    expect(reliefFor(makeProfile({ weekQuestions: own }), next)).toBe('reduce');
+  });
+
   test('generateWeek passes the question on', () => {
     expect(generateWeek(athlete({ lifeEvents: [exam()] })).reliefQuestion?.reasons).toEqual(['exams']);
     expect(generateWeek(athlete()).reliefQuestion).toBeNull();

@@ -70,7 +70,7 @@ import { rangesLength } from './timeRanges';
 import { buildWeekModel, type DayState, type FixedInput, type WeekModelInput } from './weekModel';
 import { adaptChangesToPlaces, withWeekContext } from './weekContext';
 import { weekVolumeBoost } from './weekQuestions';
-import { CHECKIN_STRESS_MIN, eventsForLoad, reliefDetails, reliefFor, reliefQuestionOf, reliefSummaryNote, type ReliefDetail, type ReliefQuestion } from './weekRelief';
+import { CHECKIN_STRESS_MIN, eventsForLoad, reliefDetails, reliefEpochEnd, reliefFor, reliefQuestionOf, reliefSummaryNote, type ReliefDetail, type ReliefQuestion } from './weekRelief';
 
 /** Share of endurance time in Z1-Z2 (kept here for the public API; lives in plannerSupport). */
 export { lowIntensityShare } from './plannerSupport';
@@ -844,7 +844,9 @@ export function planWeek(rawInput: PlannerInput): PlanWeekResult {
   if (ctx.relief !== null || ctx.reliefDetails.length === 0) return adapted;
   // Not asked yet: the normal load, plus the question with what the relief would do (the same week planned with 'reduce').
   const reduced = planWeek({ ...rawInput, relief: 'reduce' });
-  const reliefQuestion = reliefQuestionOf(input.weekStart, ctx.reliefDetails, result.targetMinutes, reduced.targetMinutes);
+  // Exams over several weeks or a heavy studies/work load are asked once for the whole época.
+  const until = reliefEpochEnd({ weekStart: input.weekStart, events: input.lifeEvents, athleteContext: input.profile.athleteContext ?? null, auto: ctx.auto });
+  const reliefQuestion = reliefQuestionOf(input.weekStart, ctx.reliefDetails, result.targetMinutes, reduced.targetMinutes, until);
   const note = reliefSummaryNote(reliefQuestion, null, true);
   return { ...adapted, reliefQuestion, summary: note ? `${adapted.summary} ${note}`.trim() : adapted.summary };
 }

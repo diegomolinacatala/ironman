@@ -12,6 +12,13 @@ const NEXT_WEEK = '2026-10-26';
 
 const exam = { id: 'e1', userId: USER, kind: 'exam' as const, title: 'Examen de Física', startDate: '2026-10-28', endDate: '2026-10-29', startTime: null, durationMin: null, severity: 2 as const, bodyArea: null, notes: null };
 
+test('an época answer (reliefUntil) covers the following weeks, but not past its end or a week own answer', () => {
+  assert.deepEqual(
+    weekReliefsOf({ weeks: [{ weekStart: '2026-11-30', relief: 'keep', reliefUntil: '2026-12-14' }, { weekStart: '2026-12-07', relief: 'reduce' }] }),
+    { '2026-11-30': 'keep', '2026-12-07': 'reduce', '2026-12-14': 'keep' },
+  );
+});
+
 test('week_questions → the relief of each week (odd entries dropped)', () => {
   assert.deepEqual(
     weekReliefsOf({ enabled: false, weeks: [{ weekStart: NEXT_WEEK, relief: 'reduce' }, { weekStart: '2026-10-19', relief: 'keep' }, { weekStart: '2026-10-12', relief: 'maybe' }, 'x'] }),

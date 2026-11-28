@@ -52,6 +52,8 @@ export interface ReliefQuestion {
   context: string;
   /** «¿Bajo la carga? Te quito un 30 % (de 8h a 5h 35') y nada de series el día antes ni el día del examen.» */
   question: string;
+  /** Monday of the last week the answer covers (an época); equals `weekStart` when it is this week only. */
+  until: ISODate;
 }
 
 export interface ReliefInputs {
@@ -74,18 +76,55 @@ export function parseRelief(v: unknown): WeekRelief | undefined {
   return typeof v === 'string' && (WEEK_RELIEFS as readonly string[]).includes(v) ? (v as WeekRelief) : undefined;
 }
 
-/** The athlete's decision for the week of `weekStart` (whatever the questions' `enabled`), null = not asked yet. */
+/** Reasons that last for weeks (an época): asked once for the whole period. The others (stress, sleep) are asked week by week. */
+export const EPOCH_REASONS: readonly ReliefReason[] = ['exams', 'life_load'];
+/** An época's answer covers at most this many weeks; after that it is asked again. */
+export const EPOCH_MAX_WEEKS = 12;
+
+/** The answer of `weekStart`'s own entry, or else the latest earlier entry whose `reliefUntil` still covers it. */
+function decisionOf(weeks: readonly { weekStart?: unknown; relief?: unknown; reliefUntil?: unknown }[], monday: ISODate): WeekRelief | null {
+  const own = weeks.find((w) => w.weekStart === monday && parseRelief(w.relief));
+  if (own) return parseRelief(own.relief) ?? null;
+  let best: { start: string; relief: WeekRelief } | null = null;
+  for (const w of weeks) {
+    const relief = parseRelief(w.relief);
+    if (!relief || typeof w.weekStart !== 'string' || typeof w.reliefUntil !== 'string') continue;
+    if (w.weekStart < monday && monday <= w.reliefUntil && (!best || w.weekStart > best.start)) best = { start: w.weekStart, relief };
+  }
+  return best?.relief ?? null;
+}
+
+/** The athlete's decision for the week of `weekStart` (its own answer, or the época it falls in; whatever the questions' `enabled`), null = not asked yet. */
 export function reliefFor(profile: Pick<Profile, 'weekQuestions'> | null | undefined, weekStart: ISODate): WeekRelief | null {
-  const monday = startOfWeek(weekStart);
-  return profile?.weekQuestions?.weeks.find((w) => w.weekStart === monday)?.relief ?? null;
+  return decisionOf(profile?.weekQuestions?.weeks ?? [], startOfWeek(weekStart));
 }
 
 /** `relief` read from a raw `profiles.week_questions` value (edge functions). */
 export function reliefFromRaw(raw: unknown, weekStart: ISODate): WeekRelief | null {
   if (!isRecord(raw) || !Array.isArray(raw.weeks)) return null;
-  const monday = startOfWeek(weekStart);
-  const week = raw.weeks.find((w) => isRecord(w) && w.weekStart === monday);
-  return isRecord(week) ? (parseRelief(week.relief) ?? null) : null;
+  return decisionOf(raw.weeks.filter(isRecord), startOfWeek(weekStart));
+}
+
+/**
+ * The last Monday the answer for `weekStart` covers: a week with exams or a heavy studies/work
+ * load is asked once for the whole stretch of consecutive weeks that have the same reason
+ * (at most `EPOCH_MAX_WEEKS`). Stress and sleep are momentary, so they are asked week by week.
+ */
+export function reliefEpochEnd(input: Pick<ReliefInputs, 'weekStart' | 'events' | 'athleteContext' | 'auto'>): ISODate {
+  const first = startOfWeek(input.weekStart);
+  const reasonsOf = (week: ISODate) =>
+    reliefDetails({ ...input, weekStart: week, stressSleep: null, checkinStress: null })
+      .map((d) => d.reason)
+      .filter((r) => EPOCH_REASONS.includes(r));
+  const kinds = reasonsOf(first);
+  let end = first;
+  if (kinds.length === 0) return end;
+  for (let i = 1; i < EPOCH_MAX_WEEKS; i++) {
+    const week = addDays(first, 7 * i);
+    if (!reasonsOf(week).some((r) => kinds.includes(r))) break;
+    end = week;
+  }
+  return end;
 }
 
 /** The events the load cuts read: all of them on a 'reduce' week, else without exams, stress and work peaks. */
@@ -139,8 +178,10 @@ function joinList(parts: readonly string[]): string {
 }
 
 /** The question for a week with reasons and no answer; null without reasons. */
-export function reliefQuestionOf(weekStart: ISODate, details: readonly ReliefDetail[], normalMinutes: number, reducedMinutes: number): ReliefQuestion | null {
+export function reliefQuestionOf(weekStart: ISODate, details: readonly ReliefDetail[], normalMinutes: number, reducedMinutes: number, until?: ISODate): ReliefQuestion | null {
   if (details.length === 0) return null;
+  const monday = startOfWeek(weekStart);
+  const last = until && until > monday ? startOfWeek(until) : monday;
   const reasons = [...new Set(details.map((d) => d.reason))];
   const normal = Math.max(0, Math.round(normalMinutes));
   const reduced = Math.max(0, Math.min(normal, Math.round(reducedMinutes)));
@@ -151,13 +192,14 @@ export function reliefQuestionOf(weekStart: ISODate, details: readonly ReliefDet
   if (offers.length === 0) offers.push('subo la carga más despacio y con menos calidad');
   const context = `${sentenceCase(joinList(details.map((d, i) => (i === 0 ? d.text : d.text.charAt(0).toLowerCase() + d.text.slice(1)))))}.`;
   return {
-    weekStart: startOfWeek(weekStart),
+    weekStart: monday,
     reasons,
     details: [...details],
     normalMinutes: normal,
     reducedMinutes: reduced,
     context,
-    question: `¿Bajo la carga? ${sentenceCase(joinList(offers))}.`,
+    question: `¿Bajo la carga? ${sentenceCase(joinList(offers))}.${last > monday ? ` Vale para todo el periodo, hasta el ${formatDayMedium(addDays(last, 6))}.` : ''}`,
+    until: last,
   };
 }
 

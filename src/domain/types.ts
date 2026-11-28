@@ -851,6 +851,8 @@ export interface WeekAnswers {
   wednesdayDone?: boolean;
   /** «¿Bajo la carga?»: absent = not asked yet (independent of `WeekQuestions.enabled`). */
   relief?: WeekRelief;
+  /** Monday of the last week the answer covers (an época: exams over several weeks, a heavy studies/work load); absent = this week only. */
+  reliefUntil?: ISODate;
 }
 
 /** `profiles.week_questions`: the Sunday/Wednesday questions (off by default) and the recent answers. */

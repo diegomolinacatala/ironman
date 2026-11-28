@@ -56,7 +56,7 @@ export function WeekReliefCard({ weekStart, data, onReduced, testID = 'week-reli
 
   const save = async (relief: WeekRelief): Promise<Profile | null> => {
     try {
-      return await update.mutateAsync({ weekQuestions: withAnswers(data.profile?.weekQuestions, weekStart, { relief }) });
+      return await update.mutateAsync({ weekQuestions: withAnswers(data.profile?.weekQuestions, weekStart, { relief, reliefUntil: question.until > question.weekStart ? question.until : undefined }) });
     } catch (error) {
       logger.warn('week relief save failed', error);
       notify('No se pudo guardar', errorMessage(error));

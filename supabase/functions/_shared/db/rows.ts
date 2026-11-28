@@ -271,17 +271,34 @@ export function mapProfile(raw: unknown): Profile {
   };
 }
 
-/** `profiles.week_questions.weeks[].relief` → { Monday: 'reduce' | 'keep' }; odd entries are dropped. */
+/**
+ * `profiles.week_questions.weeks[].relief` → { Monday: 'reduce' | 'keep' }; odd entries are dropped.
+ * An answer with `reliefUntil` (an época) also fills the Mondays after it up to that one, without
+ * overriding a week's own answer.
+ */
 export function weekReliefsOf(raw: unknown): Record<string, WeekRelief> {
   const weeks = asRow(raw).weeks;
   if (!Array.isArray(weeks)) return {};
+  const date = /^\d{4}-\d{2}-\d{2}$/;
   const out: Record<string, WeekRelief> = {};
+  const covered: Record<string, WeekRelief> = {};
   for (const w of weeks) {
     const row = asRow(w);
     const relief = row.relief;
-    if (typeof row.weekStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.weekStart) && (relief === 'reduce' || relief === 'keep')) out[row.weekStart] = relief;
+    if (typeof row.weekStart !== 'string' || !date.test(row.weekStart) || (relief !== 'reduce' && relief !== 'keep')) continue;
+    out[row.weekStart] = relief;
+    const until = row.reliefUntil;
+    if (typeof until === 'string' && date.test(until)) {
+      // At most 12 weeks, whatever is stored.
+      for (let i = 1, d = new Date(`${row.weekStart}T00:00:00Z`); i < 12; i++) {
+        d.setUTCDate(d.getUTCDate() + 7);
+        const monday = d.toISOString().slice(0, 10);
+        if (monday > until) break;
+        covered[monday] = relief;
+      }
+    }
   }
-  return out;
+  return { ...covered, ...out };
 }
 
 /** `profiles.watch_brand` → 'garmin' | 'coros', null when not chosen (treated as Garmin). */

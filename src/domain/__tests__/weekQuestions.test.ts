@@ -44,8 +44,9 @@ describe('weekQuestions: parsing and answers', () => {
         { weekStart: '2026-09-28' },
       ],
     });
+    // Within the kept limit all valid weeks stay, newest first.
     expect(parsed?.enabled).toBe(true);
-    expect(parsed?.weeks.map((w) => w.weekStart)).toEqual(['2026-10-26', '2026-10-19', '2026-10-12', '2026-10-05']);
+    expect(parsed?.weeks.map((w) => w.weekStart)).toEqual(['2026-10-26', '2026-10-19', '2026-10-12', '2026-10-05', '2026-09-28']);
     expect(parsed?.weeks[0]).toEqual({ weekStart: '2026-10-26', priority: 'together', plans: 'Cena el viernes' });
     expect(parseWeekQuestions(null)).toBeNull();
     expect(parseWeekQuestions({ weeks: 'x' })).toEqual({ enabled: false, weeks: [] });
