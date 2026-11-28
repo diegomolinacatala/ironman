@@ -340,7 +340,8 @@ const OCCUPATION_WORDS: Readonly<Record<Occupation, string>> = {
   none: 'ahora ni estudia ni trabaja',
 };
 
-const LOAD_SUBJECT: Readonly<Record<Occupation, string>> = { study: 'estudios', work: 'trabajo', both: 'estudios y trabajo', none: 'tu día a día' };
+/** «estudios», «trabajo»… (the subject of the studies/work load). */
+export const LOAD_SUBJECT: Readonly<Record<Occupation, string>> = { study: 'estudios', work: 'trabajo', both: 'estudios y trabajo', none: 'tu día a día' };
 
 const BACKGROUND_WORDS:Readonly<Record<SportBackground, string>> = {
   new: 'empieza ahora',

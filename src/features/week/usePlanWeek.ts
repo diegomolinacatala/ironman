@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 
 import { addDays } from '@/domain/dates';
-import { generateWeek } from '@/domain/planner';
+import { generateWeek, type PlannerInput } from '@/domain/planner';
 import type { ISODate, PlanChange } from '@/domain/types';
 import type { WeatherForecast } from '@/domain/weather';
 import { weatherAdjustPlan } from '@/domain/weatherWeek';
@@ -21,7 +21,7 @@ import type { WeekData } from './useWeekData';
  * stores the result as a pending proposal and opens the review screen.
  */
 /** Local minutes since midnight: the planner skips slots that already passed today. */
-function minutesNow(): number {
+export function minutesNow(): number {
   const now = new Date();
   return now.getHours() * 60 + now.getMinutes();
 }
@@ -57,7 +57,38 @@ export function withWeather(planned: PlannedWeek, weekStart: ISODate, data: Week
   return { changes: adjusted.changes, summary: `${planned.summary} ${adjusted.note}`.trim(), model: weatherModel('plan', adjusted.signature) };
 }
 
-export function usePlanWeek(): { plan: (weekStart: ISODate, data: WeekData) => Promise<void>; busy: boolean } {
+/** The rules planner's input for `weekStart` from the Semana screen's data (also used to ask «¿Bajo la carga?»). */
+export function plannerInputFor(weekStart: ISODate, data: WeekData, nowMinutes: number, profile: NonNullable<WeekData['profile']>): PlannerInput {
+  return {
+    weekStart,
+    profile,
+    races: data.races,
+    existing: data.workouts,
+    lifeEvents: data.lifeEvents,
+    busyBlocks: data.busyBlocks,
+    jointSessions: data.jointSessions,
+    readiness: null,
+    recentWeeklyMinutes: data.recentMinutes,
+    // The athlete's volume today decides a short-notice plan, like Plan → General.
+    fitnessWeeklyMinutes: data.fitnessMinutes,
+    // Current week: never add sessions to days that already passed.
+    ...(weekStart <= data.today ? { today: data.today, nowMinutes } : {}),
+    history: data.history,
+    // Plan → General: carga / más volumen / descarga / semana libre and its hours.
+    weekPlan: data.weekPlan,
+    // Check-in stress ≥ 4 and stress costing sleep only lower the week when the athlete said
+    // «Sí, bájala» (profile.weekQuestions.weeks[].relief); otherwise the planner asks.
+    checkinStress: data.checkinStress ?? null,
+    stressSleep: data.stressSleep ?? null,
+  };
+}
+
+export interface PlanWeekOptions {
+  /** Replace the current screen with the new proposal (the review of a proposal it supersedes). */
+  replace?: boolean;
+}
+
+export function usePlanWeek(): { plan: (weekStart: ISODate, data: WeekData, options?: PlanWeekOptions) => Promise<void>; busy: boolean } {
   const create = useCreateProposal();
   const forecast = useWeather().data ?? null;
   const friends = useFriends().data;
@@ -71,7 +102,7 @@ export function usePlanWeek(): { plan: (weekStart: ISODate, data: WeekData) => P
     return accepted.map((f, i) => ({ friendId: f.profile.id, displayName: f.profile.displayName, items: items[i] ?? [] }));
   };
 
-  const plan = async (weekStart: ISODate, data: WeekData) => {
+  const plan = async (weekStart: ISODate, data: WeekData, options: PlanWeekOptions = {}) => {
     if (!data.profile) {
       notify('Completa tu perfil', 'Necesitamos tus deportes y tu nivel para planificar la semana.');
       return;
@@ -82,28 +113,7 @@ export function usePlanWeek(): { plan: (weekStart: ISODate, data: WeekData) => P
       return;
     }
     try {
-      const result = generateWeek({
-        weekStart,
-        profile: data.profile,
-        races: data.races,
-        existing: data.workouts,
-        lifeEvents: data.lifeEvents,
-        busyBlocks: data.busyBlocks,
-        jointSessions: data.jointSessions,
-        readiness: null,
-        recentWeeklyMinutes: data.recentMinutes,
-        // The athlete's volume today decides a short-notice plan, like Plan → General.
-        fitnessWeeklyMinutes: data.fitnessMinutes,
-        // Current week: never add sessions to days that already passed.
-        ...(weekStart <= data.today ? { today: data.today, nowMinutes: minutesNow() } : {}),
-        history: data.history,
-        // Plan → General: carga / más volumen / descarga / semana libre and its hours.
-        weekPlan: data.weekPlan,
-        // A stressful day (check-in stress ≥ 4) slows the ramp like a stress event.
-        checkinStress: data.checkinStress ?? null,
-        // Stress costing sleep (watch + check-in + exams): a lighter week, more in exam weeks.
-        stressSleep: data.stressSleep ?? null,
-      });
+      const result = generateWeek(plannerInputFor(weekStart, data, minutesNow(), data.profile));
       if (result.changes.length === 0) {
         notify('Tu semana ya está completa', result.summary || 'No quedan huecos libres en tu calendario que rellenar.');
         return;
@@ -120,7 +130,8 @@ export function usePlanWeek(): { plan: (weekStart: ISODate, data: WeekData) => P
         changes: week.changes,
         ...(week.model ? { model: week.model } : {}),
       });
-      router.push(`/proposal/${proposal.id}`);
+      if (options.replace) router.replace(`/proposal/${proposal.id}`);
+      else router.push(`/proposal/${proposal.id}`);
     } catch (error) {
       logger.warn('plan week failed', error);
       notify('No se pudo planificar', errorMessage(error));

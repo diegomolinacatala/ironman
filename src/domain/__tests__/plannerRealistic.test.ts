@@ -163,7 +163,7 @@ describe('problem 3: exam weeks', () => {
 
   test('a load week loses 30 % and keeps only the essentials', () => {
     const calm = planWeek(athlete());
-    const result = planWeek(athlete({ lifeEvents: [exam(LOAD_WEEK)] }));
+    const result = planWeek(athlete({ lifeEvents: [exam(LOAD_WEEK)], relief: 'reduce' }));
     expect(result.targetMinutes).toBeLessThanOrEqual(Math.round(calm.targetMinutes * 0.7) + 1);
     expect(result.targetMinutes).toBeGreaterThanOrEqual(Math.round(calm.targetMinutes * 0.7) - 1);
     const quality = result.placed.filter((p) => isQualitySpec(p.spec) || p.spec.code === 'SW_CSS');
@@ -184,13 +184,13 @@ describe('problem 3: exam weeks', () => {
 
   test('severity 3 cuts 40 %', () => {
     const calm = planWeek(athlete());
-    const result = planWeek(athlete({ lifeEvents: [exam(LOAD_WEEK, 3)] }));
+    const result = planWeek(athlete({ lifeEvents: [exam(LOAD_WEEK, 3)], relief: 'reduce' }));
     expect(result.targetMinutes).toBeLessThanOrEqual(Math.round(calm.targetMinutes * 0.6) + 1);
   });
 
   test('a descarga is never lifted by the stress cadence and is not cut twice', () => {
     const descarga = planWeek(athlete({ weekStart: RECOVERY_WEEK }));
-    const result = planWeek(athlete({ weekStart: RECOVERY_WEEK, lifeEvents: [exam(RECOVERY_WEEK)] }));
+    const result = planWeek(athlete({ weekStart: RECOVERY_WEEK, lifeEvents: [exam(RECOVERY_WEEK)], relief: 'reduce' }));
     expect(descarga.phase.isRecoveryWeek).toBe(true);
     expect(result.phase.isRecoveryWeek).toBe(true);
     expect(result.targetMinutes).toBeLessThanOrEqual(descarga.targetMinutes);
@@ -204,10 +204,13 @@ describe('problem 3: exam weeks', () => {
     expect(stressed).toBeLessThan(calm);
     const input = athlete({ recentWeeklyMinutes: recent, fitnessWeeklyMinutes: [700, 700, 700, 700] });
     expect(planWeek(input).targetMinutes).toBeLessThanOrEqual(calm);
-    expect(planWeek({ ...input, checkinStress: 4 }).targetMinutes).toBeLessThanOrEqual(stressed);
-    expect(planWeek({ ...input, checkinStress: 3 }).targetMinutes).toBeGreaterThan(stressed);
+    expect(planWeek({ ...input, checkinStress: 4, relief: 'reduce' }).targetMinutes).toBeLessThanOrEqual(stressed);
+    expect(planWeek({ ...input, checkinStress: 3, relief: 'reduce' }).targetMinutes).toBeGreaterThan(stressed);
     const work = makeEvent({ kind: 'work', title: 'Cierre', startDate: LOAD_WEEK, endDate: addDays(LOAD_WEEK, 4), severity: 2, durationMin: null });
-    expect(planWeek({ ...input, lifeEvents: [work] }).targetMinutes).toBeLessThanOrEqual(stressed);
+    expect(planWeek({ ...input, lifeEvents: [work], relief: 'reduce' }).targetMinutes).toBeLessThanOrEqual(stressed);
+    // Without the athlete's yes, the ramp is the calm one.
+    expect(planWeek({ ...input, checkinStress: 4 }).targetMinutes).toBe(planWeek(input).targetMinutes);
+    expect(planWeek({ ...input, lifeEvents: [work], relief: 'keep' }).targetMinutes).toBe(planWeek(input).targetMinutes);
   });
 });
 

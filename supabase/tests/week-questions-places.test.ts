@@ -79,6 +79,12 @@ describe('profiles.places and profiles.week_questions', () => {
     assert.deepEqual((await columnsOf(user))?.week_questions, { enabled: false }, 'missing weeks = none');
   });
 
+  test('«¿Bajo la carga?» is stored per week, with the questions off (no migration needed)', async () => {
+    const relief = { enabled: false, weeks: [{ weekStart: '2026-11-30', relief: 'reduce' }, { weekStart: '2026-12-07', relief: 'keep' }] };
+    await set(user, user, 'week_questions', relief);
+    assert.deepEqual((await columnsOf(user))?.week_questions, relief);
+  });
+
   test('private: nobody else reads or changes them; only authenticated owners write them', async () => {
     await set(user, user, 'places', PLACES);
     const changed = await set(other, user, 'places', { home: { name: 'Madrid', gear: {} } });

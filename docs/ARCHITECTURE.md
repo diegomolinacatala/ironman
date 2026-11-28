@@ -1087,3 +1087,40 @@ of those weeks.
   `CompleteSheet` ends on "¡Sesión hecha!" with "Analizar sesión".
 - **Migration:** `20261127001000_journal_and_analysis.sql` (deploy before the app and the function).
 
+## 28. «¿Bajo la carga?»: the athlete decides every load cut (2026-11-28)
+
+Nothing lowers the training load on its own. The exam cut (§21: −30/−40 %, no series the day before or on the exam
+day, maintenance strength, ≤ 45' easy on exam days), the stress-and-sleep cut (§25: −10/−15 %), life stress (§21:
+slower ramp, 2:1 cadence; from check-in stress ≥ 4, stress costing sleep or stress/work/exam events of severity ≥ 2),
+the day restrictions of stress and work events (less volume, less quality) and «Tu contexto»'s studies/work load
+(§23 `lifeLoadFactor`, up to −15 % of the automatic hours) only apply to a week the athlete answered «Sí, bájala».
+This supersedes the automatic behaviour described in §21, §23 and §25.
+
+- **Storage:** `profiles.week_questions.weeks[].relief` (`'reduce' | 'keep'`, absent = not asked yet), per Monday,
+  independent of the Sunday/Wednesday questions' `enabled` flag (`withAnswers(…, { relief })`). The DB check of
+  `20261128000800` only checks the outline, so no migration; zod (`weekQuestionsSchema`) and `parseWeekQuestions`
+  accept it. Not `week_plans`: a relief is not a week override (that table needs a `kind`).
+- **Planner** (`domain/weekRelief.ts`, `planner.ts`): `PlannerInput.relief` (default `reliefFor(profile, week)`).
+  Only on `'reduce'` do exams, stress and work events reach `restrictionsForDates` (`eventsForLoad`; their time blocks
+  stay busy), `examOf`, `lifeStress`, `stressSleepWeekFactor` and `lifeLoadFactor`. With reasons (`reliefDetails`:
+  `exams`, `stress_sleep`, `life_load`, `checkin_stress`, `stress_event`, each with its figure) and no answer, the
+  week is the normal one and `PlanWeekResult.reliefQuestion` carries the reasons, `normalMinutes`, `reducedMinutes`
+  (the same week planned with `'reduce'`) and the copy («Tienes exámenes (mar 1 dic – jue 3 dic).» / «¿Bajo la carga?
+  Te quito un 30 % (de 8h a 5h 35') y nada de series el día antes ni el día del examen.»); the summary says «…:
+  mantengo tu carga normal». `'keep'` = normal load («Mantengo tu carga normal esta semana, como me dijiste.»), never
+  asked again that week. `generateWeek` returns `reliefQuestion` too.
+- **UI:** `features/week/WeekReliefCard.tsx` (QuestionCard shell, «Sí, bájala» / «No, puedo con todo») on Hoy (this
+  week), Plan (the week shown, not past) and the review of a pending `generate_week` proposal. «Sí» stores `reduce`
+  and offers the lighter week as a proposal: an empty week is planned again (`usePlanWeek`); a planned one gets
+  `domain/replanRelief.ts` `replanForRelief` (stress/work/exam days via `replanStress`, no series the day before an
+  exam, the rest × reduced/normal; quedadas and key sessions protected); on the review it discards the normal
+  proposal and replaces it with the lighter one. «No» stores `keep`.
+- **Still proposals, unchanged:** logging an exam/stress/work imprevisto → «Reorganizar» (`replanForEvent`), the
+  «Suavizar» stress card, weather, readiness/illness, injuries, «Muchas cosas» / «Más libre» (the athlete's own
+  answer). Exam periods from «Tu contexto» still become `exam` events (useful context) but only cut on `reduce`.
+- **Server / AI / Claude:** the planning context has `relief: [{ weekStart, decision, reasons[{reason, detail}] }]`
+  (`planning/relief.ts`; `profiles.week_questions` is read into `Profile.weekReliefs`) and a note; the coach prompt,
+  `CONTEXT_HOW` and the MCP instructions say never to cut on their own: with `decision=null` plan the normal load and
+  ask with the figures, `reduce` = the lighter week, `keep` = normal load. The briefing's stress focus is advice
+  («Si puedes, hoy suave…»), never a claim that the plan was lowered.
+

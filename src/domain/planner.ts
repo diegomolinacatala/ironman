@@ -62,6 +62,7 @@ import type {
   TrainingPrefs,
   Weekday,
   WeekPlan,
+  WeekRelief,
   Workout,
   WorkoutDraft,
 } from './types';
@@ -69,6 +70,7 @@ import { rangesLength } from './timeRanges';
 import { buildWeekModel, type DayState, type FixedInput, type WeekModelInput } from './weekModel';
 import { adaptChangesToPlaces, withWeekContext } from './weekContext';
 import { weekVolumeBoost } from './weekQuestions';
+import { CHECKIN_STRESS_MIN, eventsForLoad, reliefDetails, reliefFor, reliefQuestionOf, reliefSummaryNote, type ReliefDetail, type ReliefQuestion } from './weekRelief';
 
 /** Share of endurance time in Z1-Z2 (kept here for the public API; lives in plannerSupport). */
 export { lowIntensityShare } from './plannerSupport';
@@ -113,15 +115,22 @@ export interface PlannerInput {
   weekPlan?: WeekPlan | null;
   /**
    * Stress (1–5) of today's check-in: ≥ 4 counts as life stress (slower ramp,
-   * 2:1 cadence never lifting a descarga), like stress and work events.
+   * 2:1 cadence never lifting a descarga), like stress and work events, on a 'reduce' week.
    */
   checkinStress?: number | null;
   /**
-   * Stress that is costing the athlete sleep (domain/stressSleep.ts, today's signal): life stress
-   * like the above, plus the week −10 % (moderate) / −15 % (high), or a further −10 % on an exam week.
-   * Callers pass it for the current and the next week only.
+   * Stress that is costing the athlete sleep (domain/stressSleep.ts, today's signal): on a
+   * 'reduce' week, life stress like the above plus the week −10 % (moderate) / −15 % (high),
+   * or a further −10 % on an exam week. Callers pass it for the current and the next week only.
    */
-  stressSleep?: Pick<StressSleepSignal, 'level'> | null;
+  stressSleep?: (Pick<StressSleepSignal, 'level'> & Partial<Pick<StressSleepSignal, 'headline'>>) | null;
+  /**
+   * «¿Bajo la carga?» (domain/weekRelief.ts): the athlete's answer for this week. Exams, stress,
+   * stress costing sleep, stress/work events and «Tu contexto»'s load only cut a 'reduce' week;
+   * null = not asked yet (normal load + `reliefQuestion`), 'keep' = normal load. Absent = the
+   * answer stored on the profile (`profile.weekQuestions.weeks[].relief`).
+   */
+  relief?: WeekRelief | null;
 }
 
 export interface PlanWeekResult {
@@ -140,12 +149,14 @@ export interface PlanWeekResult {
   projectedMinTsb: number | null;
   /** Most run minutes of the week (runVolume.ts, bricks count their run leg), null without history. */
   runCapMinutes: number | null;
+  /** The athlete's «¿Bajo la carga?» answer this week (null = not asked yet). */
+  relief: WeekRelief | null;
+  /** Reasons to ask «¿Bajo la carga?» and what the relief would do; null when nothing to ask or already answered. */
+  reliefQuestion: ReliefQuestion | null;
 }
 
 const DEFAULT_LONG_DAYS: Weekday[] = [5, 6];
 const STRESS_KINDS: readonly LifeEvent['kind'][] = ['stress', 'work', 'exam'];
-/** Check-in stress (1–5) that counts as life stress. */
-const CHECKIN_STRESS_MIN = 4;
 
 function overlapsWeek(e: LifeEvent, from: ISODate, to: ISODate): boolean {
   return e.startDate <= to && e.endDate >= from;
@@ -242,6 +253,8 @@ interface BudgetContext {
   examFactor: number | null;
   /** Mean volume factor of the plannable days from the other events (injury, travel, stress…). */
   dayFactor: number;
+  /** Stress costing sleep, only on a 'reduce' week (else null). */
+  stressSleep: Pick<StressSleepSignal, 'level'> | null;
 }
 
 function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext): Budget {
@@ -276,7 +289,7 @@ function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext)
   // A descarga is already lighter than the exam cut: it stays as it is (never higher, never cut twice).
   if (ctx.examFactor !== null && !info.isRecoveryWeek) target *= ctx.examFactor;
   // Stress costing sleep: a lighter week on top (never on a descarga, already light).
-  if (input.stressSleep && !info.isRecoveryWeek) target *= stressSleepWeekFactor(input.stressSleep, ctx.examFactor !== null);
+  if (ctx.stressSleep && !info.isRecoveryWeek) target *= stressSleepWeekFactor(ctx.stressSleep, ctx.examFactor !== null);
   const sportEvents = ctx.events.filter((e) => isSportEvent(e) && ctx.plannable.some((d) => d >= e.startDate && d <= e.endDate));
   const otherMin = sportEvents.reduce((s, e) => s + (e.durationMin ?? 90), 0);
   const hardOthers = sportEvents.filter((e) => e.kind === 'football' || e.kind === 'padel' || e.severity >= 3).length;
@@ -340,6 +353,11 @@ interface WeekContext {
   /** «Tu contexto» (null = not told yet) and whether its studies/work load lowered the automatic hours. */
   athlete: AthleteContext | null;
   loadApplied: boolean;
+  /** «¿Bajo la carga?» this week: only 'reduce' lets exams, stress and the studies/work load cut it. */
+  relief: WeekRelief | null;
+  reduce: boolean;
+  /** Reasons to ask, whatever the answer (exams, stress costing sleep, studies/work load, check-in stress, stress/work events). */
+  reliefDetails: ReliefDetail[];
 }
 
 interface PrefFixed {
@@ -398,20 +416,26 @@ function weekPlanContext(input: PlannerInput): WeekContext {
   const dates = daysInRange(range);
   const firstPlannable = maxDate(range.from, input.today ?? range.from);
   const events = input.lifeEvents.filter((e) => overlapsWeek(e, range.from, range.to));
-  const stressedByCheckin = typeof input.checkinStress === 'number' && input.checkinStress >= CHECKIN_STRESS_MIN;
-  const lifeStress = stressedByCheckin || Boolean(input.stressSleep) || events.some((e) => STRESS_KINDS.includes(e.kind) && e.severity >= 2);
-  const raw = stressedPhase(input, range.from, lifeStress);
-  const weekPlan = activeWeekPlan(raw, input.weekPlan, range.from);
   const athlete = input.profile.athleteContext ?? null;
   const auto = isAutoAvailability(input.profile.availability);
-  // «Tu contexto»: heavy studies/work lower the automatic hours (the athlete's own hours stay as set).
-  const loadFactor = auto ? lifeLoadFactor(athlete) : 1;
+  // «¿Bajo la carga?»: exams, stress and the studies/work load only cut the week when the athlete said yes.
+  const relief = input.relief !== undefined ? input.relief : reliefFor(input.profile, input.weekStart);
+  const reduce = relief === 'reduce';
+  const details = reliefDetails({ weekStart: range.from, events, stressSleep: input.stressSleep, checkinStress: input.checkinStress, athleteContext: athlete, auto });
+  // What the load cuts read: exams, stress and work peaks only on a 'reduce' week (their time blocks stay busy anyway).
+  const loadEvents = eventsForLoad(input.lifeEvents, relief);
+  const stressedByCheckin = typeof input.checkinStress === 'number' && input.checkinStress >= CHECKIN_STRESS_MIN;
+  const lifeStress = reduce && (stressedByCheckin || Boolean(input.stressSleep) || events.some((e) => STRESS_KINDS.includes(e.kind) && e.severity >= 2));
+  const raw = stressedPhase(input, range.from, lifeStress);
+  const weekPlan = activeWeekPlan(raw, input.weekPlan, range.from);
+  // «Tu contexto»: heavy studies/work lower the automatic hours on a 'reduce' week (the athlete's own hours stay as set).
+  const loadFactor = auto && reduce ? lifeLoadFactor(athlete) : 1;
   const weeklyHours = normalWeekHours(input.profile.availability, input.profile.level, raw.targetRace?.distance ?? null) * loadFactor;
   const info = applyWeekPlan(raw, weekPlan, weeklyHours);
   const target = info.raceInWeek && info.phase === 'race_week' && info.targetRace?.id === info.raceInWeek.id ? info.targetRace : null;
   const plannable = dates.filter((d) => d >= firstPlannable && !(target !== null && d > target.date));
   // «Mis sitios» and «Tu semana» (weekContext.ts) on top of the imprevistos.
-  const restrictions = withWeekContext(restrictionsForDates(dates, input.lifeEvents), input.profile);
+  const restrictions = withWeekContext(restrictionsForDates(dates, loadEvents), input.profile);
   const inWeek = (date: ISODate) => date >= range.from && date <= range.to;
   const active = input.existing.filter((w) => w.status !== 'skipped' && inWeek(w.date));
   const existing = active.filter((w) => w.sport !== 'rest');
@@ -423,10 +447,13 @@ function weekPlanContext(input: PlannerInput): WeekContext {
     ...jointExtras(input.jointSessions, input.existing, input.profile.id).filter((f) => inWeek(f.date)),
     ...prefFixed.map((f): FixedInput => ({ id: f.id, date: f.date, sport: f.session.sport, intensity: 'endurance', durationMin: f.session.durationMin, startTime: f.session.startTime })),
   ];
-  const exam = examOf(events, range.from, range.to);
+  const exam = reduce ? examOf(events, range.from, range.to) : null;
   const week = summarizeRestrictions(plannable, restrictions);
-  const dayFactor = exam ? summarizeRestrictions(plannable, withWeekContext(restrictionsForDates(dates, input.lifeEvents.filter((e) => e.kind !== 'exam')), input.profile)).factor : week.factor;
+  const dayFactor = exam ? summarizeRestrictions(plannable, withWeekContext(restrictionsForDates(dates, loadEvents.filter((e) => e.kind !== 'exam')), input.profile)).factor : week.factor;
   return {
+    relief,
+    reduce,
+    reliefDetails: details,
     exam,
     dayFactor,
     ownRestDates: [...new Set(active.filter((w) => w.sport === 'rest').map((w) => w.date))].sort(),
@@ -753,7 +780,8 @@ function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed:
   ];
   const fatigueNote = guard.removed.length > 0 ? [`He quitado ${guard.removed.length} sesión(es) para no acumular demasiada fatiga.`] : [];
   const examNote = examSentence(budget);
-  const stressNote = input.stressSleep && !info.isRecoveryWeek ? [stressSleepSentence(input.stressSleep, ctx.exam !== null)] : [];
+  const stressNote = ctx.reduce && input.stressSleep && !info.isRecoveryWeek ? [stressSleepSentence(input.stressSleep, ctx.exam !== null)] : [];
+  const reliefNote = reliefSummaryNote(null, ctx.relief, ctx.reliefDetails.length > 0);
   const warnings = [...info.warnings, ...budget.warnings, ...runCapWarning(built), ...fatigueNote, ...(guard.warning ? [guard.warning] : [])];
   const summary = summaryFor({
     info: summaryInfo(ctx),
@@ -767,6 +795,7 @@ function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed:
     notes: [
       ...(examNote ? [examNote, ...ctx.week.notes.filter((n) => !n.startsWith(EXAM_NOTE_PREFIX))] : ctx.week.notes),
       ...stressNote,
+      ...(reliefNote ? [reliefNote] : []),
       ...prefsNote(ctx),
       ...contextNote(ctx),
     ],
@@ -783,6 +812,8 @@ function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed:
     warnings,
     projectedMinTsb: guard.minTsb,
     runCapMinutes: built.runCap,
+    relief: ctx.relief,
+    reliefQuestion: null,
   };
 }
 
@@ -804,17 +835,24 @@ export function planWeek(rawInput: PlannerInput): PlanWeekResult {
     weekPlan: ctx.weekPlan,
     examFactor: ctx.exam?.factor ?? null,
     dayFactor: ctx.dayFactor,
+    stressSleep: ctx.reduce ? (input.stressSleep ?? null) : null,
   });
   const built = buildSpecs(input, ctx, budget);
   const result = finalize(input, ctx, budget, placeWeek(input, ctx, budget, built.specs, draftDays), built);
   // «Mis sitios»: rodillo where there is only the trainer, outside where there is only the road bike.
-  return { ...result, changes: adaptChangesToPlaces(result.changes, input.profile) };
+  const adapted = { ...result, changes: adaptChangesToPlaces(result.changes, input.profile) };
+  if (ctx.relief !== null || ctx.reliefDetails.length === 0) return adapted;
+  // Not asked yet: the normal load, plus the question with what the relief would do (the same week planned with 'reduce').
+  const reduced = planWeek({ ...rawInput, relief: 'reduce' });
+  const reliefQuestion = reliefQuestionOf(input.weekStart, ctx.reliefDetails, result.targetMinutes, reduced.targetMinutes);
+  const note = reliefSummaryNote(reliefQuestion, null, true);
+  return { ...adapted, reliefQuestion, summary: note ? `${adapted.summary} ${note}`.trim() : adapted.summary };
 }
 
 /** Rules-engine week proposal: only 'add' changes, never touches existing workouts. */
-export function generateWeek(input: PlannerInput): { changes: PlanChange[]; summary: string } {
+export function generateWeek(input: PlannerInput): { changes: PlanChange[]; summary: string; reliefQuestion: ReliefQuestion | null } {
   // An imported plan (the athlete's coach) is the base of this week: nothing is added on top.
-  if (isImportedWeek(input.existing, input.weekStart)) return { changes: [], summary: IMPORTED_WEEK_SUMMARY };
+  if (isImportedWeek(input.existing, input.weekStart)) return { changes: [], summary: IMPORTED_WEEK_SUMMARY, reliefQuestion: null };
   const result = planWeek(input);
-  return { changes: result.changes, summary: result.summary };
+  return { changes: result.changes, summary: result.summary, reliefQuestion: result.reliefQuestion };
 }

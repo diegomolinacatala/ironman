@@ -19,6 +19,7 @@ import { useWeekData, type WeekData } from './useWeekData';
 import { useWorkoutMenu } from './useWorkoutMenu';
 import { WeekSwitcher } from './WeekSwitcher';
 import { WeekToolbar } from './WeekToolbar';
+import { WeekReliefCard } from './WeekReliefCard';
 import { WeekTotals } from './WeekTotals';
 import { busySummary, eventsOn, parseWeekParam, workoutsOnDay } from './weekModel';
 
@@ -58,6 +59,7 @@ export function WeekView({ weekParam }: { weekParam: unknown }) {
       <WeekSwitcher weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={(week) => router.setParams({ week })} />
       {data.isLoading ? <Loading label="Cargando la semana" /> : null}
       {data.error ? <ErrorNotice message={errorMessage(data.error)} onRetry={() => void data.refresh()} /> : null}
+      {ready && range.to >= data.today ? <WeekReliefCard weekStart={weekStart} data={data} testID="plan-week-relief" /> : null}
       {ready && empty ? (
         <>
           <EmptyState

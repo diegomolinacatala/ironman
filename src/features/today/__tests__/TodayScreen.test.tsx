@@ -71,6 +71,7 @@ jest.mock('@/features/today/AdaptNudgeCard', () => ({ AdaptNudgeCard: () => null
 jest.mock('@/features/context/ContextPromptCard', () => ({ ContextPromptCard: () => null }));
 // The week questions and «¿Sales con alguien?»: tested on their own (weekQuestionsCards).
 jest.mock('@/features/weekQuestions/TodayQuestions', () => ({ TodayQuestions: () => null }));
+jest.mock('@/features/week/WeekReliefCard', () => ({ WeekReliefCard: () => null, WeekReliefFor: () => null }));
 jest.mock('@/features/accessory/CoachAccessory', () => ({ CoachAccessory: () => null }));
 jest.mock('@/features/accessory/coachActions', () => ({
   ...(jest.requireActual('@/features/accessory/coachActions') as object),

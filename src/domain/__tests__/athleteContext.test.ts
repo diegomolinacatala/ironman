@@ -161,11 +161,17 @@ describe('athleteContext in the rules planner', () => {
     expect(swims(planWeek(input(null, { profile }))).length).toBe(3);
   });
 
-  test('heavy studies and work lower the automatic week', () => {
+  test('heavy studies and work lower the automatic week only when the athlete says yes', () => {
     const plain = planWeek(input(null, { recentWeeklyMinutes: [] }));
-    const busy = planWeek(input(context({ occupation: 'both', load: 'high' }), { recentWeeklyMinutes: [] }));
+    const busy = planWeek(input(context({ occupation: 'both', load: 'high' }), { recentWeeklyMinutes: [], relief: 'reduce' }));
     expect(busy.targetMinutes).toBeLessThan(plain.targetMinutes);
     expect(busy.summary).toContain('estudios y trabajo con carga alta');
+    // Not asked yet: the normal week and the question with its figure.
+    const asked = planWeek(input(context({ occupation: 'both', load: 'high' }), { recentWeeklyMinutes: [] }));
+    expect(asked.targetMinutes).toBe(plain.targetMinutes);
+    expect(asked.reliefQuestion?.reasons).toEqual(['life_load']);
+    expect(asked.reliefQuestion?.context).toBe('Tienes estudios y trabajo con carga alta.');
+    expect(asked.reliefQuestion?.reducedMinutes).toBe(busy.targetMinutes);
     // The athlete's own hours (manual availability) stay as set.
     const manual: Availability = { mode: 'manual', weeklyHoursTarget: 8, restDay: 0, longSessionDays: [5, 6], windows: [], poolDays: [] };
     const own = (ctx: AthleteContext | null) => planWeek(input(null, { recentWeeklyMinutes: [], profile: makeProfile({ availability: manual, athleteContext: ctx }) }));

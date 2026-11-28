@@ -811,6 +811,11 @@ export interface TrainingPlaces {
 export type WeekPriority = 'together' | 'mix' | 'flexible';
 /** «Tu semana» (Sunday): how busy the coming week is. */
 export type WeekLoad = 'busy' | 'normal' | 'free';
+/**
+ * «¿Bajo la carga?» (domain/weekRelief.ts): the athlete's answer for a week with exams, stress,
+ * stress costing sleep or a heavy studies/work load. 'reduce' = apply the cuts, 'keep' = normal load.
+ */
+export type WeekRelief = 'reduce' | 'keep';
 
 /** Answers of the Sunday and Wednesday questions for one week (domain/weekQuestions.ts). */
 export interface WeekAnswers {
@@ -828,6 +833,8 @@ export interface WeekAnswers {
   awayRide?: boolean;
   /** The Wednesday question was answered or dismissed. */
   wednesdayDone?: boolean;
+  /** «¿Bajo la carga?»: absent = not asked yet (independent of `WeekQuestions.enabled`). */
+  relief?: WeekRelief;
 }
 
 /** `profiles.week_questions`: the Sunday/Wednesday questions (off by default) and the recent answers. */

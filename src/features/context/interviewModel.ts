@@ -142,7 +142,7 @@ export const QUESTIONS: readonly Question[] = [
     section: 'life',
     kind: 'choice',
     prompt: '¿Cuánta carga te supone normalmente?',
-    hint: 'Con carga alta, el plan pide un poco menos de horas por defecto.',
+    hint: 'Con carga alta, cada semana te preguntaré si quieres que el plan pida algo menos de horas.',
     options: options(LIFE_LOADS, LIFE_LOAD_LABEL),
   },
   {
@@ -159,7 +159,7 @@ export const QUESTIONS: readonly Question[] = [
     periodKind: 'exams',
     defaultLabel: 'Exámenes',
     prompt: '¿Cuándo tienes exámenes?',
-    hint: 'Esas semanas el plan baja el volumen y quita las series el día antes y el día del examen.',
+    hint: 'Esas semanas te preguntaré si quieres bajar la carga (menos volumen y sin series el día antes ni el día del examen). Si puedes con todo, se queda igual.',
   },
   {
     id: 'busy',
@@ -168,7 +168,7 @@ export const QUESTIONS: readonly Question[] = [
     periodKind: 'busy',
     defaultLabel: 'Época con menos tiempo',
     prompt: '¿Hay épocas en las que tendrás menos tiempo?',
-    hint: 'Cierres, viajes de trabajo, campañas… Esas semanas dejamos lo esencial.',
+    hint: 'Cierres, viajes de trabajo, campañas… Esas semanas te preguntaré si quieres dejar solo lo esencial.',
   },
   {
     id: 'meals',
@@ -500,7 +500,10 @@ export function contextSubtitle(ctx: AthleteContext | null | undefined, sports: 
 // Periods → life events the planner already understands
 // ---------------------------------------------------------------------------
 
-/** The life event of a period: exams → 'exam' (−30 % volume, no series around the exam days), busy → 'work'. */
+/**
+ * The life event of a period: exams → 'exam', busy → 'work'. They only lower the load on a week
+ * the athlete answered «Sí, bájala» (domain/weekRelief.ts); otherwise the plan asks.
+ */
 export function periodEventDraft(p: ContextPeriod): LifeEventDraft {
   return {
     kind: p.kind === 'exams' ? 'exam' : 'work',

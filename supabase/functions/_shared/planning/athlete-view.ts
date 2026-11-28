@@ -134,7 +134,8 @@ export function athleteView(p: Profile, raceDistance: RaceDistance | null, plan?
 const CONTEXT_HOW =
   'Su contexto (Tú › Tu contexto, lo que te ha contado): úsalo para adaptar el plan y tus palabras. sportFocus: less = deporte que solo quiere ' +
   'mantener con años de base (menos frecuencia), more = deporte que quiere mejorar mucho (más frecuencia, técnica). Con estudios o trabajo de carga ' +
-  'alta, menos volumen y sesiones más cortas entre semana; en sus épocas de exámenes o con menos tiempo, lo esencial. No pongas sesiones justo ' +
+  'alta o en sus épocas de exámenes o con menos tiempo, no bajes la carga por tu cuenta: mira relief (su decisión por semana) y, si aún no ' +
+  'lo ha decidido, pregúntale si quiere menos volumen o solo lo esencial. No pongas sesiones justo ' +
   'después de sus comidas ni antes de que se levante o pegadas a la hora de acostarse; respeta cuándo prefiere entrenar. Las lesiones o límites ' +
   'que cuente mandan. Pregunta si te falta algo importante, sin repetir lo que ya sabes.';
 
