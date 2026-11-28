@@ -86,6 +86,28 @@ Comprobado tras unirlo todo: tipos OK, Jest 2.694, base de datos 201, funciones 
 
 Comprobado: tipos OK, Jest 2.727, base de datos 204, funciones 358, worker 36, y ESLint sin errores.
 
+## Decisión de David (28-11): nada baja la carga sin preguntar
+
+David no quiere que el plan baje la carga por su cuenta («si creo que puedo entrenar aunque tenga exámenes, que me pregunte»). Se guarda en [[Decisiones]].
+
+- **Qué ya no se aplica sin un «sí»:**
+  - el recorte de la semana de exámenes (−30 %, sin series el día antes ni el del examen, máximo una calidad);
+  - el −10/15 % por estrés que quita sueño;
+  - la rampa y la cadencia de «estrés de vida» (check-in de estrés ≥ 4 e imprevistos de estrés, trabajo o exámenes);
+  - los recortes por día de los imprevistos de estrés y trabajo;
+  - la carga de estudios o trabajo de «Tu contexto».
+- **Dónde se guarda:** una decisión por semana en `profiles.week_questions.weeks[].relief` (`reduce` / `keep`; si falta, todavía no se ha preguntado). No necesita migración.
+- **Sin decisión:** el plan se hace con la carga normal y aparece una tarjeta con la cifra («¿Bajo la carga? Te quito un 30 %…») en Hoy, en Plan y al revisar la propuesta. «Sí, bájala» prepara la semana ligera como propuesta. «No, puedo con todo» no vuelve a preguntar esa semana.
+- **Coach con IA, Claude e informe:** tienen la misma regla, preguntar y nunca recortar solos. Ven la decisión en `relief`.
+- **Lo que sigue igual porque ya eran propuestas o elecciones del atleta:** tiempo, «Suavizar», «Sí, vuelvo», «Muchas cosas» o «Más libre», readiness y enfermedad, y lesiones.
+- **Pendiente:**
+  - con carga alta en «Tu contexto» pregunta cada semana;
+  - Claude no puede guardar la decisión, porque no hay herramienta MCP para eso.
+
+También se unió la rama de métricas del FIT (`feat/metricas-fit`, PR #7 contra esta rama): potencia normalizada, IF, curva de potencia, desacople y deriva. No trae migraciones.
+
+Comprobado: tipos OK, Jest 2.748, base de datos 205, funciones 376, y ESLint sin errores.
+
 **Desplegar (Diego), en orden:**
 1. `supabase db push`, con las migraciones `20261128000100`–`001000` (todas las de esta rama, renombradas el 28-11 para ir después de las de Diego del 27-11). Las funciones leen las columnas nuevas, así que esto va antes.
 2. Funciones `coach briefing mcp garmin morning weather plan-import analysis meal` (todas usan código compartido que ha cambiado; lo más simple es desplegar todas).
