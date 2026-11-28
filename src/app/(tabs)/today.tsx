@@ -24,7 +24,8 @@ import { CompleteSheet } from '@/features/workouts/CompleteSheet';
 import { MoveSheet } from '@/features/workouts/MoveSheet';
 import { useWorkoutActions } from '@/features/workouts/useWorkoutActions';
 import { TodayQuestions } from '@/features/weekQuestions/TodayQuestions';
-import { formatDayShort } from '@/domain/dates';
+import { WeekReliefFor } from '@/features/week/WeekReliefCard';
+import { formatDayShort, startOfWeek } from '@/domain/dates';
 import { useBriefing } from '@/data/queries';
 import { Disclosure, GroupedList, Screen, SectionHeader, space, useTheme } from '@/ui';
 
@@ -80,6 +81,8 @@ export default function TodayScreen() {
       {data.isLoading ? null : <AdaptNudgeCard today={today} checkinDone={data.checkinDone} />}
       {data.isLoading ? null : <ContextPromptCard />}
       {data.isLoading ? null : <TodayQuestions today={today} />}
+      {/* «¿Bajo la carga?»: exams, stress or a heavy load this week never lower the plan without asking. */}
+      {data.isLoading ? null : <WeekReliefFor weekStart={startOfWeek(today)} testID="today-week-relief" />}
       <View style={styles.folds}>
         <SectionHeader title="Tu día en detalle" />
         <GroupedList>

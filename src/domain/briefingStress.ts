@@ -36,5 +36,8 @@ export function stressSleepSpoken(signal: StressSleepSignal): string {
   return `${stress} y ${worseWords(signal)}: ${advice}.`;
 }
 
-/** Focus of the day while the signal is on (replaces the usual focus on a training day). */
-export const STRESS_SLEEP_FOCUS = 'Hoy suave y sin apurar: lo que más suma ahora es dormir. Acuéstate antes esta noche.';
+/**
+ * Focus of the day while the signal is on (replaces the usual focus on a training day). Advice,
+ * not a change: the plan is only lowered if the athlete says so (domain/weekRelief.ts).
+ */
+export const STRESS_SLEEP_FOCUS = 'Si puedes, hoy suave y sin apurar: lo que más suma ahora es dormir. Acuéstate antes esta noche.';

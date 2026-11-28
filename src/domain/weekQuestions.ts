@@ -14,10 +14,12 @@
  * each day) and `weekSocial.ts` (friends' common slots).
  */
 import { addDays, isISODate, startOfWeek, weekdayOf } from './dates';
-import type { ISODate, Profile, WeekAnswers, WeekLoad, WeekPriority, WeekQuestions } from './types';
+import type { ISODate, Profile, WeekAnswers, WeekLoad, WeekPriority, WeekQuestions, WeekRelief } from './types';
 
 export const WEEK_PRIORITIES: readonly WeekPriority[] = ['together', 'mix', 'flexible'];
 export const WEEK_LOADS: readonly WeekLoad[] = ['busy', 'normal', 'free'];
+/** «¿Bajo la carga?» answers (domain/weekRelief.ts). */
+export const WEEK_RELIEFS: readonly WeekRelief[] = ['reduce', 'keep'];
 /** Weeks of answers kept on the profile (the current one, the next one and a little history). */
 export const WEEK_ANSWERS_KEPT = 4;
 export const PLANS_MAX = 280;
@@ -71,6 +73,7 @@ function parseAnswers(raw: unknown): WeekAnswers | null {
     awayWeekend: bool(raw.awayWeekend),
     awayRide: bool(raw.awayRide),
     wednesdayDone: bool(raw.wednesdayDone),
+    relief: oneOf(raw.relief, WEEK_RELIEFS),
   });
 }
 

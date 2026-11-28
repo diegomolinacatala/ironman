@@ -23,7 +23,7 @@ test('parseCoachRequest validates and normalizes the app request', () => {
 });
 
 test('the system prompt states the app planner volume rules (ramp cap and weekly run cap)', () => {
-  assert.ok(COACH_SYSTEM_PROMPT.includes('+20 % como máximo (+15 % principiante, +10 % con estrés)'));
+  assert.ok(COACH_SYSTEM_PROMPT.includes('+20 % como máximo (+15 % principiante, +10 % con estrés si el atleta pidió bajar la carga'));
   assert.ok(COACH_SYSTEM_PROMPT.includes('phase.runMaxMinutes'));
   assert.ok(!COACH_SYSTEM_PROMPT.includes('10-15 %'), 'the old ramp wording is gone');
 });

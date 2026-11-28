@@ -24,7 +24,7 @@ import {
   WORK_SCHEDULES,
 } from './athleteContext';
 import { PLACE_NAME_MAX } from './places';
-import { PLANS_MAX, WEEK_ANSWERS_KEPT, WEEK_LOADS, WEEK_PRIORITIES } from './weekQuestions';
+import { PLANS_MAX, WEEK_ANSWERS_KEPT, WEEK_LOADS, WEEK_PRIORITIES, WEEK_RELIEFS } from './weekQuestions';
 import { FIXED_MAX_MINUTES, FIXED_MIN_MINUTES, FIXED_TITLE_MAX, INTENSITY_MODELS, MAX_FIXED_SESSIONS, MAX_SESSIONS } from './trainingPrefs';
 import {
   BODY_AREAS,
@@ -399,6 +399,7 @@ const weekAnswersSchema = z.object({
   awayWeekend: z.boolean().optional(),
   awayRide: z.boolean().optional(),
   wednesdayDone: z.boolean().optional(),
+  relief: z.enum(WEEK_RELIEFS as [string, ...string[]]).optional(),
 });
 
 /** The Sunday/Wednesday questions (profiles.week_questions). */

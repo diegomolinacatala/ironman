@@ -205,9 +205,9 @@ describe('generateWeek', () => {
     expect(r.summary).toMatch(/limitado la carga/);
   });
 
-  test('exam week with high severity keeps at most one quality session', () => {
+  test('exam week with high severity keeps at most one quality session (when the athlete asks to lower it)', () => {
     const exams = makeEvent({ kind: 'exam', severity: 3, startDate: NEXT_MONDAY, endDate: '2026-11-01', title: 'Exámenes' });
-    const r = planWeek(baseInput({ lifeEvents: [exams] }));
+    const r = planWeek(baseInput({ lifeEvents: [exams], relief: 'reduce' }));
     const quality = adds(r.changes).filter((d) => ['tempo', 'threshold', 'vo2'].includes(d.intensity) && d.sport !== 'swim' && d.sport !== 'strength');
     expect(quality.length).toBeLessThanOrEqual(1);
     expect(r.targetMinutes).toBeLessThan(9 * 60 * r.phase.volumeFactor * 0.7);
@@ -280,11 +280,8 @@ describe('planner invariants (property-style)', () => {
     const result = planWeek(input);
     const drafts = adds(result.changes);
     const sessions = drafts.filter((d) => d.intensity !== 'race' || d.durationMin < 150);
-    const lifeStress = input.lifeEvents.some((e) => e.kind === 'stress' && e.severity >= 2);
-    const stressed = phaseFor(input.weekStart, input.races, { level: input.profile.level, lifeStress });
-    const calm = phaseFor(input.weekStart, input.races, { level: input.profile.level });
-    // Stress never lifts a week: the calm cadence wins when it gives a descarga or less volume.
-    const info = (calm.isRecoveryWeek && !stressed.isRecoveryWeek) || calm.volumeFactor < stressed.volumeFactor ? calm : stressed;
+    // Without the athlete's «sí, bájala» (relief), stress never changes the phase: the calm cadence.
+    const info = phaseFor(input.weekStart, input.races, { level: input.profile.level });
     expect(result.phase).toEqual(info);
 
     // Never exceeds the weekly target × phase factor by more than 10 %.

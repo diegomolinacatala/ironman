@@ -17,7 +17,8 @@ export interface ContextSave {
 /**
  * Persists «Tu contexto» after every answer (resumable): periods of exams or
  * with less time become life events of kind 'exam' / 'work' (what the planner
- * and the coach already understand), and removed periods drop theirs.
+ * and the coach already understand; they only lower the load when the athlete
+ * says «Sí, bájala» that week, domain/weekRelief.ts), and removed periods drop theirs.
  */
 export function useContextSave(): ContextSave {
   const update = useUpdateProfile();

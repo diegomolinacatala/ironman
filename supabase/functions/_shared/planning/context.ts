@@ -19,6 +19,8 @@ import { athleteLevel, phaseFor } from './phase.ts';
 import type { PhaseInfo } from './phase.ts';
 import { seasonOf, seasonView } from './season-view.ts';
 import type { SeasonView } from './season-view.ts';
+import { reliefView } from './relief.ts';
+import type { ReliefView } from './relief.ts';
 import type { PlanningReader } from './store.ts';
 import { illnessView, mergeMetricsByDate, stressSleepView, wellnessSignals } from './wellness.ts';
 import type { IllnessView, StressSleepView, WellnessSignals } from './wellness.ts';
@@ -91,6 +93,11 @@ export interface PlanningContext {
     checkins: Record<string, unknown>[];
     metrics: Record<string, unknown>[];
   };
+  /**
+   * «¿Bajo la carga?» of the target week (and the next one with includeNextWeek): the athlete's
+   * decision ('reduce' | 'keep' | null = not asked yet) and the reasons with their figures.
+   */
+  relief: ReliefView[];
   loadHistory: WeeklyLoad[];
   recentSessions?: WorkoutView[];
   nutrition?: Record<string, unknown>[];
@@ -247,7 +254,8 @@ const NOTES = [
   'phase.runMaxMinutes es el tope de minutos de carrera a pie de la semana (+15 % sobre la semana con más carrera de las 3 últimas; los bricks cuentan su parte a pie): entre lo ya planificado y lo que propongas no lo superes; si sobra tiempo, a la bici o a la piscina. null = sin historial.',
   'Las métricas del reloj (Garmin o COROS) guardadas aquí pueden ir con retraso respecto a sus conectores.',
   'wellness.illness: si outcome=possible_illness, díselo con tacto usando su message («Puede que estés empezando a ponerte malo…»), propón suavizar la sesión dura de hoy (nunca la cambies sin que acepte) y no lo plantees como diagnóstico; si outcome=explained, explica la causa probable sin alarmar; si fine, mantén el plan.',
-  'wellness.stressSleep (estrés del reloj, del check-in o exámenes que le está quitando sueño frente a su media): dilo con su cifra usando su message, propón suavizar los próximos easeDays días (menos intensidad y volumen, manteniendo la sesión clave si se puede; en exámenes, más), sugiere acostarse sobre suggestedBedtime y unos minutos de respiración lenta (en la app: Tú › Tu coach › Respiración guiada). Es una propuesta: el atleta decide.',
+  'wellness.stressSleep (estrés del reloj, del check-in o exámenes que le está quitando sueño frente a su media): dilo con su cifra usando su message, pregúntale si quiere suavizar los próximos easeDays días (menos intensidad y volumen, manteniendo la sesión clave si se puede; en exámenes, más), sugiere acostarse sobre suggestedBedtime y unos minutos de respiración lenta (en la app: Tú › Tu coach › Respiración guiada). Es una propuesta: el atleta decide.',
+  'relief (¿bajo la carga?): los exámenes, el estrés, el estrés que quita sueño, los picos de trabajo y la carga de estudios o trabajo NUNCA bajan la carga por sí solos. decision=null con reasons: planifica la carga normal (phase.targetMinutes) y pregúntale, con la cifra de cada reason, si quiere que la bajes (exámenes: -30 % y sin series el día antes ni el día del examen; estrés o sueño: -10-15 % y subir más despacio); solo si dice que sí, propón la semana más ligera. decision=reduce: aplica esos recortes. decision=keep: carga normal y no vuelvas a preguntar esa semana. En la app el atleta lo responde en Hoy o en el plan.',
   'Ante dolor, lesión o enfermedad: prioriza la seguridad y recomienda consultar a un profesional sanitario.',
 ];
 
@@ -285,6 +293,7 @@ export async function buildPlanningContext(reader: PlanningReader, opts: Context
   });
   // The same weekly run cap as the app's planner (history from weekStart − 42 days covers its 3 weeks).
   const runMaxMinutes = runWeekCapMinutes(recentRunMinutes(raw.workouts, raw.weekStart));
+  const wellness = wellnessBlock(raw, opts.detail);
   const availabilityPlan = {
     normalWeekHours: weeklyHoursFor(hours, athleteLevel(raw.profile.level), phase.targetRace?.distance ?? null),
     weekTargetMinutes: phase.targetMinutes,
@@ -306,7 +315,10 @@ export async function buildPlanningContext(reader: PlanningReader, opts: Context
     jointSessions: raw.joint.filter((s) => s.status !== 'cancelled').map((s) => jointView(s, raw.profile.id)),
     lifeEvents: raw.events.filter((e) => e.endDate >= eventsFrom && e.startDate <= raw.windowEnd).map(lifeEventView),
     busy: busyView(raw.busy, raw.tz, raw.weekStart, raw.windowEnd),
-    wellness: wellnessBlock(raw, opts.detail),
+    wellness,
+    relief: [raw.weekStart, ...(opts.includeNextWeek ? [nextStart] : [])].map((weekStart) =>
+      reliefView({ weekStart, today: raw.today, profile: raw.profile, events: raw.events, checkins: raw.checkins, stressSleep: wellness.stressSleep }),
+    ),
     loadHistory: weeklyLoadHistory(raw.workouts, raw.events, raw.weekStart, 6),
     ...(opts.detail === 'detailed' ? { recentSessions: recentBlock(raw, view), nutrition: raw.nutrition.map((n) => ({ ...n })) } : {}),
     friends: raw.friends.map((f) => ({ friendId: f.friendId, name: f.displayName, username: f.username })),

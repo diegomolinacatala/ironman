@@ -53,6 +53,9 @@ jest.mock('@/data/queries', () => ({
   useProposal: () => ({ data: mockProposal.data, isLoading: false, error: null, refetch: jest.fn() }),
 }));
 jest.mock('../useProposalReview', () => ({ useProposalReview: () => mockReview }));
+// «¿Bajo la carga?» on a week proposal has its own tests (WeekReliefCard.test.tsx).
+jest.mock('@/features/week/WeekReliefCard', () => ({ WeekReliefCard: () => null, WeekReliefFor: () => null }));
+jest.mock('@/features/week/usePlanWeek', () => ({ usePlanWeek: () => ({ plan: jest.fn(), busy: false }) }));
 
 function review(overrides: Partial<ProposalReview> = {}): ProposalReview {
   return {

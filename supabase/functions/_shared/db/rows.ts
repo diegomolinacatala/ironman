@@ -43,6 +43,7 @@ import type {
   Thresholds,
   WatchBrand,
   WeekPlan,
+  WeekRelief,
   Workout,
   WorkoutAnalysis,
   WorkoutCoaching,
@@ -266,7 +267,21 @@ export function mapProfile(raw: unknown): Profile {
     watchBrand: watchBrandOf(r.watch_brand),
     trainingPrefs: parseTrainingPrefs(r.training_prefs),
     athleteContext: parseAthleteContext(r.athlete_context),
+    weekReliefs: weekReliefsOf(r.week_questions),
   };
+}
+
+/** `profiles.week_questions.weeks[].relief` → { Monday: 'reduce' | 'keep' }; odd entries are dropped. */
+export function weekReliefsOf(raw: unknown): Record<string, WeekRelief> {
+  const weeks = asRow(raw).weeks;
+  if (!Array.isArray(weeks)) return {};
+  const out: Record<string, WeekRelief> = {};
+  for (const w of weeks) {
+    const row = asRow(w);
+    const relief = row.relief;
+    if (typeof row.weekStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.weekStart) && (relief === 'reduce' || relief === 'keep')) out[row.weekStart] = relief;
+  }
+  return out;
 }
 
 /** `profiles.watch_brand` → 'garmin' | 'coros', null when not chosen (treated as Garmin). */

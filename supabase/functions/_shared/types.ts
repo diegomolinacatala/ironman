@@ -315,7 +315,15 @@ export interface Profile {
   trainingPrefs?: TrainingPrefs | null;
   /** «Tu contexto» (`profiles.athlete_context`); null = not told yet. */
   athleteContext?: AthleteContext | null;
+  /**
+   * «¿Bajo la carga?» per Monday (`profiles.week_questions.weeks[].relief`, src/domain/weekRelief.ts):
+   * 'reduce' = the athlete asked for a lighter week, 'keep' = normal load; a missing week = not asked yet.
+   */
+  weekReliefs?: Readonly<Record<ISODate, WeekRelief>>;
 }
+
+/** «¿Bajo la carga?» answer of one week (src/domain/types.ts). */
+export type WeekRelief = 'reduce' | 'keep';
 
 /** «Tu contexto» (src/domain/types.ts): the endurance sports the coach asks about. */
 export type ContextSport = 'swim' | 'bike' | 'run';
