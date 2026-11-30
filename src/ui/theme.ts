@@ -167,7 +167,7 @@ export type ThemeColors = typeof light;
 /**
  * Sport colours (same hue in both schemes; `tint` is a soft background).
  * Green / yellow / orange / red are RESERVED for compliance states, so sports
- * use blue, violet, teal, plum, slate and rose — slightly muted so they read as data, not neon.
+ * use blue, violet, teal, plum, slate, sand and rose — slightly muted so they read as data, not neon.
  */
 export const sportColor: Record<Sport, { base: string; tint: string; tintDark: string }> = {
   swim: { base: '#2F80C9', tint: '#E1ECF8', tintDark: '#132536' },
@@ -175,7 +175,7 @@ export const sportColor: Record<Sport, { base: string; tint: string; tintDark: s
   run: { base: '#12928C', tint: '#DCF1EF', tintDark: '#0E2B2A' },
   brick: { base: '#B0529F', tint: '#F4E4F1', tintDark: '#2F1A2C' },
   strength: { base: '#5D6776', tint: '#E7E9EC', tintDark: '#20252C' },
-  mobility: { base: '#6A83C2', tint: '#E5EAF6', tintDark: '#1B2234' },
+  mobility: { base: '#A27B4A', tint: '#F3EBDF', tintDark: '#2E2518' },
   other: { base: '#C95A87', tint: '#F8E6EE', tintDark: '#33192A' },
   rest: { base: '#9AA1AB', tint: '#EDEEEF', tintDark: '#23272D' },
 };

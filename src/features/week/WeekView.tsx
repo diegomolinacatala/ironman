@@ -8,8 +8,9 @@ import { WeatherPlaceHint } from '@/features/weather/WeatherPlaceHint';
 import { needsPlaceHint } from '@/features/weather/weatherModel';
 import { partnerNameFor } from '@/features/workouts/draft';
 import { errorMessage } from '@/lib/logger';
-import { Button, Disclosure, EmptyState, ErrorNotice, Loading, Screen, space } from '@/ui';
+import { Button, Disclosure, EmptyState, ErrorNotice, IconButton, Loading, Screen, space, useDisclosureOpen } from '@/ui';
 
+import { weekKeys } from './calendarModel';
 import { DaySection } from './DaySection';
 import { weekSummaryLine } from './daySummary';
 import { PhaseLine } from './PhaseLine';
@@ -17,6 +18,8 @@ import { PlanViewSwitch } from './PlanViewSwitch';
 import { usePlanWeek } from './usePlanWeek';
 import { useWeekData, type WeekData } from './useWeekData';
 import { useWorkoutMenu } from './useWorkoutMenu';
+import { WeekCalendarSection } from './WeekCalendarSection';
+import { WeekKeyCard } from './WeekHighlights';
 import { WeekSwitcher } from './WeekSwitcher';
 import { WeekToolbar } from './WeekToolbar';
 import { WeekReliefCard } from './WeekReliefCard';
@@ -46,12 +49,31 @@ export function WeekView({ weekParam }: { weekParam: unknown }) {
       accessibilityHint="Revisa una propuesta con entrenos para tus huecos libres"
     />
   ) : null;
-  const agenda = <WeekDays days={days} data={data} onLongPressWorkout={menu.open} />;
+  // Calendar (hour grid) by default; the folded day list stays one tap away and is remembered.
+  const [listView, setListView] = useDisclosureOpen('plan.listView', false);
+  const keys = weekKeys(data.workouts);
+  const agenda = listView ? (
+    <WeekDays days={days} data={data} onLongPressWorkout={menu.open} />
+  ) : (
+    <WeekCalendarSection days={days} data={data} keys={keys} onLongPressWorkout={menu.open} />
+  );
 
   return (
     <Screen
       title="Plan"
-      headerRight={ready ? <WeekToolbar defaultDate={days.includes(data.today) ? data.today : weekStart} /> : null}
+      headerRight={
+        ready ? (
+          <View style={styles.toolbar}>
+            <IconButton
+              icon={listView ? 'calendarWeek' : 'list'}
+              accessibilityLabel={listView ? 'Ver como calendario' : 'Ver como lista'}
+              onPress={() => setListView(!listView)}
+              size={36}
+            />
+            <WeekToolbar defaultDate={days.includes(data.today) ? data.today : weekStart} />
+          </View>
+        ) : null
+      }
       onRefresh={() => void data.refresh()}
       refreshing={data.isRefreshing}
       contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
@@ -60,6 +82,7 @@ export function WeekView({ weekParam }: { weekParam: unknown }) {
       {data.isLoading ? <Loading label="Cargando la semana" /> : null}
       {data.error ? <ErrorNotice message={errorMessage(data.error)} onRetry={() => void data.refresh()} /> : null}
       {ready && range.to >= data.today ? <WeekReliefCard weekStart={weekStart} data={data} testID="plan-week-relief" /> : null}
+      {ready && !empty ? <WeekKeyCard keys={keys} /> : null}
       {ready && empty ? (
         <>
           <EmptyState
@@ -119,4 +142,7 @@ function WeekDays({ days, data, onLongPressWorkout }: { days: ISODate[]; data: W
   );
 }
 
-const styles = StyleSheet.create({ days: { gap: space.sm } });
+const styles = StyleSheet.create({
+  days: { gap: space.sm },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+});

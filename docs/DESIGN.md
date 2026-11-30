@@ -39,7 +39,7 @@ Rules:
 - Highlight ≠ shout: "today", "together", "selected" use `accentSoft` backgrounds with
   `onAccentSoft`/`accentInk` content — never a saturated fill behind large areas.
 - Sports keep their hue (`theme.sport(s)`): swim blue, bike violet, run teal, brick plum,
-  strength slate, mobility periwinkle, other rose. Use `base` for small marks (rails, dots, icons,
+  strength slate, mobility sand (was periwinkle, too close to swim until 2026-11-30), other rose. Use `base` for small marks (rails, dots, icons,
   chart series) and `tint` for soft backgrounds. Never as large saturated fills.
 - Green/yellow/orange/red are reserved for compliance/status and must be paired with an icon.
 - Contrast: body text ≥ 4.5:1, secondary text ≥ 3:1, in **both** schemes. Check dark mode
@@ -95,12 +95,37 @@ Apple Settings / Spotify style).
 - Never nest a bordered card in a fold: components take an `embedded` / `hideHeader` prop.
 - Hoy: header (+ race countdown line) · quick-action pills · banners · today's session (details
   folded behind "Objetivo, ritmos y estructura") · folds: Informe, Mañana, Comidas, Juntos hoy.
-- Plan: segmented · week switcher · fold "Resumen de la semana" · one tool row (Planificar
-  semana + Añadir) · days folded to one line (titles, time, done mark) except today.
+- Plan: segmented · week switcher · key session card · week calendar (or the folded day list,
+  see §4c) · fold "Resumen de la semana" (phase, totals, Planificar semana).
 - Juntos: requests, actions and quedadas open; per-friend compare, races and feed folded.
 - Progreso: "Tu forma" open; volume, recovery, nutrition and races folded.
 - Tú: no inline pickers in the hub (watch brand lives in Conexiones); one Preferencias group.
 - Coach chat: messenger composer (mic · text · send), no voice/keyboard mode switch.
+
+## 4c. Plan week calendar (2026-11-30)
+
+The athlete could not see at a glance what the week asked for, so Plan → Semana opens on a
+Notion Calendar-style grid (`features/week/WeekCalendar.tsx`, pure layout in `calendarModel.ts`).
+
+- **Key session card** on top (`WeekKeyCard`): the most important session (`isKey`, ranked
+  demanding first, then load; without any mark, the most demanding one, worded "La sesión más
+  exigente") with day, time and duration, plus "También clave: …". Key = **star** everywhere
+  (calendar blocks, `KeyTag`, legend) on an `inverseBg` dot: the one rare high-emphasis mark.
+- **Legend** (`CalendarLegend`): each sport's colour with its hours this week, then the marks
+  used (Clave, Hora estimada, Ocupado).
+- **Grid:** 7 columns (L M X J V S D, date, day total; rest day = moon), hour gutter, hour lines,
+  44 pt per hour, range = the week's sessions ± 1 h, at least 8 h (07–21 when empty). Busy time
+  from the calendar is `surfaceAlt`; today's column `accentSoft` with a "now" line in `accentInk`.
+- **Blocks:** sport `base` at 24 % (light) / 35 % (dark) fill, 3 pt sport rail, sport icon and
+  compact duration ("1h30"); title + time once the column is ≥ 84 pt wide (tablet). Min height
+  34 pt so icon and duration always fit. Overlaps share the slot in lanes. Done = check,
+  missed = warning, skipped = 40 % opacity.
+- **Estimated hour:** untimed sessions are placed in the athlete's usual window for that weekday
+  (`availability.windows`), after busy time and timed sessions, with a **dashed** border and
+  "hora estimada" for VoiceOver. Without a window they sit in the top row (clock icon) with the
+  imprevistos.
+- The header icon switches to the folded day list ("Ver como lista" / "Ver como calendario"),
+  remembered per device (`plan.listView`).
 
 ## 5. Motion and feedback
 
@@ -116,7 +141,7 @@ Five tabs (`src/app/(tabs)`), each a top-level destination with its own large ti
 
 1. **Hoy** — what matters today: quick actions, banners (invites, proposals), today's
    session(s); folded: morning report, tomorrow, meals, today's quedadas (§4b).
-2. **Plan** — the week: switcher, folded summary (phase + totals), one tool row, 7 folded days.
+2. **Plan** — the week: switcher, key session, week calendar (or 7 folded days), folded summary.
 3. **Juntos** — friends: actionable first (requests, upcoming + open quedadas), then the
    per-friend compare (Huecos, Oportunidades, volume), shared races, feed. Bell → Avisos inbox.
 4. **Progreso** — form (PMC), volume & compliance, recovery, nutrition, races.

@@ -103,7 +103,7 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
     run: '#12928C',
     brick: '#B0529F',
     strength: '#5D6776',
-    mobility: '#6A83C2',
+    mobility: '#A27B4A',
     other: '#C95A87',
     rest: '#9AA1AB',
   };

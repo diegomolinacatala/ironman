@@ -68,6 +68,10 @@ const ICONS = {
   logout: { ios: 'rectangle.portrait.and.arrow.right', md: 'logout' },
   refresh: { ios: 'arrow.clockwise', md: 'refresh' },
   trophy: { ios: 'trophy.fill', md: 'emoji_events' },
+  // Plan week calendar (2026-11-30): key session mark and the calendar/list switch.
+  star: { ios: 'star.fill', md: 'star' },
+  list: { ios: 'list.bullet', md: 'view_list' },
+  calendarWeek: { ios: 'calendar', md: 'calendar_view_week' },
   fire: { ios: 'flame.fill', md: 'local_fire_department' },
   drop: { ios: 'drop.fill', md: 'water_drop' },
   battery: { ios: 'battery.75percent', md: 'battery_5_bar' },
