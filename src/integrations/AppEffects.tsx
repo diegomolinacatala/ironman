@@ -30,6 +30,7 @@ import { useWeatherChecks } from '@/features/weather/useWeatherChecks';
 import { defaultBusyRange } from './calendar';
 import { trainingCalendarWindow } from './calendar/trainingEvents';
 import { removeLegacyDeviceKeys } from './deviceState';
+import { isCorosWatch, useCorosForegroundSync } from './effects/useCorosSync';
 import { useForegroundSync } from './effects/useForegroundSync';
 import { isGarminWatch, useGarminForegroundSync } from './effects/useGarminSync';
 import { useNotificationRouting } from './effects/useNotificationRouting';
@@ -85,6 +86,7 @@ export function AppEffects(): null {
   useNotificationRouting(ready);
   useForegroundSync(ready, repo, userId, onActive);
   useGarminForegroundSync(signedInAndOnboarded && isGarminWatch(profile), repo, userId);
+  useCorosForegroundSync(signedInAndOnboarded && isCorosWatch(profile), repo, userId);
   // Wake mode needs the server (push + one briefing a day); demo keeps the fixed-time one.
   const serverWake = mode !== 'demo';
   // Stress costing sleep today: «Hoy toca acostarse antes» before the usual bedtime.
