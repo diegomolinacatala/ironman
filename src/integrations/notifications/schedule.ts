@@ -7,16 +7,24 @@
  */
 import { addDays, formatDuration, formatTime, startOfWeek } from '@/domain/dates';
 import { intensityLabel, sportLabel } from '@/domain/labels';
-import type { ISODate, NotificationPrefs, RaceDistance, Thresholds, Workout } from '@/domain/types';
+import { BEDTIME, clockOf } from '@/domain/stressSleep';
+import type { ISODate, NotificationPrefs, Profile, RaceDistance, Thresholds, Workout } from '@/domain/types';
 import { mainTargetLine } from '@/features/coach/prescriptionContext';
 
 import { atLocal, parseTimeMinutes } from '../time';
 
-export const LOCAL_NOTIFICATION_KINDS = ['workout_reminder', 'morning_summary', 'evening_checkin', 'weekly_plan'] as const;
+export const LOCAL_NOTIFICATION_KINDS = ['workout_reminder', 'morning_summary', 'evening_checkin', 'weekly_plan', 'bedtime'] as const;
 export type LocalNotificationKind = (typeof LOCAL_NOTIFICATION_KINDS)[number];
 
+/**
+ * "Tu informe de hoy" the app schedules itself in wake mode after reading the wake-up from
+ * Apple Salud (integrations/health/wakeBriefing.ts). Not rebuilt by `buildSchedule`, so the
+ * rolling reschedule leaves it alone; sign-out cancels it with the rest.
+ */
+export const WAKE_BRIEFING_KIND = 'wake_briefing';
+
 /** iOS category identifiers (no ':' or '-' allowed). */
-export type NotificationCategoryId = 'workout' | 'summary' | 'checkin' | 'weekly';
+export type NotificationCategoryId = 'workout' | 'summary' | 'checkin' | 'weekly' | 'calm';
 
 export type NotificationTriggerSpec =
   | { type: 'date'; date: Date }
@@ -25,7 +33,7 @@ export type NotificationTriggerSpec =
 export interface NotificationSpec {
   /** Stable identifier: rescheduling replaces instead of duplicating. */
   id: string;
-  kind: LocalNotificationKind;
+  kind: LocalNotificationKind | typeof WAKE_BRIEFING_KIND;
   title: string;
   body: string;
   /** Expo Router path opened on tap. */
@@ -48,6 +56,39 @@ export interface ScheduleInput {
   thresholds?: Thresholds | null;
   /** Target race distance (what "ritmo de carrera" means). */
   raceDistance?: RaceDistance | null;
+  /**
+   * The server sends "Tu informe de hoy" in wake mode (backend configured): no local
+   * fixed-time briefing then. Without a server (demo) the fixed time is kept in any mode.
+   */
+  serverWake?: boolean;
+  /**
+   * The Sunday/Wednesday questions are on (Tú › Mis sitios): a reminder at 19:00 on Sunday
+   * («Tu semana», instead of «Planifica tu semana») and, with a second place, on Wednesday,
+   * unless already answered. Null/absent = off.
+   */
+  weekQuestions?: WeekQuestionReminders | null;
+  /**
+   * Today's stress-and-sleep signal (domain/stressSleep.ts), when there is one: one reminder
+   * `BEDTIME.reminderLeadMin` before the usual bedtime (`notificationPrefs.bedtimeReminder`).
+   */
+  bedtime?: BedtimeReminder | null;
+}
+
+export interface WeekQuestionReminders {
+  /** The other place ("Castellón"), null without one (no Wednesday reminder). */
+  away: string | null;
+  /** Mondays of the weeks whose Sunday / Wednesday question is already answered. */
+  sundayDone: readonly ISODate[];
+  wednesdayDone: readonly ISODate[];
+}
+
+/** What the bedtime reminder needs: the flagged day, the usual bedtime and the reason. */
+export interface BedtimeReminder {
+  date: ISODate;
+  /** Minutes since local midnight (00:00–05:59 = after midnight of `date`). */
+  usualBedtimeMin: number;
+  /** «Estrés alto 3 días y dormiste 1 h menos de lo habitual». */
+  headline: string;
 }
 
 /** What a workout reminder needs besides the workout. */
@@ -75,6 +116,16 @@ const MAX_LEAD_MIN = 24 * 60;
 
 export function isLocalNotificationKind(value: unknown): value is LocalNotificationKind {
   return typeof value === 'string' && (LOCAL_NOTIFICATION_KINDS as readonly string[]).includes(value);
+}
+
+/** Any notification this app schedules (the rolling window and the wake-up briefing). */
+export function isOwnNotificationKind(value: unknown): boolean {
+  return isLocalNotificationKind(value) || value === WAKE_BRIEFING_KIND;
+}
+
+/** True when "Tu informe de hoy" comes from the server (wake mode with a backend), not at the fixed time. */
+export function briefingByServer(prefs: NotificationPrefs, serverWake: boolean | undefined): boolean {
+  return prefs.morningMode === 'wake' && serverWake === true;
 }
 
 function sessionsOn(workouts: readonly Workout[], date: ISODate): Workout[] {
@@ -173,6 +224,47 @@ function morningSummary(date: ISODate, minutes: number, now: Date): Notification
   };
 }
 
+/** The same "Tu informe de hoy", scheduled by the app at wake-up + delay (wake mode, Apple Salud). */
+export function wakeBriefingSpec(date: ISODate, fireAt: Date): NotificationSpec {
+  return {
+    id: `rti.wake.${date}`,
+    kind: WAKE_BRIEFING_KIND,
+    title: 'Tu informe de hoy',
+    body: 'Toca para escuchar cómo has dormido y qué te toca hoy',
+    url: MORNING_BRIEFING_URL,
+    categoryId: 'summary',
+    threadId: 'rti.summary',
+    trigger: { type: 'date', date: fireAt },
+  };
+}
+
+/** Opens the guided breathing (the reminder suggests it before going to bed). */
+export const BREATHING_URL = '/breathing';
+
+/** Bedtimes before 06:00 belong to the night of `date` (after midnight). */
+const AFTER_MIDNIGHT_MIN = 6 * 60;
+
+/**
+ * «Hoy toca acostarse antes», 45 min before the usual bedtime, only on a day the stress-and-sleep
+ * signal is on: the reason with its figure, the suggested bedtime (30 min earlier) and breathing.
+ */
+export function bedtimeReminderSpec(b: BedtimeReminder, now: Date): NotificationSpec | null {
+  const bed = b.usualBedtimeMin < AFTER_MIDNIGHT_MIN ? b.usualBedtimeMin + 24 * 60 : b.usualBedtimeMin;
+  const fireAt = atLocal(b.date, bed - BEDTIME.reminderLeadMin);
+  if (fireAt.getTime() <= now.getTime()) return null;
+  const suggested = clockOf(bed - BEDTIME.earlierMin);
+  return {
+    id: `rti.bedtime.${b.date}`,
+    kind: 'bedtime',
+    title: 'Hoy toca acostarse antes',
+    body: `${b.headline}. A la cama sobre las ${suggested}; antes, 3 minutos de respiración lenta.`,
+    url: BREATHING_URL,
+    categoryId: 'calm',
+    threadId: 'rti.calm',
+    trigger: { type: 'date', date: fireAt },
+  };
+}
+
 function eveningCheckin(minutes: number): NotificationSpec {
   return {
     id: 'rti.checkin.daily',
@@ -210,6 +302,45 @@ function weeklyPlanReminders(today: ISODate, now: Date, count: number): Notifica
     }));
 }
 
+/** The reminders input of the profile's questions (null while off). */
+export function weekQuestionRemindersOf(profile: Pick<Profile, 'weekQuestions' | 'places'>): WeekQuestionReminders | null {
+  const q = profile.weekQuestions;
+  if (!q?.enabled) return null;
+  return {
+    away: profile.places?.away?.name ?? null,
+    sundayDone: q.weeks.filter((w) => w.sundayDone).map((w) => w.weekStart),
+    wednesdayDone: q.weeks.filter((w) => w.wednesdayDone).map((w) => w.weekStart),
+  };
+}
+
+/** The next Sunday and Wednesday questions at 19:00 (see `ScheduleInput.weekQuestions`); they open Hoy. */
+function weekQuestionReminders(today: ISODate, now: Date, q: WeekQuestionReminders): NotificationSpec[] {
+  const monday = startOfWeek(today);
+  const weeks = [monday, addDays(monday, 7)];
+  const sundays = weeks
+    .map((week) => ({ day: addDays(week, 6), about: addDays(week, 7) }))
+    .filter(({ about }) => !q.sundayDone.includes(about))
+    .map(({ day }) => ({ day, id: `rti.weekq.sun.${day}`, title: 'Tu semana', body: '¿Cómo ves la semana que viene? Dos toques y la planifico contigo.' }));
+  const wednesdays = q.away
+    ? weeks
+        .filter((week) => !q.wednesdayDone.includes(week))
+        .map((week) => ({ day: addDays(week, 2), id: `rti.weekq.wed.${addDays(week, 2)}`, title: 'Tu fin de semana', body: `¿Este fin de semana vuelves a ${q.away}?` }))
+    : [];
+  return [...sundays, ...wednesdays]
+    .map((r) => ({ ...r, fireAt: atLocal(r.day, WEEKLY_PLAN_MIN) }))
+    .filter(({ fireAt }) => fireAt.getTime() > now.getTime())
+    .map((r) => ({
+      id: r.id,
+      kind: 'weekly_plan' as const,
+      title: r.title,
+      body: r.body,
+      url: '/today',
+      categoryId: 'weekly' as const,
+      threadId: 'rti.weekly',
+      trigger: { type: 'date' as const, date: r.fireAt },
+    }));
+}
+
 function sortKey(spec: NotificationSpec): number {
   return spec.trigger.type === 'date' ? spec.trigger.date.getTime() : 0;
 }
@@ -236,11 +367,17 @@ export function buildSchedule(input: ScheduleInput): NotificationSpec[] {
   const reminders = prefs.workoutReminders
     ? days.flatMap((date) => sessionsOn(workouts, date).map((w) => workoutReminder(w, ctx)))
     : [];
-  const summaries = prefs.morningSummary ? days.map((date) => morningSummary(date, morningMin, now)) : [];
+  // Wake mode: the server pushes the briefing after the wake-up (or at the fallback time).
+  const fixedSummaries = prefs.morningSummary && !briefingByServer(prefs, input.serverWake);
+  const summaries = fixedSummaries ? days.map((date) => morningSummary(date, morningMin, now)) : [];
   const repeating = prefs.eveningCheckin ? [eveningCheckin(eveningMin)] : [];
-  const weekly = prefs.weeklyPlanReminder ? weeklyPlanReminders(input.today, now, WEEKLY_REMINDERS) : [];
+  // The Sunday question replaces «Planifica tu semana» (it leads to planning the week too).
+  const questions = input.weekQuestions ? weekQuestionReminders(input.today, now, input.weekQuestions) : [];
+  const weekly = prefs.weeklyPlanReminder && !input.weekQuestions ? weeklyPlanReminders(input.today, now, WEEKLY_REMINDERS) : [];
+  // On by default (absent = on): it only exists on days the stress-and-sleep signal is on.
+  const bedtime = input.bedtime && prefs.bedtimeReminder !== false ? [bedtimeReminderSpec(input.bedtime, now)] : [];
 
-  const dated = [...reminders, ...summaries, ...weekly]
+  const dated = [...reminders, ...summaries, ...weekly, ...questions, ...bedtime]
     .filter((s): s is NotificationSpec => s !== null)
     .sort((a, b) => sortKey(a) - sortKey(b));
   return [...repeating, ...dated].slice(0, MAX_SCHEDULED);

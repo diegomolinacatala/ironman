@@ -9,13 +9,13 @@
  * Compact and in the athlete's local time.
  */
 import { addDays, DEFAULT_TZ, diffDays, startOfWeek, todayIn, weekdayOf, WEEKDAYS_ES, zonedToUtc } from '../dates.ts';
-import { busyView, NotFoundError } from '../planning/context.ts';
+import { busyView, ILLNESS_BASELINE_DAYS, NotFoundError } from '../planning/context.ts';
 import { lifeEventLabel, raceDistanceLabel } from '../planning/labels.ts';
-import { workoutLoad } from '../planning/load.ts';
+import { fitnessWeeklyMinutesOf, workoutLoad } from '../planning/load.ts';
 import { nextRace, phaseFor } from '../planning/phase.ts';
 import type { PlanningReader } from '../planning/store.ts';
-import { wellnessSignals } from '../planning/wellness.ts';
-import type { WellnessSignals } from '../planning/wellness.ts';
+import { illnessView, stressSleepView, wellnessSignals } from '../planning/wellness.ts';
+import type { IllnessView, StressSleepView, WellnessSignals } from '../planning/wellness.ts';
 import type {
   BusyBlock,
   DailyCheckin,
@@ -30,6 +30,9 @@ import type {
   WeekPlan,
   Workout,
 } from '../types.ts';
+import type { WeatherForecast } from '../planning/domain/weather.ts';
+import { athleteContextSummary } from '../planning/domain/athleteContext.ts';
+import { weatherForBriefing } from '../weather/prompt.ts';
 import { todaySession, tomorrowSession, yesterdaySession } from './sessions.ts';
 import type { SessionView } from './sessions.ts';
 import { sleepForPrompt, sleepSnapshot } from './sleep.ts';
@@ -55,12 +58,17 @@ export interface BriefingContext {
   /** The athlete's "today" (the app may ask for tomorrow's briefing the evening before). */
   today: ISODate;
   timezone: string;
-  athlete: { name: string; coachNotes: string | null };
+  /** context: «Tu contexto» in one line (null = not told yet). */
+  athlete: { name: string; coachNotes: string | null; context: string | null };
   /** Exact snapshot stored with the briefing and returned to the app. */
   sleep: SleepSnapshot | null;
   /** Prompt view of `sleep` (local times, duration text, HRV vs baseline %). */
   sleepView: Record<string, unknown> | null;
   recovery: WellnessSignals;
+  /** Last night's possible-illness signal with the morning check-in answer (null = nothing to say). */
+  illness: IllnessView | null;
+  /** Stress costing sleep (two of the last three nights), with its figure (null = nothing to say). */
+  stressSleep: StressSleepView | null;
   todayWorkouts: Record<string, unknown>[];
   tomorrowWorkouts: Record<string, unknown>[];
   yesterday: { sessions: Record<string, unknown>[]; totalMin: number; load: number };
@@ -71,6 +79,8 @@ export interface BriefingContext {
   busyToday: { start: string; end: string }[];
   /** Today's quedadas and invitations waiting for an answer (first names, title, time, place). */
   together: BriefingTogether;
+  /** Only when one of the day's outdoor sessions falls in the rain: its dry gap and the advice. */
+  weather: Record<string, unknown> | null;
 }
 
 /** Only the first name goes to the model (enough to greet; no surnames). */
@@ -95,6 +105,8 @@ export interface BriefingContextOptions {
   userId: UUID;
   date: ISODate;
   now: Date;
+  /** The athlete's city forecast (null/absent: no weather in the briefing). */
+  forecast?: WeatherForecast | null;
 }
 
 interface BriefingData {
@@ -118,12 +130,16 @@ async function loadData(reader: BriefingReader, opts: BriefingContextOptions): P
   const tomorrow = addDays(date, 1);
   const monday = startOfWeek(date);
   const [workouts, races, events, busy, checkins, metrics, joint, weekPlans] = await Promise.all([
-    reader.listWorkouts(userId, addDays(date, -1), tomorrow),
+    // From 4 weeks before this week: yesterday's sessions and the athlete's volume (phase of a short-notice plan).
+    reader.listWorkouts(userId, addDays(monday, -28), tomorrow),
     reader.listRaces(userId),
-    reader.listLifeEvents(userId, date, date),
+    // Today's imprevistos, and exams around the day for the stress-and-sleep signal.
+    reader.listLifeEvents(userId, addDays(date, -3), addDays(date, 3)),
     reader.listBusyBlocks(userId, zonedToUtc(date, '00:00', tz), zonedToUtc(tomorrow, '00:00', tz)),
     reader.listCheckins(userId, addDays(date, -7), date),
-    reader.listMetrics(userId, addDays(date, -14), date),
+    // 31 nights back: the illness baseline and the stress-and-sleep one (28 before its three nights);
+    // sleep and recovery read their own 7-14 nights.
+    reader.listMetrics(userId, addDays(date, -(ILLNESS_BASELINE_DAYS + 3)), date),
     reader.listJointSessions(userId, date, addDays(date, INVITE_HORIZON_DAYS - 1)),
     reader.listWeekPlans(userId, monday, monday),
   ]);
@@ -137,6 +153,7 @@ function phaseView(data: BriefingData, date: ISODate, today: ISODate): BriefingC
     weeklyHoursTarget: data.profile.availability.weeklyHoursTarget,
     weekPlans: data.weekPlans,
     today: today <= date ? today : date,
+    recentWeeklyMinutes: fitnessWeeklyMinutesOf(data.workouts, date),
   });
   return { phase: info.phase, label: info.label, weekLabel: info.weekLabel, focus: info.focus };
 }
@@ -158,23 +175,32 @@ export async function buildBriefingContext(reader: BriefingReader, opts: Briefin
   const race = nextRace(data.races, date);
   const view: SessionView = { thresholds: data.profile.thresholds, raceDistance: race?.distance ?? null };
   const sleep = sleepSnapshot(data.metrics, date);
+  const busyToday = busyView(data.busy, data.tz, date, date).map(({ start, end }) => ({ start, end }));
+  const weather = opts.forecast
+    ? weatherForBriefing({ forecast: opts.forecast, date, today, workouts: data.workouts, busy: busyToday, now: opts.now, timezone: data.tz })
+    : null;
+  const illness = illnessView(data.metrics, data.checkins, date);
+  const recent = data.metrics.filter((m) => m.date >= addDays(date, -14));
   return {
     date,
     weekday: WEEKDAYS_ES[weekdayOf(date)],
     today,
     timezone: data.tz,
-    athlete: { name: firstName(data.profile.displayName), coachNotes: data.profile.coachNotes },
+    athlete: { name: firstName(data.profile.displayName), coachNotes: data.profile.coachNotes, context: athleteContextSummary(data.profile.athleteContext, today) },
     sleep,
     sleepView: sleepForPrompt(sleep, data.tz),
-    recovery: wellnessSignals(data.metrics.filter((m) => m.date <= date), data.checkins),
+    recovery: wellnessSignals(recent, data.checkins, date, illness),
+    illness,
+    stressSleep: stressSleepView(data.metrics, data.checkins, data.events, date, data.tz),
     todayWorkouts: sessionsOn(data.workouts, date).map((w) => todaySession(w, view)),
     tomorrowWorkouts: sessionsOn(data.workouts, addDays(date, 1)).map((w) => tomorrowSession(w, view)),
     yesterday: yesterdayView(data, date, view),
     race: raceForPrompt(race, date),
     phase: phaseView(data, date, today),
     lifeEvents: data.events.filter((e) => e.startDate <= date && e.endDate >= date).map(eventForPrompt),
-    busyToday: busyView(data.busy, data.tz, date, date).map(({ start, end }) => ({ start, end })),
+    busyToday,
     together: togetherOf(data.joint, opts.userId, date),
+    weather,
   };
 }
 
@@ -188,6 +214,10 @@ export function promptPayload(ctx: BriefingContext): Record<string, unknown> {
     athlete: ctx.athlete,
     sleepLastNight: ctx.sleepView,
     recovery: { level: ctx.recovery.level, signals: ctx.recovery.signals },
+    ...(ctx.illness ? { illness: { outcome: ctx.illness.outcome, answer: ctx.illness.answer, message: ctx.illness.message, reasons: ctx.illness.reasons } } : {}),
+    ...(ctx.stressSleep
+      ? { stressSleep: { level: ctx.stressSleep.level, exam: ctx.stressSleep.exam, message: ctx.stressSleep.message, suggestedBedtime: ctx.stressSleep.suggestedBedtime } }
+      : {}),
     today: ctx.todayWorkouts,
     tomorrow: ctx.tomorrowWorkouts,
     yesterday: ctx.yesterday,
@@ -196,5 +226,6 @@ export function promptPayload(ctx: BriefingContext): Record<string, unknown> {
     activeImprevistos: ctx.lifeEvents,
     busyToday: ctx.busyToday,
     ...(together ? { together } : {}),
+    ...(ctx.weather ? { weather: ctx.weather } : {}),
   };
 }

@@ -9,6 +9,10 @@ import { addDays, todayISO } from '@/domain/dates';
 import type { Thresholds, Workout, WorkoutAnalysis, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import type { CoachVerdictModel } from '@/features/workouts/coachAdapters';
 import { HR_HINT_TEXT } from '@/features/workouts/detail/ThresholdsHint';
+import { MYWHOOSH_STORAGE_KEY, resetMyWhooshForTests, setMyWhooshEnabled } from '@/features/workouts/myWhooshSetting';
+import { completeKey, enqueueOffline, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
+import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ME, makeWorkout } from './fixtures';
 
@@ -32,6 +36,7 @@ const mockVerdict = jest.fn((_w: Workout, _t: Thresholds | null, _r: unknown): C
 let mockAuth = { session: { userId: ME, email: null } as { userId: string; email: string | null } | null, isLoading: false };
 let mockWorkout: { data: Workout | null | undefined; isLoading: boolean } = { data: undefined, isLoading: false };
 let mockThresholds: Thresholds | null = null;
+let mockHistory: Workout[] = [];
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -60,7 +65,7 @@ jest.mock('@/data/queries', () => ({
   useWorkoutAnalysis: () => ({ data: mockStoredAnalysis, isLoading: false }),
   useAnalyzeWorkout: () => ({ mutateAsync: mockAnalyze, isPending: false }),
   useCheckins: () => ({ data: [] }),
-  useWorkouts: () => ({ data: [] }),
+  useWorkouts: () => ({ data: mockHistory }),
 }));
 jest.mock('@/features/workouts/useWorkoutActions', () => ({ useWorkoutActions: () => mockActions }));
 // The coach's rules (domain/planB, domain/review) are unit-tested on their own: the screen only wires them.
@@ -113,8 +118,10 @@ async function chooseOption(label: string) {
   }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   resetDisclosureState();
+  resetMyWhooshForTests();
+  await AsyncStorage.removeItem(MYWHOOSH_STORAGE_KEY);
   jest.clearAllMocks();
   mockRouter.canGoBack.mockReturnValue(true);
   mockAuth = { session: { userId: ME, email: null }, isLoading: false };
@@ -270,6 +277,93 @@ describe('workout detail · completed', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Si no es tu día')).toBeNull();
     expect(screen.getByRole('button', { name: /^Lo has hecho bien si…/ })).toBeTruthy();
+  });
+
+  test('what the watch file says: heart rate that rose in the second half', async () => {
+    mockWorkout = {
+      data: series({
+        status: 'completed',
+        completed: { durationMin: 62, avgHr: 150, decouplingPct: 6.2, hrDriftBpm: 7.6, source: 'garmin', externalId: '1', analyzedAt: '2026-10-25T10:00:00.000Z' },
+      }),
+      isLoading: false,
+    };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.getByText(/^En la segunda mitad tu pulso subió 8 ppm y rendiste un 6 % menos por latido/)).toBeTruthy();
+  });
+});
+
+describe('workout detail · «Hecho» saved without connection', () => {
+  test('says it waits on the phone, only for this session', async () => {
+    resetOfflineQueueForTests();
+    await enqueueOffline(ME, { kind: 'complete', key: completeKey('w1'), workoutId: 'w1', data: { durationMin: 60 } });
+    mockWorkout = { data: series({ status: 'completed', completed: { durationMin: 60 } }), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.getByText(OFFLINE_NOTICE_TEXT)).toBeTruthy();
+    mockWorkout = { data: series({ id: 'other' }), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.queryByText(OFFLINE_NOTICE_TEXT)).toBeNull();
+    resetOfflineQueueForTests();
+  });
+});
+
+describe('workout detail · MyWhoosh on the indoor trainer', () => {
+  const BIKE_STEPS: WorkoutStep[] = [
+    { kind: 'warmup', durationMin: 12, intensity: 'recovery' },
+    { kind: 'work', durationMin: 20, repeat: 2, intensity: 'threshold' },
+    { kind: 'recovery', durationMin: 4, repeat: 2, intensity: 'recovery' },
+    { kind: 'cooldown', durationMin: 1, intensity: 'recovery' },
+  ];
+  const LINE = "En rodillo: MyWhoosh › Threshold › Threshold 20 (2×20' al 95 %, 61')";
+
+  function bikeSession(overrides: Partial<Workout> = {}): Workout {
+    return series({ sport: 'bike', title: "Bici umbral 2×20'", durationMin: 61, steps: BIKE_STEPS, coaching: undefined, ...overrides });
+  }
+
+  test('off by default: no MyWhoosh line', async () => {
+    mockWorkout = { data: bikeSession(), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    await openSection('Guía del entreno');
+    expect(screen.getByText('Estructura')).toBeTruthy();
+    expect(screen.queryByText(/^En rodillo/)).toBeNull();
+  });
+
+  test('turned on: one quiet line with the closest free workout', async () => {
+    await setMyWhooshEnabled(true);
+    mockWorkout = { data: bikeSession(), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    await openSection('Guía del entreno');
+    expect(screen.getByText(LINE)).toBeTruthy();
+    expect(screen.getByLabelText("En rodillo: MyWhoosh, carpeta Threshold, Threshold 20: 2×20' al 95 %, 61 minutos.")).toBeTruthy();
+  });
+
+  test('the setting stored on the device is read on open', async () => {
+    await AsyncStorage.setItem(MYWHOOSH_STORAGE_KEY, '1');
+    mockWorkout = { data: bikeSession(), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    await openSection('Guía del entreno');
+    expect(await screen.findByText(LINE)).toBeTruthy();
+  });
+
+  test('only for planned bike sessions', async () => {
+    await setMyWhooshEnabled(true);
+    mockWorkout = { data: series(), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.queryByText(/^En rodillo/)).toBeNull();
+    mockWorkout = { data: bikeSession({ status: 'completed', completed: { durationMin: 61 } }), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.queryByText(/^En rodillo/)).toBeNull();
+  });
+});
+
+describe('workout detail · against similar sessions', () => {
+  test('a completed run says how it compares with the similar ones', async () => {
+    const easy = (id: string, date: string, km: number, hr: number): Workout =>
+      series({ id, date, intensity: 'endurance', title: 'Rodaje', status: 'completed', completed: { durationMin: 55, distanceM: km * 1000, avgHr: hr } });
+    mockHistory = [easy('h1', '2026-10-10', 9, 150), easy('h2', '2026-10-14', 9, 151), easy('h3', '2026-10-18', 9.2, 150)];
+    mockWorkout = { data: easy('today', '2026-10-25', 10, 148), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.getByText(/^Eficiencia un \d+ % mejor que la media de tus 3 carreras parecidas/)).toBeTruthy();
+    mockHistory = [];
   });
 });
 

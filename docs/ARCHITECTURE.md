@@ -156,6 +156,17 @@ phaseFor(date: ISODate, races: Race[]): PhaseInfo
 nextRace(races: Race[], today: ISODate): Race | null   // next A, else next any
 ```
 
+Short-notice plans (2026-11-26): `phaseFor(date, races, { level, recentWeeklyMinutes })`. When the A
+race is closer than the minimum viable length (PLAN_TOO_SHORT), an intermediate or advanced athlete
+whose last 4 weeks average at least `BASE_READY_HOURS` of the distance (`fitnessWeeklyMinutes`; full 10 h,
+half 7,5 h, olympic 6 h…; null with < 2 weeks of training) gets a short base (⅓ of the training weeks)
+and build weeks instead of the base-only survival plan; the race and taper weeks stay the same, so
+week plans apply to the same weeks. Beginners and athletes without that history are unchanged. The
+volume is the 4 weeks before the **current** week and every surface passes the same numbers: the
+planner (`PlannerInput.fitnessWeeklyMinutes`, default `recentWeeklyMinutes`), the replanner, Plan →
+General (`buildSeason`/`seasonWeekDetail`, `useFitnessMinutes`), the week view, Hoy, Progreso, the rules
+coach and the server (planning context, briefing, `set_week_plans`).
+
 ### `readiness.ts`
 ```ts
 computeReadiness(input: { today: ISODate; checkin: DailyCheckin | null; metrics: DailyMetrics[] /* last ~28 days */ }): Readiness
@@ -176,7 +187,12 @@ generateWeek(input: PlannerInput): { changes: PlanChange[]; summary: string }
 ```
 
 Additive inputs (implemented): `PlannerInput.today?` (first plannable day) and `history?` (completed
-workouts of the last ~30 days: run cap 1.10×, long-ride +15 % cap, form guard). In race weeks the
+workouts of the last ~30 days: run cap 1.10×, long-ride +15 % cap, form guard, and the **weekly run
+cap**: the week's run minutes, bricks' run leg included, ≤ max(1.15 × the biggest run week of the
+last 3, +10', 50') — mirrored `runVolume.ts`; the allocation re-plans the runs keeping the long and
+quality ones and gives the freed minutes to bike/swim (run-only plans just lose them); new runs are
+trimmed when existing ones fill the week; `PlanWeekResult.runCapMinutes`; the server context shows
+the same number as `phase.runMaxMinutes` for the coach and Claude). In race weeks the
 planner adds a key 'Carrera: <nombre>' workout on the race date. `PhaseInfo` also has `subphase`,
 `cadence` ('3:1' | '2:1'), `raceInWeek`, `warnings`; `phaseFor(date, races, opts?)`.
 WorkoutStep convention: consecutive steps sharing the same `repeat` form one interval set
@@ -286,11 +302,13 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `nutrition` (`?date`) | ui-coach | nutrition log + fueling tips |
 | `friends/add` | ui-together | search username, share invite (modal) |
 | `friends/[id]` (`?week`) | ui-together | full week compare + huecos + oportunidades |
-| `joint/new` (`?friendId&date&sport&startTime&durationMin&fromWorkoutId&title`) | ui-together | propose quedada (modal) |
-| `joint/[id]` | ui-together | quedada detail, accept/decline/cancel |
+| `joint/new` (`?friendId&friendIds&date&sport&startTime&durationMin&fromWorkoutId&title&intensity&location&open`) | ui-together | propose quedada (modal) |
+| `joint/[id]` | ui-together | quedada detail, accept/decline/cancel, «Repetir la semana que viene» |
 | `notifications` | ui-together | **Avisos** inbox (bell on Hoy and Juntos); tap → `data.url` (tab paths via `dismissTo`) |
 | `settings/profile` | ui-account | name, username, level, sports, thresholds, coach notes |
 | `settings/availability` | ui-account | weekly hours, rest/long/pool days, windows |
+| `settings/training` | ui-account | **Tu forma de entrenar**: sessions per sport, preferred days, long ride/run days, intensity model, fixed weekly sessions |
+| `settings/context` | ui-account | **Tu contexto**: the coach's guided interview (sport, studies/work, habits; resumable, editable rows) + «¿Algo más que deba saber?» |
 | `settings/notifications` | ui-account | **Notificaciones** prefs (stored in profile) |
 | `settings/integrations` | ui-account | Garmin Personal API, Apple Salud, Calendario |
 | `settings/claude` | ui-account | "Conecta tu Claude" (MCP URL generator + guide) |
@@ -364,6 +382,7 @@ username `u` + 8 hex chars and display_name from email local part / `raw_user_me
 | `delete_my_account()` | `void` | Deletes `auth.users` row of caller (cascades). |
 | `is_username_available(p_username text)` | `boolean` | Own username counts as available. |
 | `get_joint_session(p_session_id uuid)` | `jsonb` (camelCase `JointSession` or null) | Participants' names are not readable via RLS. v3: friends of the organizer also get an open quedada (only participants they are friends with). Feed event `joint_completed` ("entrenasteis juntos") is posted once every accepted participant completed their linked workout. |
+| `claim_wake_briefing(p_date date, p_sleep_end timestamptz, p_due_at timestamptz)` | `boolean` | Wake-up briefing, Apple Salud path (§17): takes today's (profile time zone) briefing for this device before it schedules its own local notification; false when not in wake mode or the day is settled. `p_date` = today, wake-up within 18 h, due ≤ 1 h after it (else `validation`). Repo `claimWakeBriefing` (optional, absent in demo). |
 
 `list_friends` / `svc_list_friends` also return `visibility` (the friend's sharing level, only for accepted friendships).
 
@@ -425,10 +444,11 @@ your `verify_jwt` needs in your report (expected: coach/garmin = true … see be
 
 | Function | Auth | API |
 |---|---|---|
-| `coach` | user JWT (`verify_jwt=true`) | `POST CoachRequest` → `202 {jobId}`; inserts `coach_jobs`, runs Claude in `EdgeRuntime.waitUntil`, writes `plan_proposals` (source `ai_coach`) + job result. `503 {error:'ai_unavailable'}` when `ANTHROPIC_API_KEY` missing. Rate limit 30 jobs/user/day (`429`). |
+| `coach` | user JWT (`verify_jwt=true`) | `POST CoachRequest` → `202 {jobId}`; inserts `coach_jobs`, runs Claude in `EdgeRuntime.waitUntil`, writes `plan_proposals` (source `ai_coach`) + job result. `503 {error:'ai_unavailable'}` when there is no AI provider (neither the Workers AI worker nor Claude with `ANTHROPIC_API_KEY` + `AI_ALLOW_PAID=1`). Rate limit 30 jobs/user/day (`429`). |
 | `mcp` | path token, `verify_jwt=false` | `POST /mcp/u/<secret>` Streamable HTTP, stateless JSON responses, dual-era (2025-03-26…2025-11-25 with `initialize`, and 2026-07-28 `_meta`/`server/discover`), GET/DELETE → 405. Resolve user via `svc_resolve_token(sha256(secret),'mcp')`. Never log the path. |
 | `ics` | path token, `verify_jwt=false` | `GET /ics/<secret>.ics` → `text/calendar` (VTIMEZONE Europe/Madrid), workouts −14..+56 days + confirmed quedadas; all-day events when no start time. |
 | `push-dispatch` | secret key (`verify_jwt=false`, check `apikey` == secret) | Sends unsent `notifications` (last 24 h) straight to APNs (see §13), respects `notification_prefs.social` for social types, marks `pushed_at`/`push_error`, deletes tokens Apple rejects. |
+| `morning` | secret key (`verify_jwt=false`), pg_cron every 5 min via `private.morning_wake_tick()` | Wake-up briefing sweep (§17): `POST {action:'sweep'}` → `{ candidates, sent, fallbacks, checked, waiting, late, failed, skipped }`. |
 | `apple-revoke` | `verify_jwt=false`, user JWT verified in code | `POST {authorizationCode}` → exchanges it at Apple and revokes the token (SIWA account deletion); `503 apple_not_configured` without `APPLE_*` secrets. |
 | `speech` | `verify_jwt=false`, user JWT verified in code | `POST {text, voice?}` → `200 {audio (base64), mime, model, tier}`: consent, `svc_reserve_speech` (per-user chars in 24 h + per-user premium share + global premium and basic budgets per UTC day), then the worker's `POST /v1/speech` (15 s). `503 ai_unavailable` on any worker problem (the app keeps the iPhone voice). Contract in V2 §3 and `supabase/functions/README.md`. Never logs the text. |
 | `garmin` | `verify_jwt=false`; user JWT verified in code for `connect/disconnect/sync`; secret key for `sync_all` (pg_cron) | Garmin **Personal API** (`docs/research/04` §3.2): exchange key → JWT, pull dailies/sleep/HRV/body battery/activities, upsert `daily_metrics (source 'garmin')`, match activities to planned workouts (complete them) or insert completed unplanned workouts (`source 'garmin'`, `external_id 'garmin:<id>'`). Key encrypted AES-GCM with `GARMIN_KEY_SECRET` (env). Defensive parsing; never log keys. |
@@ -555,6 +575,12 @@ Widget deep links: `rebufo://workout/<id>`, `rebufo://today`, `rebufo://together
 - **Imports:** Garmin sync and `log_completed_activity` skip activities already completed from Apple Health
   (same day, compatible sport, duration ±max(10′,15 %), start ±45′); Claude-logged unplanned rows get
   `externalId 'claude:<uuid>'`; HealthKit unplanned rows `healthkit:<uuid>`.
+  Since 2026-11-26 a look-alike the athlete marked done by hand (no activity id in `completed`,
+  `domain/watchCompletion.ts`, mirrored) is not skipped: the Garmin sync (`enrichCompletedWorkout`, only while
+  `completed->>externalId` is null), the HealthKit importer (`updateWorkout`) and `log_completed_activity`
+  (`enriched_manual`) give it the activity's duration, distance, average/max HR, load, kcal, power, source and
+  id, keeping the athlete's RPE, sensaciones and notes. A look-alike already linked to another activity keeps
+  the old behaviour. `CompletedData` gains `maxHr`, `kcal`, `avgPowerW`, `bestPower1MinW`, `bestPower20MinW`.
 - **Accounts:** sign-out/deletion unregister the push token (`unregister_push_token`) first; deletion of SIWA accounts
   re-authorises with Apple and calls `apple-revoke`; session stored encrypted (key in Keychain, blob in AsyncStorage).
   Device opt-ins (Apple Salud, calendars, last syncs) are namespaced per user (`<key>.user.<userId>`); sign-out cancels
@@ -618,6 +644,13 @@ The product contract is `docs/V2.md`; this section lists what changed in the arc
   `coach`, `briefing` and `meal` functions use **Cloudflare Workers AI** through `cloudflare/ai` (see V2 §3,
   *AI provider*; the worker also serves `POST /v1/speech`, neural text-to-speech for the coach voice). `_shared/ai/provider.ts` picks Workers AI → Claude (optional) → none; the Workers port
   (`_shared/platform/workers-ai.ts`) implements the same `ClaudePort`. Consent copy names Cloudflare.
+- **Coach rules first (2026-11-26):** with the AI on, a chat message the rules engine is sure about
+  (`runRulesFirst`: a move, delete, swap, «hoy no puedo», a match, a dinner, exams, a trip, work or
+  stress, no pool, little time, a softer week, more/less of a sport, tired today) is answered by it
+  first: exact changes with full prescriptions, instantly, no AI quota (`CoachResponse.instant`, no
+  «Modo sin IA»). Pain/illness, friends, questions, planning a whole week, compound or long messages
+  go to the AI. `EXPO_PUBLIC_COACH_RULES_FIRST=0` sends everything to the AI. Imprevistos told in the
+  message (exams, trips, matches…) are logged (`EditResult.logEvent`).
 - **Coach chat reliability (2026-11-22):** chat uses the `concise` context; the model sees short workout ids
   (`w1`, `w2`… — `_shared/coach/short-ids.ts`, mapped back to UUIDs, unknown ids loosely matched by
   title/sport/date) and answers a short change shape (10 keys, structure + prescription in one nullable
@@ -669,8 +702,8 @@ The product contract is `docs/V4.md`; this section lists what changed in the arc
   (week-by-week overview to the target race + `applyWeekPlan`). Edge bundles cannot import `src/`, so
   `scripts/sync-domain-mirror.mjs` (`npm run sync:mirror`) generates
   `supabase/functions/_shared/planning/domain/` from `constants`, `dates` (subset), `recoveryLayout`,
-  `periodization`, `zones`, `season` and `prescription`; `mirror.test.ts` fails in `test:functions` when the
-  copy is stale. The server's old approximate `phaseFor` is now an adapter over the mirrored engine, so the
+  `periodization`, `zones`, `season`, `prescription` and `watchCompletion`; `mirror.test.ts` fails in
+  `test:functions` when the copy is stale. The server's old approximate `phaseFor` is now an adapter over the mirrored engine, so the
   app, the AI coach, Claude and the briefing describe the same week.
 - **Concrete sessions.** `WorkoutStep` gains `target` (explicit ranges), `cue` and `leg` (jsonb, no
   migration); targets are otherwise derived at render/export time from the step intensity and the current
@@ -694,7 +727,349 @@ The product contract is `docs/V4.md`; this section lists what changed in the arc
 - **Deploy order:** `supabase db push` (`20261109000100_coach_v4.sql`, then `20261109000900_week_plans_platform.sql`)
   before deploying the edge functions or shipping the app.
 
-## Morning journal and post-workout analysis (2026-11-27)
+## 17. Race plan, finish-time prediction and the wake-up briefing (2026-11-26)
+
+- **Plan de carrera** (Carreras, under the next A race; highlighted and open from 21 days before):
+  `domain/raceDay.ts` (documented coaching tables: bike × FTP sprint 0.90–0.95, olympic 0.85–0.90, half
+  0.75–0.82, full 0.65–0.75; run off the bike = threshold pace × open-race factor × fade; leg distances),
+  `domain/racePlan.ts` (swim pace per 100 m + feel, bike watts in three blocks with an uphill ceiling and an HR
+  cap without FTP, run in three parts with HR guidance, fueling g/h + fluids + sodium + intakes by minute via
+  `fueling.intakeSchedule`, T1/T2 checklist; missing thresholds degrade to HR, then RPE/feel, and `missing`
+  says what to add), `domain/racePlanCopy.ts` (Spanish copy). UI: `features/races/RacePlanSection.tsx`.
+- **Previsión** (`domain/racePrediction.ts` + `domain/bikeSpeed.ts`): per-leg and total range (optimistic –
+  conservative). Swim = CSS + race offset + 3–6 s/100 m open water, course up to 3 % longer (level CSS when
+  missing, flagged); bike = flat-course physics P·η = Crr·m·g·v + ½ρ·CdA·v³ (CdA by level 0.36/0.32/0.28, Crr
+  0.005, 80 kg, ρ 1.20, η 0.975) on the plan's power band, slow end +4 % for turns/aid stations/wind, or, without
+  FTP, the median speed of recent rides at race heart rate; run = plan pace band, slow end + tough-day fade;
+  typical transitions; total = sum of the legs. Hidden (with a hint) without FTP/rides or threshold pace. The
+  plan's fueling is timed with the predicted leg minutes.
+- **Informe al despertar** (optional; `notification_prefs.morningMode = 'wake'`, `wakeDelayMin` 5/10/15/30,
+  optional `wakeWindow`; fixed time stays the default). Shared pure module `domain/wakeWindow.ts`, mirrored
+  to the server: usual window from the last 21 nights (earliest − 30 min, latest + 60 min, weekday/weekend
+  apart when each has enough nights, trimmed with ≥ 7), the athlete's own window wins, default = the 2 h before
+  the fixed time; `decideWake` → wait / check / send at wake-up + delay / fallback at
+  max(window end, fixed time), held up to 3 h while a night is known to go on, never more than 3 h late.
+  - *Server path (real):* migration `20261128000400_wake_notification.sql` — `briefing_notices` (user, local
+    day; `watching → push | device | skipped`; select-own RLS), notification type `morning_briefing` (inserted
+    already read), RPCs `svc_wake_candidates`, `svc_record_wake_check`, `svc_send_morning_briefing`,
+    `svc_skip_morning_briefing`, `claim_wake_briefing`. `20261128000500_wake_notification_platform.sql` adds the
+    cron job `rti-morning-wake` (every 5 min, `private.morning_wake_tick()` calls the `morning` function only
+    while someone in wake mode is in an unsettled morning). The sweep (`_shared/morning/*`) sends through the
+    existing notifications → push-dispatch path; Garmin users get a light pull of today's sleep at most every
+    10 min inside their window (`_shared/garmin/sleep-pull.ts`, 2 Personal API calls).
+  - *Device path (best effort):* Apple Salud only reaches the server when the app syncs. The HealthKit config
+    plugin now has `background: true` (background-delivery entitlement); `integrations/health/sleepWatch.ts`
+    registers a sleep observer (`configureBackgroundTypes`) so iOS may wake the app when a watch app writes the
+    night; `useWakeBriefing` → `health/wakeBriefing.ts` reads the main sleep (`sleepWindowsByDate`: naps do not
+    move the wake-up), claims the day and schedules a local `wake_briefing` notification at wake-up + delay
+    (outside the rolling window, cancelled on sign-out). Wake mode with a backend drops the local fixed-time
+    briefing (`ScheduleInput.serverWake`); demo keeps it. HealthKit drafts now carry `sleepStart`/`sleepEnd`.
+  - *Deploy order:* `supabase db push` (20261128000400, then 000500) → `functions deploy morning` → once
+    `select private.schedule_platform_jobs();` → app build (new entitlement). Needs `APNS_*`; Garmin pulls need
+    `GARMIN_KEY_SECRET`.
+
+## 18. Planner and races (2026-11-26)
+
+Four changes approved by David; the contract details live in §4 (`periodization.ts`, `planner.ts`) and `docs/V4.md`.
+
+- **Softer ramp cap.** `rampCapMinutes`: the volume cap over the biggest of the last 3 weeks is +20 % at most
+  (+15 % beginners, +10 % under life stress; +15' minimum). The coach prompt states the same numbers.
+- **Weekly run cap.** Mirrored `domain/runVolume.ts`; the rules planner caps the week's run minutes (bricks count
+  their run leg) and the planning context shows the same number as `phase.runMaxMinutes`.
+- **Short-notice plans from real volume.** `PhaseOptions.recentWeeklyMinutes` (see §4 `periodization.ts`).
+- **How a B/C race is prepared — `races.prep`** (migration `20261128000200_race_prep.sql`): `text`, null or
+  `'training' | 'taper' | 'specific'` (check constraint; covered by the table grants and own-rows RLS).
+  `Race.prep?` / `RaceDraft.prep?` (`RACE_PREPS`, `RacePrep`), zod `raceDraftSchema.prep`, app mappers (a null
+  prep is left out of inserts), server `mapRace` / `RACE_COLS` / `RaceWrite`, demo repository and both seeds
+  (the demo B race is `specific`), MCP `manage_race` (`prep`, nullable). null = the priority's default (B →
+  `taper`, C → `training`); A races ignore it (`racePrepOf`).
+  - `training` («Como entreno»): race week × 0.9, the race alone (no activation), easy day before, no recovery
+    week after (the old C behaviour).
+  - `taper` («Solo afinar»): mini-taper (race week × 0.65, activation D−1, no hard day 48 h before) and the
+    post-race recovery (the old B behaviour).
+  - `specific` («Preparación específica»): `PhaseInfo.specificPrep` = 1 session two weeks before the race week
+    and 2 the week before (`SPECIFIC_PREP_SESSIONS`), only in prep/base/build weeks of a plan towards an A
+    race. `specializeForRace` (planner and Plan → General detail) retargets short race-pace bricks and turns
+    bike/run quality sessions into race-pace sets (`BK_RP`, new `RN_RP`) with the B race's distance
+    (`SessionSpec.raceDistance`, `specificFor`); long sessions and long bricks keep serving the A race. They
+    become key sessions and the Z1-Z2 guard eases them last. Then the mini-taper and recovery as `taper`.
+  Plan → General's `why` and the week focus say which preparation applies; the form asks «¿Cómo la
+  preparas?» for B/C races (`RaceForm`, `raceFormModel`).
+- **Deploy order:** `supabase db push` (`20261128000200_race_prep.sql`) before deploying the edge functions
+  (`RACE_COLS` reads `prep`) or shipping the app.
+
+## 19. Indoor trainer, offline saves, repeated quedadas and zone reviews (2026-11-26)
+
+- **MyWhoosh** (`domain/mywhoosh.ts`): hand-curated catalog of free MyWhoosh workouts (source: the fan site
+  mywhooshinfo.com, checked 26-11-2026). `myWhooshFor(workout, { thresholds, raceDistance })` reads the session's
+  main set (kind, rep length, rep count, then duration; sweet spot from the title or its 88–94 % target; race pace
+  → tempo or sweet spot by % FTP; rides over 105' → «90 Minute Endurance» + free ride). Opt-in device setting
+  `rti.myWhoosh.v1` (`features/workouts/myWhooshSetting.ts`, Tú › Entrenamiento); when on, planned bike sessions
+  show one line under the structure (`detail/MyWhooshNote.tsx`).
+- **Offline check-in and «Hecho»** (`data/offline/`): `useUpsertCheckin` and `useCompleteWorkout` run with
+  `networkMode: 'always'` through `saveOrQueue`: a `network | unavailable | rate_limited | not_authenticated` error,
+  a request slower than 10 s or `onlineManager` offline keeps the change in a per-account AsyncStorage queue
+  (`rti.offline.queue.v1.user.<id>`, one item per `checkin:<date>` / `complete:<workoutId>`) and resolves with the
+  optimistic result; other errors throw as before. `useWorkouts` / `useWorkout` / `useCheckins` lay the queue over
+  the server data (`pendingOverlay.ts`), so the optimistic state survives refetches and restarts. `OfflineSyncBridge`
+  (mounted by `RepositoryProvider` while signed in) flushes on sign-in, foreground, `onlineManager` back online,
+  «Reintentar» and a 15 s → 5 min backoff timer. Idempotent: check-ins upsert by date; a queued «Hecho» first reads
+  the session (deleted → dropped; same or newer manual «Hecho» → nothing sent; completed by the watch → only RPE,
+  sensations and notes are added). «Reabrir» drops a queued «Hecho». Notice: `features/offline/OfflineNotice.tsx`
+  (Hoy, workout detail, check-in result). React Native has no network listener installed (no NetInfo): there the
+  foreground and the timer do the work.
+- **«Repetir la semana que viene»** (`joint/[id]`, organiser or accepted participant, not cancelled):
+  `jointForm.repeatPrefill` opens `/joint/new` with the same sport, title, start time, duration, intensity, place and
+  people (everyone but me who did not decline, `friendIds` comma-separated; the form keeps only current friends),
+  date + 7 days (never in the past: `nextWeekDate`). Notes are not copied; open only if I organised an open one.
+  The athlete reviews and sends; nothing is sent by itself.
+
+## 20. Weather for outdoor training (2026-11-26)
+
+Weather is a **separate layer that proposes changes to an existing week**; the planner
+(`allocation`, `placement`, `periodization`, `plannerSupport`) is untouched and nothing is ever applied
+without the athlete reviewing a proposal.
+
+- **City, never the device location.** `profiles.weather_place / weather_lat / weather_lon` (all three or
+  none, client-updatable; `Profile.weatherPlace`). Picked in *Tú › Entrenamiento › Tu ciudad para el
+  tiempo* (`/settings/weather`, `WeatherPlaceSettings`): one search per tap on *Buscar*, never while typing.
+  Plan shows one quiet hint (`WeatherPlaceHint`) only without a city and with outdoor sessions left.
+- **Providers (free, allowed in a free App Store app).** Forecast: **MET Norway Locationforecast 2.0**
+  (`compact`; NLOD 2.0 / CC BY 4.0: credit «Datos del tiempo: MET Norway», linking to the licence, wherever a
+  forecast is shown). City search: **Nominatim / OpenStreetMap** (ODbL: «© colaboradores de OpenStreetMap»;
+  usage policy: identifying `User-Agent`, at most 1 request/s for the whole app, no autocomplete, cached
+  results). Both are called only from the server with `WEATHER_USER_AGENT` (app name + support page).
+- **Edge function `weather`** (`verify_jwt = false`, JWT checked in code): `{ action: 'forecast' }` → the
+  forecast of the athlete's own city (coordinates come from the profile, never the request, so it is not
+  an open proxy) and `{ action: 'search', query }` → places. `_shared/weather/`: `met.ts` (fetch + parse,
+  `Expires` / `If-Modified-Since`), `geocode.ts`, `service.ts` (cache-first `cachedForecast`, stale copy
+  < 24 h when MET fails, UTC steps → local hours with 6-hour blocks spread as `coarse` hours,
+  `safeForecast` that never throws for the AI paths), `prompt.ts` (compact Spanish context, no
+  coordinates). Tables (service role only, no user id): `weather_forecasts` (PK coordinates rounded to
+  2 decimals), `geocode_results` (30 days), `provider_calls` + `svc_reserve_provider_call` (global
+  spacing). Migration `20261128000600_weather.sql`. Logs never contain the city, the query or coordinates.
+- **Pure rules** `src/domain/weather.ts` (mirrored to the server by `sync:mirror`): dry hour = chance
+  < 30 %, < 0.1 mm and no wet symbol; rainy hour = ≥ 0.5 mm (≥ 0.3 mm/h in a 6-hour block) with chance
+  ≥ 60 % or unknown (MET gives no probability outside the Nordic area); a session is rainy when ≥ half its
+  window is rainy (untimed: 07:00–22:00); a dry gap holds the session + 30'. Outdoor = run, bike, brick,
+  unless the title says rodillo / trainer / MyWhoosh / Zwift / indoor / cinta…; swim, strength and
+  mobility are never affected.
+- **Wind (2026-11-27)** — `WIND_RULES` in `weather.ts`, km/h on MET's 10-minute mean (gusts only when MET
+  gives `wind_speed_of_gust`: `/complete` in the Nordic area; `/compact`, which we use, never has them, so
+  `gustKmh` is usually absent). Bike/brick: notice ≥ 25 (gust 40), strong ≥ 35 (gust 55); run: notice ≥ 30
+  (gust 50), strong ≥ 45 (gust 60). A notice is only a line on the card («Viento (28 km/h) a las 18; entre
+  las 7 y las 15 sopla menos»); strong wind makes the session actionable like rain (`kind 'wind'`, or
+  `'rain'` carrying `wind`): the gap must be dry and without strong wind, and the same proposal flow moves
+  it (calmer time, another day) or sends it indoors. Rain and wind give ONE line / change per session.
+  Timed sessions: the worst hour counts; untimed: strong only when ≥ half the day is. Low wind is silent.
+- **Proposal builder** `src/domain/weatherPlan.ts` (app only): key sessions first; same-day dry gap →
+  new time; week scope: another day's dry gap that keeps the re-planner rules (rest day, restrictions,
+  no two hard sessions a day, no hard days in a row, ≤ 2 sessions a day, never two of a sport); else
+  `weatherIndoor.ts` (bike → «Rodillo», same structure; run → pool or trainer with a similar load; brick →
+  trainer). Quedadas only get a sentence (decide it with your partner). `weatherWeek.ts` folds the layer
+  into «Planificar semana» as one proposal (`model 'weather:plan:<signature>'`).
+- **Checks** (`src/features/weather/`, mounted by `AppEffects`): weekly on the first open on Monday (or
+  Sunday ≥ 18:00 for the next week) and daily on the first open of each day. At most one weather proposal
+  a day; a signature (sessions + outcome, FNV-1a) is never proposed again once the athlete discarded it;
+  sessions in a pending weather proposal are left out; out-of-date pending ones are closed by the app.
+  Proposals are ordinary `replan` proposals (`source 'rules'`, `model 'weather:<day|week>:<signature>'`),
+  shown as an «El tiempo» banner in Hoy.
+- **Messages.** Hoy: one quiet line on today's outdoor session (rain on the card, a dry forecast inside the
+  details, always with the credit; a wind notice or strong wind is on the card too). Briefing: one sentence only when today's outdoor session falls in the
+  rain or in strong wind, both in the local script (`briefingScript.ts`) and in the server context/prompt. AI coach: seven
+  days of outlook in its context (`weather` in `coach/messages.ts`). Demo mode: deterministic example
+  forecast and a fixed list of cities, labelled «Tiempo de ejemplo».
+- **Deploy:** `supabase db push` (`20261128000600_weather.sql`), then deploy `weather`, `briefing` and
+  `coach`, then ship the app. No secrets needed (`GEOCODER_URL` / `MET_FORECAST_URL` optional overrides).
+
+## 21. Planner for real athletes: habitual volume, long sessions, exams, beginners (2026-11-26)
+
+Found with an evaluation harness (`planWeek` for realistic athletes, automatic availability, a month of history);
+tests in `src/domain/__tests__/plannerRealistic.test.ts`.
+
+- **Habitual volume (automatic availability only).** Mirrored `season.ts`: `habitualWeeklyMinutes(recent)` (average
+  of the recent weeks, null with < 2 or all zero), `habitualFloorMinutes(info, weeklyHours, recent, plan?)` and
+  `weekMinutesFor({ weeklyHours, info, auto, recentWeeklyMinutes, plan })`. A normal prep/base/build week never asks
+  for less than the habitual volume, a descarga never for less than `HABITUAL_RECOVERY_SHARE` (60 %) of it; both are
+  capped by the automatic peak hours, and the planner's ramp cap still applies on top. No floor for taper, race and
+  post-race weeks, a «Semana libre» or a week with explicit minutes. The planner uses the 4 weeks before the current
+  week (`fitnessWeeklyMinutes`, default `recentWeeklyMinutes`); Plan → General (`buildSeason` with
+  `recentWeeklyMinutes`), the week view (`weekPhaseOf`) and the server (`planning/phase.ts` `targetMinutes`) show the
+  same number.
+- **Long sessions first.** Half/full distance in prep/base/build: with few minutes a sport gets fewer sessions rather
+  than losing its long one (`SportPlanInput.keepLong`). Placement queues long sessions and bricks before quality
+  sessions (`queueRank`), so they take the weekend and the quality goes on weekdays (this also fixes a long run on a
+  Wednesday in maintenance weeks). A sport's only session is never a quality one.
+- **Exams** (`restrictions.ts` `examEffects`): on exam days only easy sessions of ≤ 45' (`EXAM_DAY_MAX_MIN`), no
+  quality the day before, at most one quality session in the week (swim CSS included). The planner cuts the whole
+  week by `examVolumeFactor` (−30 %, −40 % at severity 3; not applied to a descarga, already lighter), swaps heavy
+  strength for maintenance and says it in the summary: «Semana de exámenes: 5h 35' en vez de 8h, sin series el día
+  antes ni el día del examen.» (or «coincide con la descarga»).
+- **Stress never lifts a week.** Life stress (stress/work/exam events of severity ≥ 2, or `PlannerInput.checkinStress`
+  ≥ 4 from today's check-in, passed by `useWeekData`) moves the cadence to 2:1 and slows the ramp; when the calm
+  cadence gives the week a descarga or less volume, that phase stays (`stressedPhase`).
+- **Beginners:** at most 1 quality session in base and 2 in build (`BEGINNER_QUALITY_MAX`, swim CSS counted) and
+  maintenance strength instead of heavy.
+
+## 22. «Tu forma de entrenar»: the athlete's own distribution (2026-11-26)
+
+Tú › Entrenamiento › **Tu forma de entrenar** (`settings/training`, `TrainingPrefsEditor`, `trainingPrefsModel.ts`;
+the row shows the summary or «Automático»). Stored in `profiles.training_prefs jsonb` (nullable = everything
+automático; `20261128000700_training_prefs.sql`: own row, client-writable, outline + 8 KB checked by the database,
+every field by `trainingPrefsSchema` in `validation.ts`). Mirrored `domain/trainingPrefs.ts`: `parseTrainingPrefs`
+(lenient reader used by the app mappers and `db/rows.ts` `mapProfile`), `trainingPrefsSummary` /
+`trainingPrefsSentence`, `fixedSessionsOn`, `lowIntensityShareFor`. Everything optional:
+
+- **Sessions per week per sport** (`sessionsPerWeek`, swim/bike/run 0-7, strength 0-3). `allocateWeek` uses the
+  number instead of the table and weights the sport's share of the week (×½-×2, 0 = no time), so sessions stay
+  above the minimum length; the week's minutes, the run cap and the minimum session lengths still apply. No strength
+  in race and post-race weeks whatever the number.
+- **Preferred days** (`preferredDays` per sport, `longRideDays`, `longRunDays`, 0 = Monday). Soft: placement adds
+  `OFF_PREFERENCE_PENALTY` on other days and `RESERVED_DAY_PENALTY` when a session without a preference takes a day
+  another sport prefers; long ride/run days become the week's long-session days; the rest day avoids preferred days.
+- **Intensity model** (`intensityModel`): «Automático» (Z1-Z2 ≥ 75 %), «Polarizado 80/20» (≥ 80 %, at most 2 hard
+  sessions, tempo/sweet spot → threshold), «Piramidal» (≥ 70 %, threshold/VO2 → tempo/sweet spot, one more quality
+  in base). `enforceIntensityDistribution(…, minShare)` checks the share.
+- **Fixed weekly sessions** (`fixedSessions`, ≤ 10: sport, weekday, optional time, 10-360', title). Each planned week
+  proposes them as new workouts (easy, `source: 'rules'`) unless that day already has a session of that sport, a race
+  or a restriction that forbids it; they count as existing sessions (volume, sport sessions, the day's load) so the
+  planner plans around them, and their day is never the rest day.
+- The week summary ends with «Según tu forma de entrenar: piscina L y X, larga S.».
+- Server: `athlete-view.ts` `trainingPrefsView` → MCP `get_planning_context` `athlete.trainingPrefs` («automático» or
+  the choices with `summary`, `how`, `intensity.lowIntensityShare`); the coach and the briefing read the same view.
+  Safety (injuries, illness, load ramp) always wins over the preferences.
+
+## 23. «Tu contexto»: the coach gets to know the athlete (2026-11-27)
+
+Tú › Entrenamiento › **Tu contexto** (`settings/context`, `features/context/*`) and a card on Hoy («Cuéntale al
+coach cómo eres: 3 min», also what a new athlete sees after onboarding; the cross sets `promptDismissed`). Stored in
+`profiles.athlete_context jsonb` (null = nothing told; `20261128000900_athlete_context.sql`: own row, outline + 8 KB
+checked by the database, every field by `athleteContextSchema`). Mirrored `domain/athleteContext.ts`
+(`parseAthleteContext`, the planner hints and `athleteContextSummary`).
+
+- **Guided interview** (`interviewModel.ts`, deterministic and free): one question at a time with chips (and an
+  optional text for injuries and races), «Saltar» everywhere, saved after every answer (`answered` makes it
+  resumable), ~15 questions. Deporte: per sport (only the athlete's) background («Empiezo ahora», «1-2 años», «Varios
+  años», «Desde pequeño») and goal («Mantener», «Mejorar un poco», «Mejorar mucho»); injuries; previous races.
+  Estudios/trabajo: occupation, load, typical schedule, exam periods (students) and «épocas con menos tiempo» with
+  dates. Hábitos: breakfast/lunch/dinner, wake-up/bed on weekdays (prefilled from the watch's nights,
+  `watchSleepTimes`), whether weekends change (then weekend times), preferred time to train. Once finished the
+  screen shows the summary by section; each row reopens its question (and the follow-ups it opens).
+- **Periods** become life events (`useContextSave`): exams → kind `exam` (severity 2: −30 % week, no series the day
+  before or on exam days), «menos tiempo» → kind `work` (severity 2); the event id is kept in the period, removing
+  the period deletes it.
+- **«¿Algo más que deba saber?»** (`ContextChat`): with the Coach IA on and consent given, a coach chat turn with
+  `topic: 'context'` (the server answers with `CONTEXT_TASK`: listen, save 0-3 memory facts to `coach_notes`, ask at
+  most one question; changes, imprevistos, quedadas and week plans are dropped by `contextOnlyOutput`, no repair).
+  Without the AI, on a rules fallback, or when the AI saved nothing, the text is kept in `athleteContext.notes` (≤ 5)
+  and the coach answers «Apuntado…». The rules coach never plans from it (`data/demo/coachContext.ts`).
+- **Rules planner**: `sportFocus` → `allocateWeek({ focus })`: «mantener» with years of background = one session
+  fewer (≥ 1) and ×0.8 of the sport's share; «mejorar mucho» (or a new swimmer) = one more (≤ 5) and ×1.2; an explicit
+  count in «Tu forma de entrenar» wins. `lifeLoadFactor` lowers the automatic hours with studies/work load (media
+  ×0.95, alta ×0.88, studying and working −4 %, never below ×0.85; manual hours untouched). On days without
+  training windows the week model uses the waking day (`wakingDayOn`: wake-up +30', bed −60', weekend times apart),
+  keeps meals free (`mealRanges`: breakfast 30', lunch and dinner 75') and placement prefers the athlete's time of
+  day (`preferredTime` on `DayState`, other anchors +180'). The week summary adds «Según tu contexto: …».
+- **Coach, briefing and Claude**: `athlete-view.ts` `athleteContextView` → `athlete.context` in the planning context
+  (MCP `get_planning_context`, the AI coach): «sin contar» or `{ how, summary, sportFocus, periods }`; the briefing's
+  `athlete.context` is the summary line. Deploy the migration before the functions (they select the column).
+
+## 24. «Mis sitios», the Sunday/Wednesday questions and «¿Sales con alguien?» (2026-11-27)
+
+Migration `20261128000800_week_questions_places.sql`: `profiles.places` and `profiles.week_questions` (jsonb, own row
+only, outline + size checked; PGlite tests `supabase/tests/week-questions-places.test.ts`). App only for now: the edge
+functions do not read them.
+
+- **Mis sitios** (Tú › Entrenamiento › Mis sitios, `domain/places.ts`): main city + optional city of the weekends away,
+  each with bici de carretera / rodillo / piscina / gimnasio. The athlete is at home every day except Saturday and
+  Sunday of a week they answered «Sí, vuelvo». Per day: no bike and no trainer → `blockedSports` bike + brick; no pool
+  → swim blocked; only the trainer → new bike/brick sessions titled «Rodillo · …»; only the road bike → never a rodillo
+  session; no gym → strength «con gomas y peso corporal». `weekContext.withWeekContext` merges these restrictions
+  into the planner (`weekPlanContext`) and the re-planner (`makeCtx`), like the imprevistos; `adaptChangesToPlaces`
+  retitles the planner's new sessions. `placesReplan.replanForPlaces` fits planned sessions (move, else run/strength,
+  else drop; quedadas only get a note) and is proposed after «Sí, vuelvo» for the weekend.
+- **Preguntas de la semana** (switch in Mis sitios, off by default; `domain/weekQuestions.ts`), one calm card on Hoy
+  (`features/weekQuestions/TodayQuestions`), local reminder at 19:00 (replaces «Planifica tu semana» on Sunday):
+  - Sunday (Monday while open) «Tu semana» for the next week: priority (Entrenar con gente / Un poco de todo / Cuando
+    mejor me vaya), load (Muchas cosas / Normal / Más libre), optional «¿Qué planes tienes?». Then «Planificar semana».
+    «Muchas cosas» = day restriction volume ×0.8, one quality session less, weekday sessions ≤ 75'. «Más libre» =
+    ×1.1 before the ramp cap (`weekVolumeBoost` in `computeBudget`). «Con gente» / «Un poco de todo» =
+    `features/week/socialPlan.withSocial` on «Planificar semana»: the friends' common slots (`commonSlots`) and
+    `domain/weekSocial.socialLayer` puts new bike/run/swim sessions in them on the same day (con gente: also timed
+    ones; un poco de todo: only untimed) and names the friend in the reason; the summary suggests the quedadas. The
+    plans text is stored only (not read by the coach yet).
+  - Wednesday (also Thursday), only with a second place, «¿Este fin de semana vuelves a {away}?»: «Sí» → weekend at the
+    other place + a pending `replan` proposal for Saturday/Sunday (Hoy banners). When the road bike is there and not
+    at home: «¿Quieres salir en bici?» → «¿Con quién?» (friends' chips → `/joint/new` prefilled with the weekend ride).
+- **¿Sales con alguien?** (everyone, `domain/rideCompanion.ts`): the next planned outdoor bike (`isOutdoorSession`, no
+  quedada) of today..today+2, one at a time, asked once per workout (device: `rti.rideAsk.v1`); a friend prefills
+  `/joint/new` with that workout, «Solo» closes it. Nothing is sent without the athlete.
+
+
+## 25. Stress that is costing sleep: ease, bedtime reminder, breathing (2026-11-27)
+
+Approved by David (exam periods first). Mirrored pure module `domain/stressSleep.ts` (`npm run sync:mirror`):
+
+- **Signal** `stressSleepSignal({ today, metrics, checkins, lifeEvents, localMinutes? })` looks at the nights that end on
+  today, yesterday and the day before. A night is flagged when the day before was stressful **and** the night was worse
+  than the athlete's own baseline (median of the 28 days before the window, ≥ 7 values per metric; no baseline = that
+  metric is not judged). Stressful: watch `stressAvg` ≥ max(baseline + 10, 35) (without a baseline ≥ 50), check-in
+  stress 4-5 (that day or the next morning), or an exam that day or in the next 2. Worse: −45' of sleep (watch, else the
+  check-in hours), score −10, +20' awake (and ≥ 30'), or to bed 45' later. **≥ 2 of 3 flagged** → signal; level `high`
+  with 3 nights, an exam from today − 3 to today + 3 or −90' of sleep, else `moderate`. No data = null (silent).
+  `headline` «Estrés alto 3 días y dormiste 1 h menos de lo habitual», `message` adds «: hoy suave y acuéstate antes.»,
+  `usualBedtimeMin` (median `sleepStart` of the last 21 nights, ≥ 5, else 23:00), `easeDays` 2 / 3.
+- **Ease** `domain/replanStressSleep.ts` `replanForStressSleep`: today .. today + easeDays − 1; keeps the key session
+  (isKey, else the first quality/long; −15 % when high), other quality/long → easy ≤ 60', the rest −20 % (−30 % high),
+  quedadas untouched. Hoy's `AdaptNudge` kind `stress` (after today's readiness, before missed sessions; shown even
+  after the check-in) offers «Suavizar» (a `replan` proposal to review) and «Respirar 3 min». The rules coach uses it
+  for a replan when the readiness alone changes nothing.
+- **Planner** `PlannerInput.stressSleep` (this and next week only, `useWeekData`): life stress (2:1 cadence, slower
+  ramp) and the week × 0.9 (moderate) / × 0.85 (high), × 0.9 on top of the exam cut; never on a descarga; summary
+  «Estrés alto y peor sueño estos días: la semana va un 10 % más suave y la progresión se frena.».
+- **Bedtime reminder** local notification kind `bedtime` (category `calm`, button «Respirar», opens `/breathing`):
+  45' before the usual bedtime (after midnight = that night), only on a flagged day, body with the figure and the
+  suggested bedtime (30' earlier). `notification_prefs.bedtimeReminder` (jsonb, no migration), absent = **on**: it
+  only exists on flagged days, at most once a day, and the athlete can turn it off in Notificaciones («Acuéstate antes»).
+  Built by `AppEffects` → `useBedtimeReminder` → `usePlanMirrors`; it needs the app to be opened that day.
+- **Breathing** `/breathing` (modal «Respira», `features/stress/BreathingSession.tsx`): inhale 4 s / exhale 6 s for
+  3 min, Reanimated circle (still with reduced motion), optional soft haptic per phase. From the notification, the
+  Hoy card and Tú › Tu coach › Respiración guiada.
+- **Briefing**: the local script says one spoken sentence after the sleep (`domain/briefingStress.ts`) and an easy
+  focus; server `briefing/context.ts` `stressSleep` (`planning/wellness.ts` `stressSleepView`, bedtimes in the
+  profile zone; life events read today − 3 .. today + 3, metrics 31 days) with a prompt rule. Coach, MCP and Claude:
+  `get_planning_context` `wellness.stressSleep` (+ a note, the coach prompt and the MCP instructions).
+
+## 26. Imported plans (2026-11-27)
+
+Tú › Entrenamiento › **Importar un plan** (`/plan-import`, modal) brings a coach's plan in and makes it the base
+of those weeks.
+
+- **Domain** (`src/domain/planImport*.ts`, not mirrored): one normalized `ImportedPlan` (sessions with `week`
+  (1-based) + `day` (0 = Monday), optional `sourceDate`, sport, duration, distance, intensity in the app's zones,
+  steps, description, `confidence` high/medium/low) built by `buildPlan`/`normalizeSession`. Readers:
+  `planImportText.ts` (rules parse of pasted text: weeks, day prefixes, `4x8' Z4 rec 3'` steps, Z/RPE/%FTP →
+  zones; also the demo and the AI fallback for text), `planImportTable.ts` (CSV parser, header synonyms →
+  `ColumnMapping`, list or grid layouts, Excel serial dates), `planImportIcal.ts` (VEVENTs → sessions).
+  `importToWorkouts(plan, startMonday, today)` → `WorkoutDraft[]` with `source: 'imported'` (past sessions skipped).
+- **Sources:** photo / PDF / pasted text → `plan-import` edge function (free Workers AI: vision model for photos,
+  text model for text and PDF text extracted with unpdf; scanned PDFs → `422 scanned_pdf`); `.xlsx`
+  (`integrations/files/xlsx.ts`, fflate) and CSV parsed on the device; **TrainingPeaks** through its iCal feed
+  (Premium only, rolling ~5 days back / 14 ahead, fetched from the device); **Garmin**: the Personal API has no
+  calendar / scheduled-workout endpoint and the Training API is write-only for approved partners, so the UI
+  explains it and suggests a screenshot or TrainingPeaks.
+- **Data:** `plan_imports` (select own; writes via `apply_plan_import(p_import, p_workouts, p_replace)` and
+  `delete_plan_import(p_id)`), `workouts.plan_import_id` (`Workout.importId`), `WORKOUT_SOURCES` + `'imported'`.
+  Repository `parsePlanImport / listPlanImports / applyPlanImport / deletePlanImport`, hooks `usePlanImports /
+  useParsePlanImport / useApplyPlanImport / useDeletePlanImport`, topic `plan_imports`. Applying replaces (toggle) the
+  app's own planned sessions (rules / ai_coach / claude, no quedada, from today) in the imported weeks.
+- **Adapting on top:** `generateWeek` returns no changes for a week with imported sessions
+  (`isImportedWeek`, `IMPORTED_WEEK_SUMMARY`); the AI coach sees `imported: true` and its `plan_week` adds in
+  imported weeks are dropped (`dropAddsInImportedWeeks`). The re-planner (events, readiness, missed sessions,
+  weather, restrictions) still moves / eases imported sessions as proposals; `plan_update` keeps the source.
+- **Deploy order:** `supabase db push` (`20261128001000_plan_import.sql`), `functions deploy plan-import coach`, app.
+
+## 27. Morning journal and post-workout analysis (2026-11-27)
 
 - **Journal (Whoop-style).** `DailyCheckin.habits` holds yes/no answers keyed by `HabitId`
   (`domain/types.ts` `HABIT_IDS`, copy in `domain/habitCatalog.ts`, mirrored to the edge functions).
@@ -711,4 +1086,41 @@ The product contract is `docs/V4.md`; this section lists what changed in the arc
   `getWorkoutAnalysis`, `analyzeWorkout` (null = AI unavailable → `domain/workoutAnalysis.rulesAnalysis`).
   `CompleteSheet` ends on "¡Sesión hecha!" with "Analizar sesión".
 - **Migration:** `20261127001000_journal_and_analysis.sql` (deploy before the app and the function).
+
+## 28. «¿Bajo la carga?»: the athlete decides every load cut (2026-11-28)
+
+Nothing lowers the training load on its own. The exam cut (§21: −30/−40 %, no series the day before or on the exam
+day, maintenance strength, ≤ 45' easy on exam days), the stress-and-sleep cut (§25: −10/−15 %), life stress (§21:
+slower ramp, 2:1 cadence; from check-in stress ≥ 4, stress costing sleep or stress/work/exam events of severity ≥ 2),
+the day restrictions of stress and work events (less volume, less quality) and «Tu contexto»'s studies/work load
+(§23 `lifeLoadFactor`, up to −15 % of the automatic hours) only apply to a week the athlete answered «Sí, bájala».
+This supersedes the automatic behaviour described in §21, §23 and §25.
+
+- **Storage:** `profiles.week_questions.weeks[].relief` (`'reduce' | 'keep'`, absent = not asked yet), per Monday,
+  independent of the Sunday/Wednesday questions' `enabled` flag (`withAnswers(…, { relief })`). The DB check of
+  `20261128000800` only checks the outline, so no migration; zod (`weekQuestionsSchema`) and `parseWeekQuestions`
+  accept it. Not `week_plans`: a relief is not a week override (that table needs a `kind`).
+- **Planner** (`domain/weekRelief.ts`, `planner.ts`): `PlannerInput.relief` (default `reliefFor(profile, week)`).
+  Only on `'reduce'` do exams, stress and work events reach `restrictionsForDates` (`eventsForLoad`; their time blocks
+  stay busy), `examOf`, `lifeStress`, `stressSleepWeekFactor` and `lifeLoadFactor`. With reasons (`reliefDetails`:
+  `exams`, `stress_sleep`, `life_load`, `checkin_stress`, `stress_event`, each with its figure) and no answer, the
+  week is the normal one and `PlanWeekResult.reliefQuestion` carries the reasons, `normalMinutes`, `reducedMinutes`
+  (the same week planned with `'reduce'`) and the copy («Tienes exámenes (mar 1 dic – jue 3 dic).» / «¿Bajo la carga?
+  Te quito un 30 % (de 8h a 5h 35') y nada de series el día antes ni el día del examen.»); the summary says «…:
+  mantengo tu carga normal». `'keep'` = normal load («Mantengo tu carga normal esta semana, como me dijiste.»), never
+  asked again that week. `generateWeek` returns `reliefQuestion` too.
+- **UI:** `features/week/WeekReliefCard.tsx` (QuestionCard shell, «Sí, bájala» / «No, puedo con todo») on Hoy (this
+  week), Plan (the week shown, not past) and the review of a pending `generate_week` proposal. «Sí» stores `reduce`
+  and offers the lighter week as a proposal: an empty week is planned again (`usePlanWeek`); a planned one gets
+  `domain/replanRelief.ts` `replanForRelief` (stress/work/exam days via `replanStress`, no series the day before an
+  exam, the rest × reduced/normal; quedadas and key sessions protected); on the review it discards the normal
+  proposal and replaces it with the lighter one. «No» stores `keep`.
+- **Still proposals, unchanged:** logging an exam/stress/work imprevisto → «Reorganizar» (`replanForEvent`), the
+  «Suavizar» stress card, weather, readiness/illness, injuries, «Muchas cosas» / «Más libre» (the athlete's own
+  answer). Exam periods from «Tu contexto» still become `exam` events (useful context) but only cut on `reduce`.
+- **Server / AI / Claude:** the planning context has `relief: [{ weekStart, decision, reasons[{reason, detail}] }]`
+  (`planning/relief.ts`; `profiles.week_questions` is read into `Profile.weekReliefs`) and a note; the coach prompt,
+  `CONTEXT_HOW` and the MCP instructions say never to cut on their own: with `decision=null` plan the normal load and
+  ask with the figures, `reduce` = the lighter week, `keep` = normal load. The briefing's stress focus is advice
+  («Si puedes, hoy suave…»), never a claim that the plan was lowered.
 

@@ -21,6 +21,7 @@ import type {
   ProposalDraft,
   Race,
   RaceDistance,
+  RacePrep,
   RacePriority,
   UUID,
   WeekPlan,
@@ -93,6 +94,9 @@ export interface MetricsUpsert {
   sleepAwakeMin?: number;
   sleepStart?: ISODateTime;
   sleepEnd?: ISODateTime;
+  /** Average breathing rate (breaths/min) and heart rate (bpm) during that night (illness signal). */
+  sleepRespiration?: number;
+  sleepAvgHr?: number;
   raw: Record<string, unknown>;
 }
 
@@ -117,6 +121,8 @@ export interface RaceWrite {
   location?: string | null;
   goal?: string | null;
   notes?: string | null;
+  /** B/C race preparation; null = the priority's default. */
+  prep?: RacePrep | null;
 }
 
 /** Quedada to propose (camelCase, as `svc_propose_joint_session` reads `p_session`). */
@@ -167,6 +173,19 @@ export interface PlanningWriter {
   upsertMetrics(userId: UUID, source: ServerMetricsSource, rows: MetricsUpsert[]): Promise<number>;
   /** Marks a planned workout completed. Returns false when it was not planned/owned. */
   completeWorkout(userId: UUID, workoutId: UUID, completed: CompletedData): Promise<boolean>;
+  /**
+   * Replaces the completed data of a workout marked done by hand with the version
+   * enriched by the watch's activity (domain/watchCompletion.ts). Only while it is
+   * completed and no activity is linked yet (`completed.externalId` empty), so a
+   * concurrent import cannot overwrite another; false otherwise.
+   */
+  enrichCompletedWorkout(userId: UUID, workoutId: UUID, completed: CompletedData): Promise<boolean>;
+  /**
+   * Merges the metrics computed from the activity file (garmin/analysis.ts) into
+   * `completed`, only while it is still linked to that activity
+   * (`completed.externalId`); false otherwise.
+   */
+  saveActivityAnalysis(userId: UUID, workoutId: UUID, externalId: string, analysis: Partial<CompletedData>): Promise<boolean>;
   /** Finds a workout already linked to an external activity (external_id or completed.externalId). */
   findByExternalId(userId: UUID, externalId: string, rawId: string): Promise<Workout | null>;
   /** Inserts a completed (unplanned) workout; returns null if the external id already exists. */

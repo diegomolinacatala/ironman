@@ -4,24 +4,32 @@
  * cap) → sport split and sessions → placement with hard rules → 'add' changes.
  * Never deletes or moves the athlete's workouts.
  *
+ * With history, the week's running stays within the weekly run cap
+ * (runVolume.ts, +15 % over the biggest run week of the last 3): the
+ * allocation moves the extra minutes to bike and swim, and the new runs are
+ * trimmed when existing runs already fill the week.
+ *
  * v4: a week-level override from Plan → General (`weekPlan`: carga, más
  * volumen, descarga, semana libre or explicit minutes) replaces the week's
  * periodization volume and descarga flag; readiness, restrictions, the ramp
  * cap and the freshness guard still apply on top of it.
  */
 import { READINESS_EFFECTS, maxHardDays, type DistanceKind } from './constants';
-import { allocateSessions } from './allocation';
-import { addDays, daysInRange, maxDate, weekRange } from './dates';
-import { distanceKindOf, phaseFor, type PhaseInfo } from './periodization';
+import { allocateWeek } from './allocation';
+import { addDays, daysInRange, formatDuration, maxDate, weekdayOf, weekRange } from './dates';
+import { distanceKindOf, phaseFor, racePrepOf, type PhaseInfo, type PhaseOptions } from './periodization';
 import { placeSessions, type Dropped, type Placed, type PlacementResult } from './placement';
-import { dailyLoads } from './load';
+import { dailyLoads, estimateTss } from './load';
 import {
   activeWeekPlan,
+  capRunSpecs,
   consumeExisting,
   enforceIntensityDistribution,
   historyCaps,
   pinnedRaceSessions,
   rampCapMinutes,
+  specRunMinutes,
+  specializeForRace,
   trimToBudget,
   tsbGuard,
   weekPlanSentence,
@@ -30,13 +38,39 @@ import {
 import { reasonFor, summaryFor } from './plannerText';
 import type { Readiness } from './readiness';
 import { planRestDays, type RestDayPlan } from './restDays';
-import { NO_RESTRICTION, restrictionsForDates, type DayRestriction } from './restrictions';
+import { stressSleepWeekFactor, type StressSleepSignal } from './stressSleep';
+import { allowsSession, examVolumeFactor, NO_RESTRICTION, restrictionsForDates, type DayRestriction } from './restrictions';
+import { fixedSessionsOn, lowIntensityShareFor, trainingPrefsSentence } from './trainingPrefs';
+import { athleteContextPlanSentence, lifeLoadFactor, mealRanges, preferredTrainingTime, sportFocus, wakingDayOn } from './athleteContext';
+import { recentRunMinutes, runWeekCapMinutes, workoutRunMinutes } from './runVolume';
 import { isAutoAvailability, normalWeekHours, planningAvailability } from './availability';
-import { applyWeekPlan } from './season';
+import { IMPORTED_WEEK_SUMMARY, isImportedWeek } from './planImport';
+import { applyWeekPlan, weekMinutesFor } from './season';
 import { specClass, specSport, specToDraft, type SessionSpec } from './sessions';
-import type { BusyBlock, ISODate, JointSession, LifeEvent, PlanChange, Profile, Race, Sport, Weekday, WeekPlan, Workout } from './types';
+import type {
+  AthleteContext,
+  BusyBlock,
+  FixedWeeklySession,
+  ISODate,
+  JointSession,
+  LifeEvent,
+  PlanChange,
+  Profile,
+  Race,
+  RacePrep,
+  Sport,
+  TrainingPrefs,
+  Weekday,
+  WeekPlan,
+  WeekRelief,
+  Workout,
+  WorkoutDraft,
+} from './types';
 import { rangesLength } from './timeRanges';
-import { buildWeekModel, type DayState, type FixedInput } from './weekModel';
+import { buildWeekModel, type DayState, type FixedInput, type WeekModelInput } from './weekModel';
+import { adaptChangesToPlaces, withWeekContext } from './weekContext';
+import { weekVolumeBoost } from './weekQuestions';
+import { CHECKIN_STRESS_MIN, eventsForLoad, reliefDetails, reliefEpochEnd, reliefFor, reliefQuestionOf, reliefSummaryNote, type ReliefDetail, type ReliefQuestion } from './weekRelief';
 
 /** Share of endurance time in Z1-Z2 (kept here for the public API; lives in plannerSupport). */
 export { lowIntensityShare } from './plannerSupport';
@@ -53,9 +87,19 @@ export interface PlannerInput {
   readiness?: Readiness | null;
   /** Completed minutes of the last 4 weeks (ramp control). */
   recentWeeklyMinutes?: number[];
+  /**
+   * Completed minutes of the 4 weeks before the current week (oldest first):
+   * the athlete's volume today, which can turn a short-notice plan into base +
+   * build (periodization). Plan → General gets the same; defaults to
+   * `recentWeeklyMinutes` (the same weeks when planning the current week).
+   */
+  fitnessWeeklyMinutes?: number[];
   /** Extension: first date that can still be planned (default weekStart). Pass when planning the current week. */
   today?: ISODate;
-  /** Extension: completed workouts of the last ~30 days (Frandsen run cap, long-ride growth). */
+  /**
+   * Extension: completed workouts of the last ~30 days (Frandsen run cap,
+   * long-ride growth, weekly run cap: +15 % over the biggest run week of the last 3).
+   */
   history?: Workout[];
   /**
    * Extension: local clock on `today` in minutes since midnight. Time already
@@ -69,6 +113,24 @@ export interface PlannerInput {
    * race, transition…) and when its Monday is not this week's.
    */
   weekPlan?: WeekPlan | null;
+  /**
+   * Stress (1–5) of today's check-in: ≥ 4 counts as life stress (slower ramp,
+   * 2:1 cadence never lifting a descarga), like stress and work events, on a 'reduce' week.
+   */
+  checkinStress?: number | null;
+  /**
+   * Stress that is costing the athlete sleep (domain/stressSleep.ts, today's signal): on a
+   * 'reduce' week, life stress like the above plus the week −10 % (moderate) / −15 % (high),
+   * or a further −10 % on an exam week. Callers pass it for the current and the next week only.
+   */
+  stressSleep?: (Pick<StressSleepSignal, 'level'> & Partial<Pick<StressSleepSignal, 'headline'>>) | null;
+  /**
+   * «¿Bajo la carga?» (domain/weekRelief.ts): the athlete's answer for this week. Exams, stress,
+   * stress costing sleep, stress/work events and «Tu contexto»'s load only cut a 'reduce' week;
+   * null = not asked yet (normal load + `reliefQuestion`), 'keep' = normal load. Absent = the
+   * answer stored on the profile (`profile.weekQuestions.weeks[].relief`).
+   */
+  relief?: WeekRelief | null;
 }
 
 export interface PlanWeekResult {
@@ -85,6 +147,12 @@ export interface PlanWeekResult {
   warnings: string[];
   /** Lowest projected freshness (TSB) of the week, null without history. */
   projectedMinTsb: number | null;
+  /** Most run minutes of the week (runVolume.ts, bricks count their run leg), null without history. */
+  runCapMinutes: number | null;
+  /** The athlete's «¿Bajo la carga?» answer this week (null = not asked yet). */
+  relief: WeekRelief | null;
+  /** Reasons to ask «¿Bajo la carga?» and what the relief would do; null when nothing to ask or already answered. */
+  reliefQuestion: ReliefQuestion | null;
 }
 
 const DEFAULT_LONG_DAYS: Weekday[] = [5, 6];
@@ -145,6 +213,8 @@ function summarizeRestrictions(dates: readonly ISODate[], restrictions: Record<I
 
 interface Budget {
   targetMinutes: number;
+  /** Exam week: the target without the exam cut (summary «… en vez de …»), else null. */
+  withoutExamMinutes: number | null;
   budgetMinutes: number;
   allocMinutes: number;
   warnings: string[];
@@ -177,12 +247,30 @@ interface BudgetContext {
   /** Automatic availability: the week never asks for more than the free time (`freeMinutes`). */
   auto: boolean;
   freeMinutes: number;
+  /** The week's override (Plan → General): explicit minutes or a semana libre skip the habitual floor. */
+  weekPlan: WeekPlan | null;
+  /** Exam week: the factor of the whole week (`examVolumeFactor`), else null. */
+  examFactor: number | null;
+  /** Mean volume factor of the plannable days from the other events (injury, travel, stress…). */
+  dayFactor: number;
+  /** Stress costing sleep, only on a 'reduce' week (else null). */
+  stressSleep: Pick<StressSleepSignal, 'level'> | null;
 }
 
 function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext): Budget {
   const warnings: string[] = [];
   const fraction = ctx.plannable.length / 7;
-  let target = ctx.weeklyHours * 60 * info.volumeFactor * fraction * ctx.week.factor;
+  const weekMinutes = weekMinutesFor({
+    weeklyHours: ctx.weeklyHours,
+    info,
+    auto: ctx.auto,
+    // The habitual volume is the one before the current week (future weeks have no completed minutes yet).
+    recentWeeklyMinutes: input.fitnessWeeklyMinutes ?? input.recentWeeklyMinutes,
+    plan: ctx.weekPlan,
+  });
+  // Exams take the whole week down (not only the exam days), so their day factors are left out here.
+  // «Tu semana» más libre: a bit more before the ramp cap below (which still applies).
+  let target = weekMinutes * fraction * ctx.dayFactor * weekVolumeBoost(input.profile, input.weekStart);
   const readinessLevel = input.readiness?.level;
   if (readinessLevel === 'red') target *= READINESS_EFFECTS.plannerRedWeekFactor;
   if (readinessLevel === 'amber') target *= READINESS_EFFECTS.plannerAmberWeekFactor;
@@ -197,6 +285,11 @@ function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext)
     target = ctx.freeMinutes + existingMin;
     warnings.push('Tu calendario va lleno esta semana: he ajustado el volumen a tus huecos libres.');
   }
+  const withoutExam = Math.max(0, Math.round(target));
+  // A descarga is already lighter than the exam cut: it stays as it is (never higher, never cut twice).
+  if (ctx.examFactor !== null && !info.isRecoveryWeek) target *= ctx.examFactor;
+  // Stress costing sleep: a lighter week on top (never on a descarga, already light).
+  if (ctx.stressSleep && !info.isRecoveryWeek) target *= stressSleepWeekFactor(ctx.stressSleep, ctx.examFactor !== null);
   const sportEvents = ctx.events.filter((e) => isSportEvent(e) && ctx.plannable.some((d) => d >= e.startDate && d <= e.endDate));
   const otherMin = sportEvents.reduce((s, e) => s + (e.durationMin ?? 90), 0);
   const hardOthers = sportEvents.filter((e) => e.kind === 'football' || e.kind === 'padel' || e.severity >= 3).length;
@@ -204,6 +297,7 @@ function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext)
   const trainMin = Math.max(0, targetMinutes - otherMin);
   return {
     targetMinutes,
+    withoutExamMinutes: ctx.examFactor === null ? null : withoutExam,
     budgetMinutes: Math.max(0, trainMin - existingMin),
     allocMinutes: trainMin,
     warnings,
@@ -248,6 +342,73 @@ interface WeekContext {
   /** Hours of a normal week: the manual target, else the automatic one (level × race distance). */
   weeklyHours: number;
   auto: boolean;
+  /** Exams this week: the whole week's volume factor and the exam days; null without exams. */
+  exam: { factor: number; days: ISODate[] } | null;
+  /** Mean day volume factor of the plannable days without the exams (they cut the whole week instead). */
+  dayFactor: number;
+  /** «Tu forma de entrenar» (null = everything automático). */
+  prefs: TrainingPrefs | null;
+  /** Fixed weekly sessions («Tu forma de entrenar») this week adds: already in `fixed`, proposed as new workouts. */
+  prefFixed: PrefFixed[];
+  /** «Tu contexto» (null = not told yet) and whether its studies/work load lowered the automatic hours. */
+  athlete: AthleteContext | null;
+  loadApplied: boolean;
+  /** «¿Bajo la carga?» this week: only 'reduce' lets exams, stress and the studies/work load cut it. */
+  relief: WeekRelief | null;
+  reduce: boolean;
+  /** Reasons to ask, whatever the answer (exams, stress costing sleep, studies/work load, check-in stress, stress/work events). */
+  reliefDetails: ReliefDetail[];
+}
+
+interface PrefFixed {
+  id: string;
+  date: ISODate;
+  session: FixedWeeklySession;
+}
+
+/** Periodization options of the planned week: level, life stress and the athlete's recent volume. */
+function phaseOptions(input: PlannerInput, lifeStress: boolean): PhaseOptions {
+  return { level: input.profile.level, lifeStress, recentWeeklyMinutes: input.fitnessWeeklyMinutes ?? input.recentWeeklyMinutes };
+}
+
+/**
+ * Life stress moves the recovery cadence to 2:1, which can shift the descarga
+ * to another week. Stress never makes a week bigger: when the calm cadence
+ * gives this week less (a descarga), that one stays.
+ */
+function stressedPhase(input: PlannerInput, from: ISODate, lifeStress: boolean): PhaseInfo {
+  const stressed = phaseFor(from, input.races, phaseOptions(input, lifeStress));
+  if (!lifeStress) return stressed;
+  const calm = phaseFor(from, input.races, phaseOptions(input, false));
+  const calmIsLighter = (calm.isRecoveryWeek && !stressed.isRecoveryWeek) || calm.volumeFactor < stressed.volumeFactor;
+  return calmIsLighter ? calm : stressed;
+}
+
+/** Exams overlapping the week: the strongest cut and the exam days inside the week. */
+function examOf(events: readonly LifeEvent[], from: ISODate, to: ISODate): { factor: number; days: ISODate[] } | null {
+  const exams = events.filter((e) => e.kind === 'exam');
+  if (exams.length === 0) return null;
+  const days = [...new Set(exams.flatMap((e) => daysInRange({ from: maxDate(e.startDate, from), to: e.endDate < to ? e.endDate : to })))].sort();
+  return { factor: Math.min(...exams.map((e) => examVolumeFactor(e.severity))), days };
+}
+
+/**
+ * Fixed weekly sessions («Tu forma de entrenar») on the plannable days, unless
+ * the athlete already has a session of that sport that day, a race is on it or
+ * the day's restrictions (injury, illness, travel…) do not allow it.
+ */
+function fixedPrefSessions(
+  prefs: TrainingPrefs | null,
+  plannable: readonly ISODate[],
+  existing: readonly Workout[],
+  restrictions: Record<ISODate, DayRestriction>,
+  raceDates: readonly ISODate[],
+): PrefFixed[] {
+  return fixedSessionsOn(prefs, plannable).flatMap(({ date, session, index }) => {
+    if (raceDates.includes(date) || existing.some((w) => w.date === date && w.sport === session.sport)) return [];
+    const allowed = allowsSession(restrictions[date] ?? NO_RESTRICTION, { sport: session.sport, intensity: 'endurance', durationMin: session.durationMin, isLong: false, isQuality: false });
+    return allowed ? [{ id: `fixed-${index}-${date}`, date, session }] : [];
+  });
 }
 
 function weekPlanContext(input: PlannerInput): WeekContext {
@@ -255,21 +416,50 @@ function weekPlanContext(input: PlannerInput): WeekContext {
   const dates = daysInRange(range);
   const firstPlannable = maxDate(range.from, input.today ?? range.from);
   const events = input.lifeEvents.filter((e) => overlapsWeek(e, range.from, range.to));
-  const lifeStress = events.some((e) => STRESS_KINDS.includes(e.kind) && e.severity >= 2);
-  const raw = phaseFor(range.from, input.races, { level: input.profile.level, lifeStress });
+  const athlete = input.profile.athleteContext ?? null;
+  const auto = isAutoAvailability(input.profile.availability);
+  // «¿Bajo la carga?»: exams, stress and the studies/work load only cut the week when the athlete said yes.
+  const relief = input.relief !== undefined ? input.relief : reliefFor(input.profile, input.weekStart);
+  const reduce = relief === 'reduce';
+  const details = reliefDetails({ weekStart: range.from, events, stressSleep: input.stressSleep, checkinStress: input.checkinStress, athleteContext: athlete, auto });
+  // What the load cuts read: exams, stress and work peaks only on a 'reduce' week (their time blocks stay busy anyway).
+  const loadEvents = eventsForLoad(input.lifeEvents, relief);
+  const stressedByCheckin = typeof input.checkinStress === 'number' && input.checkinStress >= CHECKIN_STRESS_MIN;
+  const lifeStress = reduce && (stressedByCheckin || Boolean(input.stressSleep) || events.some((e) => STRESS_KINDS.includes(e.kind) && e.severity >= 2));
+  const raw = stressedPhase(input, range.from, lifeStress);
   const weekPlan = activeWeekPlan(raw, input.weekPlan, range.from);
-  const weeklyHours = normalWeekHours(input.profile.availability, input.profile.level, raw.targetRace?.distance ?? null);
+  // «Tu contexto»: heavy studies/work lower the automatic hours on a 'reduce' week (the athlete's own hours stay as set).
+  const loadFactor = auto && reduce ? lifeLoadFactor(athlete) : 1;
+  const weeklyHours = normalWeekHours(input.profile.availability, input.profile.level, raw.targetRace?.distance ?? null) * loadFactor;
   const info = applyWeekPlan(raw, weekPlan, weeklyHours);
   const target = info.raceInWeek && info.phase === 'race_week' && info.targetRace?.id === info.raceInWeek.id ? info.targetRace : null;
   const plannable = dates.filter((d) => d >= firstPlannable && !(target !== null && d > target.date));
-  const restrictions = restrictionsForDates(dates, input.lifeEvents);
+  // «Mis sitios» and «Tu semana» (weekContext.ts) on top of the imprevistos.
+  const restrictions = withWeekContext(restrictionsForDates(dates, loadEvents), input.profile);
   const inWeek = (date: ISODate) => date >= range.from && date <= range.to;
   const active = input.existing.filter((w) => w.status !== 'skipped' && inWeek(w.date));
   const existing = active.filter((w) => w.sport !== 'rest');
-  const fixed = [...existing.map(workoutFixed), ...jointExtras(input.jointSessions, input.existing, input.profile.id).filter((f) => inWeek(f.date))];
+  const prefs = input.profile.trainingPrefs ?? null;
+  const raceDates = input.races.filter((r) => inWeek(r.date)).map((r) => r.date);
+  const prefFixed = fixedPrefSessions(prefs, plannable, existing, restrictions, raceDates);
+  const fixed = [
+    ...existing.map(workoutFixed),
+    ...jointExtras(input.jointSessions, input.existing, input.profile.id).filter((f) => inWeek(f.date)),
+    ...prefFixed.map((f): FixedInput => ({ id: f.id, date: f.date, sport: f.session.sport, intensity: 'endurance', durationMin: f.session.durationMin, startTime: f.session.startTime })),
+  ];
+  const exam = reduce ? examOf(events, range.from, range.to) : null;
+  const week = summarizeRestrictions(plannable, restrictions);
+  const dayFactor = exam ? summarizeRestrictions(plannable, withWeekContext(restrictionsForDates(dates, loadEvents.filter((e) => e.kind !== 'exam')), input.profile)).factor : week.factor;
   return {
+    relief,
+    reduce,
+    reliefDetails: details,
+    exam,
+    dayFactor,
     ownRestDates: [...new Set(active.filter((w) => w.sport === 'rest').map((w) => w.date))].sort(),
-    raceDates: input.races.filter((r) => inWeek(r.date)).map((r) => r.date),
+    raceDates,
+    prefs,
+    prefFixed,
     range,
     dates,
     firstPlannable,
@@ -280,11 +470,13 @@ function weekPlanContext(input: PlannerInput): WeekContext {
     plannable,
     restrictions,
     kind: distanceKindOf(info.targetRace?.distance ?? null, input.profile.sports),
-    week: summarizeRestrictions(plannable, restrictions),
+    week,
     existing,
     fixed,
     weeklyHours,
-    auto: isAutoAvailability(input.profile.availability),
+    auto,
+    athlete,
+    loadApplied: loadFactor < 1,
   };
 }
 
@@ -293,7 +485,7 @@ function raceSpecsFor(input: PlannerInput, ctx: WeekContext): SessionSpec[] {
   const { info } = ctx;
   return pinnedRaceSessions({
     info,
-    next: phaseFor(addDays(ctx.range.from, 7), input.races, { level: input.profile.level, lifeStress: ctx.lifeStress }),
+    next: phaseFor(addDays(ctx.range.from, 7), input.races, phaseOptions(input, ctx.lifeStress)),
     kind: ctx.kind,
     firstPlannable: ctx.firstPlannable,
     weekEnd: ctx.range.to,
@@ -301,13 +493,48 @@ function raceSpecsFor(input: PlannerInput, ctx: WeekContext): SessionSpec[] {
   });
 }
 
-/** Ideal week (allocation) minus what already exists, fitted to the budget, plus race-week sessions. */
-function buildSpecs(input: PlannerInput, ctx: WeekContext, budget: Budget): { specs: SessionSpec[]; runCapped: boolean } {
+/**
+ * Run minutes already in the week: completed runs on any day, planned ones on
+ * the plannable days (a missed run does not count). `outside` = on days the
+ * planner does not plan (already gone), `inside` = on the plannable days.
+ * Bricks count their run leg; accepted quedadas without a linked workout too.
+ */
+function existingRunMinutes(ctx: WeekContext): { outside: number; inside: number } {
+  const plannable = (date: ISODate) => ctx.plannable.includes(date);
+  const linked = new Set(ctx.existing.map((w) => w.id));
+  const fromWorkouts = ctx.existing.reduce(
+    (acc, w) => {
+      if (plannable(w.date)) return { ...acc, inside: acc.inside + workoutRunMinutes(w) };
+      return w.status === 'completed' ? { ...acc, outside: acc.outside + workoutRunMinutes(w) } : acc;
+    },
+    { outside: 0, inside: 0 },
+  );
+  const quedadas = ctx.fixed
+    .filter((f) => !linked.has(f.id ?? '') && plannable(f.date))
+    .reduce((sum, f) => sum + workoutRunMinutes({ ...f, status: 'planned' }), 0);
+  return { outside: fromWorkouts.outside, inside: fromWorkouts.inside + quedadas };
+}
+
+interface WeekSpecs {
+  specs: SessionSpec[];
+  /** The Frandsen long-run cap shortened a run. */
+  runCapped: boolean;
+  /** The week's run cap (runVolume.ts), null without history. */
+  runCap: number | null;
+  /** The run cap took minutes out of this week. */
+  runCapBinding: boolean;
+}
+
+/** Ideal week (allocation) minus what already exists, fitted to the budget and the weekly run cap, plus race-week sessions. */
+function buildSpecs(input: PlannerInput, ctx: WeekContext, budget: Budget): WeekSpecs {
   const { info, kind, week } = ctx;
   const caps = historyCaps(input.history ?? [], ctx.range.from, input.profile.thresholds);
   const raceSpecs = raceSpecsFor(input, ctx);
   const specialMin = raceSpecs.filter((s) => s.code !== 'RACE').reduce((s, x) => s + x.durationMin, 0);
-  const ideal = allocateSessions({
+  const runCap = runWeekCapMinutes(recentRunMinutes(input.history ?? [], ctx.range.from));
+  const pinnedRun = raceSpecs.filter((s) => s.code !== 'RACE').reduce((sum, s) => sum + specRunMinutes(s), 0);
+  const ran = existingRunMinutes(ctx);
+  const ideal = allocateWeek({
     phase: info,
     distance: info.targetRace?.distance ?? null,
     kind,
@@ -318,13 +545,34 @@ function buildSpecs(input: PlannerInput, ctx: WeekContext, budget: Budget): { sp
     blockedAllWeek: week.blockedAllWeek,
     substitutes: week.substitutes,
     easyOnlyAllWeek: week.easyOnlyAllWeek,
-    caps: { runLongMax: caps.runLongMax, bikeLongMax: caps.bikeLongMax },
+    // Existing workouts on the plannable days consume the ideal week: only what is already gone is outside it.
+    caps: { runLongMax: caps.runLongMax, bikeLongMax: caps.bikeLongMax, runWeekMax: runCap === null ? null : Math.max(0, runCap - ran.outside - pinnedRun) },
     freeWeek: ctx.weekPlan?.kind === 'rest',
+    level: input.profile.level,
+    // Exams: maintenance strength instead of heavy lifting.
+    lightStrength: ctx.exam !== null,
+    prefs: ctx.prefs,
+    focus: sportFocus(ctx.athlete),
   });
   const existingPlannable = ctx.fixed.filter((f) => ctx.plannable.includes(f.date));
-  const remaining = trimToBudget(consumeExisting(ideal, existingPlannable), Math.max(0, budget.budgetMinutes - specialMin));
-  const run = runWarnings(caps, enforceIntensityDistribution(remaining, info.phase === 'race_week'));
-  return { specs: [...raceSpecs, ...run.specs], runCapped: run.capped };
+  const remaining = trimToBudget(consumeExisting(ideal.specs, existingPlannable), Math.max(0, budget.budgetMinutes - specialMin));
+  // «Preparación específica» of a B/C race: some race-pace sessions target it (before the Z1-Z2 guard, which keeps them for last).
+  const specific = specializeForRace(remaining, info.specificPrep);
+  const run = runWarnings(caps, enforceIntensityDistribution(specific, info.phase === 'race_week', lowIntensityShareFor(ctx.prefs)));
+  // Existing runs that did not match the ideal week can still go over the cap: trim the new runs.
+  const weekly = capRunSpecs(run.specs, runCap === null ? null : runCap - ran.outside - ran.inside - pinnedRun);
+  return {
+    specs: [...raceSpecs, ...weekly.specs],
+    runCapped: run.capped,
+    runCap,
+    runCapBinding: ideal.runCappedMin > 0 || weekly.trimmed > 0,
+  };
+}
+
+/** "He limitado la carrera a pie a 2h 10' esta semana…" when the weekly run cap took minutes out. */
+function runCapWarning(built: WeekSpecs): string[] {
+  if (built.runCap === null || !built.runCapBinding) return [];
+  return [`He limitado la carrera a pie a ${formatDuration(built.runCap)} esta semana: no conviene subirla más de un 15 % sobre tus últimas semanas.`];
 }
 
 interface WeekPlacement {
@@ -336,8 +584,31 @@ function raceDatesOf(races: readonly Race[], priority: Race['priority']): ISODat
   return races.filter((r) => r.priority === priority).map((r) => r.date);
 }
 
+/** B/C race dates by how they are prepared: mini-taper rules ('taper', 'specific') or "como un entreno" ('training'). */
+function minorRaceDates(races: readonly Race[], preps: readonly RacePrep[]): ISODate[] {
+  return races.filter((r) => {
+    const prep = racePrepOf(r);
+    return prep !== null && preps.includes(prep);
+  }).map((r) => r.date);
+}
+
+/** Long-session days: the days of the long ride and long run chosen in «Tu forma de entrenar», else the availability's. */
 function longDaysOf(profile: Profile): Weekday[] {
+  const prefs = profile.trainingPrefs;
+  const chosen = [...new Set([...(prefs?.longRideDays ?? []), ...(prefs?.longRunDays ?? [])])].sort((a, b) => a - b);
+  if (chosen.length > 0) return chosen;
   return profile.availability.longSessionDays.length > 0 ? profile.availability.longSessionDays : DEFAULT_LONG_DAYS;
+}
+
+/** «Tu contexto»: the waking day from wake-up/bed times, meals kept free and the preferred time of day. */
+function contextDayShape(athlete: AthleteContext | null): Pick<WeekModelInput, 'wakingDay' | 'habitBlocks' | 'preferredTime'> {
+  if (!athlete) return {};
+  const wakingDay: Partial<Record<Weekday, { start: string; end: string }>> = {};
+  for (const day of [0, 1, 2, 3, 4, 5, 6] as const) {
+    const waking = wakingDayOn(athlete, day);
+    if (waking) wakingDay[day] = waking;
+  }
+  return { wakingDay, habitBlocks: mealRanges(athlete), preferredTime: preferredTrainingTime(athlete) };
 }
 
 /** Week model before the rest day: free time (windows or the waking day − busy − timed sessions) per day. */
@@ -357,7 +628,16 @@ function draftWeekDays(input: PlannerInput, ctx: WeekContext): DayState[] {
     restrictions: ctx.restrictions,
     today: today ?? undefined,
     nowMinutes: today ? input.nowMinutes : undefined,
+    ...contextDayShape(ctx.athlete),
   }).map((d) => ({ ...d, plannable: d.plannable && ctx.plannable.includes(d.date) }));
+}
+
+/** Dates of the week on the athlete's preferred days («Tu forma de entrenar»). */
+function preferredDates(ctx: WeekContext): ISODate[] {
+  const prefs = ctx.prefs;
+  if (!prefs) return [];
+  const days = new Set<number>([...Object.values(prefs.preferredDays).flatMap((d) => d ?? []), ...prefs.longRideDays, ...prefs.longRunDays]);
+  return ctx.dates.filter((d) => days.has(weekdayOf(d)));
 }
 
 function placeWeek(input: PlannerInput, ctx: WeekContext, budget: Budget, specs: readonly SessionSpec[], draftDays: DayState[]): WeekPlacement {
@@ -371,7 +651,10 @@ function placeWeek(input: PlannerInput, ctx: WeekContext, budget: Budget, specs:
     longDays,
     ownRestDates: ctx.ownRestDates,
     raceDates: ctx.raceDates,
-    pinnedDates: [...new Set(specs.flatMap((s) => s.allowedDates ?? []))],
+    // Fixed weekly sessions keep their day: the rest day goes elsewhere.
+    pinnedDates: [...new Set([...specs.flatMap((s) => s.allowedDates ?? []), ...ctx.prefFixed.map((f) => f.date)])],
+    // Days the athlete prefers for a sport are not the first choice for resting.
+    avoidDates: preferredDates(ctx),
   });
   return placeOn(input, ctx, budget, specs, rest, today);
 }
@@ -383,18 +666,22 @@ function placeOn(input: PlannerInput, ctx: WeekContext, budget: Budget, specs: r
     maxHardDays: maxHardDays(budget.targetMinutes / 60, profile.level === 'advanced'),
     bigWeekendAllowed: ctx.kind === 'tri_long' && (ctx.info.phase === 'build' || ctx.info.phase === 'peak') && profile.level !== 'beginner',
     aRaceDates: raceDatesOf(input.races, 'A'),
-    bRaceDates: raceDatesOf(input.races, 'B'),
-    cRaceDates: raceDatesOf(input.races, 'C'),
+    bRaceDates: minorRaceDates(input.races, ['taper', 'specific']),
+    cRaceDates: minorRaceDates(input.races, ['training']),
     readinessToday: today && input.readiness ? { date: today, level: input.readiness.level } : null,
+    preferredDays: ctx.prefs?.preferredDays,
+    longRideDays: ctx.prefs?.longRideDays,
+    longRunDays: ctx.prefs?.longRunDays,
   });
   return { placement, rest };
 }
 
 /** Placement may shorten or drop easy sessions: re-check the Z1-Z2 share on what was actually placed (lower hard points only). */
-function enforcePlacedDistribution(placed: readonly Placed[], raceWeek: boolean): Placed[] {
+function enforcePlacedDistribution(placed: readonly Placed[], raceWeek: boolean, minShare: number): Placed[] {
   const specs = enforceIntensityDistribution(
     placed.map((p) => p.spec),
     raceWeek,
+    minShare,
   );
   return placed.map((p, i) => {
     const spec = specs[i] ?? p.spec;
@@ -411,8 +698,64 @@ function summaryInfo(ctx: WeekContext): PhaseInfo {
   return weekPlan ? { ...info, isRecoveryWeek: false, focus: `${weekPlanSentence(weekPlan)} ${info.focus}` } : info;
 }
 
-function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed: WeekPlacement, runCapped: boolean): PlanWeekResult {
+const EXAM_NOTE_PREFIX = 'Semana de exámenes';
+
+function round5(n: number): number {
+  return Math.round(n / 5) * 5;
+}
+
+/** «Semana de exámenes: 4h 10' en vez de 6h, sin series el día antes ni el día del examen.» */
+function examSentence(budget: Budget): string | null {
+  if (budget.withoutExamMinutes === null) return null;
+  const now = round5(budget.targetMinutes);
+  const before = round5(budget.withoutExamMinutes);
+  const amount = before > now ? `${formatDuration(now)} en vez de ${formatDuration(before)}` : `coincide con la descarga (${formatDuration(now)})`;
+  return `${EXAM_NOTE_PREFIX}: ${amount}, sin series el día antes ni el día del examen.`;
+}
+
+/** «Estrés alto y peor sueño estos días: la semana va un 10 % más suave y la progresión se frena.» */
+function stressSleepSentence(signal: Pick<StressSleepSignal, 'level'>, examWeek: boolean): string {
+  const cut = Math.round((1 - stressSleepWeekFactor(signal, examWeek)) * 100);
+  return `Estrés alto y peor sueño estos días: la semana va un ${cut} % más suave y la progresión se frena.`;
+}
+
+const FIXED_TITLE: Readonly<Record<FixedWeeklySession['sport'], string>> = { swim: 'Natación', bike: 'Bici', run: 'Carrera', strength: 'Fuerza' };
+
+/** The workout of a fixed weekly session (easy by default: the athlete knows what it holds). */
+function fixedSessionDraft(f: PrefFixed): WorkoutDraft {
+  const { session } = f;
+  return {
+    date: f.date,
+    startTime: session.startTime,
+    sport: session.sport,
+    title: session.title || FIXED_TITLE[session.sport],
+    description: 'Sesión fija de cada semana (Tú › Tu forma de entrenar).',
+    durationMin: session.durationMin,
+    distanceM: null,
+    intensity: 'endurance',
+    tss: estimateTss({ sport: session.sport, durationMin: session.durationMin, intensity: 'endurance' }),
+    steps: [],
+    isKey: false,
+    source: 'rules',
+  };
+}
+
+/** «Según tu forma de entrenar: …» when the athlete set anything and the week gets sessions. */
+function prefsNote(ctx: WeekContext): string[] {
+  const sentence = trainingPrefsSentence(ctx.prefs);
+  return sentence ? [sentence] : [];
+}
+
+/** «Según tu contexto: natación para mantener…» when the athlete's context shaped the week. */
+function contextNote(ctx: WeekContext): string[] {
+  // Meals and the preferred time shape the days without training windows (automatic availability).
+  const sentence = athleteContextPlanSentence(ctx.athlete, { volumeApplied: ctx.loadApplied, habitsApplied: ctx.auto });
+  return sentence ? [sentence] : [];
+}
+
+function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed: WeekPlacement, built: WeekSpecs): PlanWeekResult {
   const { info } = ctx;
+  const { runCapped } = built;
   const guarded = tsbGuard({
     range: ctx.range,
     history: input.history ?? [],
@@ -420,15 +763,26 @@ function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed:
     fixedLoads: dailyLoads(ctx.existing, ctx.events, ctx.range, { includePlanned: true }),
     placed: placed.placement.placed,
   });
-  const guard = { ...guarded, placed: enforcePlacedDistribution(guarded.placed, info.phase === 'race_week') };
+  const guard = { ...guarded, placed: enforcePlacedDistribution(guarded.placed, info.phase === 'race_week', lowIntensityShareFor(ctx.prefs)) };
   const draftCtx = { thresholds: input.profile.thresholds, raceDistance: info.targetRace?.distance ?? null };
-  const changes: PlanChange[] = guard.placed.map((p) => ({
+  const fixedChanges: PlanChange[] = ctx.prefFixed.map((f) => ({
     op: 'add',
-    workout: specToDraft(p.spec, p.date, p.startTime, draftCtx),
-    reason: reasonFor(p.spec, info, p.adjusted, runCapped && p.spec.code === 'RN_LONG'),
+    workout: fixedSessionDraft(f),
+    reason: 'Sesión fija de tu forma de entrenar: la planifico cada semana y el resto encaja alrededor.',
   }));
+  const changes: PlanChange[] = [
+    ...fixedChanges,
+    ...guard.placed.map((p): PlanChange => ({
+      op: 'add',
+      workout: specToDraft(p.spec, p.date, p.startTime, draftCtx),
+      reason: reasonFor(p.spec, info, p.adjusted, runCapped && p.spec.code === 'RN_LONG'),
+    })),
+  ];
   const fatigueNote = guard.removed.length > 0 ? [`He quitado ${guard.removed.length} sesión(es) para no acumular demasiada fatiga.`] : [];
-  const warnings = [...info.warnings, ...budget.warnings, ...fatigueNote, ...(guard.warning ? [guard.warning] : [])];
+  const examNote = examSentence(budget);
+  const stressNote = ctx.reduce && input.stressSleep && !info.isRecoveryWeek ? [stressSleepSentence(input.stressSleep, ctx.exam !== null)] : [];
+  const reliefNote = reliefSummaryNote(null, ctx.relief, ctx.reliefDetails.length > 0);
+  const warnings = [...info.warnings, ...budget.warnings, ...runCapWarning(built), ...fatigueNote, ...(guard.warning ? [guard.warning] : [])];
   const summary = summaryFor({
     info: summaryInfo(ctx),
     placed: guard.placed,
@@ -438,7 +792,13 @@ function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed:
     easyDay: placed.rest.easyDay,
     existingCount: ctx.existing.filter((w) => ctx.plannable.includes(w.date)).length,
     warnings,
-    notes: ctx.week.notes,
+    notes: [
+      ...(examNote ? [examNote, ...ctx.week.notes.filter((n) => !n.startsWith(EXAM_NOTE_PREFIX))] : ctx.week.notes),
+      ...stressNote,
+      ...(reliefNote ? [reliefNote] : []),
+      ...prefsNote(ctx),
+      ...contextNote(ctx),
+    ],
   });
   return {
     changes,
@@ -451,6 +811,9 @@ function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed:
     dropped: [...placed.placement.dropped, ...guard.removed.map((p) => ({ spec: p.spec, reason: 'Demasiada fatiga acumulada para esta semana.' }))],
     warnings,
     projectedMinTsb: guard.minTsb,
+    runCapMinutes: built.runCap,
+    relief: ctx.relief,
+    reliefQuestion: null,
   };
 }
 
@@ -469,13 +832,29 @@ export function planWeek(rawInput: PlannerInput): PlanWeekResult {
     weeklyHours: ctx.weeklyHours,
     auto: ctx.auto,
     freeMinutes: freeTrainingMinutes(draftDays),
+    weekPlan: ctx.weekPlan,
+    examFactor: ctx.exam?.factor ?? null,
+    dayFactor: ctx.dayFactor,
+    stressSleep: ctx.reduce ? (input.stressSleep ?? null) : null,
   });
-  const { specs, runCapped } = buildSpecs(input, ctx, budget);
-  return finalize(input, ctx, budget, placeWeek(input, ctx, budget, specs, draftDays), runCapped);
+  const built = buildSpecs(input, ctx, budget);
+  const result = finalize(input, ctx, budget, placeWeek(input, ctx, budget, built.specs, draftDays), built);
+  // «Mis sitios»: rodillo where there is only the trainer, outside where there is only the road bike.
+  const adapted = { ...result, changes: adaptChangesToPlaces(result.changes, input.profile) };
+  if (ctx.relief !== null || ctx.reliefDetails.length === 0) return adapted;
+  // Not asked yet: the normal load, plus the question with what the relief would do (the same week planned with 'reduce').
+  const reduced = planWeek({ ...rawInput, relief: 'reduce' });
+  // Exams over several weeks or a heavy studies/work load are asked once for the whole época.
+  const until = reliefEpochEnd({ weekStart: input.weekStart, events: input.lifeEvents, athleteContext: input.profile.athleteContext ?? null, auto: ctx.auto });
+  const reliefQuestion = reliefQuestionOf(input.weekStart, ctx.reliefDetails, result.targetMinutes, reduced.targetMinutes, until);
+  const note = reliefSummaryNote(reliefQuestion, null, true);
+  return { ...adapted, reliefQuestion, summary: note ? `${adapted.summary} ${note}`.trim() : adapted.summary };
 }
 
 /** Rules-engine week proposal: only 'add' changes, never touches existing workouts. */
-export function generateWeek(input: PlannerInput): { changes: PlanChange[]; summary: string } {
+export function generateWeek(input: PlannerInput): { changes: PlanChange[]; summary: string; reliefQuestion: ReliefQuestion | null } {
+  // An imported plan (the athlete's coach) is the base of this week: nothing is added on top.
+  if (isImportedWeek(input.existing, input.weekStart)) return { changes: [], summary: IMPORTED_WEEK_SUMMARY, reliefQuestion: null };
   const result = planWeek(input);
-  return { changes: result.changes, summary: result.summary };
+  return { changes: result.changes, summary: result.summary, reliefQuestion: result.reliefQuestion };
 }

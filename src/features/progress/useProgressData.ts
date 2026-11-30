@@ -1,13 +1,15 @@
 /**
  * Loads and derives everything the Progreso tab shows (form, volume, recovery, today's
- * nutrition and the next race).
+ * nutrition, the next race and the zone-review suggestion).
  */
 import { useMemo } from 'react';
 
-import { useLifeEvents, useMetrics, useNutrition, useRaces, useWorkouts } from '@/data/queries';
+import { useLifeEvents, useMetrics, useNutrition, useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { nextRace, phaseFor } from '@/domain/periodization';
+import { reviewTrend, type ReviewTrend } from '@/domain/review';
 import type { ISODate, Race } from '@/domain/types';
 import { dayTotals, type DayTotals } from '@/features/nutrition/nutritionModel';
+import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
 import { errorMessage } from '@/lib/logger';
 
 import { buildPmcSeries, pmcRanges, type PmcSeries } from './pmcModel';
@@ -21,6 +23,8 @@ export interface ProgressData {
   racesLoaded: boolean;
   race: Race | null;
   phase: ReturnType<typeof phaseFor> | null;
+  /** Easy sessions that keep coming out harder than planned: suggest reviewing the zones. */
+  zoneTrend: ReviewTrend | null;
   /** Today's nutrition log summary (null until loaded). */
   nutrition: { totals: DayTotals; entries: number } | null;
   isLoading: boolean;
@@ -36,6 +40,9 @@ export function useProgressData(today: ISODate): ProgressData {
   const metrics = useMetrics(recoveryRange(today));
   const races = useRaces();
   const meals = useNutrition({ from: today, to: today });
+  // The phase in the header: the same short-notice plan as Plan → General.
+  const profile = useProfile();
+  const fitness = useFitnessMinutes(today);
 
   const pmc = useMemo(
     () => (workouts.data ? buildPmcSeries({ workouts: workouts.data, events: events.data ?? [], today }) : null),
@@ -49,8 +56,17 @@ export function useProgressData(today: ISODate): ProgressData {
   );
   const raceList = races.data ?? [];
   const race = nextRace(raceList, today);
-  const phase = raceList.length > 0 ? phaseFor(today, raceList) : null;
+  const phase = raceList.length > 0 ? phaseFor(today, raceList, { level: profile.data?.level, recentWeeklyMinutes: fitness }) : null;
+  const raceDistance = race?.distance ?? null;
+  const thresholds = profile.data?.thresholds ?? null;
+  // Waits for the profile: without its thresholds the HR check would be skipped for a moment.
+  const profileReady = !profile.isLoading;
+  const zoneTrend = useMemo(
+    () => (workouts.data && profileReady ? reviewTrend(workouts.data, thresholds, { today, raceDistance }) : null),
+    [workouts.data, profileReady, thresholds, today, raceDistance],
+  );
 
+  // A failed meals query must not read as "Nada apuntado hoy".
   const firstError = workouts.error ?? events.error ?? metrics.error ?? races.error ?? meals.error;
   return {
     pmc,
@@ -59,8 +75,10 @@ export function useProgressData(today: ISODate): ProgressData {
     race,
     racesLoaded: races.data != null,
     phase,
+    zoneTrend,
     nutrition,
-    isLoading: workouts.isLoading || races.isLoading,
+    // Metrics too: otherwise Recuperación shows "sin datos" before they arrive.
+    isLoading: workouts.isLoading || races.isLoading || metrics.isLoading,
     error: firstError ? errorMessage(firstError, 'No se ha podido cargar tu progreso.') : null,
     isRefetching: workouts.isRefetching || events.isRefetching || races.isRefetching || metrics.isRefetching || meals.isRefetching,
     refetch: () => {

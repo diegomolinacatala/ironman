@@ -57,6 +57,7 @@ function RootNavigator() {
         <Stack.Screen name="talk" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="meal" options={{ ...modal, title: 'Comida' }} />
         <Stack.Screen name="briefing" options={{ ...modal, title: 'Informe de hoy' }} />
+        <Stack.Screen name="breathing" options={{ ...modal, title: 'Respira' }} />
 
         <Stack.Screen name="coach" options={{ ...header, title: 'Coach' }} />
         <Stack.Screen name="proposal/[id]" options={{ ...modal, title: 'Propuesta' }} />
@@ -72,14 +73,19 @@ function RootNavigator() {
 
         <Stack.Screen name="settings/profile" options={{ ...header, title: 'Perfil' }} />
         <Stack.Screen name="settings/availability" options={{ ...header, title: 'Tus horarios' }} />
+        <Stack.Screen name="settings/training" options={{ ...header, title: 'Tu forma de entrenar' }} />
+        <Stack.Screen name="settings/context" options={{ ...header, title: 'Tu contexto' }} />
         <Stack.Screen name="settings/notifications" options={{ ...header, title: 'Notificaciones' }} />
         <Stack.Screen name="settings/voice" options={{ ...header, title: 'Voz del coach' }} />
+        <Stack.Screen name="settings/weather" options={{ ...header, title: 'Tu ciudad' }} />
+        <Stack.Screen name="settings/places" options={{ ...header, title: 'Mis sitios' }} />
         <Stack.Screen name="settings/journal" options={{ ...header, title: 'Preguntas de la mañana' }} />
         <Stack.Screen name="settings/integrations" options={{ ...header, title: 'Conexiones' }} />
         <Stack.Screen name="settings/claude" options={{ ...header, title: 'Conecta tu Claude' }} />
         <Stack.Screen name="settings/coros" options={{ ...header, title: 'Conectar COROS' }} />
         <Stack.Screen name="settings/calendar-feed" options={{ ...header, title: 'Suscripción de calendario' }} />
         <Stack.Screen name="privacy" options={{ ...header, title: 'Privacidad' }} />
+        <Stack.Screen name="plan-import" options={{ ...modal, title: 'Importar un plan' }} />
       </Stack>
     </ThemeProvider>
   );

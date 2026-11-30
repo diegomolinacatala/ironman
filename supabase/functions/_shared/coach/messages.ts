@@ -8,6 +8,7 @@
  */
 import { addDays } from '../dates.ts';
 import type { PlanningContext } from '../planning/context.ts';
+import { WIND_RULES } from '../planning/domain/weather.ts';
 import type { CoachMode, CoachRequest, FriendWeekItem } from '../types.ts';
 import { mentionsNextWeek, wantsPlanChange } from './intent.ts';
 import type { ClaudeMessage } from './ports.ts';
@@ -58,9 +59,24 @@ export interface CoachMessageExtras {
   friends?: FriendWeek[];
   /** Short ids of the context's workouts (computed from the context when missing). */
   ids?: ShortIds;
+  /** The coming week's weather in the athlete's city (`weather/prompt.ts`), when they set one. */
+  weather?: Record<string, unknown> | null;
 }
 
+function weatherBlock(weather: Record<string, unknown> | null | undefined): string {
+  if (!weather) return '';
+  return `\n\nEl tiempo en su ciudad (MET Norway; dryGaps = tramos secos de al menos 1 h 30 entre las 07:00 y las 22:00; windMaxKmh = viento medio máximo y gustMaxKmh = rachas, en km/h; strongWindHours = horas con viento fuerte para la bici, ≥ ${WIND_RULES.bike.strongKmh} km/h o rachas ≥ ${WIND_RULES.bike.strongGustKmh}: para correr molesta pero solo es un problema desde ${WIND_RULES.run.strongKmh} km/h o rachas de ${WIND_RULES.run.strongGustKmh}; el viento es sobre todo un aviso: solo propón cambiar la sesión si es fuerte, y siempre como propuesta; approx = previsión por bloques de 6 h, menos precisa):\n${JSON.stringify(weather)}`;
+}
+
+/** «Tu contexto» › «¿Algo más que deba saber?»: listen, remember, ask; never touch the plan. */
+export const CONTEXT_TASK =
+  'Modo chat de «Tu contexto»: el atleta te cuenta cosas de su vida para que le conozcas (deporte, estudios o trabajo, hábitos, ' +
+  'familia, lesiones…). No propongas cambios: changes [], life_event null, quedada null y week_plans null. Guarda en memory de 0 a 3 hechos ' +
+  'duraderos que sirvan para entrenar mejor (sin repetir lo que ya está en coachNotes ni en athlete.context). En reply, 1-3 frases: ' +
+  'agradece lo concreto, di en una frase cómo lo tendrás en cuenta en el plan y, si te falta algo importante, hazle una sola pregunta.';
+
 function taskText(request: CoachRequest): string {
+  if (request.topic === 'context') return CONTEXT_TASK;
   const base = MODE_TASK[request.mode](request.weekStart);
   if (request.mode !== 'chat') return base;
   const nextWeek = mentionsNextWeek(request.message)
@@ -75,6 +91,7 @@ export function buildCoachMessages(request: CoachRequest, context: PlanningConte
     taskText(request),
     extras.lifeEvent ? `\n\nImprevisto que motiva el cambio:\n${JSON.stringify(extras.lifeEvent)}` : '',
     friendsBlock(extras.friends ?? []),
+    weatherBlock(extras.weather),
     `\n\nContexto del atleta (JSON):\n${JSON.stringify(promptContext(context, ids))}`,
   ];
   const contextMessage: ClaudeMessage = { role: 'user', content: parts.join('') };

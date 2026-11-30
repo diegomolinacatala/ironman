@@ -3,6 +3,9 @@ import { StyleSheet, View } from 'react-native';
 
 import type { PlanProposal } from '@/domain/types';
 import { Button, EmptyState, ErrorNotice, Icon, Loading, Screen, SectionHeader, Text, radius, space, useTheme } from '@/ui';
+import { usePlanWeek } from '@/features/week/usePlanWeek';
+import { WeekReliefFor } from '@/features/week/WeekReliefCard';
+import type { WeekData } from '@/features/week/useWeekData';
 
 import { ChangeRow } from './ChangeRow';
 import { changeCountLabel, proposalStatusLabel } from './labels';
@@ -75,6 +78,13 @@ export function ProposalReview({ proposal }: { proposal: PlanProposal }) {
     if (await review.discard()) closeModal();
   };
 
+  // «Sí, bájala» on a week proposal: this one (normal load) gives way to the lighter week.
+  const planner = usePlanWeek();
+  const onReduced = async (data: WeekData) => {
+    if (await review.discard()) await planner.plan(proposal.weekStart, data, { replace: true });
+  };
+  const asksRelief = proposal.kind === 'generate_week' && proposal.status === 'pending' && review.outcome === null && !review.isRetry;
+
   // Apply/discard errors sit next to the buttons: the top of a long diff may be scrolled away.
   const footer = readOnly ? (
     <Button label="Cerrar" variant="secondary" size="lg" fullWidth onPress={closeModal} />
@@ -104,6 +114,7 @@ export function ProposalReview({ proposal }: { proposal: PlanProposal }) {
   return (
     <Screen inSheet footer={footer} contentStyle={styles.content}>
       <ProposalHeader proposal={proposal} />
+      {asksRelief ? <WeekReliefFor weekStart={proposal.weekStart} onReduced={onReduced} testID="proposal-week-relief" /> : null}
       {review.outcome ? <OutcomeBanner outcome={review.outcome} /> : null}
       {!review.outcome && !editable ? <ReadOnlyBanner proposal={proposal} /> : null}
       {!review.outcome && review.isRetry ? <RetryBanner missing={missing} /> : null}

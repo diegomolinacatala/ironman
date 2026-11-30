@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Mirrors the pure domain modules the edge functions need (periodization,
- * zones, season overview and their dependencies) from `src/domain` into
+ * zones, season overview, weekly run volume, the weather rules, the stress-and-sleep signal and their dependencies) from `src/domain` into
  * `supabase/functions/_shared/planning/domain`. Edge bundles cannot import
  * `src/`, and the app and the server must compute the same weeks, zones and
  * targets, so the server copy is generated, never edited by hand.
@@ -20,8 +20,30 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src', 'domain');
 export const MIRROR_DIR = join(ROOT, 'supabase', 'functions', '_shared', 'planning', 'domain');
 
-/** Modules copied whole (their imports must stay inside this list, `dates` or `types`). */
-const WHOLE = ['constants', 'recoveryLayout', 'periodization', 'zones', 'season', 'prescription', 'habitCatalog'];
+/**
+ * Modules copied whole (their imports must stay inside this list, `dates` or `types`).
+ * `wakeWindow`: the usual wake-up window and the wake-up briefing decision (app settings + `morning` sweep).
+ * `trainingPrefs`: «Tu forma de entrenar» (parsing, summary) for the planning context.
+ * `athleteContext`: «Tu contexto» (parsing, summary) for the planning context, the coach and the briefing.
+ * `stressSleep`: stress that is costing the athlete sleep (briefing, coach and Claude contexts).
+ */
+const WHOLE = [
+  'constants',
+  'recoveryLayout',
+  'periodization',
+  'zones',
+  'season',
+  'prescription',
+  'runVolume',
+  'wakeWindow',
+  'weather',
+  'watchCompletion',
+  'illness',
+  'trainingPrefs',
+  'athleteContext',
+  'stressSleep',
+  'habitCatalog',
+];
 
 /** Declarations of src/domain/dates.ts the mirrored modules use (in source order). */
 const DATE_DECLS = [
@@ -86,22 +108,42 @@ const TYPES_MODULE = `${header('the domain types used by the mirrored modules')}
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  AthleteContext,
   AthleteLevel,
+  CompletedData,
+  ContextHabits,
+  ContextPeriod,
+  ContextSport,
+  LifeLoad,
+  Occupation,
+  SportBackground,
+  SportContext,
+  SportGoal,
+  TrainingTimeOfDay,
+  WorkSchedule,
+  IllnessAnswer,
+  FixedWeeklySession,
   HabitAnswers,
   HabitId,
   Intensity,
+  IntensityModel,
   ISODate,
   NumberRange,
+  PrefSport,
   Race,
   RaceDistance,
+  RacePrep,
   Sport,
   StepTarget,
   Thresholds,
   TrainableSport,
+  TrainingPrefs,
   WeekPlan,
   WeekPlanDraft,
   WeekPlanKind,
+  Workout,
   WorkoutCoaching,
+  WorkoutStatus,
   WorkoutStep,
   WorkoutStepKind,
 } from '../../types.ts';

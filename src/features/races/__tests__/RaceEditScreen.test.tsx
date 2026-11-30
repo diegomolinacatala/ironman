@@ -5,7 +5,7 @@ import { Alert, type AlertButton } from 'react-native';
 import RaceEditScreen from '@/app/races/edit';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), canGoBack: jest.fn(() => true) };
-const mockCreate = jest.fn(async () => ({ id: 'r1' }));
+const mockCreate = jest.fn(async (_draft: Record<string, unknown>) => ({ id: 'r1' }));
 let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
@@ -56,11 +56,36 @@ describe('races/edit', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
-  test('validation errors sit in the footer, above the button', async () => {
+  test('the first race: A by default, optional details folded, the name filled in', async () => {
+    mockParams = { from: 'plan' };
+    await render(<RaceEditScreen />);
+    expect(screen.queryByLabelText('Lugar')).toBeNull();
+    expect(screen.getByText('Lugar, objetivo y notas (opcional)')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir carrera' }));
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ priority: 'A', name: expect.stringMatching(/^Olímpico de \p{L}+$/u) });
+  });
+
+  test('a B race asks how to prepare it, with a one-line hint, and saves the choice', async () => {
+    mockParams = { from: 'plan' };
+    await render(<RaceEditScreen />);
+    // An A race has no such question.
+    expect(screen.queryByText('¿Cómo la preparas?')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'B · Importante' }));
+    expect(screen.getByText('¿Cómo la preparas?')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Solo afinar', selected: true })).toBeTruthy();
+    expect(screen.getByText('Solo afinar: mini-afinamiento de 3–5 días y unos días suaves después.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Específica' }));
+    expect(screen.getByText('Preparación específica: las 3 semanas antes, más sesiones a su ritmo; tu carrera A sigue mandando.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir carrera' }));
+    expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ priority: 'B', prep: 'specific' });
+  });
+
+  test('save errors sit in the footer, above the button', async () => {
+    mockCreate.mockRejectedValueOnce(new Error('Sin conexión'));
     await render(<RaceEditScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir carrera' }));
-    expect(within(screen.getByTestId('form-footer')).getByText(/nombre/)).toBeTruthy();
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(await within(screen.getByTestId('form-footer')).findByText('Sin conexión')).toBeTruthy();
   });
 
   test('a race added from Plan → General goes straight back there', async () => {

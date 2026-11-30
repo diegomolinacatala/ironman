@@ -3,15 +3,17 @@
  * data (never the repository or Supabase directly), so caching and
  * invalidation stay consistent.
  */
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { onlineManager, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { useCallback, useEffect } from 'react';
 
 import type {
   BusyBlockDraft,
   CheckinDraft,
   CoachRequest,
   CompletedData,
+  DailyCheckin,
   DateRange,
+  FriendWeekItem,
   ISODate,
   JointSessionDraft,
   JointSessionPatch,
@@ -28,11 +30,17 @@ import type {
   UserReportDraft,
   UUID,
   WeekPlanDraft,
+  Workout,
   WorkoutDraft,
   WorkoutPatch,
 } from '@/domain/types';
 
+import type { PlanImportDraft, PlanParseInput } from '@/domain/planImport';
+
 import { useAuth, useRepository } from './context';
+import { checkinKey, completeKey, removeOfflineKey, useOfflineItems, type OfflineItem } from './offline/offlineQueue';
+import { checkinOf, completedWorkout, saveOrQueue } from './offline/offlineSync';
+import { withPendingCheckins, withPendingCompletion, withPendingCompletions } from './offline/pendingOverlay';
 import type { ChangeTopic } from './repository';
 
 // ---------------------------------------------------------------------------
@@ -66,6 +74,9 @@ export const qk = {
   integrations: ['integrations'] as const,
   briefing: (date: ISODate) => ['briefing', date] as const,
   weekPlans: (r: DateRange) => ['week_plans', r.from, r.to] as const,
+  /** Keyed by the city's coordinates: a new city is a new forecast. */
+  weather: (place: string) => ['weather', place] as const,
+  planImports: ['plan_imports'] as const,
 };
 
 /** Root keys invalidated for each change topic. */
@@ -86,6 +97,7 @@ const TOPIC_KEYS: Record<ChangeTopic, readonly string[]> = {
   integrations: ['integrations'],
   briefings: ['briefing'],
   week_plans: ['week_plans'],
+  plan_imports: ['plan_imports'],
 };
 
 function useInvalidate() {
@@ -111,11 +123,71 @@ function useSignedIn(): boolean {
   return Boolean(useAuth().session);
 }
 
-/** Subscribes to repository realtime changes and invalidates affected queries. */
+/** Check-ins and «Hecho» of the signed-in account still waiting on the phone (offline/offlineQueue). */
+function usePendingOffline(): { userId: UUID | null; items: readonly OfflineItem[] } {
+  const userId = useAuth().session?.userId ?? null;
+  return { userId, items: useOfflineItems(userId) };
+}
+
+/** The session as the screens last saw it (base of an optimistic «Hecho»). */
+function cachedWorkout(client: QueryClient, id: UUID): Workout | null {
+  const detail = client.getQueryData<Workout | null>(qk.workout(id));
+  if (detail) return detail;
+  for (const [, list] of client.getQueriesData<Workout[]>({ queryKey: ['workouts'] })) {
+    const found = list?.find((w) => w.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Realtime bursts (a Garmin sync writes N workouts) are gathered this long before refetching. */
+export const REALTIME_BATCH_MS = 300;
+
+/** Root query keys of a set of topics, each once. */
+export function rootsOf(topics: Iterable<ChangeTopic>): string[] {
+  return [...new Set([...topics].flatMap((topic) => TOPIC_KEYS[topic]))];
+}
+
+/**
+ * Collects change topics and flushes their roots once per window: N events on
+ * `workouts` and one on `joint_sessions` refetch each affected query once, not N + 7 times.
+ */
+export function createInvalidationBatcher(flush: (roots: string[]) => void, delayMs = REALTIME_BATCH_MS) {
+  let pending = new Set<ChangeTopic>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return {
+    push(topic: ChangeTopic) {
+      pending.add(topic);
+      if (timer) return;
+      timer = setTimeout(() => {
+        const topics = pending;
+        pending = new Set();
+        timer = null;
+        flush(rootsOf(topics));
+      }, delayMs);
+    },
+    cancel() {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      pending = new Set();
+    },
+  };
+}
+
+/** Subscribes to repository realtime changes and invalidates affected queries (batched). */
 export function useRealtimeInvalidation(): void {
   const repo = useRepository();
-  const invalidate = useInvalidate();
-  useEffect(() => repo.subscribe((topic) => void invalidate([topic])), [repo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const client = useQueryClient();
+  useEffect(() => {
+    const batcher = createInvalidationBatcher((roots) => {
+      for (const root of roots) void client.invalidateQueries({ queryKey: [root] as QueryKey });
+    });
+    const unsubscribe = repo.subscribe((topic) => batcher.push(topic));
+    return () => {
+      unsubscribe();
+      batcher.cancel();
+    };
+  }, [repo, client]);
 }
 
 // ---------------------------------------------------------------------------
@@ -147,15 +219,21 @@ export function useUsernameAvailable(username: string) {
 
 export function useWorkouts(range: DateRange) {
   const repo = useRepository();
-  return useQuery({ queryKey: qk.workouts(range), queryFn: () => repo.listWorkouts(range), enabled: useSignedIn() });
+  const { items } = usePendingOffline();
+  // A «Hecho» saved without connection shows as done until it is sent.
+  const select = useCallback((data: Workout[]) => withPendingCompletions(data, items), [items]);
+  return useQuery({ queryKey: qk.workouts(range), queryFn: () => repo.listWorkouts(range), enabled: useSignedIn(), select });
 }
 
 export function useWorkout(id: UUID | undefined) {
   const repo = useRepository();
+  const { items } = usePendingOffline();
+  const select = useCallback((data: Workout | null) => withPendingCompletion(data, items), [items]);
   return useQuery({
     queryKey: qk.workout(id ?? ''),
     queryFn: () => repo.getWorkout(id as UUID),
     enabled: useSignedIn() && Boolean(id),
+    select,
   });
 }
 
@@ -176,12 +254,32 @@ export function useDeleteWorkout() {
   return useRepoMutation((id: UUID) => repo.deleteWorkout(id), ['workouts', 'joint_sessions']);
 }
 
+/**
+ * «Hecho». Without connection (pool, mountains) the change waits on the phone and
+ * resolves with the session as done (`offline/offlineSync`); it is sent later.
+ * Pass `workout` so the optimistic result has a base even when it is not cached.
+ */
 export function useCompleteWorkout() {
   const repo = useRepository();
-  return useRepoMutation(
-    ({ id, data }: { id: UUID; data: CompletedData }) => repo.completeWorkout(id, data),
-    ['workouts', 'feed'],
-  );
+  const client = useQueryClient();
+  const userId = useAuth().session?.userId ?? null;
+  const invalidate = useInvalidate();
+  return useMutation({
+    // Runs offline too: the mutation itself decides between sending and keeping it on the phone.
+    networkMode: 'always',
+    mutationFn: async ({ id, data, workout }: { id: UUID; data: CompletedData; workout?: Workout }) => {
+      const base = workout ?? cachedWorkout(client, id);
+      const outcome = await saveOrQueue({
+        userId,
+        item: { kind: 'complete', key: completeKey(id), workoutId: id, data },
+        send: () => repo.completeWorkout(id, data),
+        optimistic: () => (base ? completedWorkout(base, data) : null),
+        isOnline: () => onlineManager.isOnline(),
+      });
+      if (!outcome.queued) await invalidate(['workouts', 'feed']);
+      return outcome.result;
+    },
+  });
 }
 
 export function useSkipWorkout() {
@@ -193,7 +291,12 @@ export function useSkipWorkout() {
 
 export function useResetWorkout() {
   const repo = useRepository();
-  return useRepoMutation((id: UUID) => repo.resetWorkout(id), ['workouts', 'feed']);
+  const userId = useAuth().session?.userId ?? null;
+  return useRepoMutation(async (id: UUID) => {
+    // «Reabrir» also undoes a «Hecho» still waiting on the phone.
+    if (userId) await removeOfflineKey(userId, completeKey(id));
+    return repo.resetWorkout(id);
+  }, ['workouts', 'feed']);
 }
 
 export function useApplyPlanChanges() {
@@ -350,12 +453,35 @@ export function useAnalyzeWorkout() {
 
 export function useCheckins(range: DateRange) {
   const repo = useRepository();
-  return useQuery({ queryKey: qk.checkins(range), queryFn: () => repo.listCheckins(range), enabled: useSignedIn() });
+  const { userId, items } = usePendingOffline();
+  const { from, to } = range;
+  // A check-in saved without connection counts as done until it is sent.
+  const select = useCallback(
+    (data: DailyCheckin[]) => (userId ? withPendingCheckins(data, items, { from, to }, userId) : data),
+    [items, userId, from, to],
+  );
+  return useQuery({ queryKey: qk.checkins(range), queryFn: () => repo.listCheckins(range), enabled: useSignedIn(), select });
 }
 
+/** Morning check-in (upsert by date). Without connection it waits on the phone and resolves as saved. */
 export function useUpsertCheckin() {
   const repo = useRepository();
-  return useRepoMutation((draft: CheckinDraft) => repo.upsertCheckin(draft), ['checkins']);
+  const userId = useAuth().session?.userId ?? null;
+  const invalidate = useInvalidate();
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (draft: CheckinDraft) => {
+      const outcome = await saveOrQueue({
+        userId,
+        item: { kind: 'checkin', key: checkinKey(draft.date), draft },
+        send: () => repo.upsertCheckin(draft),
+        optimistic: () => (userId ? checkinOf(userId, draft) : null),
+        isOnline: () => onlineManager.isOnline(),
+      });
+      if (!outcome.queued) await invalidate(['checkins']);
+      return outcome.result;
+    },
+  });
 }
 
 export function useMetrics(range: DateRange) {
@@ -477,6 +603,25 @@ export function useFriendWeek(friendId: UUID | undefined, range: DateRange) {
     queryFn: () => repo.getFriendWeek(friendId as UUID, range),
     enabled: useSignedIn() && Boolean(friendId),
   });
+}
+
+/**
+ * Loads friends' weeks on demand (same cache entries as useFriendWeek): the planner's
+ * «Entrenar con gente» layer asks only when the athlete plans a week. A friend whose week
+ * fails to load is left out (empty list).
+ */
+export function useFetchFriendWeeks(): (friendIds: readonly UUID[], range: DateRange) => Promise<FriendWeekItem[][]> {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useCallback(
+    (friendIds, range) =>
+      Promise.all(
+        friendIds.map((id) =>
+          client.fetchQuery({ queryKey: qk.friendWeek(id, range), queryFn: () => repo.getFriendWeek(id, range) }).catch(() => [] as FriendWeekItem[]),
+        ),
+      ),
+    [client, repo],
+  );
 }
 
 export function useJointSessions(range: DateRange) {
@@ -700,4 +845,57 @@ export function useRevokeToken() {
     mutationFn: (id: UUID) => repo.revokeToken(id),
     onSuccess: () => client.invalidateQueries({ queryKey: qk.tokens }),
   });
+}
+
+// ---------------------------------------------------------------------------
+// Weather (the athlete's city, profile.weatherPlace)
+// ---------------------------------------------------------------------------
+
+/** How long a forecast stays fresh on the device (the server keeps MET's answer for longer). */
+export const WEATHER_STALE_MS = 30 * 60_000;
+
+/** Hourly forecast of the athlete's city; disabled (data undefined) without a city. */
+export function useWeather() {
+  const repo = useRepository();
+  const place = useProfile().data?.weatherPlace ?? null;
+  const signedIn = useSignedIn();
+  return useQuery({
+    queryKey: qk.weather(place ? `${place.lat},${place.lon}` : 'none'),
+    queryFn: () => (repo.getWeather ? repo.getWeather() : Promise.resolve(null)),
+    enabled: signedIn && place !== null && Boolean(repo.getWeather),
+    staleTime: WEATHER_STALE_MS,
+  });
+}
+
+/** City search of "Tu ciudad para el tiempo": only when the athlete taps Buscar (no autocomplete). */
+export function useSearchWeatherPlaces() {
+  const repo = useRepository();
+  return useMutation({
+    mutationFn: (query: string) => (repo.searchWeatherPlaces ? repo.searchWeatherPlaces(query) : Promise.resolve([])),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Imported plans (Tú › Importar un plan)
+// ---------------------------------------------------------------------------
+
+export function usePlanImports() {
+  const repo = useRepository();
+  return useQuery({ queryKey: qk.planImports, queryFn: () => repo.listPlanImports(), enabled: useSignedIn() });
+}
+
+/** AI read of a photo, PDF or pasted text (nothing is stored until the athlete applies it). */
+export function useParsePlanImport() {
+  const repo = useRepository();
+  return useMutation({ mutationFn: (input: PlanParseInput) => repo.parsePlanImport(input) });
+}
+
+export function useApplyPlanImport() {
+  const repo = useRepository();
+  return useRepoMutation((draft: PlanImportDraft) => repo.applyPlanImport(draft), ['plan_imports', 'workouts']);
+}
+
+export function useDeletePlanImport() {
+  const repo = useRepository();
+  return useRepoMutation((id: string) => repo.deletePlanImport(id), ['plan_imports', 'workouts']);
 }

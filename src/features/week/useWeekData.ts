@@ -1,10 +1,13 @@
-import { addDays, todayISO, weekRange } from '@/domain/dates';
+import { addDays, startOfWeek, todayISO, weekRange } from '@/domain/dates';
 import { weekSummary, type WeekSummary } from '@/domain/load';
 import type { PhaseInfo } from '@/domain/periodization';
+import type { StressSleepSignal } from '@/domain/stressSleep';
 import type { BusyBlock, ISODate, JointSession, LifeEvent, Profile, Race, UUID, WeekPlan, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
-import { useBusyBlocks, useJointSessions, useLifeEvents, useProfile, useRaces, useWeekPlans, useWorkouts } from '@/data/queries';
+import { useBusyBlocks, useCheckins, useJointSessions, useLifeEvents, useProfile, useRaces, useWeekPlans, useWorkouts } from '@/data/queries';
 
+import { useStressSleep } from '../stress/useStressSleep';
+import { useFitnessMinutes } from './useFitnessMinutes';
 import { recentWeeklyMinutes, weekPhaseOf } from './weekModel';
 
 const RECENT_WEEKS = 4;
@@ -26,8 +29,14 @@ export interface WeekData {
   /** Weekly hours × the adjusted volume factor ("Objetivo"). */
   targetHours: number | null;
   recentMinutes: number[];
+  /** Completed minutes of the 4 weeks before the current week: the athlete's volume for a short-notice plan. */
+  fitnessMinutes: number[];
   /** Completed workouts of the 4 weeks before this one (planner ramp control). */
   history: Workout[];
+  /** Stress (1–5) of today's check-in, null without one: ≥ 4 slows the planner's ramp. */
+  checkinStress?: number | null;
+  /** Stress costing sleep today (domain/stressSleep.ts): only for this week and the next. */
+  stressSleep?: StressSleepSignal | null;
   isLoading: boolean;
   error: unknown;
   isRefreshing: boolean;
@@ -48,10 +57,14 @@ export function useWeekData(weekStart: ISODate): WeekData {
   const races = useRaces();
   const profile = useProfile();
   const weekPlans = useWeekPlans(range);
+  const fitnessMinutes = useFitnessMinutes(today);
+  const checkins = useCheckins({ from: today, to: today });
+  const stressSleep = useStressSleep(today);
+  const nearWeek = weekStart <= addDays(startOfWeek(today), 7);
 
   const all = [workouts, history, lifeEvents, busy, joint, races, profile, weekPlans];
   const list = workouts.data ?? [];
-  const week = weekPhaseOf(weekStart, races.data, profile.data ?? null, weekPlans.data);
+  const week = weekPhaseOf(weekStart, races.data, profile.data ?? null, weekPlans.data, fitnessMinutes);
 
   return {
     today,
@@ -67,7 +80,10 @@ export function useWeekData(weekStart: ISODate): WeekData {
     weekPlan: week.plan,
     targetHours: week.targetHours,
     recentMinutes: recentWeeklyMinutes(history.data ?? [], weekStart, RECENT_WEEKS, addDays),
+    fitnessMinutes,
     history: (history.data ?? []).filter((w) => w.status === 'completed'),
+    checkinStress: checkins.data?.find((c) => c.date === today)?.stress ?? null,
+    stressSleep: nearWeek ? stressSleep : null,
     isLoading: workouts.isLoading,
     error: workouts.error,
     isRefreshing: all.some((q) => q.isRefetching),

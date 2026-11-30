@@ -40,6 +40,18 @@ describe('rampCapMinutes', () => {
     expect(beginner).toBeGreaterThan(stressed);
     expect(normal).toBeGreaterThan(310);
   });
+
+  test('volume never grows more than 20 % over the biggest of the last 3 weeks (15 % beginners, 10 % with stress)', () => {
+    // From a low CTL the CTL ramp alone allowed ~600' after four 300' weeks.
+    expect(rampCapMinutes({ recentWeeklyMinutes: [300, 300, 300, 300], level: 'intermediate', lifeStress: false })).toBe(360);
+    expect(rampCapMinutes({ recentWeeklyMinutes: [0, 0, 300, 300], level: 'intermediate', lifeStress: false })).toBeLessThanOrEqual(360);
+    expect(rampCapMinutes({ recentWeeklyMinutes: [300, 300, 300, 300], level: 'beginner', lifeStress: false })).toBe(345);
+    expect(rampCapMinutes({ recentWeeklyMinutes: [300, 300, 300, 300], level: 'intermediate', lifeStress: true })).toBe(330);
+  });
+
+  test('very low volumes may still add 15 minutes', () => {
+    expect(rampCapMinutes({ recentWeeklyMinutes: [60, 60, 60, 60], level: 'beginner', lifeStress: false })).toBe(75);
+  });
 });
 
 describe('consumeExisting and trimToBudget', () => {
@@ -121,6 +133,20 @@ describe('tsbGuard (L11)', () => {
     const r = tsbGuard({ range, history, fixedLoads: {}, placed: [placed('SW_TECH', 30, 2)] });
     expect(r.minTsb).toBeLessThan(-30);
     expect(r.removed).toEqual([]);
+  });
+
+  test('four steady weeks of history are the norm, not fatigue: nothing is dropped', () => {
+    // 8 h a week for the 4 weeks the app reads (a session most days).
+    const history = Array.from({ length: 28 }, (_, i) => i)
+      .filter((i) => i % 7 !== 0)
+      .map((i) =>
+        makeWorkout({ id: `s${i}`, date: addDays(NEXT_MONDAY, -(i + 1)), sport: 'bike', status: 'completed', durationMin: 80, completed: { durationMin: 80 } }),
+      );
+    const week = [placed('BK_END', 80, 1), placed('BK_END', 80, 2), placed('BK_END', 80, 3), placed('BK_END', 80, 4), placed('BK_LONG', 160, 5, 1)];
+    const r = tsbGuard({ range, history, fixedLoads: {}, placed: week });
+    expect(r.removed).toEqual([]);
+    expect(r.warning).toBeNull();
+    expect(r.minTsb).toBeGreaterThan(-10);
   });
 
   test('planWeek reports projected freshness when history exists', () => {

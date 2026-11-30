@@ -16,11 +16,13 @@ import { createCoachRequester } from './coach';
 import { inboxApi } from './inboxApi';
 import { integrationsApi } from './integrationsApi';
 import { mealApi } from './mealApi';
+import { planImportApi } from './planImportApi';
 import { speechApi } from './speechApi';
 import { planningApi } from './planningApi';
 import { profileApi } from './profileApi';
 import { subscribeRealtime } from './realtime';
 import { socialApi } from './socialApi';
+import { weatherApi } from './weatherApi';
 import { weekPlansApi } from './weekPlansApi';
 import { wellnessApi } from './wellnessApi';
 import { workoutsApi } from './workoutsApi';
@@ -40,6 +42,7 @@ export function createSupabaseRepository(options: SupabaseRepositoryOptions = {}
     ...workoutsApi(ctx),
     ...planningApi(ctx),
     ...weekPlansApi(ctx),
+    ...planImportApi(ctx),
     ...wellnessApi(ctx),
     ...socialApi(ctx),
     ...inboxApi(ctx),
@@ -47,6 +50,7 @@ export function createSupabaseRepository(options: SupabaseRepositoryOptions = {}
     ...mealApi(ctx),
     ...analysisApi(ctx),
     ...speechApi(ctx),
+    ...weatherApi(ctx),
   };
 
   const requestCoach = createCoachRequester({ ctx, repo: data, today: () => todayISO(now()) });

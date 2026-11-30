@@ -12,7 +12,9 @@ import { ListeningCard, ThinkingCard } from '@/features/talk/LiveCards';
 import { friendPhrases } from '@/features/talk/friendMentions';
 import { TalkDock } from '@/features/talk/TalkDock';
 import { TalkGreeting } from '@/features/talk/TalkGreeting';
-import { openProposal } from '@/features/talk/talkSession';
+import { examplePrompts, openProposal } from '@/features/talk/talkSession';
+import { addDays, todayISO } from '@/domain/dates';
+import { useWorkouts } from '@/data/queries';
 import { TurnView, UserBubble } from '@/features/talk/TurnView';
 import { useProposalDecision } from '@/features/talk/useProposalDecision';
 import { useAutoClear, useReviewedElsewhere, useRoutePrefill, useTalkAnnouncements, useVoiceTake } from '@/features/talk/useTalkEffects';
@@ -54,6 +56,9 @@ export default function TalkScreen() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const live = isLive(voice.state);
   const sending = state.pending !== null;
+  const today = todayISO();
+  const days = useWorkouts({ from: today, to: addDays(today, 1) });
+  const examples = examplePrompts(days.data ?? [], today);
 
   useRoutePrefill(params, (prefill) => (prefill.kind === 'draft' ? session.prefill(prefill.text) : setPrepared(prefill.prepared)));
   const take = useVoiceTake(voice, (text) => {
@@ -128,7 +133,7 @@ export default function TalkScreen() {
               scrollRef.current?.scrollToEnd({ animated: sending && !reducedMotion });
             }
           }}>
-          {!hasConversation && !prepared ? <TalkGreeting showExamples={!live && !state.draft.trim()} onPick={session.prefill} /> : null}
+          {!hasConversation && !prepared ? <TalkGreeting showExamples={!live && !state.draft.trim()} examples={examples} onPick={session.prefill} /> : null}
           {prepared ? (
             <PreparedRequestCard
               prepared={prepared}

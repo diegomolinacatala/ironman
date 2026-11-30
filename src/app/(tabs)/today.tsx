@@ -4,6 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import type { Workout } from '@/domain/types';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { BriefingCard } from '@/features/briefing/BriefingCard';
+import { AdaptNudgeCard } from '@/features/today/AdaptNudgeCard';
+import { ContextPromptCard } from '@/features/context/ContextPromptCard';
+import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { Appear } from '@/features/today/Appear';
 import { Banners } from '@/features/today/Banners';
 import { MealsStrip } from '@/features/today/MealsStrip';
@@ -20,7 +23,10 @@ import { easierPatch } from '@/features/workouts/coachAdapters';
 import { CompleteSheet } from '@/features/workouts/CompleteSheet';
 import { MoveSheet } from '@/features/workouts/MoveSheet';
 import { useWorkoutActions } from '@/features/workouts/useWorkoutActions';
-import { formatDayShort } from '@/domain/dates';
+import { TodayQuestions } from '@/features/weekQuestions/TodayQuestions';
+import { WeekReliefFor } from '@/features/week/WeekReliefCard';
+import { formatDayShort, startOfWeek } from '@/domain/dates';
+import { useBriefing } from '@/data/queries';
 import { Disclosure, GroupedList, Screen, SectionHeader, space, useTheme } from '@/ui';
 
 /**
@@ -40,6 +46,8 @@ export default function TodayScreen() {
   const { colors } = useTheme();
   const quedadas = todayQuedadas(data.myId ?? null, today, data.jointSessions, new Date());
   const countdown = data.racesReady ? raceCountdownLine(data.race, today) : null;
+  // The closed fold says what the report says ("Dormiste 7 h 20' · Hoy rodaje suave 50'").
+  const briefingHeadline = useBriefing(today).data?.headline ?? null;
 
   const openMore = (workout: Workout) =>
     sheet.open(
@@ -64,18 +72,24 @@ export default function TodayScreen() {
           unread={data.unread}
         />
       </Appear>
+      <OfflineNotice />
       <Appear index={1}>
         <TodaySessionSection data={data} busy={actions.busy} onMore={openMore} />
       </Appear>
       <QuickActions checkinDone={data.checkinDone} />
       <Banners invites={data.invites} proposals={data.proposals} today={today} />
+      {data.isLoading ? null : <AdaptNudgeCard today={today} checkinDone={data.checkinDone} />}
+      {data.isLoading ? null : <ContextPromptCard />}
+      {data.isLoading ? null : <TodayQuestions today={today} />}
+      {/* «¿Bajo la carga?»: exams, stress or a heavy load this week never lower the plan without asking. */}
+      {data.isLoading ? null : <WeekReliefFor weekStart={startOfWeek(today)} testID="today-week-relief" />}
       <View style={styles.folds}>
         <SectionHeader title="Tu día en detalle" />
         <GroupedList>
         <Disclosure
           variant="plain" style={styles.listRow}
           title="Informe de hoy"
-          summary="Cómo has dormido y qué toca"
+          summary={briefingHeadline ?? 'Cómo has dormido y qué toca'}
           icon="sunrise"
           iconTint={colors.accentSoft}
           iconColor={colors.onAccentSoft}

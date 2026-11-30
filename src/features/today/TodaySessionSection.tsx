@@ -5,6 +5,7 @@ import type { Workout } from '@/domain/types';
 import { Skeleton } from '@/features/briefing/Skeleton';
 import { partnerNameFor } from '@/features/workouts/draft';
 import { WorkoutCard } from '@/features/workouts/WorkoutCard';
+import { useSessionWeather } from '@/features/weather/useSessionWeather';
 import { useTrainingCalendar } from '@/integrations/calendar/trainingCalendar';
 import { errorMessage } from '@/lib/logger';
 import { Card, Disclosure, ErrorNotice, radius, space } from '@/ui';
@@ -37,6 +38,7 @@ export function TodaySessionSection({ data, busy, onMore }: TodaySessionSectionP
   const { today } = data;
   const plan = planForToday(data.todayWorkouts, today);
   const partner = (w: Workout) => partnerNameFor(w, data.jointSessions, data.myId);
+  const weather = useSessionWeather(plan.hero ?? null, today);
 
   let body;
   if (data.isLoading) body = <SessionSkeleton />;
@@ -51,6 +53,7 @@ export function TodaySessionSection({ data, busy, onMore }: TodaySessionSectionP
         onOpen={() => router.push(`/workout/${hero.id}`)}
         onMore={() => onMore(hero)}
         busy={busy}
+        weather={weather}
       />
     );
   } else {

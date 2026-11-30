@@ -6,7 +6,9 @@ import { sportLabel } from '@/domain/labels';
 import { complianceOf } from '@/domain/load';
 import type { ISODate, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
+import { completeKey } from '@/data/offline/offlineQueue';
 import { useJointSession, useWorkout } from '@/data/queries';
+import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { easierPatch, workoutVerdict } from '@/features/workouts/coachAdapters';
 import { CompleteSheet } from '@/features/workouts/CompleteSheet';
 import { AnalysisCard } from '@/features/workouts/detail/AnalysisCard';
@@ -15,6 +17,7 @@ import { CompletedPanel } from '@/features/workouts/detail/CompletedPanel';
 import { DetailActions } from '@/features/workouts/detail/DetailActions';
 import { JointInfo } from '@/features/workouts/detail/JointInfo';
 import { PlanSections } from '@/features/workouts/detail/PlanSections';
+import { SimilarSessionsNote } from '@/features/workouts/detail/SimilarSessionsNote';
 import { useWorkoutAnalysisFlow } from '@/features/workouts/detail/useWorkoutAnalysisFlow';
 import { WorkoutHeader } from '@/features/workouts/detail/WorkoutSummary';
 import { partnerNames } from '@/features/workouts/draft';
@@ -103,8 +106,10 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
       <Stack.Screen options={{ title: sportLabel(workout.sport) }} />
       <WorkoutHeader workout={workout} partnerName={partnerName} />
       <DetailActions workout={workout} actions={actions} onComplete={() => setCompleting(true)} onMove={() => setMoving(true)} />
+      <OfflineNotice pendingKey={completeKey(workout.id)} />
       <CompletedPanel workout={workout} compliance={compliance} thresholds={athlete.thresholds} raceDistance={athlete.raceDistance} />
       <CoachVerdict verdict={workoutVerdict(workout, athlete.thresholds, athlete.raceDistance)} />
+      {workout.status === 'completed' ? <SimilarSessionsNote workout={workout} /> : null}
       {analyzable ? <AnalysisCard flow={analysis} /> : null}
       <PlanSections
         workout={workout}

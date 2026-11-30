@@ -14,6 +14,8 @@ import { addDays, maxDate, minDate, startOfWeek } from '@/domain/dates';
 import { computeReadiness } from '@/domain/readiness';
 import { generateWeek } from '@/domain/planner';
 import { replanForEvent, replanForReadiness, replanMissed } from '@/domain/replanner';
+import { replanForStressSleep } from '@/domain/replanStressSleep';
+import { stressSleepSignal, type StressSleepSignal } from '@/domain/stressSleep';
 import type {
   BusyBlock,
   CoachRequest,
@@ -24,6 +26,7 @@ import type {
   ISODate,
   JointSession,
   LifeEvent,
+  LifeEventDraft,
   PlanChange,
   ProposalKind,
   Profile,
@@ -53,6 +56,7 @@ export type RulesCoachRepo = Pick<
   | 'listMetrics'
   | 'listWeekPlans'
   | 'createProposal'
+  | 'createLifeEvent'
 >;
 
 export interface RulesCoachOptions {
@@ -78,11 +82,19 @@ export interface CoachContext {
   metrics: DailyMetrics[];
   readiness: Readiness;
   recentWeeklyMinutes: number[];
+  /**
+   * Completed minutes of the 4 weeks before the current week: the athlete's
+   * volume today, which can turn a short-notice plan into base + build (as in
+   * Plan → General). Absent = not known.
+   */
+  fitnessWeeklyMinutes?: number[];
   /** Completed workouts of the last ~4 weeks (planner ramp control). */
   history: Workout[];
   upcoming: Workout[];
   /** Season plan entries (Plan → General) from the planned week up to a year ahead. */
   weekPlans: WeekPlan[];
+  /** Stress costing sleep today (domain/stressSleep.ts); absent/null = nothing to say. */
+  stressSleep?: StressSleepSignal | null;
 }
 
 interface PlanResult {
@@ -181,7 +193,11 @@ export async function loadCoachContext(repo: RulesCoachRepo, request: CoachReque
   const weekStart = targetWeekStart(request, today, replanEvent);
   const weekEnd = addDays(weekStart, 6);
   const historyFrom = addDays(weekStart, -28);
-  const [races, workouts, events, busyBlocks, jointSessions, checkins, metrics, upcoming, weekPlans] = await Promise.all([
+  // The athlete's volume is measured on the 4 weeks before the current week, whatever week is planned.
+  const currentMonday = startOfWeek(today);
+  const fitnessRange: DateRange = { from: addDays(currentMonday, -28), to: addDays(currentMonday, -1) };
+  const historyCoversFitness = historyFrom <= fitnessRange.from && weekEnd >= fitnessRange.to;
+  const [races, workouts, events, busyBlocks, jointSessions, checkins, metrics, upcoming, weekPlans, fitnessWorkouts] = await Promise.all([
     repo.listRaces(),
     repo.listWorkouts({ from: historyFrom, to: weekEnd }),
     repo.listLifeEvents({ from: addDays(weekStart, -EVENT_LOOKBACK_DAYS), to: addDays(weekEnd, 14) }),
@@ -191,6 +207,7 @@ export async function loadCoachContext(repo: RulesCoachRepo, request: CoachReque
     repo.listMetrics({ from: addDays(today, -28), to: today }),
     repo.listWorkouts({ from: today, to: addDays(today, 7) }),
     loadWeekPlans(repo, weekPlanRange(weekStart, today)),
+    historyCoversFitness ? Promise.resolve(null) : repo.listWorkouts(fitnessRange),
   ]);
   const readiness = computeReadiness({
     today,
@@ -210,9 +227,11 @@ export async function loadCoachContext(repo: RulesCoachRepo, request: CoachReque
     metrics,
     readiness,
     recentWeeklyMinutes: recentWeeklyMinutesOf(workouts, weekStart),
+    fitnessWeeklyMinutes: recentWeeklyMinutesOf(fitnessWorkouts ?? workouts, currentMonday),
     history: workouts.filter((w) => w.status === 'completed' && w.date < today),
     upcoming: upcoming.filter((w) => w.status === 'planned'),
     weekPlans,
+    stressSleep: stressSleepSignal({ today, metrics, checkins, lifeEvents: events }),
   };
 }
 
@@ -235,6 +254,7 @@ function replanInput(ctx: CoachContext): ReplanInput {
     lifeEvents: weekEvents(ctx),
     jointSessions: ctx.jointSessions,
     races: ctx.races,
+    fitnessWeeklyMinutes: ctx.fitnessWeeklyMinutes,
     weekPlan: weekPlanOf(ctx),
   };
 }
@@ -259,6 +279,9 @@ function runReplan(ctx: CoachContext, request: CoachRequest): PlanResult {
   const missed = ctx.weekWorkouts.filter((w) => w.status === 'planned' && w.date < ctx.today);
   const readiness = readinessFromMessage(ctx.readiness, request.message);
   if (missed.length > 0 && readiness === ctx.readiness) return replanMissed({ ...replanInput(ctx), missed });
+  // Stress costing sleep eases the next days when the readiness alone would not change anything.
+  const calm = readiness.level !== 'amber' && readiness.level !== 'red';
+  if (calm && ctx.stressSleep && ctx.weekStart <= ctx.today) return replanForStressSleep({ ...replanInput(ctx), signal: ctx.stressSleep });
   return replanForReadiness({ ...replanInput(ctx), readiness });
 }
 
@@ -275,9 +298,12 @@ export function planForRequest(request: CoachRequest, ctx: CoachContext): PlanRe
     jointSessions: ctx.jointSessions,
     readiness: ctx.readiness,
     recentWeeklyMinutes: ctx.recentWeeklyMinutes,
+    fitnessWeeklyMinutes: ctx.fitnessWeeklyMinutes,
     today: ctx.today,
     history: ctx.history,
     weekPlan: weekPlanOf(ctx),
+    // Today's signal only shapes this week and the next.
+    stressSleep: ctx.weekStart <= addDays(startOfWeek(ctx.today), 7) ? (ctx.stressSleep ?? null) : null,
   });
 }
 
@@ -323,7 +349,7 @@ function chatResponse(request: CoachRequest, ctx: CoachContext, options: RulesCo
 function editContext(ctx: CoachContext): EditContext {
   const byId = new Map([...ctx.weekWorkouts, ...ctx.upcoming].map((w) => [w.id, w] as const));
   const workouts = [...byId.values()];
-  return { today: ctx.today, workouts, replanInput: { ...replanInput(ctx), today: ctx.today, weekWorkouts: workouts } };
+  return { today: ctx.today, workouts, readiness: ctx.readiness, replanInput: { ...replanInput(ctx), today: ctx.today, weekWorkouts: workouts } };
 }
 
 /** A plan edit asked for in the chat (not a season-plan request), or null. */
@@ -333,11 +359,60 @@ export function chatEditFor(request: CoachRequest, ctx: CoachContext, options: P
   return chatEdit(message, editContext(ctx), { injury: options.injuryLogged || detectIntent(message) === 'injury' });
 }
 
+/**
+ * The imprevisto the athlete told in the message (exams, a trip, a match…), logged once: an
+ * existing one of the same kind over the same days is reused. Logging never blocks the reply.
+ */
+async function logToldEvent(repo: RulesCoachRepo, ctx: CoachContext, draft: LifeEventDraft): Promise<LifeEvent | null> {
+  const end = draft.endDate ?? draft.startDate;
+  const same = ctx.lifeEvents.find((e) => e.kind === draft.kind && e.startDate <= end && e.endDate >= draft.startDate);
+  if (same) return same;
+  try {
+    return await repo.createLifeEvent(draft);
+  } catch (error) {
+    logger.warn('rules coach could not log the imprevisto', error);
+    return null;
+  }
+}
+
 async function editResponse(repo: RulesCoachRepo, ctx: CoachContext, edit: EditResult, notice: string | undefined): Promise<CoachResponse> {
-  if (edit.changes.length === 0) return { reply: withNotice(notice, edit.summary), proposal: null, engine: 'rules', ...NOTHING_REMEMBERED };
+  const lifeEvent = edit.logEvent ? await logToldEvent(repo, ctx, edit.logEvent) : null;
+  const isNew = lifeEvent !== null && !ctx.lifeEvents.some((e) => e.id === lifeEvent.id);
+  const summary = [edit.summary, isNew ? `Lo apunto en tus imprevistos: «${lifeEvent.title}».` : null].filter(Boolean).join(' ');
+  const told = { memory: [], lifeEvent };
+  if (edit.changes.length === 0) return { reply: withNotice(notice, summary), proposal: null, engine: 'rules', ...told };
   const proposal = await repo.createProposal({ kind: 'chat', source: 'rules', weekStart: ctx.weekStart, summary: edit.summary, changes: edit.changes, model: null });
-  const reply = `${edit.summary}\n\n${changesSentence(edit.changes.length)}`;
-  return { reply: withNotice(notice, reply), proposal, engine: 'rules', ...NOTHING_REMEMBERED };
+  const reply = `${summary}\n\n${changesSentence(edit.changes.length)}`;
+  return { reply: withNotice(notice, reply), proposal, engine: 'rules', ...told };
+}
+
+// ---------------------------------------------------------------------------
+// Rules first (with the AI on)
+// ---------------------------------------------------------------------------
+
+/** Better with the AI: pain or illness (advice and logging), friends (quedadas). */
+const AI_FIRST_RE = /dolor|duele|lesi[oó]n|molest|enferm|fiebre|gripe|resfriad|catarro|tos\b|covid|amig[oa]|quedada|entrenar con|coincidir|juntos/i;
+/** Long, free-form messages go to the AI: the rules engine is for short, concrete requests. */
+const RULES_FIRST_MAX_WORDS = 30;
+const EDIT_VERB_RE = /\b(?:mueve|muev[ea]l[oa]|pasa|p[aá]sal[oa]|pon|p[oó]nl[oa]|quita|qu[ií]tal[oa]|borra|elimina|cancela|cambia|c[aá]mbial[oa])\b/gi;
+
+/**
+ * The rules engine first, for the concrete plan changes it is sure about ("mueve…", "hoy no
+ * puedo", "tengo exámenes", "no tengo piscina", "solo tengo 30'"…): exact changes, instantly and
+ * without spending AI quota. Questions, pain, friends, planning a whole week and long or
+ * compound messages go to the AI: null.
+ */
+export async function runRulesFirst(repo: RulesCoachRepo, request: CoachRequest, options: Pick<RulesCoachOptions, 'today'>): Promise<CoachResponse | null> {
+  const message = request.message?.trim() ?? '';
+  if (request.mode !== 'chat' || (request.friendIds?.length ?? 0) > 0 || !message) return null;
+  if (AI_FIRST_RE.test(message) || message.split(/\s+/).length > RULES_FIRST_MAX_WORDS) return null;
+  if ((message.match(EDIT_VERB_RE)?.length ?? 0) > 1) return null;
+  if (detectPlanAction(message) || detectWeekPlanRequest(message, options.today)) return null;
+  const ctx = await loadCoachContext(repo, request, options.today);
+  const edit = chatEditFor(request, ctx);
+  if (!edit || (edit.changes.length === 0 && !edit.logEvent)) return null;
+  const response = await editResponse(repo, ctx, edit, undefined);
+  return { ...response, instant: true };
 }
 
 /** Runs the rules engine for a coach request and stores the proposal (if any). */

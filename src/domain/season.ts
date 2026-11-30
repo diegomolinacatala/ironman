@@ -23,8 +23,8 @@ import {
   type Subphase,
 } from './constants';
 import { addDays, diffDays, startOfWeek } from './dates';
-import { distanceKindOf, phaseFor, type Phase, type PhaseInfo } from './periodization';
-import type { AthleteLevel, ISODate, Race, RaceDistance, WeekPlan, WeekPlanDraft, WeekPlanKind } from './types';
+import { distanceKindOf, phaseFor, racePrepOf, type Phase, type PhaseInfo, type SpecificPrep } from './periodization';
+import type { AthleteLevel, ISODate, Race, RaceDistance, RacePrep, WeekPlan, WeekPlanDraft, WeekPlanKind } from './types';
 
 /** What a week is for, in coach words. */
 export type SeasonWeekKind = WeekPlanKind | 'taper' | 'race' | 'transition';
@@ -79,6 +79,11 @@ export interface SeasonInput {
   weekPlans?: readonly WeekPlan[];
   /** Weeks to show without a target race (default 8). */
   horizonWeeks?: number;
+  /**
+   * Completed minutes of the weeks before this one (oldest first): a short-notice
+   * plan gets base + build when they already cover the base (periodization `PhaseOptions`).
+   */
+  recentWeeklyMinutes?: readonly number[];
 }
 
 /** The part of the athlete's availability that decides the weekly hours (client and server shapes). */
@@ -139,6 +144,59 @@ export function weeklyTargetMinutes(
   info: Pick<PhaseInfo, 'volumeFactor' | 'targetRace'>,
 ): number {
   return round5(weeklyHoursFor(manual, level, info.targetRace?.distance ?? null) * 60 * info.volumeFactor);
+}
+
+/** A descarga with automatic availability keeps at least this share of the athlete's habitual volume. [H] */
+export const HABITUAL_RECOVERY_SHARE = 0.6;
+
+/** Weeks whose volume follows the race (taper, race, after the race): the habitual volume does not lift them. */
+const NO_HABITUAL_FLOOR: readonly Phase[] = ['peak', 'taper', 'race_week', 'recovery', 'transition'];
+
+/** Average completed minutes of the recent weeks (oldest first); null with < 2 weeks or no training. */
+export function habitualWeeklyMinutes(recent: readonly number[] | null | undefined): number | null {
+  const weeks = (recent ?? []).filter((m) => Number.isFinite(m) && m >= 0);
+  if (weeks.length < 2 || weeks.every((m) => m === 0)) return null;
+  return weeks.reduce((s, m) => s + m, 0) / weeks.length;
+}
+
+/**
+ * Automatic availability: a normal prep/base/build week never asks for less
+ * than the athlete's habitual volume (the average of the recent weeks) and a
+ * descarga never for less than 60 % of it, both capped by the automatic peak
+ * hours (`weeklyHours`). 0 = no floor: no history, taper/race/post-race weeks,
+ * or a week the athlete set to «Semana libre» or to explicit minutes. The
+ * planner's ramp cap still applies on top.
+ */
+export function habitualFloorMinutes(
+  info: Pick<PhaseInfo, 'phase' | 'isRecoveryWeek'>,
+  weeklyHours: number,
+  recent: readonly number[] | null | undefined,
+  plan?: Pick<WeekPlan, 'kind' | 'targetMinutes'> | null,
+): number {
+  const habitual = habitualWeeklyMinutes(recent);
+  if (habitual === null || NO_HABITUAL_FLOOR.includes(info.phase)) return 0;
+  if (plan && (plan.kind === 'rest' || (typeof plan.targetMinutes === 'number' && Number.isFinite(plan.targetMinutes)))) return 0;
+  const floor = info.isRecoveryWeek ? habitual * HABITUAL_RECOVERY_SHARE : habitual;
+  return Math.max(0, Math.min(floor, weeklyHours * 60));
+}
+
+export interface WeekMinutesInput {
+  /** Hours of a normal week (manual or automatic). */
+  weeklyHours: number;
+  /** The week's phase with its override applied. */
+  info: Pick<PhaseInfo, 'phase' | 'isRecoveryWeek' | 'volumeFactor'>;
+  /** Automatic availability: the habitual volume sets a floor. */
+  auto: boolean;
+  /** Completed minutes of the weeks before the current one (oldest first). */
+  recentWeeklyMinutes?: readonly number[] | null;
+  plan?: Pick<WeekPlan, 'kind' | 'targetMinutes'> | null;
+}
+
+/** Target minutes of a week before rounding: weekly hours × factor, lifted to the habitual floor in automatic mode. */
+export function weekMinutesFor(input: WeekMinutesInput): number {
+  const curve = input.weeklyHours * 60 * input.info.volumeFactor;
+  if (!input.auto) return curve;
+  return Math.max(curve, habitualFloorMinutes(input.info, input.weeklyHours, input.recentWeeklyMinutes, input.plan));
 }
 
 /** Labels and help for the override picker. */
@@ -284,14 +342,29 @@ function labelOf(kind: SeasonWeekKind, info: PhaseInfo, trend: number | null, pr
   }
 }
 
+/** Why the week of a B/C race looks like it does, by how the athlete prepares it. */
+const MINOR_RACE_WHY: Readonly<Record<RacePrep, (priority: string) => string>> = {
+  training: (p) => `Carrera ${p}: la haces como un entreno de calidad, sin afinar; como mucho, el día antes suave.`,
+  taper: (p) => `Carrera ${p}: mini-afinamiento de 3–5 días para llegar fresco sin perder el hilo del plan.`,
+  specific: (p) => `Carrera ${p}: mini-afinamiento de 3–5 días tras dos semanas con sesiones a su ritmo; luego, a por tu carrera A.`,
+};
+
 function raceWhy(info: PhaseInfo): string {
   const race = info.raceInWeek ?? info.targetRace;
-  if (race && race.id !== info.targetRace?.id && race.priority === 'B') return 'Carrera B: mini-afinamiento de 3–5 días para llegar fresco sin perder el hilo del plan.';
-  if (race && race.id !== info.targetRace?.id) return 'Carrera C: es un entrenamiento de calidad; el día antes, suave.';
+  const prep = race && race.id !== info.targetRace?.id ? racePrepOf(race) : null;
+  if (race && prep) return MINOR_RACE_WHY[prep](race.priority);
   return 'Activaciones cortas, descanso y confianza: el trabajo ya está hecho.';
 }
 
+/** "Preparación específica para Olímpico de Madrid: 2 sesiones a su ritmo; tu carrera A sigue mandando." */
+function specificWhy(prep: SpecificPrep): string {
+  const sessions = prep.sessions === 1 ? '1 sesión' : `${prep.sessions} sesiones`;
+  return `Preparación específica para ${prep.race.name}: ${sessions} a su ritmo; tu carrera A sigue mandando.`;
+}
+
 function whyOf(kind: SeasonWeekKind, info: PhaseInfo): string {
+  // A semana libre has no structure, so no race-pace sessions either.
+  if (info.specificPrep && (kind === 'load' || kind === 'push' || kind === 'recovery')) return specificWhy(info.specificPrep);
   switch (kind) {
     case 'race':
       return raceWhy(info);
@@ -358,20 +431,23 @@ function summaryOf(weeks: readonly SeasonWeek[], target: Race | null): string {
 export function buildSeason(input: SeasonInput): SeasonOverview {
   const current = startOfWeek(input.today);
   const plans = new Map((input.weekPlans ?? []).map((p) => [p.weekStart, p] as const));
-  const first = phaseFor(current, input.races, { level: input.level });
+  const opts = { level: input.level, recentWeeklyMinutes: input.recentWeeklyMinutes };
+  const first = phaseFor(current, input.races, opts);
   const target = first.targetRace;
   const count = weekCount(current, target, input.horizonWeeks);
   const weeks: SeasonWeek[] = [];
   const warnings = new Set<string>();
   for (let i = 0; i < count; i += 1) {
     const weekStart = addDays(current, i * 7);
-    const raw = i === 0 ? first : phaseFor(weekStart, input.races, { level: input.level });
+    const raw = i === 0 ? first : phaseFor(weekStart, input.races, opts);
     raw.warnings.forEach((w) => warnings.add(w));
     const editable = canOverride(raw);
     const plan = editable ? (plans.get(weekStart) ?? null) : null;
     const hours = weeklyHoursFor(input.weeklyHoursTarget, input.level, raw.targetRace?.distance ?? null);
     const info = applyWeekPlan(raw, plan, hours);
-    const targetMinutes = round5(hours * 60 * info.volumeFactor);
+    const targetMinutes = round5(
+      weekMinutesFor({ weeklyHours: hours, info, auto: input.weeklyHoursTarget === null, recentWeeklyMinutes: input.recentWeeklyMinutes, plan }),
+    );
     const prev = weeks[weeks.length - 1] ?? null;
     const trend = prev && prev.targetMinutes > 0 ? round2((targetMinutes - prev.targetMinutes) / prev.targetMinutes) : null;
     const kind = kindOf(raw, plan);

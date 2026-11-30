@@ -27,6 +27,17 @@ export interface ProfileRow {
   ai_consent_at?: string | null;
   /** v4 (`20261109000100_coach_v4.sql`): 'garmin' | 'coros' | null (not chosen yet). */
   watch_brand?: string | null;
+  /** «Tu forma de entrenar» (`20261128000700_training_prefs.sql`): jsonb object or null (automático). */
+  training_prefs?: unknown;
+  /** «Tu contexto» (`20261128000900_athlete_context.sql`): jsonb object or null (not told yet). */
+  athlete_context?: unknown;
+  /** `20261128000600_weather.sql`: the city for the forecast (all three or none). */
+  weather_place?: string | null;
+  weather_lat?: number | string | null;
+  weather_lon?: number | string | null;
+  /** `20261128000800_week_questions_places.sql`: «Mis sitios» and the Sunday/Wednesday questions (jsonb or null). */
+  places?: unknown;
+  week_questions?: unknown;
   /** Morning journal habits (null = defaults); absent before the journal migration. */
   journal_habits?: string[] | null;
   created_at: string;
@@ -54,6 +65,8 @@ export interface WorkoutRow {
   external_id: string | null;
   /** v4: WorkoutCoaching (camelCase jsonb) or null. Absent on servers without the v4 migration. */
   coaching?: unknown;
+  /** Imported plan (20261128001000_plan_import.sql); absent on older servers. */
+  plan_import_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -80,6 +93,8 @@ export interface RaceRow {
   location: string | null;
   goal: string | null;
   notes: string | null;
+  /** B/C race preparation (migration 20261128000200); absent before it is deployed. */
+  prep?: string | null;
   created_at: string;
   updated_at?: string;
 }
@@ -123,6 +138,8 @@ export interface CheckinRow {
   /** Journal yes/no answers keyed by habit id; absent before the journal migration. */
   habits?: unknown;
   notes: string | null;
+  /** `20261128000300_illness_signal.sql`: answer to the illness question; absent before the migration. */
+  illness_answer?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -148,6 +165,9 @@ export interface MetricsRow {
   sleep_awake_min?: NumericValue;
   sleep_start?: string | null;
   sleep_end?: string | null;
+  /** `20261128000300_illness_signal.sql`: breathing rate and heart rate during that night. */
+  sleep_respiration?: NumericValue;
+  sleep_avg_hr?: NumericValue;
   raw?: unknown;
   updated_at?: string;
 }

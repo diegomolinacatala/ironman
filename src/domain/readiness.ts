@@ -2,9 +2,15 @@
  * Morning readiness traffic light (docs/research/02 §11.8): Garmin / COROS /
  * HealthKit metrics + subjective check-in. Missing signals are ignored, never
  * invented. `readinessAdvice` turns it into what to do with today's session.
+ *
+ * Illness (domain/illness.ts): when last night's breathing or pulse is up, the
+ * check-in asks how the athlete feels and the answer decides: symptoms turn the
+ * day amber (red when the signal is 'likely') with "Puede que estés empezando a
+ * ponerte malo…"; alcohol, heat, stress or "bien" only add a note.
  */
 import { READINESS } from './constants';
 import { addDays } from './dates';
+import { ILLNESS_SIGNAL, illnessOutcome, illnessSignal, POSSIBLE_ILLNESS_MESSAGE, type IllnessOutcome, type IllnessSignal } from './illness';
 import type { DailyCheckin, DailyMetrics, ISODate, MetricsSource } from './types';
 
 export type ReadinessLevel = 'green' | 'amber' | 'red' | 'unknown';
@@ -16,6 +22,8 @@ export interface Readiness {
   /** Spanish, e.g. "VFC 12 % bajo tu media". */
   factors: string[];
   recommendation: string;
+  /** Last night's illness signal with the athlete's answer; absent when there is nothing to say. */
+  illness?: IllnessOutcome;
 }
 
 export interface ReadinessInput {
@@ -185,6 +193,22 @@ function checkinSignals(checkin: DailyCheckin | null): Signals {
   return { ...EMPTY, red, amber: body ? [body] : [], amberRules: habits.amberRules, notes: [...notes, ...habits.notes], hasData: true };
 }
 
+/**
+ * Symptoms make the day amber on their own (red with a 'likely' signal: research
+ * 02 §11.6 IL1, easy only); any other answer is a note. Without an answer yet, a
+ * note only for what the traffic light does not show already (breathing, pulse
+ * during sleep): a high resting HR is its own factor.
+ */
+function illnessSignals(outcome: IllnessOutcome | null, signal: IllnessSignal): Signals {
+  if (!outcome) return EMPTY;
+  if (outcome.kind === 'possible_illness') {
+    return outcome.level === 'likely'
+      ? { ...EMPTY, hasData: true, red: [outcome.factor] }
+      : { ...EMPTY, hasData: true, amberRules: [outcome.factor] };
+  }
+  const news = signal.breathingUp || (signal.sleepHrDelta ?? 0) >= ILLNESS_SIGNAL.heartRateRise;
+  return outcome.kind === 'unanswered' && !news ? EMPTY : { ...EMPTY, hasData: true, notes: [outcome.factor] };
+}
 /** Neutral (3) for an unanswered scale. */
 const NEUTRAL_SCORE = 3;
 
@@ -212,15 +236,35 @@ const RECOMMENDATIONS: Record<ReadinessLevel | 'note', string> = {
 };
 
 /** Combined readiness for `today`. */
+const METRIC_KEYS: readonly MetricKey[] = ['hrvMs', 'restingHr', 'sleepHours', 'sleepScore', 'trainingReadiness', 'bodyBattery', 'stressAvg'];
+export const YESTERDAY_DATA_NOTE = 'Datos del reloj de ayer: aún no ha sincronizado los de hoy';
+
+function hasMetricsOn(metrics: readonly DailyMetrics[], date: ISODate): boolean {
+  return METRIC_KEYS.some((k) => metricOn(metrics, date, k) !== null);
+}
+
+/**
+ * Combined readiness for `today`. When the watch has not synced today yet,
+ * yesterday's metrics stand in (said in the factors) instead of "unknown".
+ */
 export function computeReadiness(input: ReadinessInput): Readiness {
   const { today, metrics } = input;
   const checkin = input.checkin && input.checkin.date === today ? input.checkin : null;
+  const yesterday = addDays(today, -1);
+  const useYesterday = !hasMetricsOn(metrics, today) && hasMetricsOn(metrics, yesterday);
+  const metricsDay = useYesterday ? yesterday : today;
+  // Only last night counts for illness: an old high night never raises today's question.
+  const night = illnessSignal(metrics, today);
+  const illness = illnessOutcome(night, checkin?.illnessAnswer ?? null);
   const signals = [
-    garminSignals(metrics, today),
-    hrvSignals(metrics, today),
-    restingHrSignals(metrics, today),
+    garminSignals(metrics, metricsDay),
+    hrvSignals(metrics, metricsDay),
+    restingHrSignals(metrics, metricsDay),
+    // Sleep is always last night's: yesterday's row describes the night before.
     sleepSignals(metrics, today, checkin),
     checkinSignals(checkin),
+    illnessSignals(illness, night),
+    useYesterday ? { ...EMPTY, notes: [YESTERDAY_DATA_NOTE] } : EMPTY,
   ].reduce(merge, EMPTY);
   if (!signals.hasData) return { score: null, level: 'unknown', factors: [], recommendation: RECOMMENDATIONS.unknown };
 
@@ -235,7 +279,8 @@ export function computeReadiness(input: ReadinessInput): Readiness {
     score: clampScore(score),
     level,
     factors: [...signals.red, ...signals.amber, ...signals.amberRules, ...signals.notes],
-    recommendation: RECOMMENDATIONS[key],
+    recommendation: illness?.kind === 'possible_illness' ? POSSIBLE_ILLNESS_MESSAGE : RECOMMENDATIONS[key],
+    ...(illness ? { illness } : {}),
   };
 }
 

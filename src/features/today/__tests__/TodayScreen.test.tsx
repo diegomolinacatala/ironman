@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/today';
+import { completeKey, enqueueOffline, removeOfflineKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
+import { listenFlushRequests } from '@/data/offline/useOfflineSync';
+import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
 import type { JointSession, NutritionLog, Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
+import type { WeatherForecast, WeatherHour } from '@/domain/weather';
 import { ME, makeSession, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
 import { resetDisclosureState } from '@/ui/disclosureState';
@@ -31,6 +35,7 @@ const mockEasierPatch = jest.fn((_w: Workout, _t: Thresholds | null): WorkoutPat
 let mockData: TodayData;
 let mockCalendarEnabled = false;
 let mockInlineAccessory = false;
+let mockForecast: WeatherForecast | null = null;
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -54,8 +59,19 @@ jest.mock('@/integrations/calendar/trainingCalendar', () => ({
   useTrainingCalendar: () => ({ enabled: mockCalendarEnabled, syncedWorkoutIds: ['h'] }),
 }));
 jest.mock('@/integrations/camera/mealPhoto', () => ({ mealPhotoUri: () => null }));
-jest.mock('@/data/queries', () => ({ useCompleteWorkout: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }) }));
+jest.mock('@/data/queries', () => ({
+  useCompleteWorkout: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
+  useBriefing: () => ({ data: null }),
+  useWeather: () => ({ data: mockForecast }),
+}));
 jest.mock('@/features/today/TodaySocialCard', () => ({ TodaySocialCard: () => null, todayQuedadas: () => [] }));
+// Its own hook reads the week and the watch: tested on its own (adaptNudge).
+jest.mock('@/features/today/AdaptNudgeCard', () => ({ AdaptNudgeCard: () => null }));
+// Reads the profile on its own: tested in features/context.
+jest.mock('@/features/context/ContextPromptCard', () => ({ ContextPromptCard: () => null }));
+// The week questions and «¿Sales con alguien?»: tested on their own (weekQuestionsCards).
+jest.mock('@/features/weekQuestions/TodayQuestions', () => ({ TodayQuestions: () => null }));
+jest.mock('@/features/week/WeekReliefCard', () => ({ WeekReliefCard: () => null, WeekReliefFor: () => null }));
 jest.mock('@/features/accessory/CoachAccessory', () => ({ CoachAccessory: () => null }));
 jest.mock('@/features/accessory/coachActions', () => ({
   ...(jest.requireActual('@/features/accessory/coachActions') as object),
@@ -113,6 +129,7 @@ beforeEach(() => {
   resetDisclosureState();
   mockCalendarEnabled = false;
   mockInlineAccessory = false;
+  mockForecast = null;
   mockEasierPatch.mockReturnValue(null);
 });
 
@@ -133,6 +150,67 @@ function coachedSeries(): Workout {
     coaching: { objective: 'Subir tu umbral sin pasarte', keys: [], success: 'Series iguales', planB: null },
   });
 }
+
+/** A whole day of the same weather on 2026-10-25 (MET hourly steps). */
+function dayForecast(rain: boolean, source: WeatherForecast['source'] = 'met_norway'): WeatherForecast {
+  const hours: WeatherHour[] = Array.from({ length: 24 }, (_, hour) => ({
+    date: '2026-10-25',
+    hour,
+    tempC: 14,
+    windKmh: 10,
+    precipMm: rain ? 2 : 0,
+    precipProb: rain ? 90 : 0,
+    symbol: rain ? 'rain' : 'clearsky_day',
+    coarse: false,
+  }));
+  return { place: 'Valencia', source, updatedAt: '2026-10-25T05:00:00Z', hours };
+}
+
+describe('Hoy · the weather of the outdoor session', () => {
+  test('rain at the session time shows one line on the card with the MET credit', async () => {
+    mockForecast = dayForecast(true);
+    mockData = data({ todayWorkouts: [makeWorkout({ id: 'h', startTime: '18:00', durationMin: 60 })] });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Lluvia a las 18 y ningún hueco seco hoy: mejor rodillo o piscina.')).toBeTruthy();
+    expect(screen.getByText('Datos del tiempo: MET Norway')).toBeTruthy();
+  });
+
+  test('a dry forecast stays off the card (it lives in the session detail)', async () => {
+    mockForecast = dayForecast(false);
+    mockData = data({ todayWorkouts: [makeWorkout({ id: 'h', startTime: '18:00', durationMin: 60 })] });
+    await render(<TodayScreen />);
+    expect(screen.queryByText(/Sin lluvia prevista|Lluvia/)).toBeNull();
+  });
+
+  test('indoor sessions and athletes without a forecast see nothing about the weather', async () => {
+    mockForecast = dayForecast(true);
+    mockData = data({ todayWorkouts: [makeWorkout({ id: 'h', sport: 'bike', title: 'Rodillo MyWhoosh', startTime: '18:00', durationMin: 60 })] });
+    await render(<TodayScreen />);
+    expect(screen.queryByText(/Lluvia/)).toBeNull();
+    mockForecast = null;
+    mockData = data({ todayWorkouts: [makeWorkout({ id: 'h', startTime: '18:00', durationMin: 60 })] });
+    await render(<TodayScreen />);
+    expect(screen.queryByText(/Lluvia|MET Norway/)).toBeNull();
+  });
+
+  test('wind: a strong one proposes the trainer in the line, a breeze is only a warning, a calm day says nothing', async () => {
+    const ride = () => makeWorkout({ id: 'h', sport: 'bike', title: 'Rodaje en bici', startTime: '18:00', durationMin: 60 });
+    const windy = (kmh: number): WeatherForecast => {
+      const fc = dayForecast(false);
+      return { ...fc, hours: fc.hours.map((h) => ({ ...h, windKmh: kmh })) };
+    };
+    mockForecast = windy(40);
+    mockData = data({ todayWorkouts: [ride()] });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Viento fuerte (40 km/h) a las 18 y ningún rato más tranquilo hoy: mejor rodillo.')).toBeTruthy();
+    mockForecast = windy(28);
+    await render(<TodayScreen />);
+    expect(screen.getByText('Viento (28 km/h) a las 18 · 14 °C')).toBeTruthy();
+    mockForecast = windy(12);
+    await render(<TodayScreen />);
+    expect(screen.queryByText(/Viento|viento/)).toBeNull();
+  });
+});
 
 describe('Hoy · the session card', () => {
   test('summary only: objective, targets and structure live behind "Ver entreno"', async () => {
@@ -167,6 +245,28 @@ describe('Hoy · the session card', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Opciones del entreno' }));
     expect(sheet.mock.calls[0]?.[0].options).toEqual(['Registrar como hecho', 'Mover a otro día', 'Saltar', 'Cancelar']);
     sheet.mockRestore();
+  });
+});
+
+describe('Hoy · saved without connection', () => {
+  test('a calm notice while a «Hecho» waits on the phone; «Reintentar» asks to send it now', async () => {
+    resetOfflineQueueForTests();
+    mockData = data({ todayWorkouts: [coachedSeries()] });
+    await render(<TodayScreen />);
+    expect(screen.queryByText(OFFLINE_NOTICE_TEXT)).toBeNull();
+    await act(async () => {
+      await enqueueOffline(ME, { kind: 'complete', key: completeKey('h'), workoutId: 'h', data: { durationMin: 60 } });
+    });
+    expect(screen.getByText(OFFLINE_NOTICE_TEXT)).toBeTruthy();
+    const flush = jest.fn();
+    const stop = listenFlushRequests(flush);
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(flush).toHaveBeenCalledTimes(1);
+    stop();
+    await act(async () => {
+      await removeOfflineKey(ME, completeKey('h'));
+    });
+    expect(screen.queryByText(OFFLINE_NOTICE_TEXT)).toBeNull();
   });
 });
 

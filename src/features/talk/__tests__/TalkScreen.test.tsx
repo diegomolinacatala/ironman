@@ -173,6 +173,18 @@ describe('Talk — idle', () => {
     expect(mockCoach).not.toHaveBeenCalled();
   });
 
+  test("examples come from today's and tomorrow's sessions", async () => {
+    const today = todayISO();
+    mockWorkouts.splice(0, mockWorkouts.length, makeWorkout({ id: 't1', date: today, title: 'Rodaje' }));
+    try {
+      await render(<TalkScreen />);
+      expect(screen.getByRole('button', { name: 'Hoy no puedo entrenar' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Cambia lo de hoy por algo suave' })).toBeTruthy();
+    } finally {
+      mockWorkouts.splice(0, mockWorkouts.length, makeWorkout({ id: 'w1', title: 'Rodaje suave' }), makeWorkout({ id: 'w2', title: 'Series' }));
+    }
+  });
+
   test('without speech recognition it starts on the keyboard', async () => {
     mockVoice.available = false;
     await render(<TalkScreen />);

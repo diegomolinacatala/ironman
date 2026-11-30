@@ -4,6 +4,7 @@ import {
   assembleJointSessions,
   mapAcceptedFriends,
   mapBriefing,
+  mapCheckin,
   mapFriendWeekItem,
   mapLifeEvent,
   mapMetrics,
@@ -67,6 +68,10 @@ test('profile, race, event and metrics mappers apply safe defaults', () => {
   assert.deepEqual([auto.mode, auto.restDay, auto.windows, auto.poolDays], ['auto', null, [], [2]]);
   assert.equal(p.availability.mode, 'manual');
   assert.equal(mapRace({ id: 'r', name: 'X', date: '2027-04-18', distance: 'half', priority: 'A' }).distance, 'half');
+  // B/C preparation: known values pass, anything else (or no column yet) is the default (null).
+  assert.equal(mapRace({ id: 'r', name: 'X', date: '2027-04-18', distance: 'olympic', priority: 'B', prep: 'specific' }).prep, 'specific');
+  assert.equal(mapRace({ id: 'r', name: 'X', date: '2027-04-18', distance: 'olympic', priority: 'B', prep: 'mucho' }).prep, null);
+  assert.equal(mapRace({ id: 'r', name: 'X', date: '2027-04-18', distance: 'olympic', priority: 'C' }).prep, null);
   const e = mapLifeEvent({ id: 'e', kind: 'padel', title: 'Pádel', start_date: '2026-10-28', end_date: '2026-10-28', start_time: '20:00:00', severity: 3 });
   assert.equal(e.startTime, '20:00');
   assert.equal(e.severity, 3);
@@ -117,6 +122,16 @@ test('mapMetrics reads sleep stages and start/end instants', () => {
   assert.equal(m.sleepLightMin, null);
   assert.equal(m.sleepStart, '2026-10-23T21:10:00.000Z');
   assert.equal(m.sleepEnd, null);
+});
+
+test('mapMetrics reads the night vitals and mapCheckin the illness answer', () => {
+  const m = mapMetrics({ date: '2026-10-24', source: 'healthkit', sleep_respiration: '14.6', sleep_avg_hr: 52 });
+  assert.equal(m.sleepRespiration, 14.6);
+  assert.equal(m.sleepAvgHr, 52);
+  const base = { date: '2026-10-24', sleep_quality: 3, sleep_hours: 7, fatigue: 3, soreness: 2, stress: 2, motivation: 3, notes: null };
+  assert.equal(mapCheckin({ ...base, illness_answer: 'symptoms' }).illnessAnswer, 'symptoms');
+  assert.equal('illnessAnswer' in mapCheckin({ ...base, illness_answer: null }), false);
+  assert.equal('illnessAnswer' in mapCheckin({ ...base, illness_answer: 'resaca' }), false);
 });
 
 test('mapBriefing maps the row and keeps a defensive sleep snapshot', () => {

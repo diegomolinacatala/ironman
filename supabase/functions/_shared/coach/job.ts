@@ -15,7 +15,7 @@
  * 'error' and a Spanish message, so the app can say why and fall back to the
  * rules engine.
  */
-import { addDays } from '../dates.ts';
+import { addDays, startOfWeek } from '../dates.ts';
 import type { Logger } from '../log.ts';
 import { errorInfo } from '../log.ts';
 import { checkChanges, PLAN_WINDOW_DAYS, withSource } from '../planning/changes.ts';
@@ -36,6 +36,9 @@ import type { ClaudeMessage, ClaudePort, ClaudeRequest, ClaudeResponse, CoachSto
 import { COACH_SYSTEM_PROMPT } from './prompt.ts';
 import { idLegend, resolveWorkoutId, shortenUuids, shortIdsFor } from './short-ids.ts';
 import type { ShortIds } from './short-ids.ts';
+import { weatherForCoach } from '../weather/prompt.ts';
+import { safeForecast } from '../weather/service.ts';
+import type { WeatherReader } from '../weather/service.ts';
 
 export const COACH_MAX_TOKENS = 16000;
 /** Longest first model call: a hung worker must leave time for the repair. */
@@ -59,6 +62,8 @@ export interface CoachJobDeps {
   logger: Logger;
   /** Overall budget of the job (defaults to COACH_DEADLINE_MS). */
   deadlineMs?: number;
+  /** The forecast of the athlete's city (null/absent: the coach gets no weather). */
+  weather?: WeatherReader | null;
 }
 
 const KIND: Record<CoachRequest['mode'], ProposalKind> = { plan_week: 'generate_week', replan: 'replan', chat: 'chat' };
@@ -108,8 +113,12 @@ export interface Prepared {
   effort: ClaudeRequest['effort'];
   /** Chat message that asks to change the plan: changes are mandatory. */
   wantsChange: boolean;
+  /** «Tu contexto» chat (`topic: 'context'`): no changes, no imprevisto, no quedada, no week plans. */
+  contextOnly?: boolean;
   /** Planned + done workouts of the 14-day window (validation, loose id matching). */
   workouts: Workout[];
+  /** Request mode (plan_week never adds on top of an imported week). */
+  mode?: CoachRequest['mode'];
 }
 
 async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSignal): Promise<Prepared> {
@@ -126,20 +135,34 @@ async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSignal): 
     signal,
   );
   const lifeEvent = job.request.lifeEventId ? context.lifeEvents.find((e) => e.id === job.request.lifeEventId) ?? null : null;
-  const [friends, workouts] = await withDeadline(
-    Promise.all([friendWeeks(deps, job, context), deps.reader.listWorkouts(job.userId, context.weekStart, addDays(context.weekStart, PLAN_WINDOW_DAYS - 1))]),
+  const [friends, workouts, forecast] = await withDeadline(
+    Promise.all([
+      friendWeeks(deps, job, context),
+      deps.reader.listWorkouts(job.userId, context.weekStart, addDays(context.weekStart, PLAN_WINDOW_DAYS - 1)),
+      // Best effort and bounded: the coach answers without the weather when it is not there.
+      safeForecast(deps.weather, job.userId, deps.logger),
+    ]),
     signal,
   );
   const ids = shortIdsFor(context);
-  const wantsChange = chat && wantsPlanChange(job.request.message);
+  const contextOnly = chat && job.request.topic === 'context';
+  const wantsChange = chat && !contextOnly && wantsPlanChange(job.request.message);
+  const weather = forecast ? weatherForCoach(forecast, context.today) : null;
   return {
     context,
     ids,
-    messages: buildCoachMessages(job.request, context, { lifeEvent, friends, ids }),
+    messages: buildCoachMessages(job.request, context, { lifeEvent, friends, ids, weather }),
     effort: chat && !wantsChange ? 'low' : 'medium',
     wantsChange,
+    contextOnly,
     workouts,
+    mode: job.request.mode,
   };
+}
+
+/** «Tu contexto»: the coach only listens and remembers — whatever else the model returned is dropped. */
+export function contextOnlyOutput(output: CoachOutput): CoachOutput {
+  return { ...output, changes: [], malformedChanges: 0, life_event: null, quedada: null, week_plans: null };
 }
 
 interface Clock {
@@ -189,10 +212,19 @@ function resolveIds(output: CoachOutput, prep: Prepared): { changes: FlatChange[
   return { changes, loose };
 }
 
+/** plan_week: the plan the athlete imported (their coach) is the base of its weeks, nothing is added on top. */
+export function dropAddsInImportedWeeks(changes: readonly PlanChange[], workouts: readonly Workout[]): { changes: PlanChange[]; dropped: number } {
+  const imported = new Set(workouts.filter((w) => w.source === 'imported' && w.status !== 'skipped').map((w) => startOfWeek(w.date)));
+  const kept = changes.filter((c) => c.op !== 'add' || !imported.has(startOfWeek(c.workout.date)));
+  return { changes: kept, dropped: changes.length - kept.length };
+}
+
 export function validateOutput(output: CoachOutput, prep: Prepared): Validated {
   const resolved = resolveIds(output, prep);
   const converted = toPlanChanges(resolved.changes);
-  const checked = checkChanges(converted.changes, { weekStart: prep.context.weekStart, today: prep.context.today, workouts: prep.workouts });
+  const guarded = prep.mode === 'plan_week' ? dropAddsInImportedWeeks(converted.changes, prep.workouts) : { changes: converted.changes, dropped: 0 };
+  const checked = checkChanges(guarded.changes, { weekStart: prep.context.weekStart, today: prep.context.today, workouts: prep.workouts });
+  // Adds dropped by the imported-week guard are not issues: no repair re-prompt for them.
   const issues = [...converted.rejected, ...checked.issues].map((i) => shortenUuids(i.error, prep.ids));
   const valid = withDefaultCoaching(withSource(checked.valid, 'ai_coach'), prep.context.athlete.zones);
   return { changes: valid, dropped: issues.length + output.malformedChanges, issues, loose: resolved.loose };
@@ -218,8 +250,9 @@ function evaluate(response: ClaudeResponse, prep: Prepared): Attempt {
   }
   const base = { text: response.text, model: response.model };
   if (response.stopReason === 'max_tokens') return { ...base, output: null, validated: null, problem: 'cut' };
-  const output = parseCoachOutput(response.text);
-  if (!output) return { ...base, output: null, validated: null, problem: 'bad_json' };
+  const parsed = parseCoachOutput(response.text);
+  if (!parsed) return { ...base, output: null, validated: null, problem: 'bad_json' };
+  const output = prep.contextOnly ? contextOnlyOutput(parsed) : parsed;
   const validated = validateOutput(output, prep);
   const proposed = output.changes.length + output.malformedChanges;
   const extrasOnly = output.week_plans !== null || output.quedada !== null;

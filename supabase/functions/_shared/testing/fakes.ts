@@ -198,6 +198,19 @@ export function fakeStore(state: FakeState, applyResult?: ApplyChangesResult): P
       state.workouts[idx] = { ...state.workouts[idx], status: 'completed', completed };
       return true;
     },
+    enrichCompletedWorkout: async (userId, workoutId, completed) => {
+      // Like the real store: only a completed workout with no activity linked yet.
+      const idx = state.workouts.findIndex((w) => w.id === workoutId && w.userId === userId && w.status === 'completed' && !w.completed?.externalId);
+      if (idx === -1) return false;
+      state.workouts[idx] = { ...state.workouts[idx], completed };
+      return true;
+    },
+    saveActivityAnalysis: async (userId, workoutId, externalId, analysis) => {
+      const idx = state.workouts.findIndex((w) => w.id === workoutId && w.userId === userId && w.completed?.externalId === externalId);
+      if (idx === -1) return false;
+      state.workouts[idx] = { ...state.workouts[idx], completed: { ...state.workouts[idx].completed, ...analysis } };
+      return true;
+    },
     findByExternalId,
     insertCompletedWorkout: async (userId, row) => {
       if (row.externalId && (await findByExternalId(userId, row.externalId, row.externalId.replace(/^garmin:/, '')))) return null;
@@ -206,7 +219,7 @@ export function fakeStore(state: FakeState, applyResult?: ApplyChangesResult): P
       return created;
     },
     insertRace: async (userId, race) => {
-      const created = { id: uuid(), userId, location: null, goal: null, notes: null, ...race } as Race & { userId: UUID };
+      const created = { id: uuid(), userId, location: null, goal: null, notes: null, prep: null, ...race } as Race & { userId: UUID };
       state.races.push(created);
       return created;
     },

@@ -8,6 +8,7 @@
 import { weekdayOf, WEEKDAYS_ES } from '../dates.ts';
 import type { ISODate, JointSession, RaceDistance, Thresholds, UUID, Workout, WorkoutCoaching } from '../types.ts';
 import { targetSummary } from './domain/prescription.ts';
+import { fileMetricsOf } from './file-metrics.ts';
 import { intensityLabel, sportLabel } from './labels.ts';
 import { workoutLoad } from './load.ts';
 import { doneVsPlan } from './review.ts';
@@ -29,6 +30,8 @@ export interface WorkoutView {
   status: Workout['status'];
   isKey: boolean;
   jointSessionId: UUID | null;
+  /** From the plan the athlete imported (their coach): the week's base, adapt it instead of replacing it. */
+  imported?: true;
   partners?: string[];
   load: number;
   /** Main set and its numbers: "3×8' Z4 · 162–168 ppm · 4:27–4:44 /km · RPE 7–8". */
@@ -78,7 +81,17 @@ function doneOf(w: Workout, ctx: ViewContext): Pick<WorkoutView, 'completed' | '
   if (!c) return {};
   const review = doneVsPlan(w, { thresholds: ctx.thresholds, raceDistance: ctx.raceDistance });
   return {
-    completed: { durationMin: c.durationMin, distanceM: c.distanceM, avgHr: c.avgHr, rpe: c.rpe, feel: c.feel, tss: c.tss, source: c.source },
+    completed: {
+      durationMin: c.durationMin,
+      distanceM: c.distanceM,
+      avgHr: c.avgHr,
+      rpe: c.rpe,
+      feel: c.feel,
+      tss: c.tss,
+      source: c.source,
+      // From the watch's FIT file: decoupling, HR drift, NP, IF, power curve (planning/file-metrics.ts).
+      ...fileMetricsOf(c),
+    },
     ...(review ? { planVsDone: review.line } : {}),
   };
 }
@@ -100,6 +113,7 @@ export function workoutView(w: Workout, ctx: ViewContext): WorkoutView {
     status: w.status,
     isKey: w.isKey,
     jointSessionId: w.jointSessionId,
+    ...(w.source === 'imported' ? { imported: true as const } : {}),
     ...(partners && partners.length ? { partners } : {}),
     load: workoutLoad(w),
     ...prescriptionOf(w, ctx),

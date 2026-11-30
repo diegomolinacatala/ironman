@@ -2,7 +2,9 @@ import { composeBriefing, sleepSnapshotFrom, sleepVerdictOf, type BriefingInput 
 import { wordCount } from '../briefingSpeech';
 import { buildSession } from '../sessions';
 import { addDays } from '../dates';
+import { POSSIBLE_ILLNESS_MESSAGE, type IllnessOutcome } from '../illness';
 import type { DailyMetrics, SleepSnapshot } from '../types';
+import type { WeatherForecast } from '../weather';
 import { makeMetrics, makeRace, makeWorkout } from './fixtures';
 
 /** Tuesday. */
@@ -147,14 +149,18 @@ describe('composeBriefing with full data', () => {
     expect(briefing.sleep?.hrvBaselineMs).toBe(68);
   });
 
-  it('writes a 110–200 word script for speech, without digits or abbreviations', () => {
+  it('writes a short script for speech (≤ 180 words, no filler), without digits or abbreviations', () => {
     const words = wordCount(briefing.script);
-    expect(words).toBeGreaterThanOrEqual(110);
-    expect(words).toBeLessThanOrEqual(200);
+    expect(words).toBeLessThanOrEqual(180);
+    expect(briefing.script).not.toMatch(/constancia gana|Bebe agua durante el día/);
+    // Every figure is named, but the normal ones together and without numbers.
+    expect(briefing.script).toContain('La variabilidad cardiaca, el pulso en reposo, la batería corporal y las fases del sueño, todo en su sitio.');
+    expect(briefing.script).not.toMatch(/milisegundos|pulsaciones|por ciento/);
     expect(briefing.script).not.toMatch(/\d|'|\bkm\b|\bh\b|\bZ\d/);
     expect(briefing.script).toContain('Buenos días, Diego. Hoy es martes veintisiete de octubre.');
     expect(briefing.script).toContain('siete horas y veinte minutos');
-    expect(briefing.script).toContain('desde las once y media de la noche hasta las siete menos diez de la mañana');
+    // Bed and wake-up times stay on screen: the spoken line is hours, score and verdict.
+    expect(briefing.script).not.toContain('desde las once y media');
     expect(briefing.script).toContain('Hoy toca rodaje suave de cincuenta minutos en zona dos, a las siete y media de la mañana.');
     expect(briefing.script).toContain('Mañana toca técnica de cuarenta y cinco minutos.');
     expect(briefing.script).toContain('Quedan cuarenta y tres días para Medio de Valencia');
@@ -258,20 +264,41 @@ describe('composeBriefing on special days', () => {
     expect(wordCount(b.script)).toBeLessThanOrEqual(200);
   });
 
-  it('drops optional sentences to stay within 200 words and pads short scripts', () => {
+  it('stays within 180 words and does not pad short scripts', () => {
     const many = Array.from({ length: 6 }, (_, i) =>
       makeWorkout({ date: TODAY, title: 'Sesión de técnica con muchos ejercicios distintos', durationMin: 40 + i, startTime: `${String(i + 6).padStart(2, '0')}:15` }),
     );
     const long = composeBriefing(input({ todayWorkouts: many }));
-    expect(wordCount(long.script)).toBeLessThanOrEqual(200);
+    expect(wordCount(long.script)).toBeLessThanOrEqual(180);
     expect(long.script).toContain('y tres más.');
-    expect(long.script).not.toContain('pulso en reposo');
+    expect(long.script).toContain('La variabilidad cardiaca, el pulso en reposo, la batería corporal y las fases del sueño, todo en su sitio.');
 
     const sparse = composeBriefing(
       input({ metrics: [makeMetrics(TODAY, { sleepScore: null, sleepHours: null, hrvMs: null, bodyBattery: null })], race: null }),
     );
     expect(sparse.sleepSummary).toBe('Tu recuperación: pulso en reposo 50.');
-    expect(wordCount(sparse.script)).toBeGreaterThanOrEqual(110);
+    expect(wordCount(sparse.script)).toBeLessThan(80);
+  });
+
+  it('names every watch figure: the normal ones together, the odd ones with their number', () => {
+    const normal = composeBriefing(input());
+    expect(normal.script).toContain('Has dormido siete horas y veinte minutos, con una puntuación de ochenta y dos: una buena noche.');
+    expect(normal.script).toContain('La variabilidad cardiaca, el pulso en reposo, la batería corporal y las fases del sueño, todo en su sitio.');
+
+    const low = composeBriefing(input({ metrics: week({ hrvMs: 45, bodyBattery: 25 }) }));
+    expect(low.script).toContain(
+      'El pulso en reposo y las fases del sueño, bien; pero tu variabilidad cardiaca está baja, cuarenta y cinco milisegundos frente a tu media de sesenta y ocho; y la batería corporal está baja, al veinticinco por ciento.',
+    );
+
+    const heart = composeBriefing(input({ metrics: week({ restingHr: 56, sleepDeepMin: 30, sleepAwakeMin: 60 }) }));
+    expect(heart.script).toContain('el pulso en reposo está alto, cincuenta y seis pulsaciones frente a tu media de cuarenta y nueve');
+    expect(heart.script).toContain('has tenido poco sueño profundo, treinta minutos; y has estado despierto una hora.');
+
+    const firstNight = composeBriefing(input({ metrics: [night(TODAY)] }));
+    expect(firstNight.script).toContain(
+      'Aún sin media para comparar, tu variabilidad cardiaca está en sesenta y ocho milisegundos y tu pulso en reposo está en cuarenta y nueve pulsaciones.',
+    );
+    expect(firstNight.script).toContain('La batería corporal y las fases del sueño, todo en su sitio.');
   });
 
   it('truncates long headlines to 90 characters', () => {
@@ -325,5 +352,91 @@ describe('composeBriefing as a coach', () => {
     expect(b.script).toContain('Tu objetivo: un esfuerzo de ocho a nueve sobre diez, por sensaciones.');
     expect(b.script).toContain('La parte principal son diez series de un minuto y quince segundos en zona cuatro.');
     expect(b.script).not.toMatch(/\d/);
+  });
+});
+
+describe('composeBriefing · the weather (city set)', () => {
+  /** Today in Valencia: rain from `from` to `to`, dry the rest of the day. */
+  function rainToday(from: number, to: number): WeatherForecast {
+    const hours = Array.from({ length: 24 }, (_, hour) => {
+      const wet = hour >= from && hour < to;
+      return { date: TODAY, hour, tempC: 12, windKmh: 8, precipMm: wet ? 1.5 : 0, precipProb: null, symbol: wet ? 'rain' : 'cloudy', coarse: false };
+    });
+    return { place: 'Valencia', source: 'met_norway', updatedAt: `${TODAY}T04:00:00Z`, hours };
+  }
+
+  it("one spoken sentence when today's run falls in the rain, with the dry hours", () => {
+    const b = composeBriefing(input({ forecast: rainToday(7, 9) }));
+    expect(b.script).toMatch(/Ojo, entre .+ llueve: sal a correr entre .+, que no llueve\./);
+    expect(b.script).not.toMatch(/\d/);
+  });
+
+  it('no dry gap: trainer or pool', () => {
+    const b = composeBriefing(input({ forecast: rainToday(0, 24) }));
+    expect(b.script).toContain('llueve y no hay un hueco seco: mejor en rodillo o en la piscina.');
+  });
+
+  it('silent when it is dry, without a forecast or when today is indoors', () => {
+    expect(composeBriefing(input({ forecast: rainToday(15, 18) })).script).not.toMatch(/llueve/);
+    expect(composeBriefing(input()).script).not.toMatch(/Ojo/);
+    const swim = makeWorkout({ date: TODAY, sport: 'swim', title: 'Técnica', durationMin: 45, startTime: '07:30' });
+    expect(composeBriefing(input({ todayWorkouts: [swim], forecast: rainToday(0, 24) })).script).not.toMatch(/llueve/);
+  });
+
+  /** Today dry, with `wind(hour)` km/h. */
+  function windToday(wind: (hour: number) => number): WeatherForecast {
+    const fc = rainToday(0, 0);
+    return { ...fc, hours: fc.hours.map((h) => ({ ...h, windKmh: wind(h.hour) })) };
+  }
+  const ride = makeWorkout({ date: TODAY, sport: 'bike', title: 'Rodaje en bici', durationMin: 90, startTime: '07:30', intensity: 'endurance' });
+
+  it('strong wind on the ride: one sentence with the calmer hours, like the rain', () => {
+    const b = composeBriefing(input({ todayWorkouts: [ride], forecast: windToday((h) => (h < 11 ? 40 : 12)) }));
+    expect(b.script).toMatch(/Ojo, entre .+ hay viento fuerte: sal en bici entre .+, que hay menos viento\./);
+    expect(b.script).not.toMatch(/\d/);
+  });
+
+  it('strong wind all day: the trainer', () => {
+    expect(composeBriefing(input({ todayWorkouts: [ride], forecast: windToday(() => 45) })).script).toContain('hay viento fuerte y no hay un rato más tranquilo: mejor en rodillo.');
+  });
+
+  it('a breeze, or the same wind on a run, says nothing', () => {
+    expect(composeBriefing(input({ todayWorkouts: [ride], forecast: windToday(() => 28) })).script).not.toMatch(/viento|Ojo/);
+    expect(composeBriefing(input({ forecast: windToday(() => 38) })).script).not.toMatch(/viento|Ojo/);
+  });
+});
+
+describe('illness signal in the local briefing', () => {
+  const symptoms: IllnessOutcome = {
+    kind: 'possible_illness',
+    level: 'likely',
+    answer: 'symptoms',
+    message: POSSIBLE_ILLNESS_MESSAGE,
+    factor: 'Respiración y pulso de esta noche altos y notas síntomas',
+    reasons: [],
+  };
+
+  it('says it with tact right after the sleep and makes the focus easy', () => {
+    const plain = composeBriefing(input());
+    const b = composeBriefing(input({ illness: symptoms }));
+    expect(b.script).toContain(POSSIBLE_ILLNESS_MESSAGE);
+    // Right after the sleep: everything before it is the plain briefing's opening.
+    const before = b.script.slice(0, b.script.indexOf(POSSIBLE_ILLNESS_MESSAGE)).trim();
+    expect(plain.script.startsWith(before)).toBe(true);
+    expect(b.focus).toBe('Hoy mejor suave: cambia lo duro por algo tranquilo o descansa, y vigila cómo evoluciona.');
+    expect(b.script).not.toMatch(/\d/);
+  });
+
+  it('an explained night is one calm sentence and keeps the usual focus', () => {
+    const explained: IllnessOutcome = {
+      ...symptoms,
+      kind: 'explained',
+      answer: 'alcohol',
+      message: 'Tu respiración y tu pulso de esta noche están más altos de lo normal, seguramente por el alcohol o la cena tardía: no es para alarmarse.',
+    };
+    const b = composeBriefing(input({ illness: explained }));
+    expect(b.script).toContain('seguramente por el alcohol o la cena tardía');
+    expect(b.script).not.toMatch(/ponerte malo/);
+    expect(b.focus).toBe(composeBriefing(input()).focus);
   });
 });

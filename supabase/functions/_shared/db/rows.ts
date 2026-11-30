@@ -4,12 +4,16 @@
  * defaults instead of throwing, so one odd row never breaks a whole response.
  */
 import { normalizeTime } from '../dates.ts';
+import { parseTrainingPrefs } from '../planning/domain/trainingPrefs.ts';
+import { parseAthleteContext } from '../planning/domain/athleteContext.ts';
 import { cleanHabitAnswers } from '../planning/domain/habitCatalog.ts';
 import {
   BODY_AREAS,
+  ILLNESS_ANSWERS,
   INTENSITIES,
   LIFE_EVENT_KINDS,
   RACE_DISTANCES,
+  RACE_PREPS,
   RACE_PRIORITIES,
   SLEEP_VERDICTS,
   SPORTS,
@@ -24,6 +28,7 @@ import type {
   CompletedData,
   DailyCheckin,
   DailyMetrics,
+  IllnessAnswer,
   FriendSummary,
   FriendWeekItem,
   JointParticipant,
@@ -32,11 +37,13 @@ import type {
   NutritionLog,
   Profile,
   Race,
+  RacePrep,
   SleepSnapshot,
   SleepVerdict,
   Thresholds,
   WatchBrand,
   WeekPlan,
+  WeekRelief,
   Workout,
   WorkoutAnalysis,
   WorkoutCoaching,
@@ -122,6 +129,8 @@ export function mapRace(raw: unknown): Race {
     location: strOrNull(r.location),
     goal: strOrNull(r.goal),
     notes: strOrNull(r.notes),
+    // B/C preparation (null = the priority's default).
+    prep: (RACE_PREPS as readonly unknown[]).includes(r.prep) ? (r.prep as RacePrep) : null,
     ...(createdAt ? { createdAt } : {}),
   };
 }
@@ -173,6 +182,7 @@ export function mapCheckin(raw: unknown): DailyCheckin {
     motivation: numOrNull(r.motivation),
     habits: cleanHabitAnswers(r.habits),
     notes: strOrNull(r.notes),
+    ...(ILLNESS_ANSWERS.includes(r.illness_answer as IllnessAnswer) ? { illnessAnswer: r.illness_answer as IllnessAnswer } : {}),
   };
 }
 
@@ -197,6 +207,8 @@ export function mapMetrics(raw: unknown): DailyMetrics {
     sleepAwakeMin: numOrNull(r.sleep_awake_min),
     sleepStart: instantOrNull(r.sleep_start),
     sleepEnd: instantOrNull(r.sleep_end),
+    sleepRespiration: numOrNull(r.sleep_respiration),
+    sleepAvgHr: numOrNull(r.sleep_avg_hr),
   };
 }
 
@@ -253,7 +265,40 @@ export function mapProfile(raw: unknown): Profile {
     timezone: str(r.timezone, 'Europe/Madrid') || 'Europe/Madrid',
     coachNotes: strOrNull(r.coach_notes),
     watchBrand: watchBrandOf(r.watch_brand),
+    trainingPrefs: parseTrainingPrefs(r.training_prefs),
+    athleteContext: parseAthleteContext(r.athlete_context),
+    weekReliefs: weekReliefsOf(r.week_questions),
   };
+}
+
+/**
+ * `profiles.week_questions.weeks[].relief` → { Monday: 'reduce' | 'keep' }; odd entries are dropped.
+ * An answer with `reliefUntil` (an época) also fills the Mondays after it up to that one, without
+ * overriding a week's own answer.
+ */
+export function weekReliefsOf(raw: unknown): Record<string, WeekRelief> {
+  const weeks = asRow(raw).weeks;
+  if (!Array.isArray(weeks)) return {};
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const out: Record<string, WeekRelief> = {};
+  const covered: Record<string, WeekRelief> = {};
+  for (const w of weeks) {
+    const row = asRow(w);
+    const relief = row.relief;
+    if (typeof row.weekStart !== 'string' || !date.test(row.weekStart) || (relief !== 'reduce' && relief !== 'keep')) continue;
+    out[row.weekStart] = relief;
+    const until = row.reliefUntil;
+    if (typeof until === 'string' && date.test(until)) {
+      // At most 12 weeks, whatever is stored.
+      for (let i = 1, d = new Date(`${row.weekStart}T00:00:00Z`); i < 12; i++) {
+        d.setUTCDate(d.getUTCDate() + 7);
+        const monday = d.toISOString().slice(0, 10);
+        if (monday > until) break;
+        covered[monday] = relief;
+      }
+    }
+  }
+  return { ...covered, ...out };
 }
 
 /** `profiles.watch_brand` → 'garmin' | 'coros', null when not chosen (treated as Garmin). */
@@ -332,6 +377,8 @@ export function mapSleepSnapshot(raw: unknown): SleepSnapshot | null {
     hrvMs: numOrNull(r.hrvMs),
     hrvBaselineMs: numOrNull(r.hrvBaselineMs),
     restingHr: numOrNull(r.restingHr),
+    // Only in briefings written from 26-11-2026 on.
+    ...(numOrNull(r.restingHrBaseline) !== null ? { restingHrBaseline: numOrNull(r.restingHrBaseline) } : {}),
     bodyBattery: numOrNull(r.bodyBattery),
   };
 }

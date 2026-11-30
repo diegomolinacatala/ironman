@@ -4,7 +4,7 @@ import { DEFAULT_HABITS } from '@/domain/habitCatalog';
 import type { DailyCheckin, HabitId } from '@/domain/types';
 import { checkinDraftSchema } from '@/domain/validation';
 
-import { DEFAULT_SLEEP_HOURS, answeredCount, checkinToForm, formToCheckinDraft, hasScales, roundHalf, sleepHoursLabel } from '../checkinForm';
+import { DEFAULT_SLEEP_HOURS, answeredCount, checkinToForm, formToCheckinDraft, hasScales, missingIllnessAnswer, roundHalf, sleepHoursLabel } from '../checkinForm';
 
 const QUESTIONS: HabitId[] = [...DEFAULT_HABITS];
 
@@ -61,6 +61,22 @@ describe('check-in form', () => {
     const base = formToCheckinDraft({ ...checkinToForm('2026-10-25', null, null, QUESTIONS), habits: allNo });
     expect(checkinDraftSchema.safeParse({ ...base, habits: { beer: true } }).success).toBe(false);
     expect(checkinDraftSchema.safeParse({ ...base, habits: { alcohol: 'sí' } }).success).toBe(false);
+  });
+
+  test('the illness question, when shown, needs an answer that travels with the draft', () => {
+    const asked = { ...checkinToForm('2026-10-25', null, null, QUESTIONS, true), habits: allNo };
+    expect(missingIllnessAnswer(asked)).toBe(true);
+    expect(formToCheckinDraft(asked)).toBeNull();
+    const answered = formToCheckinDraft({ ...asked, illnessAnswer: 'heat' });
+    expect(answered).toMatchObject({ illnessAnswer: 'heat' });
+    expect(checkinDraftSchema.safeParse(answered).success).toBe(true);
+    const notAsked = formToCheckinDraft({ ...asked, illnessAsked: false });
+    expect(notAsked && 'illnessAnswer' in notAsked).toBe(false);
+  });
+
+  test('an earlier answer stays editable even if the signal is gone', () => {
+    const form = checkinToForm('2026-10-25', { ...existing, illnessAnswer: 'symptoms' }, null, QUESTIONS, false);
+    expect(form).toMatchObject({ illnessAsked: true, illnessAnswer: 'symptoms' });
   });
 
   test('helpers', () => {

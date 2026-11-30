@@ -27,9 +27,11 @@ export type ErrorCode =
   | 'invalid_key'
   | 'garmin_expired'
   | 'garmin_unavailable'
+  | 'weather_unavailable'
   | 'coros_expired'
   | 'coros_unavailable'
   | 'server_misconfigured'
+  | 'scanned_pdf'
   | 'internal';
 
 export function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {

@@ -52,7 +52,7 @@ export type Intensity = (typeof INTENSITIES)[number];
 export type WorkoutStatus = 'planned' | 'completed' | 'skipped';
 
 /** Who created / last planned the workout. */
-export const WORKOUT_SOURCES = ['manual', 'rules', 'ai_coach', 'claude', 'joint', 'healthkit', 'garmin', 'coros'] as const;
+export const WORKOUT_SOURCES = ['manual', 'rules', 'ai_coach', 'claude', 'joint', 'healthkit', 'garmin', 'coros', 'imported'] as const;
 export type WorkoutSource = (typeof WORKOUT_SOURCES)[number];
 
 export type WorkoutStepKind = 'warmup' | 'work' | 'recovery' | 'cooldown' | 'rest';
@@ -116,12 +116,42 @@ export interface CompletedData {
   durationMin?: number;
   distanceM?: number;
   avgHr?: number;
+  /** Highest heart rate of the session (watch), ppm. */
+  maxHr?: number;
   /** Rate of perceived exertion 1–10. */
   rpe?: number;
   /** Sensaciones after the session: 1 = muy mal … 5 = genial. */
   feel?: Score5;
   tss?: number;
+  /** Energy spent in the session (watch), kcal. */
+  kcal?: number;
+  /** Average power of the session (power meter), W. */
+  avgPowerW?: number;
+  /** Best 1-minute / 20-minute average power of the session (watch), W: what an FTP test reads. */
+  bestPower1MinW?: number;
+  bestPower20MinW?: number;
+  /**
+   * From the watch's per-second samples (Garmin FIT, computed on sync by
+   * supabase/functions/_shared/garmin/streamMetrics.ts, same formulas as camino-703).
+   * Best 5 / 60-minute average power, W.
+   */
+  bestPower5MinW?: number;
+  bestPower60MinW?: number;
+  /** Normalized power, W, and intensity factor (NP / FTP at sync time). */
+  normalizedPowerW?: number;
+  intensityFactor?: number;
+  /** Aerobic decoupling, %: output per heartbeat in the first vs the second half (> 0 = the heart worked more). */
+  decouplingPct?: number;
+  /** Mean heart rate of the second half minus the first, ppm. */
+  hrDriftBpm?: number;
+  /** When the activity file was analysed (also when it had nothing to measure). */
+  analyzedAt?: ISODateTime;
   notes?: string;
+  /**
+   * Who wrote the data. A session marked done by hand ('manual', no `externalId`) is completed
+   * later with the watch's numbers when the same activity arrives (domain/watchCompletion.ts):
+   * it then takes the watch's source and id, and keeps the athlete's RPE, feel and notes.
+   */
   source?: 'manual' | 'healthkit' | 'garmin' | 'coros' | 'claude';
   /** Id of the matched activity in the source system (e.g. HealthKit UUID). */
   externalId?: string;
@@ -152,6 +182,8 @@ export interface Workout {
   externalId: string | null;
   /** Objective, keys, success criterion and plan B (rules engine, AI coach, Claude). Absent = none. */
   coaching?: WorkoutCoaching | null;
+  /** Imported plan this session came from (`source: 'imported'`, domain/planImport.ts). Absent = none. */
+  importId?: UUID | null;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
@@ -198,6 +230,17 @@ export const RACE_DISTANCES = [
 export type RaceDistance = (typeof RACE_DISTANCES)[number];
 export type RacePriority = 'A' | 'B' | 'C';
 
+/**
+ * How a B or C race is prepared (2026-11-26):
+ * - 'training' («Como entreno»): no taper, at most an easy day before;
+ * - 'taper' («Solo afinar»): a mini-taper of 3-5 days in its week and easy days after;
+ * - 'specific' («Preparación específica»): in the 2 weeks before its race week, 1 and then 2
+ *   race-pace sessions target that race; then the mini-taper and easy days after. The A race
+ *   still drives the phases, the volume and the long sessions.
+ */
+export const RACE_PREPS = ['training', 'taper', 'specific'] as const;
+export type RacePrep = (typeof RACE_PREPS)[number];
+
 export interface Race {
   id: UUID;
   userId: UUID;
@@ -209,6 +252,8 @@ export interface Race {
   /** Free text goal, e.g. "sub 5h" or "terminar". */
   goal: string | null;
   notes: string | null;
+  /** B/C races: how it is prepared; null or absent = the priority's default (B taper, C training). A races ignore it. */
+  prep?: RacePrep | null;
   createdAt: ISODateTime;
 }
 
@@ -220,6 +265,8 @@ export interface RaceDraft {
   location?: string | null;
   goal?: string | null;
   notes?: string | null;
+  /** B/C races: how it is prepared (null = the priority's default). */
+  prep?: RacePrep | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -352,6 +399,15 @@ export interface Availability {
 export type Score5 = 1 | 2 | 3 | 4 | 5;
 
 /**
+ * Answer to the extra morning question shown when last night's breathing or
+ * pulse is above the athlete's baseline (domain/illness.ts): 'fine' «Bien,
+ * normal»; 'symptoms' «Noto algo: garganta, mocos o cansancio raro»; 'alcohol'
+ * «Bebí alcohol o cené tarde»; 'heat' «Calor o mal descanso»; 'stress' «Estrés».
+ */
+export const ILLNESS_ANSWERS = ['fine', 'symptoms', 'alcohol', 'heat', 'stress'] as const;
+export type IllnessAnswer = (typeof ILLNESS_ANSWERS)[number];
+
+/**
  * Morning journal (Whoop-style yes/no questions): the habits an athlete can
  * track. Copy and defaults live in `habitCatalog.ts`.
  */
@@ -396,6 +452,8 @@ export interface DailyCheckin {
   motivation: Score5 | null;
   habits: HabitAnswers;
   notes: string | null;
+  /** How the athlete feels when the night's signals were up; absent/null = not asked. */
+  illnessAnswer?: IllnessAnswer | null;
 }
 
 export type CheckinDraft = Omit<DailyCheckin, 'userId'>;
@@ -425,6 +483,10 @@ export interface DailyMetrics {
   /** When that night's sleep started / ended (ISO instant). */
   sleepStart?: ISODateTime | null;
   sleepEnd?: ISODateTime | null;
+  /** Average breathing rate during that night, breaths/min (illness signal, domain/illness.ts). */
+  sleepRespiration?: number | null;
+  /** Average heart rate during that night, bpm (illness signal). */
+  sleepAvgHr?: number | null;
 }
 
 export type MetricsDraft = Omit<DailyMetrics, 'userId'>;
@@ -449,6 +511,8 @@ export interface SleepSnapshot {
   /** Average HRV of the previous 7 nights (baseline), when known. */
   hrvBaselineMs: number | null;
   restingHr: number | null;
+  /** Average resting HR of the previous 7 nights (baseline), when known. Absent in briefings stored before 26-11-2026. */
+  restingHrBaseline?: number | null;
   bodyBattery: number | null;
 }
 
@@ -591,6 +655,24 @@ export interface Thresholds {
   restingHr?: number;
 }
 
+/**
+ * The athlete's city for the weather forecast (Tú › Ajustes › Tu ciudad para el
+ * tiempo): a geocoded place, never the device location. Its coordinates go to
+ * the weather provider (MET Norway) through our server.
+ */
+export interface WeatherPlace {
+  /** "Valencia". */
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+/** A city found by the search, to pick as the weather place. */
+export interface WeatherPlaceOption extends WeatherPlace {
+  /** Region and country ("Comunidad Valenciana, España"). */
+  detail: string;
+}
+
 export interface NotificationPrefs {
   workoutReminders: boolean;
   reminderMinutesBefore: number;
@@ -600,6 +682,184 @@ export interface NotificationPrefs {
   eveningTime: ISOTime;
   weeklyPlanReminder: boolean;
   social: boolean;
+  /**
+   * How "Tu informe de hoy" is timed (domain/wakeWindow.ts): 'fixed' at `morningTime` (default,
+   * absent = fixed) or 'wake', `wakeDelayMin` after the watch reports the wake-up (server push,
+   * or the app's own notification from Apple Salud), falling back to the end of the usual
+   * wake-up window or `morningTime`, whichever is later.
+   */
+  morningMode?: 'fixed' | 'wake';
+  /** 'wake' mode: minutes after waking up (5, 10, 15 or 30; absent = 15). */
+  wakeDelayMin?: number;
+  /** 'wake' mode: the athlete's own usual wake-up window; absent/null = learned from the watch's sleep. */
+  wakeWindow?: { from: ISOTime; to: ISOTime } | null;
+  /**
+   * «Hoy toca acostarse antes»: 45 min before the usual bedtime, only on days stress is costing
+   * sleep (domain/stressSleep.ts). Absent = on.
+   */
+  bedtimeReminder?: boolean;
+}
+
+/** «Tu forma de entrenar»: how the intensity of the week is distributed. */
+export type IntensityModel = 'auto' | 'polarized' | 'pyramidal';
+
+/** Sports the athlete can set sessions and days for in «Tu forma de entrenar». */
+export type PrefSport = 'swim' | 'bike' | 'run' | 'strength';
+
+/** A session the athlete does every week (club swim on Tuesdays at 20:00…): the planner plans around it. */
+export interface FixedWeeklySession {
+  sport: PrefSport;
+  /** 0 = Monday … 6 = Sunday. */
+  weekday: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  /** 'HH:MM', null = any time of the day. */
+  startTime: ISOTime | null;
+  durationMin: number;
+  title: string;
+}
+
+/**
+ * «Tu forma de entrenar» (`profiles.training_prefs`): everything optional,
+ * absent = «Automático» (the planner's own choice).
+ */
+export interface TrainingPrefs {
+  /** Sessions per week per sport; a missing sport = automático. */
+  sessionsPerWeek: Partial<Record<PrefSport, number>>;
+  /** Preferred weekdays per sport (0 = Monday); missing or empty = any day. */
+  preferredDays: Partial<Record<PrefSport, (0 | 1 | 2 | 3 | 4 | 5 | 6)[]>>;
+  /** Days for the long ride / the long run; empty = automático (the long-session days). */
+  longRideDays: (0 | 1 | 2 | 3 | 4 | 5 | 6)[];
+  longRunDays: (0 | 1 | 2 | 3 | 4 | 5 | 6)[];
+  intensityModel: IntensityModel;
+  fixedSessions: FixedWeeklySession[];
+}
+
+/** «Tu contexto»: the endurance sports the coach asks about. */
+export type ContextSport = 'swim' | 'bike' | 'run';
+/** How long the athlete has done a sport: «Empiezo ahora», «1-2 años», «Varios años», «Desde pequeño». */
+export type SportBackground = 'new' | 'some' | 'years' | 'lifelong';
+/** What the athlete wants from a sport: keep it, improve a bit, improve a lot. */
+export type SportGoal = 'maintain' | 'improve' | 'improve_lot';
+export type Occupation = 'study' | 'work' | 'both' | 'none';
+export type LifeLoad = 'light' | 'medium' | 'high';
+export type WorkSchedule = 'morning' | 'afternoon' | 'full_day' | 'shifts' | 'flexible';
+export type TrainingTimeOfDay = 'morning' | 'midday' | 'evening' | 'any';
+
+export interface SportContext {
+  background?: SportBackground;
+  goal?: SportGoal;
+}
+
+/** A stretch with less time (exams, a work peak): also logged as a life event the planner understands. */
+export interface ContextPeriod {
+  kind: 'exams' | 'busy';
+  /** 'YYYY-MM-DD', inclusive. */
+  from: string;
+  to: string;
+  label: string;
+  /** The life event created for it (kind 'exam' or 'work'), null until saved. */
+  eventId: string | null;
+}
+
+/** Usual times 'HH:MM' (null = no usual time). Weekend times only when `weekendsDiffer`. */
+export interface ContextHabits {
+  breakfast: string | null;
+  lunch: string | null;
+  dinner: string | null;
+  wake: string | null;
+  bed: string | null;
+  weekendsDiffer: boolean;
+  weekendWake: string | null;
+  weekendBed: string | null;
+  preferredTime: TrainingTimeOfDay | null;
+}
+
+/**
+ * «Tu contexto» (`profiles.athlete_context`): what the coach learnt in the
+ * guided interview (sport background and goals, studies/work, habits) and the
+ * free notes of «¿Algo más que deba saber?». Everything optional.
+ */
+export interface AthleteContext {
+  sports: Partial<Record<ContextSport, SportContext>>;
+  /** Injuries or limitations, in the athlete's words. */
+  limitations: string | null;
+  /** Previous races, in the athlete's words. */
+  previousRaces: string | null;
+  occupation: Occupation | null;
+  load: LifeLoad | null;
+  schedule: WorkSchedule | null;
+  periods: ContextPeriod[];
+  habits: ContextHabits;
+  /** Free notes («¿Algo más que deba saber?») when the AI did not turn them into coach notes. */
+  notes: string[];
+  /** Interview questions answered or skipped (resumable). */
+  answered: string[];
+  /** When the interview was finished (null = not yet). */
+  completedAt: string | null;
+  /** The athlete closed the prompt on Hoy. */
+  promptDismissed: boolean;
+}
+
+/** What the athlete has at one of their places («Mis sitios»). */
+export interface PlaceGear {
+  roadBike: boolean;
+  trainer: boolean;
+  pool: boolean;
+  gym: boolean;
+}
+
+export interface TrainingPlace {
+  /** "Valencia". */
+  name: string;
+  gear: PlaceGear;
+}
+
+/**
+ * «Mis sitios» (`profiles.places`, domain/places.ts): the main city and, optionally, the city
+ * the athlete goes back to at weekends (Castellón). The planner honours the gear of the place
+ * where the athlete is each day.
+ */
+export interface TrainingPlaces {
+  home: TrainingPlace;
+  away: TrainingPlace | null;
+}
+
+/** «Tu semana» (Sunday): train with more people, when it suits me best, or a mix. */
+export type WeekPriority = 'together' | 'mix' | 'flexible';
+/** «Tu semana» (Sunday): how busy the coming week is. */
+export type WeekLoad = 'busy' | 'normal' | 'free';
+/**
+ * «¿Bajo la carga?» (domain/weekRelief.ts): the athlete's answer for a week with exams, stress,
+ * stress costing sleep or a heavy studies/work load. 'reduce' = apply the cuts, 'keep' = normal load.
+ */
+export type WeekRelief = 'reduce' | 'keep';
+
+/** Answers of the Sunday and Wednesday questions for one week (domain/weekQuestions.ts). */
+export interface WeekAnswers {
+  /** Monday of the week the answers are about. */
+  weekStart: ISODate;
+  priority?: WeekPriority;
+  load?: WeekLoad;
+  /** «¿Qué planes tienes?» (free text, optional). */
+  plans?: string;
+  /** The Sunday question was answered or dismissed. */
+  sundayDone?: boolean;
+  /** «¿Este fin de semana vuelves a {away}?» */
+  awayWeekend?: boolean;
+  /** «¿Quieres salir en bici?» (asked when the road bike is at the other place). */
+  awayRide?: boolean;
+  /** The Wednesday question was answered or dismissed. */
+  wednesdayDone?: boolean;
+  /** «¿Bajo la carga?»: absent = not asked yet (independent of `WeekQuestions.enabled`). */
+  relief?: WeekRelief;
+  /** Monday of the last week the answer covers (an época: exams over several weeks, a heavy studies/work load); absent = this week only. */
+  reliefUntil?: ISODate;
+}
+
+/** `profiles.week_questions`: the Sunday/Wednesday questions (off by default) and the recent answers. */
+export interface WeekQuestions {
+  enabled: boolean;
+  /** Most recent weeks first, at most `WEEK_ANSWERS_KEPT`. */
+  weeks: WeekAnswers[];
 }
 
 export interface Profile {
@@ -621,6 +881,16 @@ export interface Profile {
   aiConsentAt: ISODateTime | null;
   /** The athlete's watch; null/absent = not chosen yet (treated as Garmin). */
   watchBrand?: WatchBrand | null;
+  /** «Tu forma de entrenar»; null/absent = everything automático. */
+  trainingPrefs?: TrainingPrefs | null;
+  /** City for the weather forecast; null/absent = none (nothing about the weather is shown). */
+  weatherPlace?: WeatherPlace | null;
+  /** «Tu contexto» (guided interview + free notes); null/absent = not told yet. */
+  athleteContext?: AthleteContext | null;
+  /** «Mis sitios»; null/absent = not set (the planner ignores places). */
+  places?: TrainingPlaces | null;
+  /** Sunday/Wednesday questions; null/absent = off. */
+  weekQuestions?: WeekQuestions | null;
   /** Habits asked in the morning journal; null/absent = the defaults (`habitCatalog.DEFAULT_HABITS`). */
   journalHabits?: HabitId[] | null;
   createdAt: ISODateTime;
@@ -788,6 +1058,8 @@ export const NOTIFICATION_TYPES = [
   'joint_updated',
   'joint_comment',
   'joint_open',
+  /** "Tu informe de hoy" sent by the wake-up sweep (wake mode), arrives already read. */
+  'morning_briefing',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -871,6 +1143,8 @@ export interface CoachRequest {
   friendIds?: UUID[];
   /** 'voice' when `message` is a speech transcript (may contain recognition errors). */
   channel?: 'voice' | 'text';
+  /** 'context': «Tu contexto» › «¿Algo más que deba saber?» (chat): the coach only listens, remembers and asks; never changes the plan. */
+  topic?: 'context';
 }
 
 export interface CoachResponse {
@@ -880,6 +1154,11 @@ export interface CoachResponse {
   proposal: PlanProposal | null;
   /** 'ai' when Claude answered, 'rules' when the deterministic engine did (offline/demo/fallback). */
   engine: 'ai' | 'rules';
+  /**
+   * True when the rules engine answered first on purpose (a concrete plan edit it is sure about),
+   * with the AI on: exact and instant, not a fallback ("Modo sin IA" is not shown).
+   */
+  instant?: boolean;
   /** Preferences/facts the coach saved to `profile.coachNotes` from this message ("Prefiere nadar por la mañana"). */
   memory: string[];
   /** Imprevisto the coach logged from this message (injury, illness, travel…), or null. */

@@ -5,7 +5,9 @@ import { Alert, type AlertButton } from 'react-native';
 import MeScreen from '@/app/(tabs)/me';
 import { addDays, todayISO } from '@/domain/dates';
 import type { IntegrationStatus, PersonalToken, Profile, Race } from '@/domain/types';
+import { getMyWhooshEnabled, MYWHOOSH_STORAGE_KEY, resetMyWhooshForTests } from '@/features/workouts/myWhooshSetting';
 import { getAppearancePreference, resetAppearanceForTests } from '@/ui/appearance';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockUpdateProfile = jest.fn(async (patch: Record<string, unknown>) => patch);
@@ -175,8 +177,25 @@ describe('Tú', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/races');
     await fireEvent.press(screen.getByRole('button', { name: /^Tus horarios\./ }));
     expect(mockRouter.push).toHaveBeenCalledWith('/settings/availability');
+    await fireEvent.press(screen.getByRole('button', { name: /^Tu forma de entrenar\. Automático/ }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/training');
     await fireEvent.press(screen.getByRole('button', { name: /^Perfil deportivo\. Natación, Bici, Carrera/ }));
     expect(mockRouter.push).toHaveBeenCalledWith('/settings/profile');
+  });
+
+  test('Entrenamiento: «Entreno en rodillo con MyWhoosh» starts off and is saved on the device', async () => {
+    resetMyWhooshForTests();
+    await AsyncStorage.removeItem(MYWHOOSH_STORAGE_KEY);
+    await render(<MeScreen />);
+    await openCategory('Entrenamiento');
+    expect(screen.getByText('En cada sesión de bici te diremos el entrenamiento gratuito de MyWhoosh más parecido')).toBeTruthy();
+    const toggle = screen.getByLabelText('Entreno en rodillo con MyWhoosh');
+    expect(toggle.props.value).toBe(false);
+    await fireEvent(toggle, 'valueChange', true);
+    expect(getMyWhooshEnabled()).toBe(true);
+    await waitFor(async () => expect(await AsyncStorage.getItem(MYWHOOSH_STORAGE_KEY)).toBe('1'));
+    expect(screen.getByLabelText('Entreno en rodillo con MyWhoosh').props.value).toBe(true);
+    await act(async () => resetMyWhooshForTests());
   });
 
   test('without a race the row asks to add one', async () => {
@@ -263,6 +282,28 @@ describe('Tú', () => {
         notificationPrefs: expect.objectContaining({ morningSummary: true, morningTime: '07:30', workoutReminders: true }),
       }),
     );
+  });
+
+  test('«Al despertar» and its delay save right away; the window lives in Notificaciones', async () => {
+    await render(<MeScreen />);
+    await openCategory('Tu coach');
+    await fireEvent(screen.getByLabelText('Informe de cada mañana'), 'valueChange', true);
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledTimes(1));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Al despertar' }));
+    await waitFor(() =>
+      expect(mockUpdateProfile).toHaveBeenLastCalledWith({
+        notificationPrefs: expect.objectContaining({ morningSummary: true, morningMode: 'wake', workoutReminders: true }),
+      }),
+    );
+    expect(screen.queryByLabelText('Hora del informe')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '30 min' }));
+    await waitFor(() =>
+      expect(mockUpdateProfile).toHaveBeenLastCalledWith({
+        notificationPrefs: expect.objectContaining({ morningMode: 'wake', wakeDelayMin: 30 }),
+      }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Tu franja de despertar' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/notifications');
   });
 
   test('time changes are debounced and saves run one after another without reverting the toggle', async () => {

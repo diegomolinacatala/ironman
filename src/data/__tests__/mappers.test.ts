@@ -23,6 +23,8 @@ import {
   profilePatchToRow,
   profileToRow,
   proposalToRow,
+  raceDraftToInsert,
+  racePatchToRow,
   raceToRow,
   rowToBusyBlock,
   rowToCheckin,
@@ -48,7 +50,16 @@ import {
   rowToToken,
   tokenUrl,
 } from '../supabase/mappersRpc';
-import { DEFAULT_AVAILABILITY, parseAvailability, parseCoaching, parseJointSession, parsePlanChanges, parseSteps } from '../supabase/parsers';
+import {
+  DEFAULT_AVAILABILITY,
+  DEFAULT_NOTIFICATION_PREFS,
+  parseAvailability,
+  parseCoaching,
+  parseJointSession,
+  parseNotificationPrefs,
+  parsePlanChanges,
+  parseSteps,
+} from '../supabase/parsers';
 import type { ProposalRow, WorkoutRow } from '../supabase/rows';
 import { rowToWeekPlan, weekPlanToRow } from '../supabase/weekPlansApi';
 
@@ -112,6 +123,20 @@ const workout: Workout = {
   updatedAt: NOW,
 };
 
+describe('notification prefs: the wake-up briefing settings', () => {
+  it('absent stays absent (fixed time, 15 min, learned window)', () => {
+    expect(parseNotificationPrefs({})).toEqual(DEFAULT_NOTIFICATION_PREFS);
+  });
+
+  it('keeps valid values and drops the rest', () => {
+    const parsed = parseNotificationPrefs({ morningMode: 'wake', wakeDelayMin: 10, wakeWindow: { from: '06:30:00', to: '08:30' } });
+    expect(parsed).toMatchObject({ morningMode: 'wake', wakeDelayMin: 10, wakeWindow: { from: '06:30', to: '08:30' } });
+    const bad = parseNotificationPrefs({ morningMode: 'sunrise', wakeDelayMin: 20, wakeWindow: { from: '09:00', to: '08:00' } });
+    expect(bad).toEqual(DEFAULT_NOTIFICATION_PREFS);
+    expect(parseNotificationPrefs({ wakeWindow: null }).wakeWindow).toBeNull();
+  });
+});
+
 describe('table mappers round-trip (domain → row → domain)', () => {
   it('profile', () => {
     expect(rowToProfile(profileToRow(profile))).toEqual(profile);
@@ -132,9 +157,18 @@ describe('table mappers round-trip (domain → row → domain)', () => {
       location: 'Valencia',
       goal: 'sub 5h',
       notes: null,
+      prep: 'specific',
       createdAt: NOW,
     };
     expect(rowToRace(raceToRow(race))).toEqual(race);
+  });
+
+  it('race preparation: unknown or missing values read as the default (null)', () => {
+    const row = raceToRow({ id: 'r2', userId: ME, name: 'Olímpico', date: '2027-05-02', distance: 'olympic', priority: 'B', location: null, goal: null, notes: null, prep: 'taper', createdAt: NOW });
+    expect(rowToRace({ ...row, prep: 'mucho' }).prep).toBeNull();
+    const { prep: _prep, ...beforeMigration } = row;
+    expect(rowToRace(beforeMigration).prep).toBeNull();
+    expect(raceToRow({ ...rowToRace(beforeMigration) }).prep).toBeNull();
   });
 
   it('life event', () => {
@@ -171,6 +205,15 @@ describe('table mappers round-trip (domain → row → domain)', () => {
   it('check-in', () => {
     const draft = { date: '2026-10-25', sleepQuality: 4, sleepHours: 7.5, fatigue: 2, soreness: 1, stress: 3, motivation: 5, habits: { alcohol: true, niggle: false }, notes: null } as const;
     expect(rowToCheckin(checkinDraftToRow(draft, ME))).toEqual({ ...draft, userId: ME });
+    expect('illness_answer' in checkinDraftToRow(draft, ME)).toBe(false);
+  });
+
+  it('check-in with the answer to the illness question', () => {
+    const draft = { date: '2026-10-25', sleepQuality: 3, sleepHours: 7, fatigue: 3, soreness: 2, stress: 2, motivation: 3, habits: {}, notes: null, illnessAnswer: 'symptoms' } as const;
+    const row = checkinDraftToRow(draft, ME);
+    expect(row.illness_answer).toBe('symptoms');
+    expect(rowToCheckin(row)).toEqual({ ...draft, userId: ME });
+    expect('illnessAnswer' in rowToCheckin({ ...row, illness_answer: 'resaca' })).toBe(false);
   });
 
   it('check-in: journal only (scales unanswered) and rows from before the journal migration', () => {
@@ -202,11 +245,15 @@ describe('table mappers round-trip (domain → row → domain)', () => {
       sleepAwakeMin: 18,
       sleepStart: '2026-10-24T21:40:00.000Z',
       sleepEnd: '2026-10-25T05:15:00.000Z',
+      sleepRespiration: 14.6,
+      sleepAvgHr: 52,
     };
     const { userId, ...draft } = metrics;
     const row = metricsDraftToRow(draft, userId);
-    expect(row).toMatchObject({ sleep_deep_min: 82, sleep_rem_min: 104, sleep_start: '2026-10-24T21:40:00.000Z' });
+    expect(row).toMatchObject({ sleep_deep_min: 82, sleep_rem_min: 104, sleep_start: '2026-10-24T21:40:00.000Z', sleep_respiration: 14.6, sleep_avg_hr: 52 });
     expect(rowToMetrics(row)).toEqual(metrics);
+    // A reading outside the column's check is sent as null instead of failing the whole upsert.
+    expect(metricsDraftToRow({ ...draft, sleepRespiration: 70, sleepAvgHr: 10 }, userId)).toMatchObject({ sleep_respiration: null, sleep_avg_hr: null });
   });
 
   it('metrics without sleep detail (HealthKit) leave the v2 columns untouched', () => {
@@ -363,6 +410,16 @@ describe('insert/update builders', () => {
   it('life event insert defaults end date to start date', () => {
     expect(lifeEventDraftToInsert({ kind: 'padel', title: 'Pádel', startDate: '2026-10-28', severity: 2 }, ME)).toMatchObject({ end_date: '2026-10-28', start_date: '2026-10-28' });
   });
+
+  it('race preparation: sent when chosen, left to the column default when null; a patch can clear it', () => {
+    const draft = { name: 'Olímpico de Madrid', date: '2027-05-02', distance: 'olympic' as const, priority: 'B' as const };
+    expect(raceDraftToInsert({ ...draft, prep: 'specific' }, ME)).toMatchObject({ user_id: ME, priority: 'B', prep: 'specific' });
+    expect('prep' in raceDraftToInsert({ ...draft, prep: null }, ME)).toBe(false);
+    expect('prep' in raceDraftToInsert(draft, ME)).toBe(false);
+    expect(racePatchToRow({ prep: 'training' })).toEqual({ prep: 'training' });
+    expect(racePatchToRow({ priority: 'A', prep: null })).toEqual({ priority: 'A', prep: null });
+    expect(racePatchToRow({ name: ' Madrid ' })).toEqual({ name: 'Madrid' });
+  });
 });
 
 describe('RPC mappers', () => {
@@ -470,6 +527,14 @@ describe('v4: coaching, step targets, sensations, watch and season plan', () => 
     expect(rowToWorkout(workoutToRow(coached))).toEqual(coached);
   });
 
+  it('keeps the watch numbers of a completed session (max HR, kcal and power)', () => {
+    const watched: Workout = {
+      ...coached,
+      completed: { source: 'garmin', externalId: '9001', durationMin: 60, avgHr: 150, maxHr: 176, kcal: 720, avgPowerW: 212, bestPower1MinW: 390, bestPower20MinW: 268, rpe: 6 },
+    };
+    expect(rowToWorkout(workoutToRow(watched)).completed).toEqual(watched.completed);
+  });
+
   it('a workout without coaching keeps its pre-v4 shape (null or missing column)', () => {
     const row = workoutToRow(workout);
     expect(row.coaching).toBeNull();
@@ -558,5 +623,151 @@ describe('v4: coaching, step targets, sensations, watch and season plan', () => 
     expect(
       rowToWeekPlan({ user_id: ME, week_start: '2026-11-30', kind: 'taper', target_minutes: '420.6', note: '  ', source: 'robot', updated_at: NOW }),
     ).toEqual({ weekStart: '2026-11-30', kind: 'load', targetMinutes: 421, note: null, source: 'manual', updatedAt: NOW });
+  });
+});
+
+describe('«Tu forma de entrenar» (profiles.training_prefs)', () => {
+  const profile = rowToProfile({
+    id: ME,
+    username: 'diego',
+    display_name: 'Diego',
+    avatar_url: null,
+    sports: ['swim', 'bike', 'run'],
+    level: 'intermediate',
+    thresholds: {},
+    availability: {},
+    visibility: 'full',
+    notification_prefs: {},
+    timezone: 'Europe/Madrid',
+    coach_notes: null,
+    onboarded_at: null,
+    created_at: NOW,
+  });
+  const prefs: NonNullable<Profile['trainingPrefs']> = {
+    sessionsPerWeek: { swim: 3, strength: 1 },
+    preferredDays: { swim: [0, 2] },
+    longRideDays: [5],
+    longRunDays: [6],
+    intensityModel: 'polarized',
+    fixedSessions: [{ sport: 'swim', weekday: 1, startTime: '20:00', durationMin: 60, title: 'Natación del club' }],
+  };
+
+  it('nothing stored (or the column not deployed yet) → absent: everything automático', () => {
+    expect('trainingPrefs' in profile).toBe(false);
+    expect(profileToRow(profile).training_prefs).toBeNull();
+  });
+
+  it('round trip and PATCH', () => {
+    expect(rowToProfile(profileToRow({ ...profile, trainingPrefs: prefs }))).toEqual({ ...profile, trainingPrefs: prefs });
+    expect(profilePatchToRow({ trainingPrefs: prefs })).toEqual({ training_prefs: prefs });
+    expect(profilePatchToRow({ trainingPrefs: null })).toEqual({ training_prefs: null });
+  });
+
+  it('bad stored values are dropped and never break the profile', () => {
+    const row = {
+      ...profileToRow(profile),
+      training_prefs: {
+        sessionsPerWeek: { swim: 30, bike: -1, run: 'tres', strength: 2 },
+        preferredDays: { swim: [9, 2, 2, 0], run: 'L' },
+        longRideDays: [5, 'S'],
+        intensityModel: 'a tope',
+        fixedSessions: [
+          { sport: 'swim', weekday: 1, startTime: '20:00:00', durationMin: 60, title: ' Club ' },
+          { sport: 'yoga', weekday: 1, durationMin: 60 },
+        ],
+      },
+    };
+    expect(rowToProfile(row).trainingPrefs).toEqual({
+      sessionsPerWeek: { swim: 7, strength: 2 },
+      preferredDays: { swim: [0, 2] },
+      longRideDays: [5],
+      longRunDays: [],
+      intensityModel: 'auto',
+      fixedSessions: [{ sport: 'swim', weekday: 1, startTime: '20:00', durationMin: 60, title: 'Club' }],
+    });
+    expect('trainingPrefs' in rowToProfile({ ...profileToRow(profile), training_prefs: [1, 2] })).toBe(false);
+  });
+});
+
+describe('«Tu contexto» (profiles.athlete_context)', () => {
+  const profile = rowToProfile({
+    id: ME,
+    username: 'diego',
+    display_name: 'Diego',
+    avatar_url: null,
+    sports: ['swim', 'bike', 'run'],
+    level: 'intermediate',
+    thresholds: {},
+    availability: {},
+    visibility: 'full',
+    notification_prefs: {},
+    timezone: 'Europe/Madrid',
+    coach_notes: null,
+    onboarded_at: null,
+    created_at: NOW,
+  });
+  const ctx: NonNullable<Profile['athleteContext']> = {
+    sports: { swim: { background: 'lifelong', goal: 'maintain' } },
+    limitations: null,
+    previousRaces: null,
+    occupation: 'study',
+    load: 'high',
+    schedule: null,
+    periods: [{ kind: 'exams', from: '2027-01-12', to: '2027-01-30', label: 'Exámenes', eventId: 'e1' }],
+    habits: { breakfast: null, lunch: '14:00', dinner: null, wake: '06:30', bed: '23:00', weekendsDiffer: false, weekendWake: null, weekendBed: null, preferredTime: 'morning' },
+    notes: [],
+    answered: ['swim_bg'],
+    completedAt: null,
+    promptDismissed: false,
+  };
+
+  it('nothing stored (or the column not deployed yet) → absent', () => {
+    expect('athleteContext' in profile).toBe(false);
+    expect(profileToRow(profile).athlete_context).toBeNull();
+  });
+
+  it('round trip, PATCH and odd values dropped', () => {
+    expect(rowToProfile(profileToRow({ ...profile, athleteContext: ctx }))).toEqual({ ...profile, athleteContext: ctx });
+    expect(profilePatchToRow({ athleteContext: ctx })).toEqual({ athlete_context: ctx });
+    const odd = rowToProfile({ ...profileToRow(profile), athlete_context: { occupation: 'pirata', habits: { lunch: '14:00:00' } } });
+    expect(odd.athleteContext?.occupation).toBeNull();
+    expect(odd.athleteContext?.habits.lunch).toBe('14:00');
+    expect('athleteContext' in rowToProfile({ ...profileToRow(profile), athlete_context: 'x' })).toBe(false);
+  });
+});
+
+describe('«Mis sitios» and the week questions (profiles.places, profiles.week_questions)', () => {
+  const profile = rowToProfile({
+    id: ME,
+    username: 'diego',
+    display_name: 'Diego',
+    avatar_url: null,
+    sports: ['swim', 'bike', 'run'],
+    level: 'intermediate',
+    thresholds: {},
+    availability: {},
+    visibility: 'full',
+    notification_prefs: {},
+    timezone: 'Europe/Madrid',
+    coach_notes: null,
+    onboarded_at: null,
+    created_at: NOW,
+  });
+  const places: NonNullable<Profile['places']> = {
+    home: { name: 'Valencia', gear: { roadBike: false, trainer: true, pool: true, gym: true } },
+    away: { name: 'Castellón', gear: { roadBike: true, trainer: false, pool: false, gym: false } },
+  };
+  const weekQuestions: NonNullable<Profile['weekQuestions']> = { enabled: true, weeks: [{ weekStart: '2026-11-30', load: 'busy', sundayDone: true }] };
+
+  it('absent when not stored (or the columns not deployed yet)', () => {
+    expect('places' in profile).toBe(false);
+    expect('weekQuestions' in profile).toBe(false);
+    expect(profileToRow(profile).places).toBeNull();
+  });
+
+  it('round trip, PATCH and odd values dropped', () => {
+    expect(rowToProfile(profileToRow({ ...profile, places, weekQuestions }))).toEqual({ ...profile, places, weekQuestions });
+    expect(profilePatchToRow({ places, weekQuestions: null })).toEqual({ places, week_questions: null });
+    expect('places' in rowToProfile({ ...profileToRow(profile), places: { home: 'Valencia' } })).toBe(false);
   });
 });

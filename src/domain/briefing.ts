@@ -5,7 +5,9 @@
  * the widget, a one-sentence sleep summary, a focus tip (the key session's
  * coaching when it has one) and a warm Spanish (Spain, tú) `script` for
  * text-to-speech (`briefingScript.ts`) that names the key session's target,
- * sensation and success criterion (`briefingCoach.ts`). Pure.
+ * sensation and success criterion (`briefingCoach.ts`) and, with a city set,
+ * says when today's outdoor session falls in the rain and when it is dry
+ * (`weather.ts`). Pure.
  */
 import { coachTip } from './briefingCoach';
 import { HRV_HIGH_RATIO, HRV_LOW_RATIO, hrvRatio, isNum, sleepSnapshotFrom, sleepVerdictOf } from './briefingSleep';
@@ -21,9 +23,14 @@ import {
   lowerFirst,
   noSleepYetText,
   noWatchText,
+  type BriefingWeather,
   type DayPlan,
 } from './briefingScript';
-import { diffDays, formatDuration } from './dates';
+import { diffDays, formatDuration, toISODate } from './dates';
+import type { IllnessOutcome } from './illness';
+import { STRESS_SLEEP_FOCUS, stressSleepSpoken } from './briefingStress';
+import type { StressSleepSignal } from './stressSleep';
+import { troubleOf, troubleSpan, weatherIssuesOn, type WeatherForecast } from './weather';
 import type {
   Briefing,
   DailyMetrics,
@@ -63,7 +70,35 @@ export interface BriefingInput {
   raceDistance?: RaceDistance | null;
   /** The athlete's watch, for the "no sleep data yet" texts (absent/null: "tu reloj"). */
   watchBrand?: WatchBrand | null;
+  /** Forecast of the athlete's city: one sentence when today's outdoor session falls in the rain. */
+  forecast?: WeatherForecast | null;
+  /**
+   * Last night's illness signal with the morning answer (domain/illness.ts): one
+   * sentence after the sleep and, when it may be the start of a cold, an easy focus.
+   */
+  illness?: IllnessOutcome | null;
+  /**
+   * Stress costing sleep (domain/stressSleep.ts): one sentence after the sleep with its figure
+   * and, on a training day, an easy focus with «acuéstate antes».
+   */
+  stressSleep?: StressSleepSignal | null;
 }
+
+/** Today's outdoor session in the rain or in strong wind (key session first) and its gap, for the script; null otherwise. */
+export function briefingWeatherOf(
+  forecast: WeatherForecast | null | undefined,
+  workouts: readonly Workout[],
+  date: ISODate,
+  now: Date,
+): BriefingWeather | null {
+  if (!forecast) return null;
+  const afterMin = toISODate(now) === date ? now.getHours() * 60 + now.getMinutes() : undefined;
+  const [first] = weatherIssuesOn(forecast.hours, workouts, date, afterMin === undefined ? {} : { afterMin });
+  if (!first) return null;
+  return { sport: first.session.sport, rain: troubleSpan(first.weather), gap: first.weather.gap, trouble: troubleOf(first.weather) };
+}
+
+const ILLNESS_FOCUS = 'Hoy mejor suave: cambia lo duro por algo tranquilo o descansa, y vigila cómo evoluciona.';
 
 const HEADLINE_MAX = 90;
 const LONG_SESSION_MIN = 90;
@@ -185,7 +220,9 @@ export function composeBriefing(input: BriefingInput): Briefing {
   const verdict = sleepVerdictOf(snapshot);
   const daysToRace = race && race.date >= date ? diffDays(race.date, date) : null;
   const plan = dayPlanOf(input.todayWorkouts, daysToRace === 0);
-  const focus = focusOf({ plan, verdict, daysToRace });
+  const unwell = input.illness?.kind === 'possible_illness' && plan.kind === 'train';
+  const stressed = Boolean(input.stressSleep) && plan.kind === 'train' && daysToRace !== 1;
+  const focus = unwell ? ILLNESS_FOCUS : stressed ? STRESS_SLEEP_FOCUS : focusOf({ plan, verdict, daysToRace });
   const hasAnyMetrics = input.metrics.length > 0;
   const script = composeScript({
     date,
@@ -202,6 +239,9 @@ export function composeBriefing(input: BriefingInput): Briefing {
     together: input.social ? togetherOf(input.social.jointSessions, input.social.me, date) : NO_TOGETHER,
     speech: { thresholds: input.thresholds ?? null, raceDistance: input.raceDistance ?? race?.distance ?? null },
     watchBrand: input.watchBrand ?? null,
+    weather: briefingWeatherOf(input.forecast, input.todayWorkouts, date, now),
+    illness: input.illness?.message ?? null,
+    stressSleep: input.stressSleep && plan.kind !== 'race' ? stressSleepSpoken(input.stressSleep) : null,
   });
   return {
     date,

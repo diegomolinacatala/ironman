@@ -27,6 +27,8 @@ jest.mock(
 );
 jest.mock('../useWeekData', () => ({ useWeekData: () => mockData }));
 jest.mock('../usePlanWeek', () => ({ usePlanWeek: () => ({ plan: mockPlan, busy: false }) }));
+// «¿Bajo la carga?» has its own tests (WeekReliefCard.test.tsx).
+jest.mock('../WeekReliefCard', () => ({ WeekReliefCard: () => null, WeekReliefFor: () => null }));
 jest.mock('@/features/workouts/useWorkoutActions', () => ({
   useWorkoutActions: () => ({ busy: false, moveToTomorrow: jest.fn(), duplicate: jest.fn(), remove: jest.fn(), invite: jest.fn() }),
 }));
@@ -57,6 +59,7 @@ function data(overrides: Partial<WeekData> = {}): WeekData {
     weekPlan: null,
     targetHours: null,
     recentMinutes: [],
+    fitnessMinutes: [],
     history: [],
     isLoading: false,
     error: null,

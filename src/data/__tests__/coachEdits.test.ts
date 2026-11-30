@@ -3,7 +3,8 @@ import type { CoachRequest, PlanChange, Workout } from '@/domain/types';
 import { makeProfile, makeWorkout } from '@/domain/__tests__/fixtures';
 
 import { chatEdit, dayRefs, sportIn, type EditContext } from '../demo/coachEdits';
-import { runRulesCoach, type RulesCoachRepo } from '../demo/rulesCoach';
+import { runRulesCoach, runRulesFirst, type RulesCoachRepo } from '../demo/rulesCoach';
+import { EXAMPLE_PROMPTS, examplePrompts } from '@/features/talk/talkSession';
 
 // 2026-10-27 is a Tuesday: the editable window is Tue 27 → Mon 2.
 const TODAY = '2026-10-27';
@@ -54,7 +55,7 @@ describe('rules coach chat edits', () => {
     expect(ops(chatEdit('Quita la natación de mañana', ctx())?.changes ?? [])).toEqual(['delete:wed-swim']);
     const ambiguous = chatEdit('Quita el entreno de mañana', ctx());
     expect(ambiguous?.changes).toEqual([]);
-    expect(ambiguous?.summary).toMatch(/No encuentro ese entreno mañana/);
+    expect(ambiguous?.summary).toBe('No sé a cuál te refieres: mañana tienes «Rodillo» y «Técnica». Dime cuál.');
     expect(chatEdit('borra la tirada', ctx())?.summary).toMatch(/sesión clave/);
   });
 
@@ -78,7 +79,9 @@ describe('rules coach chat edits', () => {
   test('"tengo pádel el jueves a las 19" re-plans around the match', () => {
     const edit = chatEdit('Tengo pádel el jueves a las 19', ctx());
     expect(edit).not.toBeNull();
-    expect(edit?.summary).toMatch(/Apúntalo también como imprevisto/);
+    expect(edit?.summary).toMatch(/Pádel cuenta como sesión dura/);
+    // Logged as an imprevisto by the coach, so it counts in the load.
+    expect(edit?.logEvent).toMatchObject({ kind: 'padel', startDate: '2026-10-29', startTime: '19:00' });
     expect(edit?.changes.every((c) => c.op === 'add' || WORKOUTS.some((w) => w.id === c.workoutId))).toBe(true);
   });
 
@@ -107,6 +110,23 @@ describe('runRulesCoach with a chat edit', () => {
         created.push(draft);
         return { ...draft, id: 'p1', userId: 'me', status: 'pending', model: null, createdAt: '2026-10-27T10:00:00' };
       },
+      createLifeEvent: async (draft) => {
+        created.push(draft);
+        return {
+          id: 'e1',
+          userId: 'me',
+          kind: draft.kind,
+          title: draft.title,
+          startDate: draft.startDate,
+          endDate: draft.endDate ?? draft.startDate,
+          startTime: draft.startTime ?? null,
+          durationMin: draft.durationMin ?? null,
+          severity: draft.severity,
+          bodyArea: draft.bodyArea ?? null,
+          notes: draft.notes ?? null,
+          createdAt: '2026-10-27T10:00:00',
+        };
+      },
     };
   }
 
@@ -119,5 +139,37 @@ describe('runRulesCoach with a chat edit', () => {
     expect(response.reply).toMatch(/^La IA gratuita ha llegado a su límite de hoy\.\n\nPaso «Rodaje Z2»/);
     expect(response.reply).toMatch(/Te he preparado 1 cambio/);
     expect(r.created).toHaveLength(1);
+  });
+
+  test('rules first (AI on): exact changes for concrete requests, the AI for the rest', async () => {
+    const chat = (message: string): CoachRequest => ({ mode: 'chat', weekStart: '2026-10-26', message });
+    const moved = await runRulesFirst(repo(), chat('Mueve el rodaje del martes al jueves'), { today: TODAY });
+    expect(moved).toMatchObject({ engine: 'rules', instant: true });
+    expect(moved?.proposal?.changes).toEqual([expect.objectContaining({ op: 'move', workoutId: 'tue-run' })]);
+    const exams = repo();
+    const told = await runRulesFirst(exams, chat('Esta semana tengo exámenes'), { today: TODAY });
+    expect(told?.lifeEvent).toMatchObject({ kind: 'exam' });
+    expect(told?.reply).toMatch(/Lo apunto en tus imprevistos: «Exámenes»/);
+    // Pain, friends, questions, a whole week to plan and compound requests: the AI.
+    for (const message of ['Me duele la rodilla, quita la carrera de mañana', 'Quiero entrenar con Álex el sábado', '¿Qué opinas de mi semana?', 'Planifícame la semana que viene', 'Mueve el rodaje al jueves y quita la tirada']) {
+      expect(await runRulesFirst(repo(), chat(message), { today: TODAY })).toBeNull();
+    }
+    expect(await runRulesFirst(repo(), { ...chat('Mueve el rodaje al jueves'), friendIds: ['f1'] }, { today: TODAY })).toBeNull();
+  });
+});
+
+describe('contextual coach examples are understood by the rules coach', () => {
+  test('each example built from the week yields a concrete change', () => {
+    const week = WORKOUTS.filter((w) => w.id !== 'wed-swim');
+    const examples = examplePrompts(week, TODAY);
+    expect(examples).toEqual(['Hoy no puedo entrenar', 'Cambia lo de hoy por algo suave', 'Pasa la sesión de mañana a pasado mañana']);
+    expect(ops(chatEdit(examples[0]!, ctx(week))?.changes ?? [])).toEqual(['delete:tue-run']);
+    const easy = chatEdit(examples[1]!, ctx(week))?.changes[0];
+    expect(easy?.op === 'update' ? easy.workoutId : null).toBe('tue-run');
+    expect(ops(chatEdit(examples[2]!, ctx(week))?.changes ?? [])).toEqual(['move:wed-bike:2026-10-29']);
+  });
+
+  test('nothing planned today or tomorrow: the generic examples', () => {
+    expect(examplePrompts([], TODAY)).toEqual([...EXAMPLE_PROMPTS]);
   });
 });

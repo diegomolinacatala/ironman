@@ -7,14 +7,20 @@
  * sent to PostgREST.
  */
 import { normalizeCoaching } from '@/domain/changes';
+import { parsePlaces } from '@/domain/places';
+import { parseTrainingPrefs } from '@/domain/trainingPrefs';
+import { parseAthleteContext } from '@/domain/athleteContext';
+import { parseWeekQuestions } from '@/domain/weekQuestions';
 import { cleanHabitAnswers, isHabitId } from '@/domain/habitCatalog';
 import {
+  ILLNESS_ANSWERS,
   INTENSITIES,
   LIFE_EVENT_KINDS,
   BODY_AREAS,
   MEAL_SLOTS,
   NOTIFICATION_TYPES,
   RACE_DISTANCES,
+  RACE_PREPS,
   SPORTS,
   TRAINABLE_SPORTS,
   WATCH_BRANDS,
@@ -40,6 +46,7 @@ import {
   type Score5,
   type Severity,
   type TrainableSport,
+  type WeatherPlace,
   type Workout,
   type WorkoutCoaching,
   type WorkoutDraft,
@@ -108,12 +115,32 @@ function recordOrEmpty(value: unknown): Record<string, unknown> {
 // Profiles
 // ---------------------------------------------------------------------------
 
+/** The three weather columns → WeatherPlace; null when any is missing (no city, or not migrated yet). */
+export function weatherPlaceOf(row: Pick<ProfileRow, 'weather_place' | 'weather_lat' | 'weather_lon'>): WeatherPlace | null {
+  const name = asString(row.weather_place)?.trim();
+  const lat = asNumber(row.weather_lat);
+  const lon = asNumber(row.weather_lon);
+  return name && lat !== null && lon !== null ? { name, lat, lon } : null;
+}
+
 export function rowToProfile(row: ProfileRow): Profile {
   // Not chosen yet (null) or a server without the v4 column: the key stays absent (treated as Garmin).
   const watchBrand = oneOf(row.watch_brand, WATCH_BRANDS);
+  // «Tu forma de entrenar»: absent when nothing is stored (everything automático) or the column is not deployed yet.
+  const trainingPrefs = parseTrainingPrefs(row.training_prefs);
+  const weatherPlace = weatherPlaceOf(row);
+  // «Tu contexto», «Mis sitios» and the week questions: absent when not set or the columns are not deployed yet.
+  const athleteContext = parseAthleteContext(row.athlete_context);
+  const places = parsePlaces(row.places);
+  const weekQuestions = parseWeekQuestions(row.week_questions);
   const journalHabits = Array.isArray(row.journal_habits) ? row.journal_habits.filter(isHabitId) : [];
   return {
     ...(watchBrand ? { watchBrand } : {}),
+    ...(athleteContext ? { athleteContext } : {}),
+    ...(places ? { places } : {}),
+    ...(weekQuestions ? { weekQuestions } : {}),
+    ...(weatherPlace ? { weatherPlace } : {}),
+    ...(trainingPrefs ? { trainingPrefs } : {}),
     ...(journalHabits.length > 0 ? { journalHabits } : {}),
     id: row.id,
     username: row.username,
@@ -150,9 +177,22 @@ export function profileToRow(profile: Profile): ProfileRow {
     onboarded_at: profile.onboardedAt,
     ai_consent_at: profile.aiConsentAt,
     watch_brand: profile.watchBrand ?? null,
+    training_prefs: profile.trainingPrefs ?? null,
+    athlete_context: profile.athleteContext ?? null,
+    weather_place: profile.weatherPlace?.name ?? null,
+    weather_lat: profile.weatherPlace?.lat ?? null,
+    weather_lon: profile.weatherPlace?.lon ?? null,
+    places: profile.places ?? null,
+    week_questions: profile.weekQuestions ?? null,
     journal_habits: profile.journalHabits ?? null,
     created_at: profile.createdAt,
   };
+}
+
+/** `weatherPlace` of a patch → the three columns (undefined = untouched, null = cleared). */
+function weatherPlaceColumns(place: WeatherPlace | null | undefined): Row {
+  if (place === undefined) return {};
+  return { weather_place: place?.name.trim() ?? null, weather_lat: place?.lat ?? null, weather_lon: place?.lon ?? null };
 }
 
 /** Only the provided keys are emitted (PATCH semantics). */
@@ -172,6 +212,11 @@ export function profilePatchToRow(patch: ProfilePatch): Row {
     onboarded_at: patch.onboardedAt,
     ai_consent_at: patch.aiConsentAt,
     watch_brand: patch.watchBrand,
+    training_prefs: patch.trainingPrefs,
+    athlete_context: patch.athleteContext,
+    places: patch.places,
+    week_questions: patch.weekQuestions,
+    ...weatherPlaceColumns(patch.weatherPlace),
     journal_habits: patch.journalHabits,
   });
 }
@@ -206,6 +251,7 @@ export function rowToWorkout(row: WorkoutRow): Workout {
   const coaching = parseCoaching(row.coaching);
   return {
     ...(coaching ? { coaching } : {}),
+    ...(row.plan_import_id ? { importId: row.plan_import_id } : {}),
     id: row.id,
     userId: row.user_id,
     date: row.date,
@@ -312,6 +358,7 @@ export function rowToRace(row: RaceRow): Race {
     location: row.location,
     goal: row.goal,
     notes: row.notes,
+    prep: oneOf(row.prep, RACE_PREPS),
     createdAt: row.created_at,
   };
 }
@@ -327,6 +374,7 @@ export function raceToRow(race: Race): RaceRow {
     location: race.location,
     goal: race.goal,
     notes: race.notes,
+    prep: race.prep ?? null,
     created_at: race.createdAt,
   };
 }
@@ -340,16 +388,20 @@ export function racePatchToRow(patch: Partial<RaceDraft>): Row {
     location: patch.location,
     goal: patch.goal,
     notes: patch.notes,
+    prep: patch.prep,
   });
 }
 
 export function raceDraftToInsert(draft: RaceDraft, userId: string): Row {
+  // A null prep is the column default: left out, so a race can be created even before the migration is deployed.
+  const { prep, ...row } = racePatchToRow(draft);
   return {
     user_id: userId,
     location: null,
     goal: null,
     notes: null,
-    ...racePatchToRow(draft),
+    ...row,
+    ...(prep ? { prep } : {}),
   };
 }
 
@@ -461,6 +513,7 @@ export function busyBlockDraftToInsert(draft: BusyBlockDraft, userId: string): R
 // ---------------------------------------------------------------------------
 
 export function rowToCheckin(row: CheckinRow): DailyCheckin {
+  const illnessAnswer = oneOf(row.illness_answer, ILLNESS_ANSWERS);
   return {
     userId: row.user_id,
     date: row.date,
@@ -473,6 +526,7 @@ export function rowToCheckin(row: CheckinRow): DailyCheckin {
     // Absent on servers without the journal migration.
     habits: cleanHabitAnswers(row.habits),
     notes: row.notes,
+    ...(illnessAnswer ? { illnessAnswer } : {}),
   };
 }
 
@@ -488,6 +542,8 @@ export function checkinDraftToRow(draft: CheckinDraft, userId: string): CheckinR
     motivation: draft.motivation,
     habits: draft.habits,
     notes: draft.notes,
+    // Only when the question was asked: an absent key leaves a stored answer as it is.
+    ...(draft.illnessAnswer != null ? { illness_answer: draft.illnessAnswer } : {}),
   };
 }
 
@@ -512,11 +568,19 @@ export function rowToMetrics(row: MetricsRow): DailyMetrics {
     sleepAwakeMin: asNumber(row.sleep_awake_min),
     sleepStart: asString(row.sleep_start),
     sleepEnd: asString(row.sleep_end),
+    sleepRespiration: asNumber(row.sleep_respiration),
+    sleepAvgHr: asNumber(row.sleep_avg_hr),
   };
 }
 
 function minutesOrNull(value: number | null | undefined): number | null | undefined {
   return value == null ? value : Math.min(1440, Math.max(0, Math.round(value)));
+}
+
+/** Within the column's check (null outside it): a bad sensor reading never blocks the whole upsert. */
+function withinOrNull(value: number | null | undefined, min: number, max: number): number | null | undefined {
+  if (value == null) return value;
+  return Number.isFinite(value) && value >= min && value <= max ? Math.round(value * 10) / 10 : null;
 }
 
 export function metricsDraftToRow(draft: MetricsDraft, userId: string): MetricsRow {
@@ -542,6 +606,8 @@ export function metricsDraftToRow(draft: MetricsDraft, userId: string): MetricsR
       sleep_awake_min: minutesOrNull(draft.sleepAwakeMin),
       sleep_start: draft.sleepStart,
       sleep_end: draft.sleepEnd,
+      sleep_respiration: withinOrNull(draft.sleepRespiration, 4, 40),
+      sleep_avg_hr: withinOrNull(draft.sleepAvgHr, 25, 150),
     }),
   };
 }

@@ -63,7 +63,12 @@ import type {
   WorkoutPatch,
   CompletedData,
   ISODate,
+  ISODateTime,
+  WeatherPlaceOption,
 } from '@/domain/types';
+import type { WeatherForecast } from '@/domain/weather';
+
+import type { ImportedPlan, PlanImport, PlanImportDraft, PlanImportResult, PlanParseInput } from '@/domain/planImport';
 
 export type RepositoryMode = 'supabase' | 'demo';
 
@@ -105,6 +110,7 @@ export type ChangeTopic =
   | 'feed'
   | 'notifications'
   | 'proposals'
+  | 'plan_imports'
   | 'profile'
   | 'integrations'
   | 'briefings'
@@ -173,6 +179,21 @@ export interface Repository {
   /** Removes the entry of that week (back to the computed periodization). No-op when absent. */
   deleteWeekPlan(weekStart: ISODate): Promise<void>;
 
+  // Imported plans (a coach's PDF, photo, text, Excel/CSV, TrainingPeaks) ----
+  /**
+   * Reads a photo, a PDF or pasted text with the free AI (`plan-import` edge function). Pasted
+   * text falls back to the local rules parser when the AI is unavailable; photos and PDFs throw a
+   * RepositoryError with a Spanish message (scanned PDF, no consent, AI unavailable, too large).
+   * CSV, Excel and calendar feeds are parsed on the device (domain/planImport*).
+   */
+  parsePlanImport(input: PlanParseInput): Promise<ImportedPlan>;
+  /** Stored imports, newest first. */
+  listPlanImports(): Promise<PlanImport[]>;
+  /** Saves the reviewed plan and creates its planned workouts (source 'imported'). */
+  applyPlanImport(draft: PlanImportDraft): Promise<PlanImportResult>;
+  /** Deletes the import and its still planned sessions (done ones stay). Returns how many were removed. */
+  deletePlanImport(id: UUID): Promise<{ removed: number }>;
+
   // Life events --------------------------------------------------------------
   listLifeEvents(range: DateRange): Promise<LifeEvent[]>;
   createLifeEvent(draft: LifeEventDraft): Promise<LifeEvent>;
@@ -231,6 +252,16 @@ export interface Repository {
    */
   generateBriefing(date: ISODate, opts?: { refresh?: boolean }): Promise<Briefing>;
 
+  // Weather (the athlete's city: profile.weatherPlace) ------------------------
+  /**
+   * Hourly forecast of the athlete's city (MET Norway through the `weather` edge function;
+   * simulated in demo mode). Null when no city is set or the forecast is unavailable: weather is
+   * a bonus and never throws for provider problems. Absent on test doubles.
+   */
+  getWeather?(): Promise<WeatherForecast | null>;
+  /** Cities matching `query` (2–80 characters; only on an explicit search, no autocomplete). */
+  searchWeatherPlaces?(query: string): Promise<WeatherPlaceOption[]>;
+
   // Social -------------------------------------------------------------------
   searchProfiles(query: string): Promise<PublicProfile[]>;
   listFriends(): Promise<Friend[]>;
@@ -265,6 +296,13 @@ export interface Repository {
   listNotifications(limit?: number): Promise<AppNotification[]>;
   markNotificationsRead(ids: UUID[] | 'all'): Promise<void>;
   registerPushToken(token: string, platform: 'ios' | 'android' | 'web'): Promise<void>;
+  /**
+   * Wake-up briefing, Apple Salud path: takes today's "Tu informe de hoy" (local date `date`) for
+   * this device, which then schedules its own local notification at `dueAt`, so the server never
+   * pushes a second one. False when the day is already settled (pushed, claimed, skipped) or the
+   * athlete is not in wake mode. Optional: absent in demo mode (no server to coordinate with).
+   */
+  claimWakeBriefing?(input: { date: ISODate; sleepEnd: ISODateTime; dueAt: ISODateTime }): Promise<boolean>;
 
   // Proposals & coach --------------------------------------------------------
   listProposals(status?: ProposalStatus): Promise<PlanProposal[]>;

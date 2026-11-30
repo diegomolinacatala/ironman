@@ -4,6 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import { daysInRange, formatDayMedium, startOfWeek, todayISO, weekRange } from '@/domain/dates';
 import type { ISODate, Workout } from '@/domain/types';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
+import { WeatherPlaceHint } from '@/features/weather/WeatherPlaceHint';
+import { needsPlaceHint } from '@/features/weather/weatherModel';
 import { partnerNameFor } from '@/features/workouts/draft';
 import { errorMessage } from '@/lib/logger';
 import { Button, Disclosure, EmptyState, ErrorNotice, Loading, Screen, space } from '@/ui';
@@ -17,6 +19,7 @@ import { useWeekData, type WeekData } from './useWeekData';
 import { useWorkoutMenu } from './useWorkoutMenu';
 import { WeekSwitcher } from './WeekSwitcher';
 import { WeekToolbar } from './WeekToolbar';
+import { WeekReliefCard } from './WeekReliefCard';
 import { WeekTotals } from './WeekTotals';
 import { busySummary, eventsOn, parseWeekParam, workoutsOnDay } from './weekModel';
 
@@ -56,6 +59,7 @@ export function WeekView({ weekParam }: { weekParam: unknown }) {
       <WeekSwitcher weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={(week) => router.setParams({ week })} />
       {data.isLoading ? <Loading label="Cargando la semana" /> : null}
       {data.error ? <ErrorNotice message={errorMessage(data.error)} onRetry={() => void data.refresh()} /> : null}
+      {ready && range.to >= data.today ? <WeekReliefCard weekStart={weekStart} data={data} testID="plan-week-relief" /> : null}
       {ready && empty ? (
         <>
           <EmptyState
@@ -70,6 +74,7 @@ export function WeekView({ weekParam }: { weekParam: unknown }) {
       {ready && (empty && !data.lifeEvents.length && !data.busyBlocks.length ? (
         <Disclosure title="Ver días de la semana" icon="week">{agenda}</Disclosure>
       ) : agenda)}
+      {ready && !empty && needsPlaceHint(data.profile, data.workouts, data.today) ? <WeatherPlaceHint /> : null}
       {ready && !empty ? (
         <Disclosure title="Resumen de la semana" summary={weekSummaryLine(data.summary)} icon="progress" storageKey="plan.summary">
           <PhaseLine info={data.phase} plan={data.weekPlan} onPress={openGeneral} />

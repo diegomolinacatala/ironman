@@ -175,6 +175,22 @@ export function parseAvailability(value: unknown): Availability {
   };
 }
 
+const WAKE_DELAYS: readonly number[] = [5, 10, 15, 30];
+
+/** Wake-up briefing settings, only the ones present and valid (absent = fixed time, 15', learned window). */
+function parseWakePrefs(record: JsonRecord): Pick<NotificationPrefs, 'morningMode' | 'wakeDelayMin' | 'wakeWindow'> {
+  const mode = oneOf(record.morningMode, ['fixed', 'wake'] as const);
+  const delay = asNumber(record.wakeDelayMin);
+  const window = isRecord(record.wakeWindow) ? record.wakeWindow : null;
+  const from = window ? timeFromDb(window.from) : null;
+  const to = window ? timeFromDb(window.to) : null;
+  return compact({
+    morningMode: mode ?? undefined,
+    wakeDelayMin: delay !== null && WAKE_DELAYS.includes(delay) ? delay : undefined,
+    wakeWindow: from && to && from < to ? { from, to } : record.wakeWindow === null ? null : undefined,
+  });
+}
+
 export function parseNotificationPrefs(value: unknown): NotificationPrefs {
   const record: JsonRecord = isRecord(value) ? value : {};
   const d = DEFAULT_NOTIFICATION_PREFS;
@@ -187,6 +203,9 @@ export function parseNotificationPrefs(value: unknown): NotificationPrefs {
     eveningTime: timeFromDb(record.eveningTime) ?? d.eveningTime,
     weeklyPlanReminder: asBoolean(record.weeklyPlanReminder) ?? d.weeklyPlanReminder,
     social: asBoolean(record.social) ?? d.social,
+    ...parseWakePrefs(record),
+    // Absent = on (domain/stressSleep.ts: it only fires on flagged days).
+    ...compact({ bedtimeReminder: asBoolean(record.bedtimeReminder) ?? undefined }),
   };
 }
 
@@ -223,7 +242,25 @@ export function parseSteps(value: unknown): WorkoutStep[] {
 
 export function parseCompleted(value: unknown): CompletedData | null {
   if (!isRecord(value)) return null;
-  const numbers = (['durationMin', 'distanceM', 'avgHr', 'rpe', 'tss'] as const).reduce<CompletedData>((acc, key) => {
+  const keys = [
+    'durationMin',
+    'distanceM',
+    'avgHr',
+    'maxHr',
+    'rpe',
+    'tss',
+    'kcal',
+    'avgPowerW',
+    'bestPower1MinW',
+    'bestPower20MinW',
+    'bestPower5MinW',
+    'bestPower60MinW',
+    'normalizedPowerW',
+    'intensityFactor',
+    'decouplingPct',
+    'hrDriftBpm',
+  ] as const;
+  const numbers = keys.reduce<CompletedData>((acc, key) => {
     const n = asNumber(value[key]);
     return n === null ? acc : { ...acc, [key]: n };
   }, {});
@@ -231,6 +268,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
   const source = oneOf(value.source, COMPLETED_SOURCES);
   const externalId = asString(value.externalId);
   const completedAt = asString(value.completedAt);
+  const analyzedAt = asString(value.analyzedAt);
   const feel = score5(value.feel);
   return {
     ...numbers,
@@ -239,6 +277,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
     ...(source ? { source } : {}),
     ...(externalId ? { externalId } : {}),
     ...(completedAt ? { completedAt } : {}),
+    ...(analyzedAt ? { analyzedAt } : {}),
   };
 }
 

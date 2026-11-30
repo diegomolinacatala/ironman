@@ -11,9 +11,11 @@ crea el cliente de Supabase y conecta las piezas.
 | `meal` (v2) | `POST /meal` con `{ date, time, imageBase64?, text? }` | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `analysis` | `POST /analysis` con `{ workoutId, date, refresh? }` (análisis post-entreno, «Analizar sesión») | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `speech` | `POST /speech` con `{ text, voice? }` (voz natural del coach y del informe) | JWT del usuario | `false` (el JWT se verifica en el código) |
+| `plan-import` | `POST /plan-import` con `{ kind: 'text', text }`, `{ kind: 'image', imageBase64 }` o `{ kind: 'pdf', pdfBase64 }` (leer el plan de un entrenador) | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `mcp` | `POST /mcp/u/<secreto>` (conector "Conecta tu Claude") | secreto personal en la ruta (scope `mcp`) | `false` |
 | `ics` | `GET /ics/<secreto>.ics` (suscripción `webcal://`) | secreto personal en la ruta (scope `ics`) | `false` |
 | `push-dispatch` | `POST /push-dispatch` (trigger `pg_net` + barrido `pg_cron`) | clave secreta del servidor en `apikey` | `false` |
+| `morning` | `POST /morning` con `{ action: 'sweep' }` (informe al despertar, `pg_cron` cada 5 min) | clave secreta del servidor en `apikey` | `false` |
 | `garmin` | `POST /garmin` con `{ action }` | JWT del usuario (`connect`, `disconnect`, `sync`) · clave secreta en `apikey` (`sync_all`) | `false` (el JWT se verifica en el código) |
 | `apple-revoke` | `POST /apple-revoke` con `{ authorizationCode }` | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `coros` | `POST /coros` con `{ action }` · `GET /coros/callback` (vuelta de COROS tras autorizar) | JWT del usuario (`start`, `sync`, `disconnect`) · clave secreta en `apikey` (`sync_all`) · `state` cifrado (callback) | `false` (el JWT se verifica en el código) |
@@ -23,7 +25,7 @@ En v2 (docs/V2.md) el coach con IA está encendido en la app (`EXPO_PUBLIC_AI_CO
 neuronas/día) a través de nuestro worker `ironman-ai` (`cloudflare/ai`). Proveedor por orden:
 1. Workers AI si están `AI_WORKER_URL` y `AI_WORKER_SECRET` (modelo `AI_MODEL` para coach e informe y
    `AI_VISION_MODEL` para fotos; por defecto `@cf/qwen/qwen3.8-27b` para texto y `@cf/meta/llama-4-scout-17b-16e-instruct` para fotos);
-2. Claude (`claude-opus-5-5`, de pago) si solo está `ANTHROPIC_API_KEY` (opcional, se conserva como alternativa);
+2. Claude (`claude-opus-5-5`, de pago) si está `ANTHROPIC_API_KEY` **y además** `AI_ALLOW_PAID=1` (opcional, se conserva como alternativa; sin ese permiso nunca se paga, aunque falten los secretos del worker);
 3. ninguno → `503 ai_unavailable` y la app usa el motor de reglas / el informe y la estimación locales
    (`briefing` devuelve igualmente el informe ya guardado).
 
@@ -45,6 +47,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.speech]         # el JWT se verifica en el código (userIdFromJwt)
+verify_jwt = false
+
+[functions.plan-import]    # el JWT se verifica en el código (userIdFromJwt)
 verify_jwt = false
 
 [functions.mcp]
@@ -94,7 +99,8 @@ Los inyecta Supabase automáticamente: `SUPABASE_URL`, `SUPABASE_SECRET_KEYS` (o
 | `SPEECH_USER_PREMIUM_DAILY_CHARS` | No (por defecto `1800`) | Parte del presupuesto premium que puede gastar **un** usuario por día UTC; pasado, ese usuario recibe la voz básica y el resto sigue teniendo premium. |
 | `SPEECH_PREMIUM_DAILY_CHARS` | No (por defecto `2500`) | Caracteres por día UTC (Cloudflare reinicia las neuronas a las 00:00 UTC), sumando **todos** los usuarios, que se leen con la voz premium (Deepgram Aura-2, 2.727 neuronas por 1.000 caracteres). Pasado el presupuesto, voz básica. 2500 ≈ 6.800 de las 10.000 neuronas gratuitas (el LLM usa ≤ 1.500 al día). `0` = siempre básica. |
 | `SPEECH_BASIC_DAILY_CHARS` | No (por defecto `60000`) | Caracteres por día UTC, sumando todos los usuarios, con la voz básica (MeloTTS, ~18,6 neuronas por minuto de audio ≈ 1.000 caracteres): 60.000 ≈ 1.100 neuronas. Pasado, `429 rate_limited` para todos hasta las 00:00 UTC. |
-| `ANTHROPIC_API_KEY` | No (opcional, de pago) | Claude `claude-opus-5-5`, solo si no está configurado el worker. Sin worker ni clave las tres funciones responden `503 {error:'ai_unavailable'}` y la app usa el motor de reglas, el informe local y la estimación local de comidas. `briefing` también usa `GARMIN_KEY_SECRET` (si está) para refrescar Garmin antes de preparar el informe. |
+| `ANTHROPIC_API_KEY` | No (opcional, de pago) | Claude `claude-opus-5-5`, solo si no está configurado el worker y además `AI_ALLOW_PAID=1`. Sin worker ni Claude permitido las tres funciones responden `503 {error:'ai_unavailable'}` y la app usa el motor de reglas, el informe local y la estimación local de comidas. `briefing` también usa `GARMIN_KEY_SECRET` (si está) para refrescar Garmin antes de preparar el informe. |
+| `AI_ALLOW_PAID` | No | `1` permite usar Claude de pago cuando no hay worker. Sin él, la clave de Anthropic se ignora y nunca se paga por un despiste de configuración. |
 
 **Una sola clave de Apple para push y Sign in with Apple.** En *Certificates, Identifiers & Profiles ›
 Keys › +* crea una clave y marca a la vez **Apple Push Notifications service (APNs)** (entorno
@@ -113,7 +119,7 @@ npx supabase secrets set APPLE_TEAM_ID=ABCDE12345 APPLE_KEY_ID=XYZ987WVU1 APPLE_
 npx supabase secrets set APPLE_PRIVATE_KEY="$(cat AuthKey_XYZ987WVU1.p8)"
 npx supabase secrets set AI_WORKER_URL=https://ironman-ai.<tu-subdominio>.workers.dev AI_WORKER_SECRET=<mismo valor que AI_SHARED_SECRET>
 npx supabase secrets set AI_MODEL=@cf/qwen/qwen3.8-27b AI_VISION_MODEL=@cf/meta/llama-4-scout-17b-16e-instruct   # opcional
-npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...             # opcional (de pago), solo sin worker
+npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-... AI_ALLOW_PAID=1   # opcional (de pago), solo sin worker
 npx supabase secrets list
 ```
 
@@ -147,10 +153,19 @@ npx supabase db push                       # migraciones (RPC svc_* que usan est
 npx supabase functions deploy mcp ics push-dispatch garmin apple-revoke --use-api
 npx supabase functions deploy coach briefing meal garmin mcp --use-api    # v2 (tras db push de 20261027000100_v2.sql)
 npx supabase functions deploy speech --use-api                            # voz natural (junto con db push de 20261105000100_speech_budget.sql y 20261105000200_speech_budget_caps.sql)
+npx supabase functions deploy morning --use-api                           # informe al despertar (tras db push de 20261128000400/000500_wake_notification*)
+npx supabase functions deploy weather --use-api                           # tiempo de las sesiones al aire libre (tras db push de 20261128000600_weather.sql; MET Norway + Nominatim, sin secretos)
+npx supabase functions deploy plan-import coach --use-api                 # importar un plan (tras db push de 20261128001000_plan_import.sql)
 npx supabase secrets set COROS_TOKEN_SECRET="$(openssl rand -base64 48)"   # conexión directa con COROS
 npx supabase functions deploy coros --use-api                             # tras db push de 20261127000100_coros_mcp.sql y 20261127000900_coros_platform.sql
 npx supabase functions deploy analysis coach briefing mcp --use-api         # diario + análisis post-entreno (tras db push de 20261127001000_journal_and_analysis.sql)
 ```
+
+**Importar un plan (2026-11-27).** Orden: `npx supabase db push` (crea `plan_imports`, `workouts.plan_import_id`,
+el origen `'imported'` y las RPC `apply_plan_import` / `delete_plan_import`), después
+`functions deploy plan-import coach` (el coach no añade sesiones en `plan_week` encima de una semana importada
+y ve `imported: true` en esas sesiones) y por último la app. No hace falta ningún secreto nuevo: usa
+`AI_WORKER_URL`/`AI_WORKER_SECRET` como `meal` (texto y PDF con `AI_MODEL`, fotos con `AI_VISION_MODEL`).
 
 Cada función tiene su `deno.json` (`nodeModulesDir: "none"`) para que Deno no use el
 `package.json`/`node_modules` de la app. Las dependencias van con versión fija en el propio import
@@ -168,6 +183,18 @@ Errores: siempre JSON `{ "error": "<código>", "message": "<texto en español>" 
   modelo de Workers AI. Las salidas de los modelos abiertos se validan igual de estrictas y degradan con cuidado:
   el informe o la comida inválidos → `503` (la app usa su plantilla); el coach sin `reply` → trabajo en `error`,
   y con `reply` pero cambios mal formados → respuesta sin esos cambios (cuentan como descartados).
+- **plan-import** — `POST { kind: 'text', text }` (≤ 20.000 caracteres) | `{ kind: 'image', imageBase64 }` (JPEG/PNG/WebP,
+  ≤ 2 MB en base64) | `{ kind: 'pdf', pdfBase64 }` (≤ 6 MB en base64, ~4,5 MB de PDF) → `200 { title, confidence, warnings,
+  sessions[], engine: 'ai' }` (cada sesión: `week`+`day` (0 = lunes) o `sourceDate`, `sport`, `title`, `durationMin`,
+  `distanceM`, `intensity` en las zonas de la app, `steps`, `description`, `confidence`; sin descansos, máximo 400).
+  Fotos al modelo de visión, texto y PDF al de texto; el texto del PDF lo saca `unpdf@2.1.0` (PDF.js sin servidor, MIT;
+  30 páginas, imágenes no decodificadas) **antes** de reservar el cupo, así que un escaneado (`422 scanned_pdf`: la app
+  pide fotos de las páginas) o un PDF roto (`400`) no gastan. Consentimiento de IA, 20 lecturas / 24 h (`ai_usage`,
+  función `plan_import`). No guarda nada: la app revisa el plan y lo guarda con `apply_plan_import(p_import, p_workouts,
+  p_replace)`, que crea `plan_imports` + los entrenos (`source 'imported'`, `plan_import_id`) y, con `p_replace`, quita
+  las sesiones planificadas por la app (`rules`/`ai_coach`/`claude`, sin quedada, desde hoy) de esas semanas;
+  `delete_plan_import(p_id)` borra el plan y sus sesiones aún pendientes. CSV, Excel y el calendario de TrainingPeaks
+  se leen en el iPhone (no pasan por aquí).
 - **coach** — `POST` `CoachRequest` (v2: `channel?: 'voice' | 'text'`) → `202 { jobId }`. El resultado se escribe en `coach_jobs`
   (`status` `done` con `reply`, `proposal_id`, `engine: 'ai'` y `extras = { memory: string[], lifeEventId: uuid | null, quedada, weekPlans }`,
   o `error` con mensaje). v2: la salida de la IA incluye `memory` (0-3 hechos o preferencias duraderas, ≤ 140
@@ -248,7 +275,7 @@ Errores: siempre JSON `{ "error": "<código>", "message": "<texto en español>" 
   - `{ action: 'sync' }` → `SyncResult`. `404 not_connected`, `409 garmin_expired` (clave caducada o
     revocada; estado `expired`), `502 garmin_unavailable`.
   - `{ action: 'disconnect' }` → `{ provider, state: 'disconnected', …, ok: true }` (borra la clave).
-  - `{ action: 'sync_all' }` (solo con `apikey` secreta, para `pg_cron`) → resumen `{ users, ok, expired, failed, skipped }`.
+  - `{ action: 'sync_all' }` (solo con `apikey` secreta, para `pg_cron`) → resumen `{ users, ok, expired, failed, skipped }`. Como mucho 200 usuarios por llamada, primero los que llevan más tiempo sin sincronizar.
 - **coros** — COROS a través de su MCP oficial (`https://mcp.coros.com/mcp`, OAuth 2.1 + PKCE con
   registro dinámico de cliente: no hace falta pedir claves a COROS). Código en `_shared/coros/`.
   - `{ action: 'start' }` → `{ url }`: registra un cliente para esta conexión (redirect
@@ -336,6 +363,34 @@ curl -s -X POST "https://<ref>.supabase.co/functions/v1/mcp/u/<secreto>" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
 ```
 
+## Informe al despertar (`morning`)
+
+Opcional por usuario (`notification_prefs.morningMode = 'wake'`; por defecto la hora fija). `pg_cron`
+llama a `private.morning_wake_tick()` cada 5 minutos, que solo invoca `POST /morning {"action":"sweep"}`
+mientras haya alguien en modo despertar con su mañana empezada (≥ 03:00 local) y el día sin resolver. Por
+cada atleta de `svc_wake_candidates(now)` (`_shared/morning/plan.ts`, con el módulo de dominio espejado
+`planning/domain/wakeWindow.ts`, el mismo que usa la app):
+
+- **ventana habitual**: de las noches de las últimas 3 semanas (`daily_metrics.sleep_end`, prioridad
+  garmin > coros > healthkit > manual), de la más temprana − 30 min a la más tardía + 60 min, separando
+  laborables y fin de semana si hay noches suficientes (con 7 o más se descartan la más temprana y la más
+  tardía); la del usuario (`wakeWindow`) manda; sin historial, las 2 h antes de la hora fija;
+- **despertar conocido** → «Tu informe de hoy» a `despertar + wakeDelayMin` (5/10/15/30, por defecto 15;
+  si ya pasó, al momento) con `svc_send_morning_briefing` (fila en `notifications` tipo
+  `morning_briefing`, ya leída, que el trigger de `push-dispatch` envía en el acto);
+- **dentro de la ventana sin despertar** → con Garmin conectado, una consulta ligera del sueño de hoy
+  como mucho cada 10 min (`_shared/garmin/sleep-pull.ts`: 2 llamadas, canje del token +
+  `dailySleepSummariesByDate` de un día; como mucho ~36 llamadas/usuario/día con una ventana de 3 h, lo
+  normal 4–12) que guarda la noche en `daily_metrics` y vuelve a decidir;
+- **sin noticias al acabar la ventana** (o a la hora fija si es más tarde) → el informe igualmente; si se
+  sabe que la noche sigue (inicio sin fin), espera hasta 3 h; más de 3 h tarde → día resuelto sin aviso
+  (`svc_skip_morning_briefing`).
+
+Nunca dos al día: `briefing_notices` (una fila por usuario y día local) pasa una sola vez de `watching` a
+`push` (servidor), `device` (la app lo reclamó con `claim_wake_briefing` tras leer Apple Salud y programó
+su notificación local) o `skipped`. Necesita `APNS_*` (como `push-dispatch`) y, para consultar Garmin,
+`GARMIN_KEY_SECRET` (sin él solo decide con lo que ya hay en `daily_metrics`).
+
 ## Garmin Personal API
 
 Cada usuario crea su clave en `connect.garmin.com/app/settings/personalApiToken` (30 días a 1 año) y la
@@ -349,14 +404,18 @@ entrenos (completa el planificado que encaja o crea uno completado con `external
 pádel, tenis o fútbol entran como `other`). Si la actividad ya está como entreno completado desde otra
 fuente (Garmin Connect → Apple Salud → app: mismo día, deporte compatible, duración ±max(10 min, 15 %)
 e inicio ±45 min) se omite para no contarla dos veces; `log_completed_activity` (puente de Claude)
-aplica la misma regla y responde `already_logged`. Un `401` marca la integración como `expired`.
+aplica la misma regla y responde `already_logged`. Si ese entreno lo marcó el atleta a mano («Hecho», sin id de
+actividad en `completed`), no se omite: recibe la duración, distancia, FC media y máxima, carga, kcal, potencia,
+el origen y el id de la actividad, y conserva su RPE, sensaciones y notas (`domain/watchCompletion.ts`,
+`enrichCompletedWorkout` solo mientras `completed->>externalId` sea nulo; `log_completed_activity` responde
+`enriched_manual` y acepta `max_hr`, `calories` y `avg_power_w`). Un `401` marca la integración como `expired`.
 
 ## Pruebas y comprobación de tipos
 
 ```bash
 npm run test:functions        # node --test "supabase/functions/**/*.test.ts" (Node 24, TS nativo)
 cd supabase/functions
-for fn in mcp ics push-dispatch garmin apple-revoke coach briefing meal; do
+for fn in mcp ics push-dispatch garmin apple-revoke coach briefing meal morning plan-import weather; do
   npx --yes deno@2.9.6 check --config "$fn/deno.json" "$fn/index.ts"
 done
 ```
@@ -374,7 +433,9 @@ _shared/
               a la IA y limpieza de texto (briefing, meal)
   briefing/   informe de la mañana: contexto de sueño y plan, prompt, salida validada, refresco de Garmin, HTTP
   meal/       análisis de fotos de comida: validación de la petición, prompt, normalización de macros, HTTP
-  ics/ push/ garmin/   feed iCalendar, envío a APNs, integración Garmin
+  ics/ push/ garmin/   feed iCalendar, envío a APNs, integración Garmin (y la consulta ligera del sueño de hoy)
+  morning/    informe al despertar: decisión por atleta (ventana, retraso, respaldo), barrido y HTTP
+  plan-import/ lectura de planes externos (foto, PDF, texto): petición, prompt, salida validada, texto del PDF, HTTP
   apple/      JWT ES256 con la clave .p8, client_secret y revocación de Sign in with Apple
   db/rows.ts  filas de Postgres → tipos (puro)
   platform/   adaptadores supabase-js, SDK de Anthropic (no se cargan en los tests) y Workers AI (fetch inyectado, con pruebas)

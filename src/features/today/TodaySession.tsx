@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { formatDistance, formatDuration } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import type { Workout } from '@/domain/types';
+import { SessionWeatherLine } from '@/features/weather/SessionWeatherLine';
+import type { SessionWeatherView } from '@/features/weather/weatherModel';
 import { timeRangeLabel } from '@/features/workouts/format';
 import { Button, Card, Icon, IconButton, SportBadge, Text, radius, space, useTheme } from '@/ui';
 
@@ -13,10 +15,12 @@ interface TodaySessionProps {
   onOpen: () => void;
   onMore: () => void;
   busy: boolean;
+  /** Weather of an outdoor session (city set): only rain at its time shows here; the rest lives in the detail. */
+  weather?: SessionWeatherView | null;
 }
 
 /** The next session opens the full prescription. Its menu also lets the athlete log or adapt it. */
-export function TodaySession({ workout, partnerName, inCalendar, onOpen, onMore, busy }: TodaySessionProps) {
+export function TodaySession({ workout, partnerName, inCalendar, onOpen, onMore, busy, weather = null }: TodaySessionProps) {
   const { colors } = useTheme();
   const distance = workout.distanceM ? formatDistance(workout.distanceM, workout.sport) : null;
   const time = timeRangeLabel(workout);
@@ -49,6 +53,7 @@ export function TodaySession({ workout, partnerName, inCalendar, onOpen, onMore,
           </View>
         ) : null}
       </View>
+      {weather?.onCard ? <SessionWeatherLine view={weather} /> : null}
       <Button label="Ver entreno" iconRight="arrowRight" onPress={onOpen} accessibilityHint="Ver objetivo, ritmos y estructura" fullWidth />
     </Card>
   );
