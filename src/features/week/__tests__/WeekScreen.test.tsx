@@ -6,6 +6,7 @@ import WeekScreen from '@/app/(tabs)/week';
 import { addDays, startOfWeek, todayISO } from '@/domain/dates';
 import type { WeekSummary } from '@/domain/load';
 import type { WeekPlan } from '@/domain/types';
+import { resetDisclosureState } from '@/ui/disclosureState';
 import { ME, makeEvent, makeProfile, makeRace, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
 import type { WeekData } from '../useWeekData';
@@ -74,6 +75,7 @@ jest.setTimeout(30000);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetDisclosureState();
 });
 
 describe('Semana', () => {
@@ -96,7 +98,9 @@ describe('Semana', () => {
       summary: { ...emptySummary, plannedMin: 90, sessions: 1, bySport: { bike: { plannedMin: 90, completedMin: 0, count: 1 } } },
     });
     await render(<WeekScreen />);
-    expect(screen.getByText('Bici Z2')).toBeTruthy();
+    // Calendar view: an untimed session sits in the top row, coloured by sport, named for VoiceOver.
+    expect(screen.getByTestId('week-calendar')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Bici Z2.*sin hora$/ })).toBeTruthy();
     expect(screen.queryByText('Horas hechas / plan')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: /^Resumen de la semana/ }));
     expect(screen.getByText('Horas hechas / plan')).toBeTruthy();
@@ -131,6 +135,8 @@ describe('Semana', () => {
     await render(<WeekScreen />);
     expect(screen.queryByTestId('day-today')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Ver días de la semana' }));
+    expect(screen.getByTestId('day-today').props.accessibilityLabel).toMatch(/^Hoy, /);
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver como lista' }));
     expect(screen.getByTestId('day-today')).toBeTruthy();
     expect(screen.getByText(/^Hoy · /)).toBeTruthy();
   });
@@ -165,11 +171,28 @@ describe('Semana', () => {
       summary: { ...emptySummary, sessions: 1 },
     });
     await render(<WeekScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver como lista' }));
     // Folded day: the title is in the summary line, not in a card.
     expect(screen.queryByRole('button', { name: /^Natación técnica/ })).toBeNull();
     if (other < today) await fireEvent.press(screen.getByRole('button', { name: /^Días anteriores/ }));
     await fireEvent.press(screen.getByRole('button', { name: /Natación técnica\. 45'/ }));
     expect(screen.getAllByText(/Natación técnica/).length).toBeGreaterThan(0);
+  });
+
+  test('opens on the calendar with the key session on top and remembers the list choice', async () => {
+    const today = todayISO();
+    const key = makeWorkout({ id: 'w-key', date: today, startTime: '08:00', title: 'Tirada larga', sport: 'run', durationMin: 120, isKey: true });
+    mockData = data({ workouts: [key, makeWorkout({ id: 'w-easy', date: today, title: 'Nado suave', sport: 'swim' })], summary: { ...emptySummary, sessions: 2 } });
+    await render(<WeekScreen />);
+    expect(screen.getByText('Sesión clave de la semana')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /^Sesión clave de la semana: Carrera, Tirada larga/ }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/workout/w-key');
+    expect(screen.getByLabelText('Carrera: 2h')).toBeTruthy();
+    expect(screen.getByLabelText("Natación: 45'")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver como lista' }));
+    expect(screen.queryByTestId('week-calendar')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver como calendario' }));
+    expect(screen.getByTestId('week-calendar')).toBeTruthy();
   });
 
   test('week switcher updates the ?week param', async () => {

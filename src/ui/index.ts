@@ -44,4 +44,4 @@ export {
   type AppearancePreference,
 } from './appearance';
 export { Disclosure, GroupedList, type DisclosureProps, type DisclosureVariant } from './Disclosure';
-export { loadDisclosureState } from './disclosureState';
+export { loadDisclosureState, useDisclosureOpen } from './disclosureState';

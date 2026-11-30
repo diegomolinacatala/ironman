@@ -24,7 +24,7 @@ export function KeyTag(): JSX.Element {
       accessible
       accessibilityLabel="Sesión clave"
       style={[styles.tag, styles.outlined, { borderColor: colors.borderStrong }]}>
-      <Icon name="key" size={11} color={colors.textMuted} weight="bold" />
+      <Icon name="star" size={11} color={colors.text} weight="bold" />
       <Text variant="caption" style={[styles.label, { color: colors.text }]}>
         Clave
       </Text>
