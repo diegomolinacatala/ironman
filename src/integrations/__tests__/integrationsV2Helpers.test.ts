@@ -18,6 +18,7 @@ import {
   writeTrainingSettings,
 } from '../calendar/trainingCalendarStore';
 import { userScopedKey } from '../deviceState';
+import { COROS_STALE_MS, isCorosSyncDue, isCorosWatch, syncCorosIfStale } from '../effects/useCorosSync';
 import { GARMIN_STALE_MS, isGarminSyncDue, isGarminWatch, syncGarminIfStale } from '../effects/useGarminSync';
 import { buildBriefingProps, buildWidgetProps, buildWidgetTimelines } from '../widgets/props';
 
@@ -128,6 +129,45 @@ describe('foreground Garmin sync', () => {
     expect(syncGarmin).not.toHaveBeenCalled();
     expect(await syncGarminIfStale(stale, invalidate, NOW)).toBe(true);
     expect(syncGarmin).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith(expect.arrayContaining(['integrations', 'metrics', 'workouts']));
+  });
+});
+
+describe('COROS foreground sync', () => {
+  const NOW = Date.parse('2026-11-30T12:00:00.000Z');
+  const coros = (over: Partial<IntegrationStatus> = {}): IntegrationStatus => ({
+    provider: 'coros_mcp',
+    state: 'connected',
+    expiresAt: null,
+    lastSyncAt: '2026-11-30T08:35:00.000Z',
+    lastError: null,
+    ...over,
+  });
+  const garminRow: IntegrationStatus = { ...coros(), provider: 'garmin_personal', lastSyncAt: null };
+
+  test('only for a COROS watch connected directly whose last sync is 30 minutes old or more', () => {
+    expect(isCorosWatch({ watchBrand: 'coros' })).toBe(true);
+    expect(isCorosWatch({ watchBrand: 'garmin' })).toBe(false);
+    expect(isCorosWatch(null)).toBe(false);
+    expect(isCorosSyncDue([], NOW)).toBe(false);
+    expect(isCorosSyncDue([garminRow], NOW)).toBe(false);
+    expect(isCorosSyncDue([coros({ state: 'expired' })], NOW)).toBe(false);
+    expect(isCorosSyncDue([coros({ lastSyncAt: null })], NOW)).toBe(true);
+    expect(isCorosSyncDue([coros({ lastSyncAt: new Date(NOW - 10 * 60_000).toISOString() })], NOW)).toBe(false);
+    expect(isCorosSyncDue([coros({ lastSyncAt: new Date(NOW - COROS_STALE_MS).toISOString() })], NOW)).toBe(true);
+    expect(isCorosSyncDue([coros({ lastSyncAt: 'garbage' })], NOW)).toBe(true);
+  });
+
+  test('a session done after the scheduled sync comes in when the app is opened', async () => {
+    const syncCoros = jest.fn(async () => ({ metricsDays: 1, activitiesImported: 1, workoutsCompleted: 0, message: 'ok' }));
+    const invalidate = jest.fn(async (_roots: readonly string[]) => undefined);
+    const fresh = { listIntegrations: async () => [coros({ lastSyncAt: '2026-11-30T11:50:00.000Z' })], syncCoros };
+    const stale = { listIntegrations: async () => [coros()], syncCoros };
+
+    expect(await syncCorosIfStale(fresh, invalidate, NOW)).toBe(false);
+    expect(syncCoros).not.toHaveBeenCalled();
+    expect(await syncCorosIfStale(stale, invalidate, NOW)).toBe(true);
+    expect(syncCoros).toHaveBeenCalledTimes(1);
     expect(invalidate).toHaveBeenCalledWith(expect.arrayContaining(['integrations', 'metrics', 'workouts']));
   });
 });
