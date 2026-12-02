@@ -31,6 +31,8 @@ export interface LaneEntry {
   endTime: ISOTime | null;
   durationMin: number | null;
   status: WorkoutStatus | null;
+  /** Planned intensity of a workout (null for busy time, events or when masked). */
+  intensity: Intensity | null;
   isJoint: boolean;
   /** Only for my own workouts (navigation, compliance). */
   workout: Workout | null;

@@ -1,32 +1,28 @@
 /**
- * Juntos — friends, quedadas, common free slots (Huecos), opportunities, shared races and the
- * activity feed. A tab since the 2026-11 rebrand (Hoy · Plan · Juntos · Progreso · Tú).
+ * Juntos — friends, quedadas, shared races and the activity feed (Hoy · Plan · Juntos · Progreso · Tú).
  *
- * Order = most actionable first: friend requests → Proponer quedada / Añadir amigo → upcoming
- * quedadas (invites first) → friends' open quedadas; then folded sections (per-friend compare,
- * shared races, feed) so the screen stays calm.
+ * Order = most actionable first: friend requests → upcoming quedadas (invites first, with
+ * «Proponer quedada») → your friends (tap one: «Tú y Álex», both agendas side by side, where any
+ * of their sessions can be proposed) → friends' open quedadas; then folded races and feed.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/data/context';
 import { useFeed, useFriends, useJointSessions, useNotifications, useProfile } from '@/data/queries';
 import { todayISO } from '@/domain/dates';
-import type { Friend, ISODate, UUID } from '@/domain/types';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { FeedSection } from '@/features/social/FeedSection';
 import { FriendRequestsCard } from '@/features/social/FriendRequestsCard';
-import { FriendSelector } from '@/features/social/FriendSelector';
-import { firstName, splitFriends } from '@/features/social/friendModel';
+import { splitFriends } from '@/features/social/friendModel';
 import { NoFriendsState } from '@/features/social/NoFriendsState';
 import { NotificationsBell } from '@/features/social/NotificationsBell';
 import { JointSessionsSection, upcomingJointRange } from '@/features/together/JointSessionsSection';
 import { openJointNew } from '@/features/together/navigation';
 import { OpenQuedadasSection } from '@/features/together/OpenQuedadasSection';
+import { FriendsList } from '@/features/together/FriendsList';
 import { SharedRacesCard } from '@/features/together/SharedRacesCard';
-import { TogetherPanel } from '@/features/together/TogetherPanel';
 import { errorMessage } from '@/lib/logger';
-import { Disclosure, ErrorNotice, Loading, Screen, SectionHeader, space } from '@/ui';
+import { Disclosure, ErrorNotice, Loading, Screen } from '@/ui';
 
 function overlineFor(count: number): string | undefined {
   if (count === 0) return undefined;
@@ -34,34 +30,6 @@ function overlineFor(count: number): string | undefined {
 }
 
 const goAdd = () => router.push('/friends/add');
-
-interface FriendBlockProps {
-  friends: readonly Friend[];
-  selected: Friend;
-  onSelect: (id: UUID) => void;
-  myName: string;
-  today: ISODate;
-  showComparison: boolean;
-}
-
-/** "Tú y Álex": pick a friend (when there are several), then compare, Huecos, Oportunidades. */
-function FriendBlock({ friends, selected, onSelect, myName, today, showComparison }: FriendBlockProps) {
-  return (
-    <View style={styles.friends}>
-      <SectionHeader title="Tus amigos" action={{ label: 'Añadir amigo', onPress: goAdd }} />
-      {friends.length > 1 ? <FriendSelector friends={friends} selectedId={selected.profile.id} onSelect={onSelect} /> : null}
-      <Disclosure
-        key={showComparison ? selected.profile.id : 'default'}
-        title={`Buscar un hueco con ${firstName(selected.profile.displayName)}`}
-        summary="Horarios y entrenos que os encajan"
-        icon="calendarBadge"
-        defaultOpen={showComparison}
-        storageKey={showComparison ? undefined : 'together.compare'}>
-        <TogetherPanel friend={selected} myName={myName} today={today} />
-      </Disclosure>
-    </View>
-  );
-}
 
 export default function TogetherScreen() {
   const { session } = useAuth();
@@ -74,9 +42,9 @@ export default function TogetherScreen() {
   const joint = useJointSessions(upcomingJointRange(today));
   const { accepted, incoming, outgoing } = splitFriends(friends.data);
   const { friend } = useLocalSearchParams<{ friend?: string }>();
+  // Old links (`/together?friend=…`) still preselect that friend in «Proponer quedada».
   const picked = accepted.find((f) => f.profile.id === friend);
-  const selected = picked ?? accepted[0];
-  const invitee = picked ?? (accepted.length === 1 ? selected : undefined);
+  const invitee = picked ?? (accepted.length === 1 ? accepted[0] : undefined);
   const bottomPadding = useTabBottomPadding();
   const hasFriends = accepted.length > 0;
 
@@ -109,17 +77,10 @@ export default function TogetherScreen() {
         <NoFriendsState username={profile.data?.username ?? null} pendingOutgoing={outgoing.length} onAdd={goAdd} />
       ) : null}
 
-      <JointSessionsSection myId={myId} today={today} onPropose={hasFriends ? () => openJointNew(invitee ? { friendId: invitee.profile.id } : {}) : undefined} />
-      {selected ? (
-        <FriendBlock
-          friends={accepted}
-          selected={selected}
-          onSelect={(id) => router.setParams({ friend: id })}
-          showComparison={Boolean(picked)}
-          myName={profile.data?.displayName ?? 'Yo'}
-          today={today}
-        />
-      ) : null}
+      <JointSessionsSection myId={myId} today={today} onPropose={hasFriends ? () => openJointNew(invitee ? { friendId: invitee.profile.id } : {}) : undefined}
+        // Invitations to answer first, then your friends (one tap: both agendas side by side), then what's next.
+        afterInvites={hasFriends ? <FriendsList friends={accepted} onAdd={goAdd} /> : null}
+      />
       {hasFriends ? <OpenQuedadasSection today={today} /> : null}
       {hasFriends ? <SharedRacesCard today={today} folded /> : null}
       {hasFriends ? (
@@ -130,7 +91,3 @@ export default function TogetherScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  friends: { gap: space.md },
-});

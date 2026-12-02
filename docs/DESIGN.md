@@ -93,11 +93,13 @@ Apple Settings / Spotify style).
   screen sections (Juntos, Progreso). A closed fold must still say what is inside (`summary`).
 - `storageKey` remembers open/closed per device (`rti.disclosure.v1`); use `<tab>.<section>`.
 - Never nest a bordered card in a fold: components take an `embedded` / `hideHeader` prop.
-- Hoy: header (+ race countdown line) · quick-action pills · banners · today's session (details
-  folded behind "Objetivo, ritmos y estructura") · folds: Informe, Mañana, Comidas, Juntos hoy.
+- Hoy: header (+ race countdown line) · "Tu mañana" card · today's session (details folded
+  behind "Objetivo, ritmos y estructura") + the coach bar · banners and nudges · "Tu semana" ·
+  folds: Mañana, Comidas, Juntos hoy (§4d).
 - Plan: segmented · week switcher · key session card · week calendar (or the folded day list,
   see §4c) · fold "Resumen de la semana" (phase, totals, Planificar semana).
-- Juntos: requests, actions and quedadas open; per-friend compare, races and feed folded.
+- Juntos: requests and invites open, then "Tus amigos" (one row each → both agendas side by
+  side, §4d), then quedadas; races and feed folded.
 - Progreso: "Tu forma" open; volume, recovery, nutrition and races folded.
 - Tú: no inline pickers in the hub (watch brand lives in Conexiones); one Preferencias group.
 - Coach chat: messenger composer (mic · text · send), no voice/keyboard mode switch.
@@ -127,6 +129,31 @@ Notion Calendar-style grid (`features/week/WeekCalendar.tsx`, pure layout in `ca
 - The header icon switches to the folded day list ("Ver como lista" / "Ver como calendario"),
   remembered per device (`plan.listView`).
 
+## 4d. Morning ritual, Hoy and "Tú y tu amigo" (2026-12-02)
+
+- **Morning ritual** (`/morning`, full-screen modal, `features/morning`). Opens by itself the
+  first time Hoy is shown between 04:00 and 14:00 without today's check-in, once per day
+  (`rti.morning.lastShown.v1`). One question per card (illness when asked, the journal habits as
+  Sí/No, then sleep and legs as 5-option scales that can be skipped); a tap answers and slides to
+  the next one. Progress dots, "Ahora no" (close, nothing saved) and "Atrás".
+- **Reveal, not a spinner.** After saving, the result builds up in steps (readiness ring with a
+  count-up → "Tu noche" → today's session → "Tu informe de hoy") while the report is generated;
+  the report block names what it is reading ("Leyendo tu Garmin…") with a shimmer and swaps in
+  the headline when ready. Every step respects reduced motion.
+- **Hoy** opens with "Tu mañana": before the check-in a tinted card (primary button only in the
+  morning, secondary later so the session keeps the one primary); after it, readiness ring,
+  report headline and up to three night chips, tapping opens the report. "Tu semana" shows the
+  week as 7 columns of sport segments (solid = done, tint = planned) and opens Plan.
+- **One coach.** No "Imprevisto" or separate coach shortcuts: the coach bar ("Cómo estás, un
+  imprevisto, un cambio…") and Plan's "Contárselo al coach" open the same chat.
+- **Tú y tu amigo** (`/friends/[id]`): a 7-day strip (two dot rows, you on top; a bar when you
+  both have free time), then the chosen day as two columns on one hour axis (44 pt per hour),
+  sport-coloured blocks, hatched busy time, dashed "Libres los dos" bands and the now line.
+  Tapping a friend's future session opens "¿Lo hacéis juntos?" (summary, clash warning, "Le llega
+  un aviso") and sends the invite in one tap; tapping your own invites them to it.
+- **Pull to refresh** shows its spinner only after the athlete pulls (`usePullToRefresh`):
+  background refetches never inset the scroll view (that was the "screen slides down" bug).
+
 ## 5. Motion and feedback
 
 - 150–240 ms, ease-out in / faster out; spring for press. Press feedback: `surfacePressed` or
@@ -139,17 +166,19 @@ Notion Calendar-style grid (`features/week/WeekCalendar.tsx`, pure layout in `ca
 
 Five tabs (`src/app/(tabs)`), each a top-level destination with its own large title:
 
-1. **Hoy** — what matters today: quick actions, banners (invites, proposals), today's
-   session(s); folded: morning report, tomorrow, meals, today's quedadas (§4b).
+1. **Hoy** — what matters today: "Tu mañana" (readiness + report), today's session(s) and the
+   coach bar, banners (invites, proposals), "Tu semana"; folded: tomorrow, meals, today's
+   quedadas (§4b, §4d). The morning ritual opens over it once a day.
 2. **Plan** — the week: switcher, key session, week calendar (or 7 folded days), folded summary.
-3. **Juntos** — friends: actionable first (requests, upcoming + open quedadas), then the
-   per-friend compare (Huecos, Oportunidades, volume), shared races, feed. Bell → Avisos inbox.
+3. **Juntos** — friends: actionable first (requests, invites), "Tus amigos" (each opens both
+   agendas side by side, §4d), quedadas, shared races, feed. Bell → Avisos inbox.
 4. **Progreso** — form (PMC), volume & compliance, recovery, nutrition, races.
 5. **Tú** — settings hub only: identity header, then grouped lists (Entrenamiento, Tu coach,
    Conexiones, Preferencias incl. **Apariencia** light/dark/automatic, Privacidad, Cuenta).
 
-The coach accessory (iOS 26 tab bar accessory, inline card elsewhere) is the single way to talk
-to the coach. Tab screens use `<Screen title=… overline=… headerRight=…>` +
+The coach bar (inline card on Hoy; `NativeCoachAccessory` for the iOS 26 tab bar accessory is
+built but not mounted) is the single way to talk to the coach: one chat for how you feel,
+imprevistos and changes. Tab screens use `<Screen title=… overline=… headerRight=…>` +
 `useTabBottomPadding()`; pushed screens use the native header (`Screen inSheet`). Switching to a
 tab from code uses `router.navigate('/together')` / `dismissTo`, never `push` (that would stack a
 second tab navigator). Every screen must be reachable from the UI — no orphan routes.

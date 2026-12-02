@@ -53,6 +53,7 @@ function RootNavigator() {
         <Stack.Screen name="workout/edit" options={{ ...modal, title: 'Entreno' }} />
         <Stack.Screen name="event/edit" options={{ ...modal, title: 'Imprevisto' }} />
         <Stack.Screen name="checkin" options={{ ...modal, title: '¿Cómo estás hoy?' }} />
+        <Stack.Screen name="morning" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
 
         <Stack.Screen name="talk" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="meal" options={{ ...modal, title: 'Comida' }} />

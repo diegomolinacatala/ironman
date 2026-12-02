@@ -5,10 +5,10 @@ Road to Ironman se desarrolla para iPhone y la App Store. La demo web permite re
 | Momento | Qué hace el deportista | Superficie que lo sostiene |
 | --- | --- | --- |
 | Primer acceso | Entra con Apple o código por correo. Indica su objetivo, elige reloj y configura las conexiones que le interesan. Obtiene un primer plan. | Rutas de acceso y verificación, `features/onboarding/steps`. Los pasos de reloj y Claude ofrecen salida. |
-| Por la mañana | Consulta la sesión, escucha el informe, registra sensaciones y revisa la actividad social relevante del día. | Hoy, briefing, check-in y widgets. |
+| Por la mañana | La primera vez que abre la app (04–14 h) responde unas preguntas de sí o no, una por tarjeta, y ve cómo se arma su día: disposición, noche, sesión e informe. Después consulta la sesión y la actividad social del día. | Ritual de la mañana (`/morning`), Hoy, briefing, check-in y widgets. |
 | Organizar la temporada | Añade carreras y prioridades, consulta fases y ajusta semanas. Baja desde la temporada hasta el detalle de una sesión. | Plan → Semana / General, carreras y fichas de entreno. |
-| Cuando cambia el día | Cuenta un imprevisto o pide un ajuste. Revisa la propuesta, decide qué aplicar y dispone de una versión suave cuando procede. | Coach, propuestas, imprevistos, detalle de sesión. |
-| Entrenar acompañado | Añade un amigo, compara semanas, propone horario y recibe respuesta. Después puede celebrar la sesión. | Juntos, Hoy, notificaciones, feed y kudos. |
+| Cuando cambia el día | Se lo cuenta al coach, en el único chat que hay (sin botón aparte de «Imprevisto»), o pide un ajuste. Revisa la propuesta, decide qué aplicar y dispone de una versión suave cuando procede. | Coach, propuestas, imprevistos, detalle de sesión. |
+| Entrenar acompañado | Añade un amigo y, al tocarlo, ve su agenda y la suya lado a lado por día. Toca una sesión del amigo y se la propone en un toque (le llega el aviso); después recibe respuesta. Después puede celebrar la sesión. | Juntos, Hoy, notificaciones, feed y kudos. |
 | Revisar lo ocurrido | Compara sesión prevista y realizada, esfuerzo y sensaciones. Consulta volumen, cumplimiento y recuperación. | Detalle de actividad y Progreso. |
 | Configurar su cuenta | Cambia visibilidad, disponibilidad, umbrales, conexiones, avisos y voz. | Tú y rutas de ajustes. |
 

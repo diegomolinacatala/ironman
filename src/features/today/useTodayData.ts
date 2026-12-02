@@ -48,6 +48,8 @@ export interface TodayData {
   meals: NutritionLog[];
   /** Today's check-in is already saved. */
   checkinDone: boolean;
+  /** Today's check-in query has answered once (the morning ritual never decides on a cold cache). */
+  checkinsReady: boolean;
   unread: number;
   isLoading: boolean;
   error: unknown;
@@ -114,6 +116,7 @@ export function useTodayData(): TodayData {
     phase: raceList.length > 0 ? phaseFor(today, raceList, { level: profile.data?.level, recentWeeklyMinutes: fitness }) : null,
     meals: mealsOfDay(nutrition.data, today),
     checkinDone: checkinFor(checkins.data, today) != null,
+    checkinsReady: checkins.isFetched && !checkins.isError,
     unread: unreadCount(notifications.data),
     // Only the plan itself blocks its section; secondary cards degrade gracefully.
     isLoading: workouts.isLoading,

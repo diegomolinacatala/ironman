@@ -18,6 +18,8 @@ export interface CoachAccessoryProps {
 
 export const TALK_LABEL = 'Habla con tu coach';
 const TALK_HINT = 'Cuéntale cómo estás, un imprevisto o un cambio en tu semana';
+/** Second line of the inline bar (Hoy): the one chat takes everything. */
+export const TALK_SUBTITLE = 'Cómo estás, un imprevisto, un cambio…';
 const TARGET = 44;
 const MIC_BADGE = 32;
 
@@ -83,7 +85,13 @@ export function CoachAccessory({ placement, surface }: CoachAccessoryProps) {
   if (placement === 'inline') return <InlineAccessory surface={surface} />;
 
   return (
-    <View style={[styles.regular, surface !== 'glass' && styles.padded, surfaceStyle(surface, theme)]}>
+    <View
+      style={[
+        styles.regular,
+        surface === 'glass' ? styles.fill : styles.padded,
+        surface === 'card' && styles.cardShape,
+        surfaceStyle(surface, theme),
+      ]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={TALK_LABEL}
@@ -91,9 +99,16 @@ export function CoachAccessory({ placement, surface }: CoachAccessoryProps) {
         onPress={openTalk}
         style={({ pressed }) => [styles.talk, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
         <MicBadge />
-        <Text variant="bodyStrong" numberOfLines={1} style={styles.flex}>
-          {TALK_LABEL}
-        </Text>
+        <View style={styles.flex}>
+          <Text variant="bodyStrong" numberOfLines={1}>
+            {TALK_LABEL}
+          </Text>
+          {surface === 'card' ? (
+            <Text variant="caption" color="textMuted" numberOfLines={1}>
+              {TALK_SUBTITLE}
+            </Text>
+          ) : null}
+        </View>
       </Pressable>
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
       <CameraButton />
@@ -102,8 +117,12 @@ export function CoachAccessory({ placement, surface }: CoachAccessoryProps) {
 }
 
 const styles = StyleSheet.create({
-  regular: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, flex: 1 },
-  padded: { borderRadius: radius.pill, paddingVertical: space.xs, paddingLeft: space.xs + 2, flex: 0 },
+  regular: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm },
+  /** The system accessory slot sizes the bar; it fills it. */
+  fill: { flex: 1 },
+  padded: { borderRadius: radius.pill, paddingVertical: space.xs, paddingLeft: space.xs + 2 },
+  /** On Hoy it sits between cards: same corner family, a little more air. */
+  cardShape: { borderRadius: radius.lg, paddingVertical: space.sm, paddingLeft: space.sm },
   talk: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm + 2, minHeight: TARGET },
   mic: { width: MIC_BADGE, height: MIC_BADGE, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   divider: { width: StyleSheet.hairlineWidth, height: 24 },

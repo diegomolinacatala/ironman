@@ -33,6 +33,11 @@ export const FadeIn = layoutAnimation;
 export const FadeInDown = layoutAnimation;
 export const FadeInUp = layoutAnimation;
 export const FadeOut = layoutAnimation;
+export const FadeInRight = layoutAnimation;
+export const FadeInLeft = layoutAnimation;
+export const FadeOutLeft = layoutAnimation;
+export const FadeOutRight = layoutAnimation;
+export const ZoomIn = layoutAnimation;
 export const LinearTransition = layoutAnimation;
 export const ReduceMotion = { System: 'system', Always: 'always', Never: 'never' } as const;
 

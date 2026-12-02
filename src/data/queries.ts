@@ -533,11 +533,15 @@ export function useBriefing(date: ISODate) {
   return useQuery({ queryKey: qk.briefing(date), queryFn: () => repo.getBriefing(date), enabled: useSignedIn() });
 }
 
+/** Key of the briefing generation: Hoy shows "Preparando tu informe…" while one runs anywhere (`useIsMutating`). */
+export const GENERATE_BRIEFING_KEY = ['generateBriefing'] as const;
+
 /** Generates the briefing (refreshing Garmin first) and puts it in the `useBriefing(date)` cache. */
 export function useGenerateBriefing() {
   const repo = useRepository();
   const client = useQueryClient();
   return useMutation({
+    mutationKey: GENERATE_BRIEFING_KEY,
     mutationFn: ({ date, refresh }: { date: ISODate; refresh?: boolean }) => repo.generateBriefing(date, { refresh }),
     onSuccess: (briefing) => {
       client.setQueryData(qk.briefing(briefing.date), briefing);

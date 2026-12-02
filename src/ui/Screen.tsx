@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { usePullToRefresh } from './pullToRefresh';
 import { Text } from './Text';
 import { space, useTheme } from './theme';
 
@@ -48,6 +49,8 @@ export function Screen({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const top = inSheet ? space.lg : insets.top + space.md;
+  // Background refetches never move the screen: the spinner only follows the athlete's pull.
+  const pull = usePullToRefresh(onRefresh, refreshing);
 
   const header =
     title || overline || headerRight ? (
@@ -82,7 +85,7 @@ export function Screen({
           // Native headers on iOS 26+ are transparent (Liquid Glass): let iOS inset content below them.
           contentInsetAdjustmentBehavior={inSheet ? 'automatic' : 'never'}
           refreshControl={
-            onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textMuted} /> : undefined
+            onRefresh ? <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textMuted} /> : undefined
           }>
           {header}
           {children}

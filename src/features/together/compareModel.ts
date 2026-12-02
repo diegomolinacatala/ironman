@@ -29,6 +29,7 @@ export function workoutEntry(workout: Workout): LaneEntry {
     endTime: workoutEnd(workout),
     durationMin: workout.durationMin,
     status: workout.status,
+    intensity: workout.intensity,
     isJoint: workout.jointSessionId !== null,
     workout,
   };
@@ -44,6 +45,7 @@ export function busyEntry(segment: BusySegment): LaneEntry {
     endTime: segment.end,
     durationMin: Math.max(0, timeToMinutes(segment.end) - timeToMinutes(segment.start)),
     status: null,
+    intensity: null,
     isJoint: false,
     workout: null,
   };
@@ -61,6 +63,7 @@ export function friendEntry(item: FriendWeekItem, index: number): LaneEntry {
     endTime,
     durationMin: item.durationMin,
     status: item.status,
+    intensity: item.kind === 'workout' ? item.intensity : null,
     isJoint: item.jointSessionId !== null,
     workout: null,
   };
