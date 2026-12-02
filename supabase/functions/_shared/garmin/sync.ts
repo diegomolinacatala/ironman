@@ -189,6 +189,8 @@ export interface SyncUserInput {
   timezone: string;
   /** Days back from today, inclusive (default SYNC_DAYS, max 28). */
   days?: number;
+  /** Download the newest activity files for their per-second metrics (default true). */
+  analyze?: boolean;
 }
 
 /** Syncs one user. Throws GarminApiError(401) when the key is no longer valid. */
@@ -215,12 +217,16 @@ export async function syncGarminUser(deps: GarminSyncDeps, input: SyncUserInput)
   const workouts = await deps.store.listWorkouts(input.userId, from, to);
   const counts = await applyImport(deps, input.userId, planActivityImport(activities, workouts, nowIso));
   // Per-second metrics from the activity files (NP, IF, power curve, decoupling, HR drift).
-  const [afterImport, profile] = await Promise.all([deps.store.listWorkouts(input.userId, from, to), deps.store.getProfile(input.userId).catch(() => null)]);
-  await analyzeGarminActivities(deps, { userId: input.userId, token, workouts: afterImport, ftpW: profile?.thresholds?.ftpW, nowIso });
+  if (input.analyze !== false) await analyzeNewest(deps, input.userId, token, from, to, nowIso);
   return {
     metricsDays,
     activitiesImported: counts.inserted,
     workoutsCompleted: counts.completed,
     message: syncMessage(metricsDays, counts),
   };
+}
+
+async function analyzeNewest(deps: GarminSyncDeps, userId: UUID, token: GarminToken, from: string, to: string, nowIso: string): Promise<void> {
+  const [afterImport, profile] = await Promise.all([deps.store.listWorkouts(userId, from, to), deps.store.getProfile(userId).catch(() => null)]);
+  await analyzeGarminActivities(deps, { userId, token, workouts: afterImport, ftpW: profile?.thresholds?.ftpW, nowIso });
 }

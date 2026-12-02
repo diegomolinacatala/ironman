@@ -3,6 +3,7 @@
  * The screen keeps the current step id, persists it per user (resume) and asks
  * this module where to go next/back and which steps block progress.
  */
+import { garminStatusOf, isGarminLinked } from '@/domain/garminSync';
 import type { IntegrationStatus, PersonalToken, Profile, ProfilePatch, TrainableSport, WatchBrand } from '@/domain/types';
 import { usernameSchema } from '@/domain/validation';
 import { watchBrandOf, watchName } from '@/features/settings/watchBrand';
@@ -157,7 +158,7 @@ export function onboardingFacts(
   local: Pick<StoredProgress, 'claudeDone' | 'garminSkipped'>,
   healthEnabled = false,
 ): OnboardingFacts {
-  const garminConnected = (integrations ?? []).some((i) => i.provider === 'garmin_personal' && i.state === 'connected');
+  const garminConnected = isGarminLinked(garminStatusOf(integrations));
   const watchConnected = watchBrandOf(profile) === 'coros' ? healthEnabled : garminConnected;
   return {
     displayName: profile.displayName ?? '',

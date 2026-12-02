@@ -5,16 +5,14 @@
  * asks the AI (Workers AI or Claude; effort low, structured output) and upserts `briefings`.
  */
 import { handleBriefingHttp } from '../_shared/briefing/http.ts';
-import type { GarminRefresher } from '../_shared/briefing/ports.ts';
-import { createGarminApi, GARMIN_BASE_URL } from '../_shared/garmin/api.ts';
-import { syncWithCredential } from '../_shared/garmin/credentials.ts';
 import { bearerToken } from '../_shared/http.ts';
 import { createAiPort } from '../_shared/platform/ai-provider.ts';
+import { createGarminRefresher } from '../_shared/platform/garmin-refresher.ts';
 import { createBriefingStore } from '../_shared/platform/briefing-store.ts';
 import { userIdFromJwt } from '../_shared/platform/db.ts';
 import { createPlanningStore } from '../_shared/platform/planning-store.ts';
 import { edgeContext, misconfigured, systemNow } from '../_shared/platform/runtime.ts';
-import { createAiUsageStore, createCredentialStore } from '../_shared/platform/service-stores.ts';
+import { createAiUsageStore } from '../_shared/platform/service-stores.ts';
 import { createForecastCache, createPlaceStore } from '../_shared/platform/weather-store.ts';
 import { MET_FORECAST_URL } from '../_shared/weather/met.ts';
 import { createWeatherReader } from '../_shared/weather/service.ts';
@@ -38,18 +36,7 @@ const weather = db
     })
   : null;
 
-function garminRefresher(): GarminRefresher | null {
-  const keySecret = env('GARMIN_KEY_SECRET');
-  if (!db || !reader || !keySecret || keySecret.length < 16) return null;
-  const credentials = createCredentialStore(db);
-  const api = createGarminApi((input, init) => fetch(input, init), env('GARMIN_PERSONAL_API_BASE_URL') || GARMIN_BASE_URL);
-  return {
-    getCredential: (userId) => credentials.getCredential(userId),
-    sync: (credential) => syncWithCredential({ api, store: reader, credentials, keySecret, now: systemNow, logger }, credential),
-  };
-}
-
-const garmin = garminRefresher();
+const garmin = createGarminRefresher(db, reader, env, logger);
 
 Deno.serve((req: Request) => {
   if (!db || !reader || !briefings || !usage) return misconfigured();

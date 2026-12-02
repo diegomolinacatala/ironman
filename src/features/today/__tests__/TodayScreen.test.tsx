@@ -131,6 +131,9 @@ function data(overrides: Partial<TodayData> = {}): TodayData {
     isLoading: false,
     error: null,
     isRefreshing: false,
+    garminNotice: null,
+    garminSyncing: false,
+    syncGarminNow: async () => undefined,
     refresh: async () => undefined,
     ...overrides,
   };
@@ -282,6 +285,32 @@ describe('Hoy · saved without connection', () => {
       await removeOfflineKey(ME, completeKey('h'));
     });
     expect(screen.queryByText(OFFLINE_NOTICE_TEXT)).toBeNull();
+  });
+});
+
+describe('Hoy · Garmin without a recent sync', () => {
+  const failed = { kind: 'failed' as const, text: 'No hemos podido traer tus datos de Garmin. La última sincronización con Garmin fue hoy a las 09:27.' };
+
+  test('a calm line with the last sync; «Sincronizar» syncs now', async () => {
+    const syncGarminNow = jest.fn(async () => undefined);
+    mockData = data({ garminNotice: failed, syncGarminNow });
+    await render(<TodayScreen />);
+    expect(screen.getByText(failed.text)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar' }));
+    expect(syncGarminNow).toHaveBeenCalledTimes(1);
+  });
+
+  test('a retry that fails says why instead of the notice', async () => {
+    mockData = data({ garminNotice: failed, syncGarminNow: async () => Promise.reject(new Error('Garmin no responde ahora mismo.')) });
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar' }));
+    expect(screen.getByText('Garmin no responde ahora mismo.')).toBeTruthy();
+  });
+
+  test('fresh Garmin (or another watch) shows nothing', async () => {
+    mockData = data();
+    await render(<TodayScreen />);
+    expect(screen.queryByTestId('today-garmin-sync-notice')).toBeNull();
   });
 });
 

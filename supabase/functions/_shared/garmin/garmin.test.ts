@@ -459,3 +459,22 @@ test('the first sync after connecting covers 28 days; later syncs 14', async () 
   await syncWithCredential({ api, store: fakeStore(emptyState()), credentials: store, keySecret: SECRET, now: fixedNow, logger: silentLogger }, never);
   assert.equal(sleepRange(), '2026-09-27', 'a credential that never synced also gets 28 days');
 });
+
+test('analyze: false (the coach refresh) imports activities without downloading activity files', async () => {
+  const files = (seen: { url: string }[]): number => seen.filter((s) => s.url.includes('/download-service/')).length;
+  const full: { url: string; init: RequestInit }[] = [];
+  const fullState = emptyState();
+  await syncGarminUser(
+    { api: createGarminApi(fakeFetch(okGarmin, full), 'https://garmin.test'), store: fakeStore(fullState), now: fixedNow, logger: silentLogger },
+    { userId: USER, apiKey: KEY, timezone: 'Europe/Madrid' },
+  );
+  assert.ok(files(full) > 0, 'the full sync reads the newest files');
+  const light: { url: string; init: RequestInit }[] = [];
+  const lightState = emptyState();
+  const result = await syncGarminUser(
+    { api: createGarminApi(fakeFetch(okGarmin, light), 'https://garmin.test'), store: fakeStore(lightState), now: fixedNow, logger: silentLogger },
+    { userId: USER, apiKey: KEY, timezone: 'Europe/Madrid', analyze: false },
+  );
+  assert.equal(files(light), 0);
+  assert.ok(result.activitiesImported > 0, 'the activities still come in');
+});

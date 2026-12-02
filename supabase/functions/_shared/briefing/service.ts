@@ -5,11 +5,10 @@
  * returned `sleep` is the snapshot computed here, never the model's reading.
  */
 import { assertCompleted, callClaude, completeUsage, jsonObject } from '../ai/gate.ts';
-import { withDeadline } from '../coach/deadline.ts';
 import type { AiUsageStore, ClaudePort } from '../coach/ports.ts';
 import type { GarminCredential } from '../garmin/credentials.ts';
+import { isStaleCredential, refreshGarmin } from '../garmin/refresh.ts';
 import type { Logger } from '../log.ts';
-import { errorInfo } from '../log.ts';
 import type { Briefing, ISODate, UUID } from '../types.ts';
 import { safeForecast } from '../weather/service.ts';
 import type { WeatherReader } from '../weather/service.ts';
@@ -43,25 +42,19 @@ export interface BriefingDeps {
 
 /** Connected (or retrying after an error) and not synced in the last 30 min. */
 export function shouldRefreshGarmin(c: GarminCredential | null, now: Date): c is GarminCredential {
-  if (!c || (c.state !== 'connected' && c.state !== 'error')) return false;
-  if (!c.lastSyncAt) return true;
-  const last = Date.parse(c.lastSyncAt);
-  return !Number.isFinite(last) || now.getTime() - last > GARMIN_STALE_MS;
+  return isStaleCredential(c, now, GARMIN_STALE_MS);
 }
 
 /** Best effort: never throws, bounded in time. Returns what happened (for logs and tests). */
 export async function refreshGarminIfStale(deps: BriefingDeps, userId: UUID): Promise<'skipped' | 'synced' | 'failed'> {
   if (!deps.garmin) return 'skipped';
-  try {
-    const credential = await deps.garmin.getCredential(userId);
-    if (!shouldRefreshGarmin(credential, deps.now())) return 'skipped';
-    const outcome = await withDeadline(deps.garmin.sync(credential), AbortSignal.timeout(deps.garminTimeoutMs ?? GARMIN_REFRESH_TIMEOUT_MS));
-    if (!outcome.ok) deps.logger.info('briefing garmin refresh not ok', { code: outcome.code });
-    return outcome.ok ? 'synced' : 'failed';
-  } catch (error) {
-    deps.logger.warn('briefing garmin refresh failed', errorInfo(error));
-    return 'failed';
-  }
+  const outcome = await refreshGarmin(deps.garmin, userId, {
+    staleMs: GARMIN_STALE_MS,
+    timeoutMs: deps.garminTimeoutMs ?? GARMIN_REFRESH_TIMEOUT_MS,
+    now: deps.now,
+    logger: deps.logger,
+  });
+  return outcome.result;
 }
 
 function userMessage(payload: Record<string, unknown>): string {

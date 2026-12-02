@@ -3,6 +3,7 @@
  * HRV trend, sleep stages, sleep window and listening time. Unit-tested.
  */
 import { dateTimeParts, formatDuration, minutesToTime } from '@/domain/dates';
+import { garminStatusOf, isGarminLinked } from '@/domain/garminSync';
 import type { Briefing, DailyMetrics, IntegrationStatus, MetricsSource, SleepSnapshot, SleepVerdict, WatchBrand } from '@/domain/types';
 import type { IconName } from '@/ui';
 
@@ -14,11 +15,11 @@ import { watchName } from '../settings/watchBrand';
 
 export type GarminState = 'connected' | 'expired' | 'missing';
 
-/** Garmin Personal API state from the integrations list ('expired' covers error/expired keys). */
+/** Garmin Personal API state from the integrations list (a failed sync, 'error', is still connected: the key works). */
 export function garminState(integrations: readonly IntegrationStatus[] | undefined): GarminState {
-  const garmin = (integrations ?? []).find((i) => i.provider === 'garmin_personal');
+  const garmin = garminStatusOf(integrations);
   if (!garmin || garmin.state === 'disconnected') return 'missing';
-  return garmin.state === 'connected' ? 'connected' : 'expired';
+  return isGarminLinked(garmin) ? 'connected' : 'expired';
 }
 
 /** Same three states for either watch ('expired' only exists for a Garmin key). */

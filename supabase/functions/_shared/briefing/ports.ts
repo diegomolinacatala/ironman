@@ -1,5 +1,4 @@
 /** Ports of the morning briefing: the `briefings` table and the on-demand Garmin refresh. */
-import type { GarminCredential, SyncOutcome } from '../garmin/credentials.ts';
 import type { Briefing, ISODate, ISODateTime, SleepSnapshot, SleepVerdict, UUID } from '../types.ts';
 
 /** One `briefings` row (camelCase). */
@@ -21,11 +20,8 @@ export interface BriefingStore {
   upsertBriefing(userId: UUID, row: StoredBriefing): Promise<StoredBriefing>;
 }
 
-/** Garmin refresh before generating (credential lookup + `syncWithCredential`). */
-export interface GarminRefresher {
-  getCredential(userId: UUID): Promise<GarminCredential | null>;
-  sync(credential: GarminCredential): Promise<SyncOutcome>;
-}
+/** Garmin refresh before generating (credential lookup + `syncWithCredential`), shared with the coach. */
+export type { GarminRefresher } from '../garmin/refresh.ts';
 
 /** Row → app `Briefing` (always `engine: 'ai'`: only the function writes rows). */
 export function toBriefing(row: StoredBriefing): Briefing {

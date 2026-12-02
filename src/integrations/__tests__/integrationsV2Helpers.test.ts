@@ -117,6 +117,9 @@ describe('foreground Garmin sync', () => {
     expect(isGarminSyncDue([garmin({ lastSyncAt: new Date(NOW - 30 * 60_000).toISOString() })], NOW)).toBe(false);
     expect(isGarminSyncDue([garmin({ lastSyncAt: new Date(NOW - GARMIN_STALE_MS).toISOString() })], NOW)).toBe(true);
     expect(isGarminSyncDue([garmin({ lastSyncAt: 'garbage' })], NOW)).toBe(true);
+    // 2026-12-02: a 504 left the key in 'error' and nothing synced again until the next night.
+    expect(isGarminSyncDue([garmin({ state: 'error', lastSyncAt: new Date(NOW - GARMIN_STALE_MS).toISOString() })], NOW)).toBe(true);
+    expect(isGarminSyncDue([garmin({ state: 'disconnected' })], NOW)).toBe(false);
   });
 
   test('syncs and refreshes metrics / workouts only when due', async () => {

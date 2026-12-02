@@ -1,5 +1,6 @@
 /**
- * Background part of the coach: context (short workout ids) → model
+ * Background part of the coach: Garmin refresh when the athlete talks about a
+ * done session (garmin.ts) → context (short workout ids) → model
  * (structured output) → ids mapped back and validated changes (with each
  * session's steps and prescription, defaults filled server-side) →
  * plan_proposals (source 'ai_coach') → memory lines in coach_notes + logged
@@ -26,6 +27,9 @@ import type { CoachJobExtras, CoachRequest, PlanChange, ProposalKind, UUID, Work
 import { COACH_DEADLINE_MS, startDeadline, timeoutError, withDeadline } from './deadline.ts';
 import { withDefaultCoaching } from './defaults.ts';
 import { applyCoachExtras } from './extras.ts';
+import { garminPromptView, syncGarminForCoach } from './garmin.ts';
+import type { CoachGarminStatus } from './garmin.ts';
+import type { GarminRefresher } from '../garmin/refresh.ts';
 import { claimsChanges, wantsPlanChange } from './intent.ts';
 import { buildCoachMessages } from './messages.ts';
 import type { FriendWeek } from './messages.ts';
@@ -64,6 +68,10 @@ export interface CoachJobDeps {
   deadlineMs?: number;
   /** The forecast of the athlete's city (null/absent: the coach gets no weather). */
   weather?: WeatherReader | null;
+  /** On-demand Garmin refresh (null/absent: Garmin not configured on the server). */
+  garmin?: GarminRefresher | null;
+  /** Longest Garmin refresh before answering (defaults to COACH_GARMIN_TIMEOUT_MS). */
+  garminTimeoutMs?: number;
 }
 
 const KIND: Record<CoachRequest['mode'], ProposalKind> = { plan_week: 'generate_week', replan: 'replan', chat: 'chat' };
@@ -121,7 +129,7 @@ export interface Prepared {
   mode?: CoachRequest['mode'];
 }
 
-async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSignal): Promise<Prepared> {
+async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSignal, garmin: CoachGarminStatus | null = null): Promise<Prepared> {
   const chat = job.request.mode === 'chat';
   const context = await withDeadline(
     buildPlanningContext(deps.reader, {
@@ -151,7 +159,13 @@ async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSignal): 
   return {
     context,
     ids,
-    messages: buildCoachMessages(job.request, context, { lifeEvent, friends, ids, weather }),
+    messages: buildCoachMessages(job.request, context, {
+      lifeEvent,
+      friends,
+      ids,
+      weather,
+      garmin: garmin ? garminPromptView(garmin, context.timezone, deps.now()) : null,
+    }),
     effort: chat && !wantsChange ? 'low' : 'medium',
     wantsChange,
     contextOnly,
@@ -404,7 +418,9 @@ export async function runCoachJob(deps: CoachJobDeps, job: CoachJob): Promise<vo
   const started = Date.now();
   const clock: Clock = { signal: deadline.signal, remaining: () => budget - (Date.now() - started) };
   try {
-    const prep = await prepare(deps, job, clock.signal);
+    // A session done but not synced yet must be in the data before the coach talks about it.
+    const garmin = await syncGarminForCoach(deps, job, clock.signal);
+    const prep = await prepare(deps, job, clock.signal, garmin);
     const firstResponse = await callModel(deps, job, clock, prep.messages, prep.effort, FIRST_CALL_MAX_MS);
     const attempt = await withRepair(deps, job, clock, prep, evaluate(firstResponse, prep), log);
     if (!attempt.output || !attempt.validated) throw attemptError(attempt);

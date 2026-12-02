@@ -36,7 +36,13 @@ export function garminConnectionView(status: IntegrationStatus | undefined, toda
     case 'expired':
       return { tone: 'danger', status: 'Clave caducada', detail: 'Crea una nueva: es un minuto.', action: OPEN('Renovar') };
     case 'error':
-      return { tone: 'danger', status: 'Con errores', detail: status.lastError ?? 'Garmin rechazó la última sincronización.', action: OPEN('Arreglar') };
+      // The last sync failed but the key works: retry here (a refused key is 'expired').
+      return {
+        tone: 'warning',
+        status: 'No se pudo sincronizar',
+        detail: status.lastError ?? `${syncedLine(status.lastSyncAt, now)}.`,
+        action: { kind: 'sync', label: 'Reintentar' },
+      };
     default:
       return { tone: 'muted', status: 'Sin conectar', detail: 'Tu sueño, tu VFC y tus entrenos, solos.', action: OPEN('Conectar') };
   }

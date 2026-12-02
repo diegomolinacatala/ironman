@@ -42,9 +42,9 @@ describe('garminModel', () => {
     expect(garminStatusView(status({ expiresAt: TODAY }), TODAY).detail).toBe('La clave caduca hoy');
   });
 
-  test('expired and error states ask for a new key', () => {
+  test('an expired key asks for a new one; a failed sync only asks to retry', () => {
     expect(garminStatusView(status({ state: 'expired' }), TODAY)).toMatchObject({ tone: 'danger', needsKey: true });
-    const error = garminStatusView(status({ state: 'error', lastError: 'Clave inválida' }), TODAY);
-    expect(error).toMatchObject({ tone: 'danger', needsKey: true, detail: 'Clave inválida' });
+    const error = garminStatusView(status({ state: 'error', lastError: 'Garmin no responde (HTTP 504).' }), TODAY);
+    expect(error).toMatchObject({ tone: 'warning', needsKey: false, isConnected: true, detail: 'Garmin no responde (HTTP 504).' });
   });
 });

@@ -81,11 +81,12 @@ export function garminStatusView(status: IntegrationStatus | undefined, today: I
         expiresSoon: true,
       };
     case 'error':
+      // The last sync failed (Garmin down, a timeout…) but the key works: retry, no new key.
       return {
-        tone: 'danger',
-        label: 'Error de conexión',
-        detail: status?.lastError ?? 'Garmin rechazó la última sincronización.',
-        needsKey: true,
+        tone: 'warning',
+        label: 'No se pudo sincronizar',
+        detail: status?.lastError ?? 'La última sincronización con Garmin falló. Dale a «Sincronizar» para reintentarlo.',
+        needsKey: false,
         isConnected: true,
         expiresSoon: expiry.soon,
       };

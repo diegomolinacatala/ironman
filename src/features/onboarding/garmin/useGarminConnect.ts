@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 
 import { useConnectGarmin, useIntegrations } from '@/data/queries';
+import { isGarminLinked } from '@/domain/garminSync';
 import type { IntegrationStatus } from '@/domain/types';
 import { logger } from '@/lib/logger';
 import { haptics } from '@/ui';
@@ -50,7 +51,8 @@ export function useGarminConnect({ isDemo, today }: GarminConnectOptions): Garmi
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [keyText, setKeyText] = useState('');
-  const isConnected = status?.state === 'connected';
+  // 'error' (the last sync failed) keeps the connected panel: the key works and «Sincronizar» retries.
+  const isConnected = isGarminLinked(status);
   // Until the athlete acts, the phase follows the server status.
   const current: GarminPhase = phase ?? (isConnected ? 'connected' : 'intro');
 

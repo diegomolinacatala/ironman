@@ -34,7 +34,8 @@ describe('garminState', () => {
   test('maps the integration list to connected / expired / missing', () => {
     expect(garminState(garmin('connected'))).toBe('connected');
     expect(garminState(garmin('expired'))).toBe('expired');
-    expect(garminState(garmin('error'))).toBe('expired');
+    // A failed sync keeps the key: the briefing still runs (2026-12-02, a 504 from Garmin).
+    expect(garminState(garmin('error'))).toBe('connected');
     expect(garminState(garmin('disconnected'))).toBe('missing');
     expect(garminState([])).toBe('missing');
     expect(garminState(undefined)).toBe('missing');
