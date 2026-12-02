@@ -1,6 +1,6 @@
 # Juntos y privacidad
 
-**Recorrido.** Una persona comparte su usuario o busca a otra. La solicitud pendiente y la amistad aceptada son estados distintos. Con una amistad aceptada, Juntos reúne invitaciones, próximas sesiones, quedadas abiertas, comparación por amigo, carreras compartidas y actividad. Hoy y el informe matinal también recuperan información social relevante.
+**Recorrido.** Una persona comparte su usuario o busca a otra. La solicitud pendiente y la amistad aceptada son estados distintos. Con una amistad aceptada, Juntos reúne invitaciones, «Tus amigos», próximas sesiones, quedadas abiertas, carreras compartidas y actividad. Desde el 02-12-2026, tocar un amigo abre «Tú y Álex»: una tira de 7 días y el día elegido en dos columnas sobre el mismo eje horario, con huecos «Libres los dos». Tocar una sesión futura del amigo (que no sea solo «ocupado») abre «¿Lo hacéis juntos?» y envía la invitación con su deporte, hora, duración e intensidad; si choca con algo tuyo, lo avisa. Hoy y el informe matinal también recuperan información social relevante.
 
 **De la disponibilidad a la propuesta.** `src/domain/together.ts` cruza intervalos por día, descuenta ocupaciones y aplica por defecto 15 minutos de margen alrededor de los bloques para el desplazamiento. Distingue coincidencia de sesión, coincidencia de deporte y hueco libre. Una oportunidad muestra la razón y abre el formulario con datos precargados. El usuario revisa amigo, deporte, hora y duración antes de enviar.
 

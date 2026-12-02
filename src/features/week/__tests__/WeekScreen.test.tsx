@@ -108,23 +108,23 @@ describe('Semana', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/event/edit?id=e-today&date=${today}`);
   });
 
-  test('the toolbar adds a session or an imprevisto on today when it is in the week', async () => {
+  test('the toolbar adds a session on today or opens the coach chat for an imprevisto', async () => {
     const today = todayISO();
     mockData = data({ workouts: [makeWorkout({ id: 'w-1', date: today })], summary: { ...emptySummary, sessions: 1 } });
     await render(<WeekScreen />);
-    let pick = 'Imprevisto';
+    let pick = 'Contárselo al coach';
     const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
       callback((options.options as string[]).indexOf(pick));
     });
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir' }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/event/edit?date=${today}`);
+    expect(mockRouter.push).toHaveBeenCalledWith('/talk');
     pick = 'Entreno';
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/workout/edit?date=${today}`);
     sheet.mockRestore();
   });
 
-  test('empty week still offers adding an imprevisto', async () => {
+  test('empty week still offers the «Añadir» menu', async () => {
     mockData = data();
     await render(<WeekScreen />);
     expect(screen.getByRole('button', { name: 'Añadir' })).toBeTruthy();

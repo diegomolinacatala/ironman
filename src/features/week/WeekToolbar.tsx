@@ -18,11 +18,12 @@ export function WeekToolbar({ defaultDate }: { defaultDate: ISODate }) {
             title: 'Añadir a tu semana',
             actions: [
               { label: 'Entreno', icon: 'add', onPress: () => router.push(`/workout/edit?date=${defaultDate}`) },
-              { label: 'Imprevisto', icon: 'eventAdd', onPress: () => router.push(`/event/edit?date=${defaultDate}`) },
+              // Imprevistos, changes and doubts all go to the one coach chat (it logs the event and replans).
+              { label: 'Contárselo al coach', icon: 'mic', onPress: () => router.push('/talk') },
             ],
           })
         }
-        accessibilityHint="Añade un entreno o un imprevisto"
+        accessibilityHint="Añade un entreno o cuéntale al coach un imprevisto o un cambio"
       />
       {sheet.element}
     </>

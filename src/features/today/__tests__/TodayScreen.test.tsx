@@ -55,6 +55,11 @@ jest.mock('@/features/workouts/coachAdapters', () => ({
   easierPatch: (w: Workout, t: Thresholds | null) => mockEasierPatch(w, t),
 }));
 jest.mock('@/features/briefing/BriefingCard', () => ({ BriefingCard: () => null }));
+// «Tu mañana», «Tu semana» and the ritual read their own queries: tested on their own (features/morning, weekGlance).
+jest.mock('@/features/morning/MorningCard', () => ({ MorningCard: () => null }));
+jest.mock('@/features/today/WeekGlanceCard', () => ({ WeekGlanceCard: () => null }));
+const mockMorningRitual = jest.fn();
+jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (input: unknown) => mockMorningRitual(input) }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
   useTrainingCalendar: () => ({ enabled: mockCalendarEnabled, syncedWorkoutIds: ['h'] }),
 }));
@@ -72,7 +77,16 @@ jest.mock('@/features/context/ContextPromptCard', () => ({ ContextPromptCard: ()
 // The week questions and «¿Sales con alguien?»: tested on their own (weekQuestionsCards).
 jest.mock('@/features/weekQuestions/TodayQuestions', () => ({ TodayQuestions: () => null }));
 jest.mock('@/features/week/WeekReliefCard', () => ({ WeekReliefCard: () => null, WeekReliefFor: () => null }));
-jest.mock('@/features/accessory/CoachAccessory', () => ({ CoachAccessory: () => null }));
+jest.mock('@/features/accessory/CoachAccessory', () => {
+  const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    CoachAccessory: () => (
+      <Pressable accessibilityRole="button" accessibilityLabel="Habla con tu coach" onPress={() => mockRouter.push('/talk')}>
+        <Text>Habla con tu coach</Text>
+      </Pressable>
+    ),
+  };
+});
 jest.mock('@/features/accessory/coachActions', () => ({
   ...(jest.requireActual('@/features/accessory/coachActions') as object),
   needsInlineAccessory: () => mockInlineAccessory,
@@ -112,6 +126,7 @@ function data(overrides: Partial<TodayData> = {}): TodayData {
     phase: null,
     meals: [],
     checkinDone: false,
+    checkinsReady: true,
     unread: 0,
     isLoading: false,
     error: null,
@@ -274,7 +289,6 @@ describe('Hoy', () => {
   test('secondary sections start folded with a one-line summary', async () => {
     mockData = data({ tomorrowWorkouts: [makeWorkout({ id: 't', title: 'Bici Z2', durationMin: 90 })] });
     await render(<TodayScreen />);
-    expect(screen.getByRole('button', { name: /^Informe de hoy/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Mañana · .*Bici Z2 · 1h 30'/ })).toBeTruthy();
     expect(screen.queryByText('Bici Z2')).toBeNull();
     await openFold(/^Mañana/);
@@ -365,23 +379,18 @@ describe('Hoy', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  test('quick actions: coach, sensaciones and imprevisto', async () => {
+  test('one way to the coach for anything (no separate «Imprevisto» or «Mi coach» buttons)', async () => {
     mockData = data();
     await render(<TodayScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Hablar con mi coach' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/talk');
-    await fireEvent.press(screen.getByRole('button', { name: 'Registrar mis sensaciones de hoy' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/checkin');
-    await fireEvent.press(screen.getByRole('button', { name: 'Apuntar un imprevisto' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/event/edit');
+    expect(screen.getAllByRole('button', { name: 'Habla con tu coach' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Apuntar un imprevisto' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hablar con mi coach' })).toBeNull();
   });
 
-  test("today's check-in already saved still opens it to review", async () => {
-    mockData = data({ checkinDone: true });
+  test('asks the morning ritual to open once the check-in is known', async () => {
+    mockData = data({ checkinDone: false, checkinsReady: true });
     await render(<TodayScreen />);
-    expect(screen.queryByRole('button', { name: 'Registrar mis sensaciones de hoy' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Revisar mis sensaciones de hoy' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/checkin');
+    expect(mockMorningRitual).toHaveBeenCalledWith({ today: '2026-10-25', ready: true, checkinDone: false });
   });
 
   test('race countdown under the date opens the races list', async () => {

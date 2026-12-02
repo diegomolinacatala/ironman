@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { addDays, formatDayLabel } from '@/domain/dates';
@@ -22,10 +23,12 @@ export interface JointSessionsSectionProps {
   today: ISODate;
   /** Available once the athlete has an accepted friend. */
   onPropose?: () => void;
+  /** Rendered after the invitations to answer and before the next quedada (Juntos puts your friends there). */
+  afterInvites?: ReactNode;
 }
 
 /** Keep the next commitment in view, with a count for the rest. */
-export function JointSessionsSection({ myId, today, onPropose }: JointSessionsSectionProps) {
+export function JointSessionsSection({ myId, today, onPropose, afterInvites = null }: JointSessionsSectionProps) {
   const { colors } = useTheme();
   const sessions = useJointSessions(upcomingJointRange(today));
   const { invites, upcoming } = splitSessions(sessions.data, myId, today);
@@ -34,16 +37,26 @@ export function JointSessionsSection({ myId, today, onPropose }: JointSessionsSe
   const renderSession = (session: JointSession) => (
     <JointSessionRow key={session.id} session={session} myId={myId} today={today} onPress={() => router.push(`/joint/${encodeURIComponent(session.id)}`)} />
   );
-  if (sessions.isLoading) return <Loading label="Cargando quedadas" />;
+  if (sessions.isLoading) {
+    return (
+      <View style={styles.section}>
+        {afterInvites}
+        <Loading label="Cargando quedadas" />
+      </View>
+    );
+  }
 
   if (!sessions.error && !firstInvite && !next) {
-    if (!onPropose) return null;
+    if (!onPropose) return afterInvites;
     return (
-      <Card variant="tinted" tint={colors.accentSoft} padding="xl" style={styles.hero}>
-        <Text variant="title" color="onAccentSoft">Vuestra próxima quedada</Text>
-        <Text variant="callout" color="onAccentSoft">Elige un entreno y propón una hora a tus amigos.</Text>
-        <Button label="Proponer quedada" icon="calendarPlus" fullWidth onPress={onPropose} style={styles.propose} />
-      </Card>
+      <View style={styles.section}>
+        {afterInvites}
+        <Card variant="tinted" tint={colors.accentSoft} padding="xl" style={styles.hero}>
+          <Text variant="title" color="onAccentSoft">Vuestra próxima quedada</Text>
+          <Text variant="callout" color="onAccentSoft">Elige un entreno y propón una hora a tus amigos.</Text>
+          <Button label="Proponer quedada" icon="calendarPlus" fullWidth onPress={onPropose} style={styles.propose} />
+        </Card>
+      </View>
     );
   }
   return (
@@ -61,6 +74,7 @@ export function JointSessionsSection({ myId, today, onPropose }: JointSessionsSe
           {invites.slice(1).map(renderSession)}
         </Disclosure>
       ) : null}
+      {afterInvites}
       {next ? <SectionHeader title="Tu próxima quedada" /> : null}
       {next ? renderSession(next) : null}
       {upcoming.length > 1 ? (

@@ -29,7 +29,7 @@ export function TalkGreeting({ showExamples, examples = EXAMPLE_PROMPTS, onPick 
       </FadeIn>
       <FadeIn index={1}>
         <Text variant="body" color="textMuted">
-          Cuéntame cómo te sientes o qué ha cambiado en tu semana.
+          Cuéntame lo que sea: cómo estás, un imprevisto, un cambio en tu semana o una duda. Yo lo apunto y ajusto el plan.
         </Text>
       </FadeIn>
       {showExamples ? (
