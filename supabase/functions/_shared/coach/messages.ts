@@ -61,6 +61,13 @@ export interface CoachMessageExtras {
   ids?: ShortIds;
   /** The coming week's weather in the athlete's city (`weather/prompt.ts`), when they set one. */
   weather?: Record<string, unknown> | null;
+  /** When Garmin last synced (`garmin.ts` › garminPromptView); null without a Garmin connection. */
+  garmin?: Record<string, unknown> | null;
+}
+
+function garminBlock(garmin: Record<string, unknown> | null | undefined): string {
+  if (!garmin) return '';
+  return `\n\nGarmin (lastSync = última vez que la app trajo sus datos de Garmin, en su hora local; refreshedNow = se acaba de sincronizar antes de contestarte; lastAttemptFailed = el último intento de sincronizar falló; keyExpired = su clave de Garmin caducó):\n${JSON.stringify(garmin)}`;
 }
 
 function weatherBlock(weather: Record<string, unknown> | null | undefined): string {
@@ -92,6 +99,7 @@ export function buildCoachMessages(request: CoachRequest, context: PlanningConte
     extras.lifeEvent ? `\n\nImprevisto que motiva el cambio:\n${JSON.stringify(extras.lifeEvent)}` : '',
     friendsBlock(extras.friends ?? []),
     weatherBlock(extras.weather),
+    garminBlock(extras.garmin),
     `\n\nContexto del atleta (JSON):\n${JSON.stringify(promptContext(context, ids))}`,
   ];
   const contextMessage: ClaudeMessage = { role: 'user', content: parts.join('') };

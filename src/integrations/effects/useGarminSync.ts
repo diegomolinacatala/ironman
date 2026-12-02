@@ -12,6 +12,7 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import type { Repository } from '@/data/repository';
+import { garminStatusOf, isGarminLinked } from '@/domain/garminSync';
 import type { IntegrationStatus, Profile } from '@/domain/types';
 import { logger } from '@/lib/logger';
 
@@ -26,10 +27,13 @@ export function isGarminWatch(profile: Pick<Profile, 'watchBrand'> | null | unde
   return (profile?.watchBrand ?? 'garmin') === 'garmin';
 }
 
-/** Connected Garmin whose last sync is missing, unreadable or older than an hour. */
+/**
+ * Linked Garmin (connected, or 'error' after a failed sync: the key still works)
+ * whose last sync is missing, unreadable or older than an hour.
+ */
 export function isGarminSyncDue(integrations: readonly IntegrationStatus[], now: number): boolean {
-  const garmin = integrations.find((i) => i.provider === 'garmin_personal');
-  if (!garmin || garmin.state !== 'connected') return false;
+  const garmin = garminStatusOf(integrations);
+  if (!garmin || !isGarminLinked(garmin)) return false;
   if (!garmin.lastSyncAt) return true;
   const last = Date.parse(garmin.lastSyncAt);
   return !Number.isFinite(last) || now - last >= GARMIN_STALE_MS;

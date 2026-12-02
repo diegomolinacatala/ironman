@@ -56,7 +56,7 @@ describe('connections', () => {
     ...patch,
   });
 
-  test('Garmin: connected → sync, expiring/expired → renew, error → fix, none → connect', () => {
+  test('Garmin: connected → sync, expiring/expired → renew, error → retry, none → connect', () => {
     expect(garminConnectionView(garmin({}), TODAY, NOW)).toEqual({
       tone: 'success',
       status: 'Conectado',
@@ -65,7 +65,7 @@ describe('connections', () => {
     });
     expect(garminConnectionView(garmin({ expiresAt: '2026-10-30' }), TODAY, NOW)).toMatchObject({ tone: 'warning', action: { label: 'Renovar' } });
     expect(garminConnectionView(garmin({ state: 'expired' }), TODAY, NOW)).toMatchObject({ tone: 'danger', status: 'Clave caducada' });
-    expect(garminConnectionView(garmin({ state: 'error', lastError: 'Boom' }), TODAY, NOW)).toMatchObject({ detail: 'Boom', action: { label: 'Arreglar' } });
+    expect(garminConnectionView(garmin({ state: 'error', lastError: 'Boom' }), TODAY, NOW)).toMatchObject({ tone: 'warning', detail: 'Boom', action: { kind: 'sync', label: 'Reintentar' } });
     expect(garminConnectionView(undefined, TODAY, NOW)).toMatchObject({ status: 'Sin conectar', action: { kind: 'open', label: 'Conectar' } });
     expect(garminConnectionView(garmin({ lastSyncAt: null }), TODAY, NOW).detail).toBe('Aún sin sincronizar');
   });

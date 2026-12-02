@@ -1,6 +1,7 @@
 /**
  * AI coach: POST CoachRequest (user JWT, verify_jwt = true) → 202 { jobId };
- * the AI call (Workers AI or Claude) runs in the background (bounded by
+ * the job refreshes Garmin first when the athlete talks about a done session,
+ * then the AI call (Workers AI or Claude) runs in the background (bounded by
  * COACH_DEADLINE_MS) and writes coach_jobs + plan_proposals.
  */
 import { TIMEOUT_MESSAGE } from '../_shared/coach/deadline.ts';
@@ -8,6 +9,7 @@ import { handleCoachHttp } from '../_shared/coach/http.ts';
 import { runCoachJob } from '../_shared/coach/job.ts';
 import { bearerToken } from '../_shared/http.ts';
 import { createAiPort } from '../_shared/platform/ai-provider.ts';
+import { createGarminRefresher } from '../_shared/platform/garmin-refresher.ts';
 import { userIdFromJwt } from '../_shared/platform/db.ts';
 import { createPlanningStore } from '../_shared/platform/planning-store.ts';
 import { edgeContext, misconfigured, runInBackground, systemNow } from '../_shared/platform/runtime.ts';
@@ -34,6 +36,9 @@ const weather = db
     })
   : null;
 
+// Before answering about a session the athlete did, Garmin is refreshed (null without GARMIN_KEY_SECRET).
+const garmin = createGarminRefresher(db, reader, env, logger);
+
 /** Jobs still running in this isolate (jobId → userId). */
 const activeJobs = new Map<string, string>();
 
@@ -53,7 +58,7 @@ Deno.serve((req: Request) => {
     startJob: (job) => {
       if (!claude) return;
       activeJobs.set(job.jobId, job.userId);
-      const task = runCoachJob({ reader, store: coachStore, claude, now: systemNow, logger, weather }, job).finally(() => activeJobs.delete(job.jobId));
+      const task = runCoachJob({ reader, store: coachStore, claude, now: systemNow, logger, weather, garmin }, job).finally(() => activeJobs.delete(job.jobId));
       runInBackground(task, logger);
     },
     logger,

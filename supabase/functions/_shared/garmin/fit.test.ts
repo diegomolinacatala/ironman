@@ -205,7 +205,7 @@ test('analyzeGarminActivities stores the metrics once; a missing file is marked,
     if (url.endsWith('/a-ok')) return new Response(zipStored('a.fit', fit) as BodyInit);
     if (url.endsWith('/a-gone')) return new Response('', { status: 404 });
     return new Response('', { status: 503 });
-  }, 'https://garmin.test');
+  }, 'https://garmin.test', { retryDelayMs: 0 });
   const deps = { api, store: fakeStore(state), logger: silentLogger };
   const n = await analyzeGarminActivities(deps, { userId: USER, token: TOKEN, workouts: state.workouts, nowIso: '2026-10-24T10:00:00.000Z' });
   assert.equal(n, 2);
@@ -217,7 +217,8 @@ test('analyzeGarminActivities stores the metrics once; a missing file is marked,
   assert.ok(seen.some((u) => u === 'https://garmin.test/download-service/files/activity/a-ok'));
   seen.length = 0;
   await analyzeGarminActivities(deps, { userId: USER, token: TOKEN, workouts: state.workouts, nowIso: '2026-10-24T11:00:00.000Z' });
-  assert.deepEqual(seen, ['https://garmin.test/download-service/files/activity/a-flaky'], 'only the one that failed');
+  const flaky = 'https://garmin.test/download-service/files/activity/a-flaky';
+  assert.deepEqual(seen, [flaky, flaky], 'only the one that failed (a 503 is retried once)');
 });
 
 test('the store does not write the analysis on a session linked to another activity meanwhile', async () => {

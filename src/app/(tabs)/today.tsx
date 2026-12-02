@@ -10,6 +10,7 @@ import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { MorningCard } from '@/features/morning/MorningCard';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
 import { Banners } from '@/features/today/Banners';
+import { GarminSyncNotice } from '@/features/today/GarminSyncNotice';
 import { MealsStrip } from '@/features/today/MealsStrip';
 import { moreSheetConfig } from '@/features/today/moreSheet';
 import { TodayHeader } from '@/features/today/TodayHeader';
@@ -72,6 +73,7 @@ export default function TodayScreen() {
         unread={data.unread}
       />
       <OfflineNotice />
+      <GarminSyncNotice notice={data.garminNotice} syncing={data.garminSyncing} onSync={data.syncGarminNow} />
       <MorningCard today={today} />
       <View style={styles.group}>
         <TodaySessionSection data={data} busy={actions.busy} onMore={openMore} />

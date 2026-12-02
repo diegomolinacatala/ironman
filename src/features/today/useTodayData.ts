@@ -1,4 +1,5 @@
 import { addDays, todayISO } from '@/domain/dates';
+import { garminSyncNotice, type GarminSyncNotice } from '@/domain/garminSync';
 import { nextRace, phaseFor, type PhaseInfo } from '@/domain/periodization';
 import type { ISODate, JointSession, NutritionLog, PlanProposal, Race, RaceDistance, Thresholds, UUID, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
@@ -17,6 +18,7 @@ import {
 } from '@/data/queries';
 import { garminState } from '@/features/briefing/briefingModel';
 import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
+import { isGarminWatch } from '@/integrations/effects/useGarminSync';
 import { useHealthIntegration } from '@/integrations/hooks';
 import { logger } from '@/lib/logger';
 
@@ -54,6 +56,11 @@ export interface TodayData {
   isLoading: boolean;
   error: unknown;
   isRefreshing: boolean;
+  /** Garmin data may be old (last sync failed or > 6 h): the calm line with «Sincronizar». Garmin watches only. */
+  garminNotice: GarminSyncNotice | null;
+  garminSyncing: boolean;
+  /** Syncs Garmin now (rejects with the reason). */
+  syncGarminNow: () => Promise<unknown>;
   /** Pulls the watch data first (Garmin, or Apple Salud for COROS), then refetches everything. */
   refresh: () => Promise<void>;
 }
@@ -122,6 +129,9 @@ export function useTodayData(): TodayData {
     isLoading: workouts.isLoading,
     error: workouts.error,
     isRefreshing: syncGarmin.isPending || health.busy || all.some((q) => q.isRefetching),
+    garminNotice: isGarminWatch(profile.data) ? garminSyncNotice(integrations.data, new Date()) : null,
+    garminSyncing: syncGarmin.isPending,
+    syncGarminNow: () => syncGarmin.mutateAsync(),
     refresh: async () => {
       await runSync(source, () => syncGarmin.mutateAsync(), () => health.syncNow());
       await Promise.all(all.map((q) => q.refetch()));

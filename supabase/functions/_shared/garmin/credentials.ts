@@ -76,6 +76,8 @@ async function markState(
 export interface SyncOptions {
   /** Days back to sync; default 28 for a credential that never synced, else 14. */
   days?: number;
+  /** Download the newest activity files (FIT metrics). Default true; the coach's refresh skips them to answer sooner. */
+  analyze?: boolean;
 }
 
 /** Decrypts the key, syncs and records the resulting state. Never throws for Garmin errors. */
@@ -88,7 +90,7 @@ export async function syncWithCredential(deps: CredentialSyncDeps, c: GarminCred
   }
   try {
     const apiKey = await decryptSecret(c.ciphertext, deps.keySecret, cipherContext(c.userId));
-    const result = await syncGarminUser(deps, { userId: c.userId, apiKey, timezone: tz, days });
+    const result = await syncGarminUser(deps, { userId: c.userId, apiKey, timezone: tz, days, analyze: options.analyze });
     return { ok: true, result, status: await markState(deps, c, 'connected', null, now.toISOString()) };
   } catch (error) {
     if (error instanceof GarminApiError && (error.status === 401 || error.status === 403)) {
@@ -96,7 +98,9 @@ export async function syncWithCredential(deps: CredentialSyncDeps, c: GarminCred
     }
     deps.logger.warn('garmin sync failed', { userId: c.userId, ...errorInfo(error) });
     const message =
-      error instanceof GarminApiError ? `No se pudo sincronizar con Garmin (${error.message}). Lo reintentaremos más tarde.` : 'No se pudo sincronizar con Garmin. Lo reintentaremos más tarde.';
+      error instanceof GarminApiError
+        ? `No se pudo sincronizar con Garmin (${error.message.replace(/\.$/, '')}). Lo reintentaremos más tarde.`
+        : 'No se pudo sincronizar con Garmin. Lo reintentaremos más tarde.';
     return { ok: false, code: 'failed', message, status: await markState(deps, c, 'error', message) };
   }
 }
