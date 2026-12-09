@@ -1,10 +1,14 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
+import { PRESS_SCALE, usePressMotion } from './motion';
 import { Text } from './Text';
 import { readableTextOn } from './color';
-import { fonts, radius, space, useTheme } from './theme';
+import { continuous, fonts, radius, space, useTheme } from './theme';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export interface ChipProps {
   label: string;
@@ -33,25 +37,30 @@ export function Chip({ label, selected = false, onPress, icon, color, disabled }
   const { colors } = useTheme();
   const fg = selected ? colors.onAccent : colors.text;
   const iconColor = selected ? colors.onAccent : (color ?? colors.textMuted);
+  const press = usePressMotion(PRESS_SCALE.chip);
+  const pressed = press.pressed && !disabled && Boolean(onPress);
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       accessibilityLabel={label}
       disabled={disabled || !onPress}
       // Visual height is 34 pt; the hit area reaches the 44 pt minimum.
       hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={() => {
         haptics.tap();
         onPress?.();
       }}
-      style={({ pressed }) => [
+      style={[
         styles.chip,
         {
           backgroundColor: selected ? (pressed ? colors.accentPressed : colors.accent) : pressed ? colors.surfacePressed : colors.surface,
           borderColor: selected ? colors.accent : colors.border,
           opacity: disabled ? 0.45 : 1,
         },
+        press.animatedStyle,
       ]}>
       {icon ? (
         <Icon name={icon} size={14} color={iconColor} />
@@ -64,7 +73,7 @@ export function Chip({ label, selected = false, onPress, icon, color, disabled }
       <Text variant="caption" style={[styles.label, { color: fg }]}>
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

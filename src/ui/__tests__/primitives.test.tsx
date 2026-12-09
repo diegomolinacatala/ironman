@@ -10,7 +10,7 @@ import { contrastRatio, readableTextOn } from '../color';
 import { Segmented, TextField } from '../Field';
 import { Avatar, EmptyState, ErrorNotice, ListRow, SectionHeader } from '../Layout';
 import { Screen } from '../Screen';
-import { makeTheme, type as typeStyles } from '../theme';
+import { makeTheme, radius, type as typeStyles } from '../theme';
 
 const light = makeTheme(false).colors;
 const dark = makeTheme(true).colors;
@@ -161,7 +161,7 @@ describe('Card and Screen', () => {
       </Card>,
     );
     const card = screen.getByRole('button', { name: 'Sesión de hoy' });
-    expect(StyleSheet.flatten(card.props.style).borderRadius).toBe(16);
+    expect(StyleSheet.flatten(card.props.style).borderRadius).toBe(radius.lg);
     fireEvent.press(card);
     expect(onPress).toHaveBeenCalled();
   });

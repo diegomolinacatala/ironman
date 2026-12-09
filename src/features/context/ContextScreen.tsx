@@ -6,6 +6,7 @@ import { addDays, todayISO } from '@/domain/dates';
 import type { AthleteContext, Profile } from '@/domain/types';
 import { UserBubble } from '@/features/talk/TurnView';
 import { Button, Card, ErrorNotice, GroupedList, IconButton, ListRow, ProgressBar, Screen, SectionHeader, Text, space } from '@/ui';
+import { Appear } from '@/ui/motion';
 
 import { KeyboardAvoider } from '../settings/KeyboardAvoider';
 import { ContextChat, contextAiReady } from './ContextChat';
@@ -130,25 +131,28 @@ export function ContextScreen({ profile }: { profile: Profile }) {
               </View>
             )}
             {exchanges.map((e) => (
-              <View key={e.id} style={styles.exchange}>
+              <Appear key={e.id} style={styles.exchange}>
                 <Text variant="caption" color="textMuted">
                   {e.question}
                 </Text>
                 <UserBubble text={e.answer} channel="text" />
-              </View>
+              </Appear>
             ))}
             {current && current.kind !== 'free' ? (
-              <ContextQuestion
-                key={current.id}
-                question={current}
-                ctx={ctx}
-                watch={watch}
-                busy={saving}
-                onAnswer={(a) => answer(current, a)}
-                onSkip={() => skipQuestion(current)}
-              />
+              <Appear key={current.id} delay={120}>
+                <ContextQuestion
+                  question={current}
+                  ctx={ctx}
+                  watch={watch}
+                  busy={saving}
+                  onAnswer={(a) => answer(current, a)}
+                  onSkip={() => skipQuestion(current)}
+                />
+              </Appear>
             ) : (
-              <ContextChat ctx={ctx} aiReady={aiReady} onNote={commit} onDone={done} doneLabel="Terminar" />
+              <Appear delay={120}>
+                <ContextChat ctx={ctx} aiReady={aiReady} onNote={commit} onDone={done} doneLabel="Terminar" />
+              </Appear>
             )}
           </View>
         ) : null}

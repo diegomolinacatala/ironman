@@ -16,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { duration } from '@/ui';
+import { spring } from '@/ui/motion';
 
 export type Direction = 'forward' | 'back';
 
@@ -23,9 +24,12 @@ export type Direction = 'forward' | 'back';
 export function StepMotion({ direction, children, style }: { direction: Direction; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
   const forward = direction === 'forward';
-  const entering = reduced ? undefined : (forward ? FadeInRight : FadeInLeft).springify().damping(20);
+  const entering = reduced
+    ? undefined
+    : (forward ? FadeInRight : FadeInLeft).delay(60).springify().damping(spring.smooth.damping).stiffness(spring.smooth.stiffness);
   const exiting = reduced ? undefined : (forward ? FadeOutLeft : FadeOutRight).duration(duration.fast);
   return (
+    // The leaving card is laid over the stage (absolute) so the new one takes its place without a jump.
     <Animated.View entering={entering} exiting={exiting} style={style}>
       {children}
     </Animated.View>
@@ -35,7 +39,7 @@ export function StepMotion({ direction, children, style }: { direction: Directio
 /** A block of "Preparando tu día": rises in after `delay` ms. */
 export function RevealBlock({ delay, children, style }: { delay: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
-  const entering = reduced ? undefined : FadeInDown.delay(delay).springify().damping(18);
+  const entering = reduced ? undefined : FadeInDown.delay(delay).springify().damping(spring.gentle.damping).stiffness(spring.gentle.stiffness);
   return (
     <Animated.View entering={entering} style={style}>
       {children}

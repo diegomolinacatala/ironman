@@ -181,10 +181,23 @@ test('a retired model is retried once on the fallback, which is logged and repor
   });
   const res = await handleRequest(post(body), f.deps);
   assert.equal(res.status, 200);
-  assert.equal(((await res.json()) as { model: string }).model, '@cf/openai/gpt-oss-120b');
-  assert.deepEqual(f.calls.map((c) => c.model), ['@cf/qwen/qwen3.8-27b', '@cf/openai/gpt-oss-120b']);
-  assert.equal(f.calls[1].input.reasoning_effort, 'low');
+  assert.equal(((await res.json()) as { model: string }).model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.deepEqual(f.calls.map((c) => c.model), ['@cf/qwen/qwen3.8-27b', '@cf/google/gemma-4-26b-a4b-it']);
+  assert.deepEqual(f.calls[1].input.chat_template_kwargs, { enable_thinking: false });
   assert.ok(f.logs.some((l) => l.includes('using fallback')));
+});
+
+test('a model without capacity right now is retried once on the fallback', async () => {
+  const f = fake({
+    run: (model) => {
+      if (model === '@cf/qwen/qwen3.8-27b') throw new Error('3040: Capacity temporarily exceeded, please try again.');
+      return { choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } };
+    },
+  });
+  const res = await handleRequest(post(body), f.deps);
+  assert.equal(res.status, 200);
+  assert.deepEqual(f.calls.map((c) => c.model), ['@cf/qwen/qwen3.8-27b', '@cf/google/gemma-4-26b-a4b-it']);
+  assert.ok(f.logs.some((l) => l.includes('model failing, using fallback')));
 });
 
 test('timeouts and quota errors are not retried on the fallback', async () => {

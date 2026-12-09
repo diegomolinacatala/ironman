@@ -10,7 +10,9 @@ import type { Result } from './types.mts';
  * Only models of the Workers Free plan (GLM-5.3, DeepSeek V4.1 Flash and Inkling 2 answer 403 "not
  * available on the Workers Free plan"; Nemotron 3 was deprecated on 2026-11-20). Live test with the
  * coach prompt on 2026-11-26: Qwen 3.8 27B ~7 s with thinking off (95-120 s with it on), gpt-oss-120b
- * ~10 s at low reasoning effort, Gemma 4 ~15 s.
+ * ~10 s at low reasoning effort, Gemma 4 ~15 s. Again on 2026-12-09 (short coach question): Qwen 2.5 s,
+ * Gemma 4 6 s, gpt-oss-120b 100 s (it ignored the token cap and wrote a markdown essay), so Gemma 4
+ * is now the text fallback.
  */
 export const MODELS = [
   '@cf/qwen/qwen3.8-27b',
@@ -28,12 +30,15 @@ export const RETIRED_MODELS: Readonly<Record<string, Model>> = {
   '@cf/nvidia/nemotron-3-120b-a12b': '@cf/qwen/qwen3.8-27b',
 };
 
-/** Tried once when the requested model is gone (deprecated, removed or off the free plan). */
-export const FALLBACK_TEXT_MODEL: Model = '@cf/openai/gpt-oss-120b';
+/**
+ * Tried once when the requested model is gone (deprecated, removed or off the free plan) or
+ * briefly failing (no capacity, upstream 5xx).
+ */
+export const FALLBACK_TEXT_MODEL: Model = '@cf/google/gemma-4-26b-a4b-it';
 export const FALLBACK_VISION_MODEL: Model = '@cf/meta/llama-4-scout-17b-16e-instruct';
 
 /** Thinking makes these models far too slow for a phone (Qwen 3.8 timed out at 120 s): always off. */
-const NO_THINKING_MODELS: ReadonlySet<string> = new Set(['@cf/qwen/qwen3.8-27b']);
+const NO_THINKING_MODELS: ReadonlySet<string> = new Set(['@cf/qwen/qwen3.8-27b', '@cf/google/gemma-4-26b-a4b-it']);
 
 export const MAX_BODY_BYTES = 3 * 1024 * 1024;
 export const MAX_MESSAGES = 40;
@@ -208,6 +213,19 @@ export function isModelUnavailable(error: unknown): boolean {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   const code = isObj(error) ? error.code : undefined;
   return code === 5028 || code === 5035 || /\b(5028|5035)\b|model has been deprecated|not available on the Workers Free plan|no such model|model not found/i.test(message);
+}
+
+/**
+ * Workers AI error that another model would likely survive: no capacity right now (3040), an
+ * internal or upstream failure (3043, 5xx). Never quota (the allocation is shared) nor timeouts
+ * (the caller's deadline is already spent).
+ */
+export function isTransientModelError(error: unknown): boolean {
+  if (isQuotaError(error)) return false;
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const code = isObj(error) ? error.code : undefined;
+  if (/time(d)? ?out|3046|5007/i.test(message)) return false;
+  return code === 3040 || code === 3043 || /(3040|3043)|capacity|InferenceUpstreamError|internal server error|service unavailable|bad gateway/i.test(message);
 }
 
 function textOf(content: unknown): string {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IllnessSignal } from '@/domain/illness';
@@ -11,6 +12,7 @@ import { formToCheckinDraft, type CheckinFormState } from '@/features/checkin/ch
 import { useTodayPlan } from '@/features/checkin/useTodayPlan';
 import { errorMessage, logger } from '@/lib/logger';
 import { Button, ErrorNotice, IconButton, Loading, Text, haptics, radius, space, useTheme } from '@/ui';
+import { FadeInView, layoutGlide } from '@/ui/motion';
 
 import { answerStep, currentAnswer, isSkippable, morningSteps, progressLabel, stepKey, type StepAnswer } from './morningModel';
 import { MorningReveal } from './MorningReveal';
@@ -102,17 +104,19 @@ export function MorningFlow({ initial, date, greeting, metrics, illness, onClose
 
   if (phase === 'reveal' && readiness) {
     return (
-      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.scroll, { paddingTop: top + space.lg, paddingBottom: bottom }]}>
-        <View style={styles.titleBlock}>
-          <Text variant="caption" color="textMuted">
-            {greeting}
-          </Text>
-          <Text variant="display" accessibilityRole="header">
-            Tu día, listo
-          </Text>
-        </View>
-        <MorningReveal readiness={readiness} date={date} plan={plan} metrics={metrics} onDone={onClose} />
-      </ScrollView>
+      <FadeInView style={[styles.root, { backgroundColor: colors.bg }]}>
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: top + space.lg, paddingBottom: bottom }]}>
+          <View style={styles.titleBlock}>
+            <Text variant="caption" color="textMuted">
+              {greeting}
+            </Text>
+            <Text variant="display" accessibilityRole="header">
+              Tu día, listo
+            </Text>
+          </View>
+          <MorningReveal readiness={readiness} date={date} plan={plan} metrics={metrics} onDone={onClose} />
+        </ScrollView>
+      </FadeInView>
     );
   }
 
@@ -128,17 +132,19 @@ export function MorningFlow({ initial, date, greeting, metrics, illness, onClose
           <Text variant="caption" color="textMuted" accessibilityLiveRegion="polite">
             {index === 0 ? greeting : progressLabel(index, steps.length)}
           </Text>
-          {index === 0 ? (
-            <Text variant="callout" color="textMuted">
-              Unos toques y preparo tu día.
-            </Text>
+          {/* Always there, so the card below never moves between questions. */}
+          <Text variant="callout" color="textMuted">
+            Unos toques y preparo tu día.
+          </Text>
+        </View>
+        {/* Fixed slot: the outgoing card fades over the incoming one instead of pushing it. */}
+        <View style={styles.stage}>
+          {step && phase === 'questions' ? (
+            <StepMotion key={stepKey(step)} direction={direction}>
+              <QuestionCard step={step} value={currentAnswer(state, step)} illness={illness} onAnswer={answer} />
+            </StepMotion>
           ) : null}
         </View>
-        {step && phase === 'questions' ? (
-          <StepMotion key={stepKey(step)} direction={direction}>
-            <QuestionCard step={step} value={currentAnswer(state, step)} illness={illness} onAnswer={answer} />
-          </StepMotion>
-        ) : null}
         {phase === 'saving' ? <Loading label="Preparando tu día…" /> : null}
         {error ? <ErrorNotice message={error} onRetry={() => void save(state)} /> : null}
       </ScrollView>
@@ -158,8 +164,9 @@ function ProgressDots({ total, index }: { total: number; index: number }) {
   return (
     <View style={styles.dots} accessible accessibilityRole="progressbar" accessibilityLabel={progressLabel(index, total)}>
       {Array.from({ length: total }, (_, i) => (
-        <View
+        <Animated.View
           key={i}
+          layout={layoutGlide}
           style={[
             styles.dot,
             i === index && styles.dotCurrent,
@@ -176,7 +183,9 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: space.lg, gap: space.xl, width: '100%', maxWidth: 560, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, gap: space.sm },
   headerSpacer: { width: 44 },
-  body: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.xl, gap: space.lg, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  // Anchored to the top (not centred): a taller or shorter question never moves the title.
+  body: { flexGrow: 1, paddingHorizontal: space.lg, paddingTop: space.xxl, paddingBottom: space.xl, gap: space.lg, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  stage: { position: 'relative' },
   titleBlock: { gap: space.xxs },
   footer: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.md, minHeight: 48 },
   dots: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.xs },

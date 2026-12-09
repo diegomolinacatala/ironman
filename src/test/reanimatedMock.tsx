@@ -10,6 +10,8 @@ interface LayoutAnimationMock {
   duration: () => LayoutAnimationMock;
   springify: () => LayoutAnimationMock;
   damping: () => LayoutAnimationMock;
+  stiffness: () => LayoutAnimationMock;
+  mass: () => LayoutAnimationMock;
   reduceMotion: () => LayoutAnimationMock;
   withInitialValues: () => LayoutAnimationMock;
 }
@@ -19,6 +21,8 @@ const layoutAnimation: LayoutAnimationMock = {
   duration: () => layoutAnimation,
   springify: () => layoutAnimation,
   damping: () => layoutAnimation,
+  stiffness: () => layoutAnimation,
+  mass: () => layoutAnimation,
   reduceMotion: () => layoutAnimation,
   withInitialValues: () => layoutAnimation,
 };
@@ -31,8 +35,13 @@ export default Animated;
 export const createAnimatedComponent = identity;
 export const FadeIn = layoutAnimation;
 export const FadeInDown = layoutAnimation;
-export const FadeInUp = layoutAnimation;
 export const FadeOut = layoutAnimation;
+export const FadeOutUp = layoutAnimation;
+export const FadeOutDown = layoutAnimation;
+export const FadeInUp = layoutAnimation;
+export const SlideInDown = layoutAnimation;
+export const SlideOutDown = layoutAnimation;
+export const ZoomOut = layoutAnimation;
 export const FadeInRight = layoutAnimation;
 export const FadeInLeft = layoutAnimation;
 export const FadeOutLeft = layoutAnimation;
@@ -62,3 +71,7 @@ export const withSequence = <T,>(...values: T[]): T | undefined => values[values
 export const withDelay = <T,>(_delay: number, value: T): T => value;
 export const cancelAnimation = (): void => undefined;
 export const runOnJS = <T extends (...args: never[]) => unknown>(fn: T): T => fn;
+
+export const Extrapolation = { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' } as const;
+export const interpolate = (_value: number, _input: readonly number[], output: readonly number[]): number => output[0] ?? 0;
+export const useAnimatedScrollHandler = (): (() => void) => () => undefined;

@@ -44,15 +44,18 @@ export const space = {
 export const radius = {
   sm: 8,
   md: 12,
-  lg: 16,
-  xl: 22,
+  lg: 18,
+  xl: 24,
   pill: 999,
 } as const;
 
+/** iOS continuous corners (squircle) on every rounded surface; ignored elsewhere. */
+export const continuous = { borderCurve: 'continuous' } as const;
+
 export const duration = {
-  fast: 150,
-  normal: 240,
-  slow: 380,
+  fast: 140,
+  normal: 220,
+  slow: 360,
 } as const;
 
 /** Icon sizes (SF Symbols / vector icons). */
@@ -67,7 +70,7 @@ const tabular: TextStyle['fontVariant'] = ['tabular-nums'];
 /** Text styles. Font families resolve once fonts are loaded in the root layout. */
 export const type = {
   hero: { fontFamily: fonts.display, fontSize: 40, lineHeight: 46, letterSpacing: -1.2 },
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.8 },
+  display: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, letterSpacing: -0.9 },
   title: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
   heading: { fontFamily: fonts.bodySemibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
@@ -101,18 +104,23 @@ export const brand = {
   sun: '#F2C38B',
 };
 
+/**
+ * Neutrals (2026-12-09, Apple / Linear): a cool, almost-white grouped background with pure white
+ * cards (iOS `systemGroupedBackground`), and in dark a near-black canvas with surfaces separated
+ * by one step of grey and a hairline (Linear). The navy brand stays the only colour of the chrome.
+ */
 const light = {
   scheme: 'light' as 'light' | 'dark',
-  bg: brand.paper,
-  bgElevated: '#FBFAF7',
+  bg: '#F4F4F6',
+  bgElevated: '#FAFAFB',
   surface: '#FFFFFF',
-  surfaceAlt: '#EFEEE9',
-  surfacePressed: '#E6E4DD',
-  border: '#E3E1DA',
-  borderStrong: '#C9C6BC',
-  text: brand.ink,
-  textMuted: '#555D6B',
-  textFaint: '#606875',
+  surfaceAlt: '#EDEDF0',
+  surfacePressed: '#E4E4E9',
+  border: '#E2E2E7',
+  borderStrong: '#C6C6CD',
+  text: '#0F1218',
+  textMuted: '#555B67',
+  textFaint: '#5F6571',
   inverseBg: brand.ink,
   inverseText: brand.paper,
   /** Primary action fill (buttons, selected chips, active states). */
@@ -130,29 +138,29 @@ const light = {
   warning: '#8F5E00',
   danger: '#C8372D',
   info: '#265CB0',
-  overlay: 'rgba(18,24,38,0.45)',
-  shadow: 'rgba(18,24,38,0.08)',
+  overlay: 'rgba(15,18,24,0.45)',
+  shadow: 'rgba(15,18,24,0.07)',
 };
 
 const dark: typeof light = {
   scheme: 'dark',
-  bg: brand.night,
-  bgElevated: '#13171D',
-  surface: '#171C23',
-  surfaceAlt: '#1E242C',
-  surfacePressed: '#262D37',
-  border: '#29313B',
-  borderStrong: '#3A4350',
-  text: '#ECEFF3',
-  textMuted: '#A2AAB5',
-  textFaint: '#949EAC',
-  inverseBg: '#ECEFF3',
+  bg: '#09090B',
+  bgElevated: '#101114',
+  surface: '#141519',
+  surfaceAlt: '#1B1D22',
+  surfacePressed: '#23252B',
+  border: '#24262C',
+  borderStrong: '#363941',
+  text: '#EDEEF1',
+  textMuted: '#A3A7B0',
+  textFaint: '#949AA4',
+  inverseBg: '#EDEEF1',
   inverseText: brand.night,
   accent: brand.sky,
   accentPressed: brand.skyPressed,
   onAccent: '#0E1A2E',
   accentInk: brand.sky,
-  accentSoft: '#1B2638',
+  accentSoft: '#172033',
   onAccentSoft: '#C9D8F5',
   success: '#3DBE7C',
   warning: '#E5AE3C',

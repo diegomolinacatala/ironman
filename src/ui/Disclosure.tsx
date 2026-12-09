@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 
 import { useDisclosureOpen } from './disclosureState';
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
+import { layoutGlide, useSpringRotation } from './motion';
 import { Text } from './Text';
-import { radius, space, useTheme } from './theme';
+import { continuous, radius, space, useTheme } from './theme';
 
 export type DisclosureVariant = 'card' | 'plain';
 
@@ -31,11 +32,14 @@ export interface DisclosureProps {
   testID?: string;
 }
 
-const OPEN_MS = 180;
+const OPEN_MS = 200;
+const CLOSE_MS = 120;
 
 /**
  * Collapsible section (Apple Settings / Spotify style): a calm header row with a one-line
- * summary and a chevron; the content only appears when the user asks for it.
+ * summary and a chevron; the content only appears when the user asks for it. Opening springs:
+ * the card grows (`layoutGlide`, content clipped by the card), the content fades in and the
+ * chevron turns; closing is quicker than opening.
  */
 export function Disclosure({
   title,
@@ -62,10 +66,12 @@ export function Disclosure({
     else setLocal(!open);
   };
   const card = variant === 'card';
+  const chevron = useSpringRotation(open);
 
   return (
-    <View
+    <Animated.View
       testID={testID}
+      layout={reduced ? undefined : layoutGlide}
       style={[card && [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }], style]}>
       <Pressable
         accessibilityRole="button"
@@ -94,29 +100,29 @@ export function Disclosure({
           ) : null}
         </View>
         {accessory}
-        <View style={open ? styles.chevronOpen : undefined}>
+        <Animated.View style={chevron}>
           <Icon name="chevronDown" size={14} color={colors.textFaint} />
-        </View>
+        </Animated.View>
       </Pressable>
       {open ? (
         <Animated.View
-          entering={reduced ? undefined : FadeIn.duration(OPEN_MS)}
+          entering={reduced ? undefined : FadeIn.delay(60).duration(OPEN_MS)}
+          exiting={reduced ? undefined : FadeOut.duration(CLOSE_MS)}
           style={card ? styles.bodyCard : styles.bodyPlain}>
           {children}
         </Animated.View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  card: { borderRadius: radius.lg, ...continuous, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56 },
   headerCard: { paddingHorizontal: space.lg, paddingVertical: space.md },
   headerPlain: { paddingVertical: space.xs },
   iconTile: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
-  chevronOpen: { transform: [{ rotate: '180deg' }] },
   bodyCard: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md },
   bodyPlain: { gap: space.md, paddingTop: space.sm },
 });
@@ -138,6 +144,6 @@ export function GroupedList({ children, style }: { children: ReactNode; style?: 
 }
 
 const groupStyles = StyleSheet.create({
-  root: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  root: { borderRadius: radius.lg, ...continuous, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: space.lg + 32 + space.md },
 });

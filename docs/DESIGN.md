@@ -21,12 +21,16 @@ screen or feature component (charts may use `sportColor`/`intensityColor`/`compl
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `bg` | `#F6F5F1` | `#0E1116` | screen background |
-| `surface` | `#FFFFFF` | `#171C23` | cards, sheets |
-| `surfaceAlt` | `#EFEEE9` | `#1E242C` | inset wells, segmented track, icon tiles |
-| `surfacePressed` | `#E6E4DD` | `#262D37` | pressed state of neutral surfaces |
-| `border` / `borderStrong` | `#E3E1DA` / `#C9C6BC` | `#29313B` / `#3A4350` | hairlines / inputs |
-| `text` / `textMuted` / `textFaint` | ink / `#555D6B` / `#8A909B` | `#ECEFF3` / `#A2AAB5` / `#6E7783` | `textFaint` only for decoration or ≥18 pt |
+| `bg` | `#F4F4F6` | `#09090B` | screen background (iOS grouped background / Linear canvas) |
+| `surface` | `#FFFFFF` | `#141519` | cards, sheets |
+| `surfaceAlt` | `#EDEDF0` | `#1B1D22` | inset wells, segmented track, icon tiles |
+| `surfacePressed` | `#E4E4E9` | `#23252B` | pressed state of neutral surfaces |
+| `border` / `borderStrong` | `#E2E2E7` / `#C6C6CD` | `#24262C` / `#363941` | hairlines / inputs |
+| `text` / `textMuted` / `textFaint` | `#0F1218` / `#555B67` / `#5F6571` | `#EDEEF1` / `#A3A7B0` / `#949AA4` | `textFaint` only for decoration or ≥18 pt |
+
+Neutrals changed on 2026-12-09 (Apple / Linear): from warm paper to a cool near-white grouped
+background with pure white cards, and a near-black canvas in dark where surfaces separate by one
+grey step and a hairline. The widgets (`src/integrations/widgets`) mirror these values.
 | `accent` / `accentPressed` / `onAccent` | navy `#1F3A68` / `#172C50` / white | sky `#A9C1EE` / `#93AEE3` / `#0E1A2E` | primary button fill, selected chip, active toggle |
 | `accentInk` | `#2A4E8C` | `#A9C1EE` | brand-coloured text and icons (links, "hoy", active tab) |
 | `accentSoft` / `onAccentSoft` | `#E5EBF5` / navy | `#1B2638` / `#C9D8F5` | highlighted surfaces (today's card, "juntos" slots, selection bg, icon tiles of brand items) |
@@ -52,7 +56,7 @@ Rules:
 | Variant | Size/line | Weight | Use |
 | --- | --- | --- | --- |
 | `hero` | 40/46, −1.2 | Bold | one big number or the sign-in wordmark |
-| `display` | 30/36, −0.8 | Bold | tab screen titles (`Screen title`) |
+| `display` | 32/38, −0.9 | Bold | tab screen titles (`Screen title`, iOS large title; a compact bar takes over on scroll) |
 | `title` | 22/28, −0.4 | Bold | card titles, sheet titles |
 | `heading` | 17/22, −0.2 | SemiBold | section headers, row titles |
 | `body` / `bodyStrong` | 16/23 | Regular / SemiBold | text |
@@ -72,8 +76,9 @@ Rules:
 
 - Spacing: 4-pt scale (`space.*`). Screen gutter 16; gap between sections 24 (`xl`); inside a
   card 12–16; between related rows 8.
-- Radius: `sm 8` small chips/tags, `md 12` buttons/inputs/icon tiles, `lg 16` cards, `xl 22`
-  sheets/hero panels, `pill` only for tags, avatars and segmented thumbs.
+- Radius: `sm 8` small chips/tags, `md 12` buttons/inputs/icon tiles, `lg 18` cards, `xl 24`
+  sheets/hero panels, `pill` only for tags, avatars and segmented thumbs. Rounded surfaces use
+  iOS continuous corners (`...continuous` from `theme.ts`, `borderCurve: 'continuous'`).
 - Buttons: height 52 (`lg`), 48 (`md`), 36 (`sm`); radius `md`; label `bodyStrong`. Touch
   targets ≥ 44×44 (use `hitSlop`).
 - Cards: `surface` + hairline `border`, radius 16, padding 16. Don't nest bordered cards inside
@@ -154,13 +159,31 @@ Notion Calendar-style grid (`features/week/WeekCalendar.tsx`, pure layout in `ca
 - **Pull to refresh** shows its spinner only after the athlete pulls (`usePullToRefresh`):
   background refetches never inset the scroll view (that was the "screen slides down" bug).
 
-## 5. Motion and feedback
+## 5. Motion and feedback (`src/ui/motion.tsx`, 2026-12-09)
 
-- 150–240 ms, ease-out in / faster out; spring for press. Press feedback: `surfacePressed` or
-  opacity 0.9 + scale 0.98 — never layout-shifting.
+The athlete found pop-ups and screens "jumping in your face". Since then every movement comes
+from one module, with Apple / Linear rules:
+
+- **Springs, not curves** (`spring.press | release | smooth | gentle`), critically damped: no
+  bounce on chrome. Exits are faster than entrances (≈ 120–140 ms).
+- **Press = spring scale** (`usePressMotion`): `Button` 0.97, `Card` 0.985, `Chip`/`IconButton`
+  0.95, plus the pressed colour. Transform only, never layout.
+- **Nothing pops.** Content that appears rises in (`Appear`, staggered 40 ms, capped);
+  replacements cross-fade (`FadeInView`); `ErrorNotice` slides in and its siblings glide
+  (`layoutGlide`); `Loading` fades in after 180 ms so fast loads never flash a spinner;
+  `ProgressBar` glides to its value (scaleX).
+- **Folds** (`Disclosure`) grow with a spring, the content fades in after 60 ms and the chevron
+  turns; closing is quicker.
+- **Large title → compact bar.** `Screen` with a `title` fades the large title out over the first
+  ~40 pt of scroll and fades in a 44 pt bar with the title and a hairline (iOS navigation bar).
+- **Presentation.** Quick tasks are iOS page sheets (`presentation: 'modal'`, swipe down to
+  close), the morning ritual included: it slides up 900 ms after Hoy is shown, Hoy stays visible
+  behind it and a swipe down is "Ahora no". Root switches (sign-in, onboarding, tabs) cross-fade.
+- **Steps in one place.** Multi-step flows (morning ritual, «Tu contexto») anchor content to the
+  top and keep a fixed slot, so a taller or shorter question never moves what is above it.
 - Haptics: `haptics.tap()` on taps that change state, `impact` on long-press, success on
-  completion. Respect reduced motion (`Appear` already does).
-- Loading > 300 ms: skeletons or `Loading`; errors: `ErrorNotice` with retry.
+  completion. Reduce Motion turns all of the above into instant changes.
+- Loading > 300 ms: skeletons or `Loading`; errors: `ErrorNotice` with the cause and a retry.
 
 ## 6. Navigation (information architecture)
 

@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
+import { layoutGlide, spring, useGlidingFraction } from './motion';
 import { Text } from './Text';
 import { readableTextOn } from './color';
-import { fonts, iconSize, radius, space, useTheme } from './theme';
+import { continuous, fonts, iconSize, radius, space, useTheme } from './theme';
+
+/** A spinner that shows up at once would flash on fast loads: it fades in after this delay. */
+const LOADING_FADE_DELAY_MS = 180;
 
 export function Row({ children, gap = 'sm', style }: { children: ReactNode; gap?: keyof typeof space; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: space[gap] }, style]}>{children}</View>;
@@ -77,23 +82,41 @@ export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
 
 export function Loading({ label }: { label?: string }) {
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
   return (
-    <View style={styles.loading} accessibilityLabel={label ?? 'Cargando'}>
+    <Animated.View
+      entering={reduced ? undefined : FadeIn.delay(LOADING_FADE_DELAY_MS).duration(220)}
+      style={styles.loading}
+      accessibilityLabel={label ?? 'Cargando'}>
       <ActivityIndicator color={colors.textMuted} />
       {label ? (
         <Text variant="caption" color="textMuted">
           {label}
         </Text>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
+/**
+ * Inline problem notice (Linear style): a calm surface with a red icon tile, the cause in plain
+ * words and, when there is one, the way out ("Reintentar"). It slides in and its siblings glide
+ * down instead of jumping.
+ */
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
   return (
-    <View style={[styles.error, { backgroundColor: `${colors.danger}14`, borderColor: `${colors.danger}4D` }]} accessibilityRole="alert">
-      <Icon name="warning" size={iconSize.md} color={colors.danger} />
+    <Animated.View
+      entering={reduced ? undefined : FadeInDown.springify().damping(spring.smooth.damping).stiffness(spring.smooth.stiffness)}
+      exiting={reduced ? undefined : FadeOut.duration(140)}
+      layout={reduced ? undefined : layoutGlide}
+      style={[styles.error, { backgroundColor: colors.surface, borderColor: `${colors.danger}55` }]}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite">
+      <View style={[styles.errorIcon, { backgroundColor: `${colors.danger}1A` }]}>
+        <Icon name="warning" size={iconSize.sm} color={colors.danger} />
+      </View>
       <Text variant="callout" style={{ flex: 1, color: colors.text }}>
         {message}
       </Text>
@@ -108,7 +131,7 @@ export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: (
           </Text>
         </Pressable>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -216,6 +239,8 @@ export function ProgressBar({
 }) {
   const { colors } = useTheme();
   const pct = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+  // The fill glides to its new value (scaleX from the left edge: no layout work per frame).
+  const fill = useGlidingFraction(pct);
   return (
     <View
       accessible
@@ -223,7 +248,9 @@ export function ProgressBar({
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}
       style={{ height, borderRadius: height / 2, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
-      <View style={{ width: `${pct * 100}%`, height, borderRadius: height / 2, backgroundColor: color ?? colors.accent }} />
+      <Animated.View
+        style={[{ width: '100%', height, borderRadius: height / 2, backgroundColor: color ?? colors.accent, transformOrigin: 'left' }, fill]}
+      />
     </View>
   );
 }
@@ -291,7 +318,16 @@ const styles = StyleSheet.create({
   },
   emptyAction: { marginTop: space.sm },
   loading: { padding: space.xl, alignItems: 'center', gap: space.sm },
-  error: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1 },
+  error: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.lg,
+    ...continuous,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  errorIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

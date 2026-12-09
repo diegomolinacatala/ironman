@@ -15,6 +15,7 @@ export const MESSAGES = {
   notAuthenticated: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
   rateLimited: 'Demasiados intentos. Espera un momento y vuelve a probar.',
   unavailable: 'El servicio no está disponible ahora mismo. Inténtalo más tarde.',
+  outdatedServer: 'El servidor no está actualizado. Avisa a quien gestiona Road to Ironman.',
   unknown: 'Algo ha fallado. Inténtalo de nuevo.',
 } as const;
 
@@ -87,10 +88,14 @@ function byPgCode(pg: PgLikeError): { code: RepositoryErrorCode; message: string
     case '22001':
     case '22023':
       return { code: 'validation', message: MESSAGES.invalid };
+    // Function, table or column the app expects is missing: the backend is behind this build.
     case 'PGRST202':
+    case 'PGRST204':
+    case 'PGRST205':
     case '42883':
     case '42P01':
-      return { code: 'unavailable', message: 'El servidor no está actualizado. Avisa a quien gestiona Road to Ironman.' };
+    case '42703':
+      return { code: 'unavailable', message: MESSAGES.outdatedServer };
     default:
       return null;
   }
