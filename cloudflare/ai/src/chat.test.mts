@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bearer, clientKey, fallbackModel, ipKey, isModelUnavailable, isQuotaError, modelInput, normalizeOutput, parseChatRequest, secretMatches } from './chat.mts';
+import { bearer, clientKey, fallbackModel, ipKey, isModelUnavailable, isQuotaError, isTransientModelError, modelInput, normalizeOutput, parseChatRequest, secretMatches } from './chat.mts';
 import type { ChatRequest } from './chat.mts';
 
 const SCHEMA = { type: 'object', properties: { a: { type: 'string' } }, required: ['a'], additionalProperties: false };
@@ -58,7 +58,7 @@ test('modelInput: OpenAI shape with chat_template_kwargs; Llama gets Workers AI 
     temperature: 0.2,
     response_format: valid.response_format,
     max_completion_tokens: 4000,
-    chat_template_kwargs: { enable_thinking: true },
+    chat_template_kwargs: { enable_thinking: false },
   });
   const llama: ChatRequest = { ...parsed.value, model: '@cf/meta/llama-4-scout-17b-16e-instruct' };
   assert.deepEqual(modelInput(llama), {
@@ -120,7 +120,7 @@ test('rate-limit keys: 64-hex client keys, everything else in the shared bucket;
   assert.equal(ipKey('x'.repeat(65)), 'ip:unknown');
 });
 
-test('modelInput never turns thinking on for Qwen 3.8 and keeps gpt-oss at low reasoning effort', () => {
+test('modelInput never turns thinking on for Qwen 3.8 or Gemma 4 and keeps gpt-oss at low reasoning effort', () => {
   const parsed = parseChatRequest({ ...valid, enable_thinking: true });
   assert.ok(parsed.ok);
   assert.deepEqual(modelInput(parsed.value).chat_template_kwargs, { enable_thinking: false });
@@ -132,18 +132,18 @@ test('modelInput never turns thinking on for Qwen 3.8 and keeps gpt-oss at low r
   assert.equal(modelInput(ossThinking.value).reasoning_effort, 'medium');
   const gemma = parseChatRequest({ ...valid, model: '@cf/google/gemma-4-26b-a4b-it', enable_thinking: true });
   assert.ok(gemma.ok);
-  assert.deepEqual(modelInput(gemma.value).chat_template_kwargs, { enable_thinking: true });
+  assert.deepEqual(modelInput(gemma.value).chat_template_kwargs, { enable_thinking: false });
   assert.equal(modelInput(gemma.value).reasoning_effort, undefined);
 });
 
-test('fallbackModel: vision requests fall back to Llama 4 Scout, text to gpt-oss, never to themselves', () => {
+test('fallbackModel: vision requests fall back to Llama 4 Scout, text to Gemma 4, never to themselves', () => {
   const vision = parseChatRequest(valid);
   assert.ok(vision.ok);
   assert.equal(fallbackModel(vision.value), '@cf/meta/llama-4-scout-17b-16e-instruct');
   const text = parseChatRequest({ ...valid, messages: [{ role: 'user', content: 'hola' }] });
   assert.ok(text.ok);
-  assert.equal(fallbackModel(text.value), '@cf/openai/gpt-oss-120b');
-  const already = parseChatRequest({ ...valid, model: '@cf/openai/gpt-oss-120b', messages: [{ role: 'user', content: 'hola' }] });
+  assert.equal(fallbackModel(text.value), '@cf/google/gemma-4-26b-a4b-it');
+  const already = parseChatRequest({ ...valid, model: '@cf/google/gemma-4-26b-a4b-it', messages: [{ role: 'user', content: 'hola' }] });
   assert.ok(already.ok);
   assert.equal(fallbackModel(already.value), null);
 });
@@ -163,4 +163,14 @@ test('a retired model name is served by its replacement', () => {
   const parsed = parseChatRequest({ ...valid, model: '@cf/nvidia/nemotron-3-120b-a12b' });
   assert.ok(parsed.ok);
   assert.equal(parsed.value.model, '@cf/qwen/qwen3.8-27b');
+});
+
+test('isTransientModelError: capacity and upstream failures, never quota or timeouts', () => {
+  assert.ok(isTransientModelError(new Error('3040: Capacity temporarily exceeded, please try again.')));
+  assert.ok(isTransientModelError({ code: 3043, message: 'Internal server error' }));
+  assert.ok(isTransientModelError(new Error('InferenceUpstreamError: bad gateway')));
+  assert.ok(!isTransientModelError(new Error('3036: you have used up your daily free allocation of 10,000 neurons')));
+  assert.ok(!isTransientModelError(new Error('AiError: Request timeout (3046)')));
+  assert.ok(!isTransientModelError(new Error('5007: upstream timeout')));
+  assert.ok(!isTransientModelError(new Error('json_schema option is invalid')));
 });

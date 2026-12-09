@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { haptics } from './haptics';
-import { radius, space, useTheme, type ThemeColors } from './theme';
+import { PRESS_SCALE, usePressMotion } from './motion';
+import { continuous, radius, space, useTheme, type ThemeColors } from './theme';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type CardVariant = 'flat' | 'raised' | 'tinted' | 'inverse';
 
@@ -40,8 +44,8 @@ function cardSurface(variant: CardVariant, colors: ThemeColors, isDark: boolean,
             borderColor: 'transparent',
             shadowColor: colors.shadow,
             shadowOpacity: 1,
-            shadowRadius: 10,
-            shadowOffset: { width: 0, height: 2 },
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 4 },
             elevation: 2,
           };
     case 'flat':
@@ -61,6 +65,7 @@ export function Card({
   accessibilityLabel,
 }: CardProps) {
   const { colors, isDark } = useTheme();
+  const press = usePressMotion(PRESS_SCALE.card);
   const inner = padding === 0 ? 0 : space[padding];
   // Raised cards must not clip (iOS would clip the shadow); their rail gets its own corners.
   const clips = !(variant === 'raised' && !isDark);
@@ -81,9 +86,11 @@ export function Card({
     return <View style={[styles.card, base, style]}>{content}</View>;
   }
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={
         onPress
           ? () => {
@@ -100,19 +107,20 @@ export function Card({
             }
           : undefined
       }
-      style={({ pressed }) => [styles.card, base, pressed && styles.pressed, style]}>
+      style={[styles.card, base, press.pressed && styles.pressed, press.animatedStyle, style]}>
       {content}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
     borderRadius: radius.lg,
+    ...continuous,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  // Transform + opacity only: no layout shift while pressed.
-  pressed: { transform: [{ scale: 0.98 }], opacity: 0.9 },
+  // Opacity only (the spring scale comes from usePressMotion): no layout shift while pressed.
+  pressed: { opacity: 0.92 },
   rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: RAIL_WIDTH },
   railRounded: { borderTopLeftRadius: radius.lg, borderBottomLeftRadius: radius.lg },
 });

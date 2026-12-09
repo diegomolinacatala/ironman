@@ -80,9 +80,9 @@ const BriefingWidget = (props: BriefingWidgetProps, environment: WidgetEnvironme
 
   // systemSmall
   const dark = environment.colorScheme === 'dark';
-  const ink = dark ? '#ECEFF3' : '#121826';
-  const paper = dark ? '#0E1116' : '#F6F5F1';
-  const muted = dark ? '#A2AAB5' : '#555D6B';
+  const ink = dark ? '#EDEEF1' : '#0F1218';
+  const paper = dark ? '#09090B' : '#F4F4F6';
+  const muted = dark ? '#A3A7B0' : '#555B67';
   const accentInk = dark ? '#A9C1EE' : '#2A4E8C';
   return (
     <VStack alignment="leading" spacing={4} modifiers={[containerBackground(paper, 'widget'), widgetURL(url)]}>

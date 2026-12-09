@@ -1,9 +1,13 @@
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
+import { PRESS_SCALE, usePressMotion } from './motion';
 import { Text } from './Text';
-import { fonts, iconSize, radius, space, useTheme, type ThemeColors } from './theme';
+import { continuous, fonts, iconSize, radius, space, useTheme, type ThemeColors } from './theme';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'inverse';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -26,7 +30,6 @@ export interface ButtonProps {
 const MIN_TARGET = 44;
 const HEIGHT: Record<ButtonSize, number> = { sm: 36, md: 48, lg: 52 };
 const PADDING_X: Record<ButtonSize, number> = { sm: space.md, md: space.lg, lg: space.xl };
-const PRESSED_SCALE = 0.98;
 
 interface ButtonPalette {
   bg: string;
@@ -72,30 +75,34 @@ export function Button({
   const isDisabled = disabled || loading;
   const glyph = size === 'sm' ? iconSize.sm : 18;
   const slop = Math.max(0, (MIN_TARGET - HEIGHT[size]) / 2);
+  const press = usePressMotion(PRESS_SCALE.button);
+  const pressed = press.pressed && !isDisabled;
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       hitSlop={slop > 0 ? slop : undefined}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={() => {
         haptics.tap();
         onPress();
       }}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         {
           minHeight: HEIGHT[size],
           paddingHorizontal: PADDING_X[size],
           backgroundColor: pressed ? palette.pressed : palette.bg,
           borderColor: palette.border,
-          // Press feedback never shifts layout: colour + a transform-only scale.
+          // Press feedback never shifts layout: colour + a spring scale (transform only).
           opacity: isDisabled ? 0.45 : pressed && variant === 'inverse' ? 0.9 : 1,
-          transform: [{ scale: pressed ? PRESSED_SCALE : 1 }],
         },
+        press.animatedStyle,
         fullWidth && styles.fullWidth,
         style,
       ]}>
@@ -112,7 +119,7 @@ export function Button({
           {iconRight ? <Icon name={iconRight} size={glyph} color={palette.fg} /> : null}
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -136,29 +143,32 @@ export function IconButton({ icon, onPress, accessibilityLabel, variant = 'plain
   const { colors } = useTheme();
   const tone = iconButtonColors(variant, colors);
   const slop = Math.max(4, (MIN_TARGET - size) / 2);
+  const press = usePressMotion(PRESS_SCALE.chip);
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       hitSlop={slop}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       onPress={() => {
         haptics.tap();
         onPress();
       }}
-      style={({ pressed }) => [
+      style={[
         styles.iconButton,
         {
           width: size,
           height: size,
-          backgroundColor: pressed ? tone.pressed : tone.bg,
+          backgroundColor: press.pressed && !disabled ? tone.pressed : tone.bg,
           opacity: disabled ? 0.4 : 1,
-          transform: [{ scale: pressed ? PRESSED_SCALE : 1 }],
         },
+        press.animatedStyle,
       ]}>
       <Icon name={icon} size={Math.round(size * 0.45)} color={tone.fg} />
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -168,6 +178,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     paddingVertical: space.xs,
     borderRadius: radius.md,
+    ...continuous,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

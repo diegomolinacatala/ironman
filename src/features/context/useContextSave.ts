@@ -66,7 +66,8 @@ export function useContextSave(): ContextSave {
       return stored;
     } catch (err) {
       logger.warn('athlete context save failed', err);
-      setError(errorMessage(err, 'No se pudo guardar. Inténtalo de nuevo.'));
+      // Every save stores the whole context, so the next answer retries this one too.
+      setError(errorMessage(err, 'No se ha podido guardar. Lo vuelvo a intentar con tu siguiente respuesta.'));
       return null;
     } finally {
       setSaving(false);

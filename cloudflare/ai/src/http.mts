@@ -19,6 +19,7 @@ import {
   fallbackModel,
   ipKey,
   isModelUnavailable,
+  isTransientModelError,
   isQuotaError,
   MAX_BODY_BYTES,
   MIN_SECRET_LENGTH,
@@ -101,15 +102,16 @@ async function handleChat(body: unknown, deps: Ready): Promise<Response> {
   }
 }
 
-/** Runs the requested model; if Cloudflare has retired it, tries the fallback once (and logs it). */
+/** Runs the requested model; if Cloudflare has retired it or it is briefly failing, tries the fallback once (and logs it). */
 async function runChat(request: ChatRequest, deps: Ready): Promise<ChatResult> {
   try {
     return normalizeOutput(await deps.ai.run(request.model, modelInput(request)), request.model);
   } catch (e) {
     const fallback = fallbackModel(request);
-    if (!fallback || !isModelUnavailable(e)) throw e;
+    const gone = isModelUnavailable(e);
+    if (!fallback || !(gone || isTransientModelError(e))) throw e;
     const message = e instanceof Error ? e.message.slice(0, 300) : 'unknown';
-    deps.log('warn', 'workers ai model unavailable, using fallback', { model: request.model, fallback, message });
+    deps.log('warn', gone ? 'workers ai model unavailable, using fallback' : 'workers ai model failing, using fallback', { model: request.model, fallback, message });
     const retry = { ...request, model: fallback };
     return normalizeOutput(await deps.ai.run(fallback, modelInput(retry)), fallback);
   }

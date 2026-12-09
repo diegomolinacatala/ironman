@@ -23,8 +23,16 @@ describe('toRepositoryError', () => {
     ['PGRST116', 'not_found'],
     ['23514', 'validation'],
     ['PGRST202', 'unavailable'],
+    ['PGRST204', 'unavailable'],
+    ['PGRST205', 'unavailable'],
+    ['42703', 'unavailable'],
   ])('maps %s → %s', (code, expected) => {
     expect(toRepositoryError(pg(code)).code).toBe(expected);
+  });
+
+  it('says the server is outdated when a column the app writes is missing (PGRST204), not «Algo ha fallado»', () => {
+    const e = toRepositoryError(pg('PGRST204', "Could not find the 'athlete_context' column of 'profiles' in the schema cache"));
+    expect(e.message).toMatch(/servidor no está actualizado/);
   });
 
   it('keeps the raised message for P0001 (RAISE EXCEPTION)', () => {

@@ -35,25 +35,28 @@ function RootNavigator() {
     headerBackButtonDisplayMode: 'minimal' as const,
     contentStyle: { backgroundColor: colors.bg },
   };
-  const modal = { ...header, presentation: 'modal' as const };
+  // iOS page sheet: slides up over the screen it came from, which stays visible behind, and
+  // closes with a swipe down (Apple HIG). Never a hard full-screen cut for a quick task.
+  const modal = { ...header, presentation: 'modal' as const, gestureEnabled: true };
 
   return (
     <ThemeProvider
       value={{ ...navTheme, colors: { ...navTheme.colors, background: colors.bg, card: colors.bg, text: colors.text, border: colors.border, primary: colors.text } }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="sign-in" />
+      <Stack screenOptions={{ headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Screen name="index" options={{ animation: 'fade' }} />
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
         <Stack.Screen name="verify" options={{ ...header, title: '' }} />
         <Stack.Screen name="auth/callback" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="onboarding" options={{ gestureEnabled: false, animation: 'fade' }} />
 
         <Stack.Screen name="workout/[id]" options={{ ...header, title: 'Entreno' }} />
         <Stack.Screen name="workout/edit" options={{ ...modal, title: 'Entreno' }} />
         <Stack.Screen name="event/edit" options={{ ...modal, title: 'Imprevisto' }} />
         <Stack.Screen name="checkin" options={{ ...modal, title: '¿Cómo estás hoy?' }} />
-        <Stack.Screen name="morning" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+        {/* A sheet, not a full-screen takeover: Hoy stays behind it and a swipe down is "Ahora no". */}
+        <Stack.Screen name="morning" options={{ presentation: 'modal', gestureEnabled: true }} />
 
         <Stack.Screen name="talk" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="meal" options={{ ...modal, title: 'Comida' }} />

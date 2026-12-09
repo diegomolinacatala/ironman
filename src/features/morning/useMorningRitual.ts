@@ -11,8 +11,8 @@ import { shouldOpenMorning } from './morningModel';
 export const MORNING_STORAGE_KEY = 'rti.morning.lastShown.v1';
 export const MORNING_ROUTE = '/morning';
 const HOME_PATH = '/today';
-/** Lets the tab settle (and a deep link win) before the ritual slides up. */
-const OPEN_DELAY_MS = 450;
+/** Lets Hoy settle and be seen (and a deep link win) before the ritual sheet slides up. */
+const OPEN_DELAY_MS = 900;
 
 export async function readLastShown(): Promise<ISODate | null> {
   try {

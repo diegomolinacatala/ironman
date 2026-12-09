@@ -81,7 +81,9 @@
     "test:functions": "node --test \"supabase/functions/**/*.test.ts\"",
     "test:all": "npm run typecheck && npm test && npm run test:db && npm run test:functions",
     "doctor": "npx expo-doctor",
-    "sync:mirror": "node scripts/sync-domain-mirror.mjs"
+    "sync:mirror": "node scripts/sync-domain-mirror.mjs",
+    "deploy:backend": "npx supabase db push --remote && npx supabase functions deploy --use-api && cd cloudflare/ai && npx wrangler deploy",
+    "check:backend": "npx supabase migration list --remote"
   },
   "private": true
 }

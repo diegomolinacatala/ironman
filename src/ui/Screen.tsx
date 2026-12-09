@@ -1,10 +1,23 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { RefreshControl, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePullToRefresh } from './pullToRefresh';
 import { Text } from './Text';
 import { space, useTheme } from './theme';
+
+/** Height of the compact bar that takes over from the large title (iOS navigation bar). */
+const COMPACT_BAR = 44;
+/** Scroll offsets (pt) where the large title fades out and the compact bar fades in. */
+const TITLE_FADE: [number, number] = [8, 44];
+const BAR_FADE: [number, number] = [30, 56];
 
 export interface ScreenProps {
   children: ReactNode;
@@ -51,6 +64,18 @@ export function Screen({
   const top = inSheet ? space.lg : insets.top + space.md;
   // Background refetches never move the screen: the spinner only follows the athlete's pull.
   const pull = usePullToRefresh(onRefresh, refreshing);
+  // Large title → compact bar (Apple): only on top-level screens that own their title.
+  const compactBar = scroll && !inSheet && Boolean(title);
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+  const largeTitleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, TITLE_FADE, [1, 0], Extrapolation.CLAMP),
+  }));
+  const barStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, BAR_FADE, [0, 1], Extrapolation.CLAMP),
+  }));
 
   const header =
     title || overline || headerRight ? (
@@ -62,9 +87,11 @@ export function Screen({
             </Text>
           ) : null}
           {title ? (
-            <Text variant="display" accessibilityRole="header" numberOfLines={2}>
-              {title}
-            </Text>
+            <Animated.View style={compactBar ? largeTitleStyle : undefined}>
+              <Text variant="display" accessibilityRole="header" numberOfLines={2}>
+                {title}
+              </Text>
+            </Animated.View>
           ) : null}
         </View>
         {headerRight ? <View style={styles.headerRight}>{headerRight}</View> : null}
@@ -76,7 +103,9 @@ export function Screen({
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} accessibilityLabel={accessibilityLabel}>
       {scroll ? (
-        <ScrollView
+        <Animated.ScrollView
+          onScroll={compactBar ? onScroll : undefined}
+          scrollEventThrottle={16}
           contentContainerStyle={[styles.content, padding, contentStyle]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
@@ -89,13 +118,28 @@ export function Screen({
           }>
           {header}
           {children}
-        </ScrollView>
+        </Animated.ScrollView>
       ) : (
         <View style={[styles.content, styles.fill, padding, contentStyle]}>
           {header}
           {children}
         </View>
       )}
+      {compactBar ? (
+        <Animated.View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={[
+            styles.compactBar,
+            { height: insets.top + COMPACT_BAR, paddingTop: insets.top, backgroundColor: colors.bg, borderBottomColor: colors.border },
+            barStyle,
+          ]}>
+          <Text variant="heading" numberOfLines={1}>
+            {title}
+          </Text>
+        </Animated.View>
+      ) : null}
       {footer ? (
         <View
           style={[
@@ -122,6 +166,16 @@ const styles = StyleSheet.create({
   },
   headerText: { flex: 1, gap: space.xxs },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.xxs },
+  compactBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.xxxl,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   footer: {
     position: 'absolute',
     left: 0,

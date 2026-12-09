@@ -42,9 +42,9 @@ export interface RaceWidgetProps {
 const RaceWidget = (props: RaceWidgetProps, environment: WidgetEnvironment) => {
   'widget';
   const dark = environment.colorScheme === 'dark';
-  const ink = dark ? '#ECEFF3' : '#121826';
-  const paper = dark ? '#0E1116' : '#F6F5F1';
-  const muted = dark ? '#A2AAB5' : '#555D6B';
+  const ink = dark ? '#EDEEF1' : '#0F1218';
+  const paper = dark ? '#09090B' : '#F4F4F6';
+  const muted = dark ? '#A3A7B0' : '#555B67';
   const accent = dark ? '#A9C1EE' : '#1F3A68';
   // `!= null`: null props are dropped before reaching the widget (see plist.ts), so they arrive missing.
   const hasRace = props.raceName != null && props.daysToRace != null;
