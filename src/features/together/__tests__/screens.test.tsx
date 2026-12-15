@@ -342,6 +342,32 @@ describe('joint/[id]', () => {
     await waitFor(() => expect(repo.respondJointSession).toHaveBeenCalledWith('j-invite', true));
   });
 
+  test('someone who accepted can step out later («Ya no puedo ir»), the organizer cannot', async () => {
+    const confirmSpy = jest.spyOn(confirm, 'confirmAction').mockResolvedValue(true);
+    const labels: string[][] = [];
+    const menu = jest.spyOn(confirm, 'showActionMenu').mockImplementation((_title, options) => {
+      labels.push(options.map((o) => o.label));
+      options.find((o) => o.label === 'Ya no puedo ir')?.onSelect();
+    });
+    const accepted = [participant({ userId: ALEX, displayName: 'Álex', status: 'accepted' }), participant({ userId: ME, status: 'accepted' })];
+    repo.getJointSession.mockResolvedValue(jointSession({ id: 'j-mine', date: tomorrow, status: 'confirmed', participants: accepted }));
+    mockParams = { id: 'j-mine' };
+    const view = await render(<JointSessionScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Opciones de la quedada' }));
+    await waitFor(() => expect(repo.respondJointSession).toHaveBeenCalledWith('j-mine', false));
+    await view.unmount();
+
+    repo.getJointSession.mockResolvedValue(jointSession({ id: 'j-org', organizerId: ME, date: tomorrow, status: 'confirmed', participants: accepted }));
+    mockParams = { id: 'j-org' };
+    await render(<JointSessionScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Opciones de la quedada' }));
+    expect(labels[0]).toContain('Ya no puedo ir');
+    expect(labels[1]).toContain('Cancelar quedada');
+    expect(labels[1]).not.toContain('Ya no puedo ir');
+    menu.mockRestore();
+    confirmSpy.mockRestore();
+  });
+
   test('«Repetir la semana que viene» opens the new-quedada form a week later, and sends nothing', async () => {
     const ride = jointSession({
       id: 'j-ride',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chooseAiProvider, DEFAULT_WORKERS_MODEL, DEFAULT_WORKERS_VISION_MODEL } from '../ai/provider.ts';
+import { chooseAiProvider, DEFAULT_COACH_MODEL, DEFAULT_WORKERS_MODEL, DEFAULT_WORKERS_VISION_MODEL } from '../ai/provider.ts';
 import { BRIEFING_OUTPUT_JSON_SCHEMA } from '../briefing/output.ts';
 import { handleBriefingHttp } from '../briefing/http.ts';
 import { TIMEOUT_MESSAGE } from '../coach/deadline.ts';
@@ -70,6 +70,10 @@ test('provider choice: Workers AI first (secret ≥ 32 chars), then Claude only 
   // A key alone never switches to the paid model (e.g. when the worker secrets go missing).
   assert.deepEqual(chooseAiProvider(env({ AI_WORKER_URL: 'https://w', AI_WORKER_SECRET: 'short', ANTHROPIC_API_KEY: 'k' }), 'text'), { kind: 'none' });
   assert.deepEqual(chooseAiProvider(env({ ANTHROPIC_API_KEY: 'k', AI_ALLOW_PAID: 'true' }), 'text'), { kind: 'none' });
+  // The chat coach has its own model: AI_MODEL (briefing, plan import) does not change it.
+  const workers = { AI_WORKER_URL: 'https://w', AI_WORKER_SECRET: SECRET };
+  assert.equal((chooseAiProvider(env({ ...workers, AI_MODEL: '@cf/openai/gpt-oss-120b' }), 'coach') as { model: string }).model, DEFAULT_COACH_MODEL);
+  assert.equal((chooseAiProvider(env({ ...workers, AI_COACH_MODEL: DEFAULT_WORKERS_MODEL }), 'coach') as { model: string }).model, DEFAULT_WORKERS_MODEL);
   const custom = env({ AI_WORKER_URL: 'https://w', AI_WORKER_SECRET: SECRET, AI_MODEL: '@cf/openai/gpt-oss-120b', AI_VISION_MODEL: '@cf/google/gemma-4-26b-a4b-it' });
   assert.equal((chooseAiProvider(custom, 'text') as { model: string }).model, '@cf/openai/gpt-oss-120b');
   assert.equal((chooseAiProvider(custom, 'vision') as { model: string }).model, '@cf/google/gemma-4-26b-a4b-it');

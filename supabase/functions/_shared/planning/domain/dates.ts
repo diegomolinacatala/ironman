@@ -7,6 +7,8 @@ const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})/;
 
 const MS_PER_DAY = 86_400_000;
 
+const MAX_RANGE_DAYS = 800;
+
 function pad(n: number, width = 2): string {
   return String(Math.trunc(Math.abs(n))).padStart(width, '0');
 }
@@ -46,6 +48,14 @@ export function diffDays(a: ISODate, b: ISODate): number {
   const pa = parts(a);
   const pb = parts(b);
   return Math.round((Date.UTC(pa.y, pa.m - 1, pa.d) - Date.UTC(pb.y, pb.m - 1, pb.d)) / MS_PER_DAY);
+}
+
+/** Every date of the inclusive range (empty when `to` < `from`). */
+export function daysInRange(range: DateRange): ISODate[] {
+  const total = diffDays(range.to, range.from);
+  if (total < 0) return [];
+  const count = Math.min(total, MAX_RANGE_DAYS) + 1;
+  return Array.from({ length: count }, (_, i) => addDays(range.from, i));
 }
 
 /** 0 = Monday … 6 = Sunday. */

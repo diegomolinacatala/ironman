@@ -41,6 +41,8 @@ const row: DiffRow = {
   session: null,
   summary: "mar 24 · Carrera · 40' · Fondo Z2",
   details: [],
+  day: 'mar 24',
+  minutes: { before: 40, after: null },
 };
 
 const quedada: QuedadaSuggestion = {

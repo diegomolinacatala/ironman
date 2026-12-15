@@ -9,6 +9,7 @@ export { HABIT_IDS } from '../../types.ts';
 export type {
   AthleteContext,
   AthleteLevel,
+  BodyArea,
   CompletedData,
   ContextHabits,
   ContextPeriod,
@@ -21,6 +22,7 @@ export type {
   TrainingTimeOfDay,
   WorkSchedule,
   IllnessAnswer,
+  LifeEvent,
   FixedWeeklySession,
   HabitAnswers,
   HabitId,

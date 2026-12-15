@@ -6,7 +6,7 @@ import type { RegisteredTool } from '../tool.ts';
 
 const input = object({
   week_start: optional(
-    dateSchema('Cualquier día de la semana a consultar (se normaliza al lunes). Por defecto, la semana actual en Europe/Madrid.'),
+    dateSchema('Cualquier día de la semana a consultar (se normaliza al lunes). Por defecto, la semana actual.'),
   ),
   detail: optional(
     enumOf(
@@ -23,14 +23,12 @@ export const getPlanningContextTool: RegisteredTool = defineTool({
   name: 'get_planning_context',
   title: 'Contexto para planificar la semana',
   description: [
-    'Devuelve en una sola llamada todo lo necesario para planificar o replanificar una semana del usuario:',
-    'perfil (nivel, deportes, umbrales FTP/ritmo/CSS/FC, su reloj en athlete.watchBrand: garmin o coros), sus zonas con cifras (athlete.zones: Z1-Z5 y ritmo de carrera por deporte en ppm, ritmo, vatios y RPE; missing = umbrales que faltan),',
-    'disponibilidad (horas objetivo, día de descanso, días largos, días de piscina, franjas), su forma de entrenar (athlete.trainingPrefs: sesiones por deporte, días preferidos, bici larga y tirada larga, reparto de intensidad y sesiones fijas de cada semana; "automático" si no ha elegido nada; respétala), su contexto (athlete.context: deporte que quiere mantener o mejorar, estudios o trabajo y su carga, épocas de exámenes o con menos tiempo, horarios de comidas y sueño, cuándo prefiere entrenar, lesiones; "sin contar" si no lo ha contado), carreras objetivo (prioridad A/B/C, días que faltan),',
-    'la semana como la ve la app (phase: fase, weekLabel Carga/Más volumen/Descarga…, targetMinutes, runMaxMinutes = tope de minutos de carrera a pie de la semana, y focus, con el ajuste del plan general aplicado) y season (las próximas semanas por encima: fixed = no admite ajuste, adjusted = ya ajustada),',
-    'entrenos de la semana con su id (UUID), fecha, hora, deporte, duración en minutos, intensidad, estado (planned/completed/skipped), targets (la serie principal con sus cifras), su prescripción (objective/coaching), plan frente a hecho de los completados (planVsDone) y lo que dice el fichero del reloj si se analizó (completed.fromFile: desacople aeróbico decouplingPct en %, deriva de FC hrDriftBpm, potencia normalizada, IF y mejores vatios de 1/5/20/60 min), si son clave (isKey) o quedadas con amigos (jointSessionId, partners),',
-    'totales planificado/hecho, imprevistos registrados, franjas ocupadas del calendario (solo horas, sin títulos), check-ins y métricas del reloj (Garmin o COROS) o de Apple Salud con señales de fatiga,',
-    'carga semanal de las 6 semanas anteriores y la lista de amigos.',
-    'Los ids de entrenos son los que usa propose_plan_changes (workoutId).',
+    'Primera llamada para planificar o replanificar: devuelve todo lo necesario en una sola. LEE `agenda` PRIMERO: los 14 días uno a uno (ayer, hoy, mañana…) con cada sesión (id, hora, deporte, minutos, zona, estado, con quién), quedadas sin entreno enlazado, franjas ocupadas y huecos libres; es la semana tal como la ve la app.',
+    '`now` es la fecha y la hora locales del usuario: «hoy», «ayer» y «mañana» se cuentan desde ahí. `trends` trae VFC, FC en reposo y sueño (último valor frente a su media de 14 y 28 días), la carga de 7 días frente a su media y cuántas sesiones de las últimas dos semanas hizo. `proposals` son las propuestas pendientes o resueltas hace poco (de la app o de Claude): mira si ya hay una pendiente antes de proponer otra.',
+    'Después: perfil (nivel, deportes, umbrales, reloj en athlete.watchBrand: garmin o coros), zonas con cifras (athlete.zones por deporte; missing = umbrales que faltan), disponibilidad, su forma de entrenar (athlete.trainingPrefs; respétala; "automático" si no ha elegido), su contexto y notas (athlete.context, athlete.coachNotes; "sin contar" si falta) y carreras objetivo (prioridad A/B/C, días que faltan).',
+    'La semana como la ve la app: phase (fase, weekLabel Carga/Más volumen/Descarga…, targetMinutes, runMaxMinutes = tope de carrera a pie, focus) y season (próximas semanas; fixed = no admite ajuste).',
+    'Entrenos con id (UUID), fecha, hora, estado (planned/completed/skipped), targets, prescripción (objective/coaching), planVsDone de los completados, completed.fromFile si se analizó el fichero del reloj (desacople aeróbico decouplingPct, deriva de FC hrDriftBpm, potencia normalizada, IF, mejores vatios de 1/5/20/60 min), isKey y quedadas (jointSessionId, partners); también totales planificado/hecho, imprevistos, franjas ocupadas (solo horas), check-ins, métricas del reloj o de Apple Salud con señales de fatiga, carga de las 6 semanas anteriores y amigos.',
+    'Los ids de entreno son los workoutId de propose_plan_changes.',
   ].join(' '),
   input,
   annotations: { title: 'Contexto para planificar la semana', ...READ_ONLY },

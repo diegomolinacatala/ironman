@@ -26,6 +26,7 @@ export const MIRROR_DIR = join(ROOT, 'supabase', 'functions', '_shared', 'planni
  * `trainingPrefs`: «Tu forma de entrenar» (parsing, summary) for the planning context.
  * `athleteContext`: «Tu contexto» (parsing, summary) for the planning context, the coach and the briefing.
  * `stressSleep`: stress that is costing the athlete sleep (briefing, coach and Claude contexts).
+ * `restrictions` + `hardness`: which days are hard (agenda and week check of the coach and Claude; hardness needs `intensityRank`).
  */
 const WHOLE = [
   'constants',
@@ -43,12 +44,16 @@ const WHOLE = [
   'athleteContext',
   'stressSleep',
   'habitCatalog',
+  'restrictions',
+  'hardness',
+  'stepScale',
 ];
 
 /** Declarations of src/domain/dates.ts the mirrored modules use (in source order). */
 const DATE_DECLS = [
   'DATE_RE',
   'MS_PER_DAY',
+  'MAX_RANGE_DAYS',
   'pad',
   'parts',
   'isISODate',
@@ -56,6 +61,7 @@ const DATE_DECLS = [
   'parseISODate',
   'addDays',
   'diffDays',
+  'daysInRange',
   'weekdayOf',
   'startOfWeek',
   'weekRange',
@@ -110,6 +116,7 @@ export { HABIT_IDS } from '../../types.ts';
 export type {
   AthleteContext,
   AthleteLevel,
+  BodyArea,
   CompletedData,
   ContextHabits,
   ContextPeriod,
@@ -122,6 +129,7 @@ export type {
   TrainingTimeOfDay,
   WorkSchedule,
   IllnessAnswer,
+  LifeEvent,
   FixedWeeklySession,
   HabitAnswers,
   HabitId,

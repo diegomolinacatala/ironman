@@ -1167,6 +1167,28 @@ export interface CoachResponse {
   quedada?: QuedadaSuggestion | null;
   /** Week-level plan the coach suggests (Plan → General); saved only when the athlete taps. */
   weekPlans?: WeekPlanDraft[];
+  /** Up to three quick replies (≤ 40 characters) when the coach needs the athlete to choose. */
+  options?: string[];
+  /** How the week ends up after the changes (computed by the server from the plan). */
+  check?: CoachCheck;
+  /** The AI did not answer (or the request is a long planning one): offer «Preguntárselo a Claude». */
+  askClaude?: boolean;
+  /** The question went unanswered: offer «Reintentar». */
+  retry?: boolean;
+}
+
+/** One week's minutes before and after the proposal, against its target (null = no target). */
+export interface WeekTotalsView {
+  weekStart: ISODate;
+  beforeMin: number;
+  afterMin: number;
+  targetMin: number | null;
+}
+
+/** The server's check of a proposal: the weeks it touches and a few notes. */
+export interface CoachCheck {
+  weeks: WeekTotalsView[];
+  notes: string[];
 }
 
 /** A quedada proposed by the coach: the app turns it into a prefilled /joint/new form. */

@@ -21,7 +21,7 @@ import { createWeatherReader } from '../_shared/weather/service.ts';
 const env = (name: string): string | undefined => Deno.env.get(name);
 const { db, logger } = edgeContext('coach', env);
 // Workers AI (free) when AI_WORKER_URL + AI_WORKER_SECRET are set; else Claude; else null (503).
-const claude = createAiPort(env, 'text', logger);
+const claude = createAiPort(env, 'coach', logger);
 const reader = db ? createPlanningStore(db, systemNow) : null;
 const coachStore = db ? createCoachStore(db) : null;
 // The athlete's city forecast (MET Norway, cached in weather_forecasts) for "¿cuándo salgo a correr?".

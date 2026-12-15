@@ -80,6 +80,7 @@
     "test:coverage": "jest --coverage",
     "test:db": "node --test \"supabase/tests/**/*.test.ts\"",
     "test:functions": "node --test \"supabase/functions/**/*.test.ts\"",
+    "eval:coach": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/coach-eval/run.mts",
     "test:all": "npm run typecheck && npm test && npm run test:db && npm run test:functions",
     "doctor": "npx expo-doctor",
     "sync:mirror": "node scripts/sync-domain-mirror.mjs",

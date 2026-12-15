@@ -6,6 +6,7 @@
 import { addDays, isIsoDate } from '../dates.ts';
 import type { Result } from '../schema.ts';
 import type { CoachQuedada, ISODate, UUID } from '../types.ts';
+import { friendRefs, resolveFriendRef } from './friends-block.ts';
 import { quedadaOutputSchema } from './output.ts';
 
 export const QUEDADA_LIMITS = {
@@ -36,8 +37,8 @@ export function toCoachQuedada(raw: unknown, check: QuedadaCheck): Result<CoachQ
   const parsed = quedadaOutputSchema.parse(raw, 'quedada');
   if (!parsed.ok) return parsed;
   const q = parsed.value;
-  const friend = check.friends.find((f) => f.friendId === q.friend_id);
-  if (!check.friendIds.includes(q.friend_id) || !friend) return fail('friend_id no es un amigo de la petición');
+  const friend = resolveFriendRef(q.friend_id, friendRefs(check.friends, check.friendIds));
+  if (!friend) return fail('friend_id no es un amigo de la petición');
   if (!isIsoDate(q.date)) return fail('fecha no válida');
   if (q.date < check.today || q.date > addDays(check.weekStart, 13)) return fail('fecha fuera de rango');
   if (q.sport === 'rest') return fail('deporte no válido');
@@ -53,7 +54,7 @@ export function toCoachQuedada(raw: unknown, check: QuedadaCheck): Result<CoachQ
   return {
     ok: true,
     value: {
-      friendId: q.friend_id,
+      friendId: friend.friendId,
       friendName: friend.name,
       sport: q.sport,
       date: q.date,

@@ -4,16 +4,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CoachRequest, PlanProposal } from '@/domain/types';
 
 import type { SupabaseCtx } from '../supabase/base';
-import { COACH_NOTICES, createCoachRequester, failureNotice, parseJobId } from '../supabase/coach';
+import { COACH_NOTICES, UNANSWERED_TEXT, createCoachRequester, failureNotice, isLongPlanning, parseJobId } from '../supabase/coach';
 import { createSupabaseRepository } from '../supabase/SupabaseRepository';
 import type { RulesCoachRepo } from '../demo/rulesCoach';
 import { fakeClient } from './supabaseFake';
 
 const mockRunRulesCoach = jest.fn();
 const mockRunRulesFirst = jest.fn(async (..._args: unknown[]): Promise<unknown> => null);
+const mockRunRulesIfSure = jest.fn();
 jest.mock('../demo/rulesCoach', () => ({
   runRulesCoach: (...args: unknown[]) => mockRunRulesCoach(...args),
   runRulesFirst: (...args: unknown[]) => mockRunRulesFirst(...args),
+  runRulesIfSure: (...args: unknown[]) => mockRunRulesIfSure(...args),
 }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -50,6 +52,7 @@ interface JobRow {
   proposal_id?: string | null;
   engine?: string | null;
   error?: string | null;
+  extras?: unknown;
 }
 
 function fakeCtx(invokeResult: { data: unknown; error: unknown }, jobs: JobRow[]): SupabaseCtx {
@@ -83,6 +86,9 @@ const fastDeps = { repo, today: () => '2026-10-25', sleep: async () => undefined
 beforeEach(() => {
   mockEnv.aiCoachEnabled = true;
   mockRunRulesCoach.mockReset();
+  mockRunRulesIfSure.mockReset();
+  // Plan and re-plan requests are always a rules answer; a chat message only when the engine is sure (see the tests below).
+  mockRunRulesIfSure.mockImplementation((...args: unknown[]) => mockRunRulesCoach(...args));
   mockRunRulesCoach.mockImplementation(async (_repo: unknown, _req: unknown, opts: { notice?: string }) => ({
     reply: `${opts.notice ?? ''} reglas`,
     proposal: null,
@@ -185,6 +191,64 @@ describe('Supabase requestCoach with the AI coach on', () => {
     expect(response.engine).toBe('rules');
     expect(mockRunRulesCoach).toHaveBeenCalledWith(repo, REQUEST, { today: '2026-10-25', notice: COACH_NOTICES.consentRequired });
     expect(ctx.client.from).not.toHaveBeenCalled();
+  });
+
+  describe('when the rules engine is not sure about a chat message', () => {
+    const CHAT: CoachRequest = { mode: 'chat', weekStart: '2026-10-26', message: 'Reajústame la semana en base a lo del jueves' };
+    const unsure = () => mockRunRulesIfSure.mockResolvedValue(null);
+
+    it('says what happened in one sentence and offers Claude and «Reintentar» (daily limit)', async () => {
+      unsure();
+      const response = await createCoachRequester({ ...fastDeps, ctx: fakeCtx({ data: null, error: httpError(429, {}) }, []) })(CHAT);
+      expect(response).toMatchObject({ reply: UNANSWERED_TEXT.rateLimited, proposal: null, askClaude: true, retry: true });
+      expect(response.reply).not.toMatch(/motor de reglas/);
+    });
+
+    it('too slow and a failed job both offer Claude; the server\'s own reason is used when it gave one', async () => {
+      unsure();
+      const slow = await createCoachRequester({ ...fastDeps, ctx: fakeCtx({ data: { jobId: 'job' }, error: null }, [{ status: 'running' }]) })(CHAT);
+      expect(slow).toMatchObject({ reply: UNANSWERED_TEXT.timeout, askClaude: true, retry: true });
+      const quota = 'La IA gratuita ha llegado a su límite de hoy. Vuelve a intentarlo mañana.';
+      const failed = await createCoachRequester({ ...fastDeps, ctx: fakeCtx({ data: { jobId: 'job' }, error: null }, [{ status: 'error', error: quota }]) })(CHAT);
+      expect(failed.reply).toBe(quota);
+      expect(failed.askClaude).toBe(true);
+    });
+
+    it('without connection Claude is not offered, only «Reintentar»', async () => {
+      unsure();
+      const offline = Object.assign(new Error('Network request failed'), { name: 'FunctionsFetchError' });
+      const response = await createCoachRequester({ ...fastDeps, ctx: fakeCtx({ data: null, error: offline }, []) })(CHAT);
+      expect(response).toMatchObject({ reply: UNANSWERED_TEXT.offline, retry: true });
+      expect(response.askClaude).toBeUndefined();
+    });
+
+    it('a rules answer the engine is sure about still goes through, with the notice', async () => {
+      mockRunRulesIfSure.mockResolvedValue({ reply: 'Te quito «Rodaje».', proposal: PROPOSAL, engine: 'rules', memory: [], lifeEvent: null });
+      const response = await createCoachRequester({ ...fastDeps, ctx: fakeCtx({ data: null, error: httpError(503, {}) }, []) })(CHAT);
+      expect(response.proposal).toEqual(PROPOSAL);
+      expect(response.askClaude).toBeUndefined();
+    });
+
+    it('a failing rules engine falls back to the same honest sentence', async () => {
+      mockRunRulesIfSure.mockRejectedValue(new Error('boom'));
+      const response = await createCoachRequester({ ...fastDeps, ctx: fakeCtx({ data: null, error: httpError(503, {}) }, []) })(CHAT);
+      expect(response).toMatchObject({ reply: UNANSWERED_TEXT.unavailable, askClaude: true, retry: true });
+    });
+  });
+
+  it('carries the quick replies and the week check, and offers Claude for long planning', async () => {
+    const extras = {
+      options: ['El jueves por la tarde', 'El viernes', 'Ninguno'],
+      check: { weeks: [{ weekStart: '2026-10-26', beforeMin: 360, afterMin: 340, targetMin: 360 }], notes: ['Dos días duros seguidos.'] },
+    };
+    const ctx = fakeCtx({ data: { jobId: 'job' }, error: null }, [{ status: 'done', reply: '¿Cuál?', engine: 'ai', extras }]);
+    const response = await createCoachRequester({ ...fastDeps, ctx })({ mode: 'chat', weekStart: '2026-10-26', message: 'Planifícame las próximas 6 semanas' });
+    expect(response.options).toEqual(extras.options);
+    expect(response.check).toEqual(extras.check);
+    expect(response.askClaude).toBe(true);
+    expect(isLongPlanning('Quita el rodaje de mañana')).toBe(false);
+    expect(isLongPlanning('Planifícame las semanas hasta la carrera')).toBe(true);
+    expect(isLongPlanning('¿Cuánto queda hasta la carrera?')).toBe(false);
   });
 
   it('throws not_authenticated on 401 instead of falling back', async () => {

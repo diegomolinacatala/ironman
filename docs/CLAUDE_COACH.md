@@ -8,12 +8,40 @@ Una suscripción de Claude (Pro o Max) no se puede usar como motor dentro de la 
 
 | Qué | Quién lo hace | Coste |
 | --- | --- | --- |
-| Chat rápido dentro de la app, por voz o texto | Cloudflare Workers AI: Qwen 3.8 27B, ~7 s; si Cloudflare retira el modelo, pasa a gpt-oss-120b | Gratis (10.000 neuronas/día) |
+| Chat rápido dentro de la app, por voz o texto | Cloudflare Workers AI: Gemma 4 26B, 3-30 s; si falla o Cloudflare lo retira, pasa a Qwen 3.8. Cómo piensa: `docs/COACH.md` | Gratis (10.000 neuronas/día) |
 | Informe de la mañana | Tu Claude, con la herramienta `save_briefing` del conector. Si no lo ha escrito, lo genera la IA gratuita al abrir Hoy | Tu plan Pro |
 | Revisar la semana, replanificar o planificar un bloque | Tu Claude, con `get_planning_context` y después `propose_plan_changes` o `set_week_plans`. Tú aceptas en la app | Tu plan Pro |
 | Si no hay IA disponible | Motor de reglas de la app ("Modo sin IA") | Gratis |
 
 Claude nunca cambia el plan sin permiso: propone cambios y tú los aceptas en la app. Solo `set_week_plans` (el plan general por semanas) se aplica directamente, como ya pasaba.
+
+## Qué hace cada cerebro
+
+| | Coach de la app | Tu Claude |
+| --- | --- | --- |
+| Es bueno en | Cambios puntuales y respuestas cortas, en segundos | Revisar la semana, planificar varias semanas, razonar con calma |
+| Ve | La ficha del día: agenda, tendencias, quedadas, propuestas | Lo mismo con `get_planning_context` (`agenda`, `now`, `trends`, `proposals`) |
+| Antes de proponer | Simula la semana y se corrige | Simula con `propose_plan_changes` y `dry_run: true` y se corrige |
+| Memoria | Notas del atleta (`coach_notes`) | Las mismas: `remember_about_athlete` |
+
+Comparten semana, avisos, propuestas y memoria: lo que uno propone o aprende lo ve el otro.
+
+## De la app a Claude
+
+Si la petición es larga o la IA de la app no responde, la app ofrece «Preguntárselo a Claude» con la pregunta ya escrita. Claude retoma el hilo con `get_coach_conversation` (últimos 3 días, 20 turnos, con lo que se propuso y en qué quedó) y no empieza de cero. En el otro sentido no hace falta nada: sus propuestas aparecen en la app y el coach las ve en `proposals`.
+
+## Prompts del conector
+
+En Claude, al escribir `/` (o en el menú de adjuntos) aparecen cuatro atajos de Road to Ironman:
+
+| Prompt | Para qué | Argumento |
+| --- | --- | --- |
+| Revisa mi semana | Lo hecho frente al plan, la carga y cómo estás; qué cambiarías | — |
+| Reajusta por un imprevisto | Reorganiza la semana con los cambios mínimos | `que_ha_pasado` (opcional) |
+| Mi informe de hoy | Informe de la mañana y `save_briefing` | — |
+| Planifica las próximas semanas | Plan general con `set_week_plans`, solo tras tu confirmación | `semanas`, de 1 a 8 (opcional, 4 por defecto) |
+
+Ninguno aplica nada: simulan con `dry_run` y proponen.
 
 ## Configurarlo (cada uno de los cuatro)
 
@@ -25,12 +53,14 @@ Claude nunca cambia el plan sin permiso: propone cambios y tú los aceptas en la
 
 ### Texto de la rutina diaria
 
+Es el prompt «Mi informe de hoy»; si prefieres la tarea programada, pega esto:
+
 ```
 Usa Road to Ironman. Prepárame el informe de hoy:
-1. get_planning_context para ver mi semana, mis zonas y cómo fue ayer (planVsDone).
+1. get_planning_context: lee `agenda` primero, luego `trends` (cómo he dormido frente a mi media), `proposals` (qué hay pendiente) y cómo fue ayer (planVsDone).
 2. Si tienes el conector de Garmin o COROS, lee mi sueño, VFC y FC en reposo de anoche y la actividad de ayer, y guárdalos con log_daily_metrics y log_completed_activity.
 3. Guarda el informe con save_briefing para hoy: cercano pero técnico, con el porqué de la sesión, una cifra que mande y una sensación.
-4. Si ves fatiga, un imprevisto o una sesión que salió mal, propón cambios mínimos con propose_plan_changes y explícame por qué. No apliques nada sin preguntarme.
+4. Si ves fatiga, un imprevisto o una sesión que salió mal, simula cambios mínimos con propose_plan_changes (dry_run: true), corrige los avisos y propónlos explicando por qué. No apliques nada sin preguntarme.
 ```
 
 ## Tono del coach

@@ -1,5 +1,10 @@
 /**
- * Structured output of the AI coach. The model answers a SHORT change shape
+ * Structured output of the AI coach (docs/COACH.md §4.4). Keys come in the
+ * order the model must generate them (the schema keeps it): understood →
+ * changes → life_event → quedada → week_plans → memory → options → summary →
+ * reply, so it decides before it writes. The reader stays tolerant: only
+ * `reply` is mandatory, a missing `understood` or `options` is fine.
+ * The model answers a SHORT change shape
  * (10 keys; the session's structure and prescription grouped in one nullable
  * `prescription` object, so a move or delete is just op + id + date + nulls),
  * every property required-but-nullable as structured outputs need. It is
@@ -104,7 +109,7 @@ export type LifeEventOutput = Infer<typeof lifeEventOutputSchema>;
 /** Quedada the coach suggests (validated later against the friends block and the 14-day window). */
 export const quedadaOutputSchema = object(
   {
-    friend_id: string({ description: 'friendId de uno de los amigos del bloque "Calendario de amigos".' }),
+    friend_id: string({ description: 'Id corto (f1, f2…) de uno de los amigos del bloque "Calendario de amigos".' }),
     date: string({ format: 'date', description: 'YYYY-MM-DD.' }),
     start_time: nullable(string({ description: 'HH:mm o null.' })),
     sport: enumOf(SPORTS),
@@ -134,23 +139,34 @@ function deferred<T>(schema: Schema<T>): Schema<unknown> {
   return { json: schema.json, parse: (input) => ({ ok: true, value: input }) };
 }
 
+/**
+ * Key order IS the generation order (docs/COACH.md §4.6): the model decides
+ * (understood → changes → extras) before it writes summary and reply, so the
+ * text comes out of the changes and not the other way round.
+ */
 export const coachOutputSchema = object({
-  reply: string({ min: 1, description: 'Respuesta al atleta en español, 2-4 frases (se lee en voz alta).' }),
-  summary: string({ description: 'Resumen de una línea de la propuesta.' }),
+  understood: string({ description: 'Una frase: qué pide, con fechas concretas y los ids de las sesiones a las que se refiere.' }),
   changes: array(modelChange),
-  memory: array(string(), { description: '0-3 hechos o preferencias duraderas del atleta (≤ 140 caracteres cada uno).' }),
   life_event: deferred(nullable(lifeEventOutputSchema)),
   quedada: deferred(nullable(quedadaOutputSchema)),
   week_plans: deferred(nullable(array(weekPlanOutputSchema, { description: 'Plan general de varias semanas, o null.' }))),
+  memory: array(string(), { description: '0-3 hechos o preferencias duraderas del atleta (≤ 140 caracteres cada uno).' }),
+  options: array(string(), { description: '0-3 respuestas rápidas de 40 caracteres como mucho, solo cuando el atleta debe elegir.' }),
+  summary: string({ description: 'Resumen de una línea de la propuesta.' }),
+  reply: string({ min: 1, description: 'Respuesta al atleta en español, 1-3 frases (se lee en voz alta); no enumera los cambios.' }),
 });
 
 export type FlatChange = Infer<typeof flatChange>;
 
 export interface CoachOutput {
+  /** What the model understood the athlete asked (dates and ids included); never shown, used to repair. */
+  understood: string;
   reply: string;
   summary: string;
   changes: FlatChange[];
   memory: string[];
+  /** Quick answers (≤ 40 characters, at most 3) when the athlete has to choose. */
+  options: string[];
   /** Validated later (toLifeEventInsert); anything here is untrusted. */
   life_event: unknown;
   /** Validated later (toCoachQuedada); anything here is untrusted. */
@@ -245,9 +261,26 @@ function parseChanges(raw: unknown): { changes: FlatChange[]; malformed: number 
   };
 }
 
+export const MAX_OPTIONS = 3;
+export const MAX_OPTION_CHARS = 40;
+
+/**
+ * Up to 3 distinct quick answers, trimmed and clipped to 40 characters. Tapping
+ * one sends it AS THE ATHLETE, so it is an answer of theirs, never a question:
+ * the ones with ¿ or ? are dropped.
+ */
+function parseOptions(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const clean = raw
+    .filter((o): o is string => typeof o === 'string' && !/[¿?]/.test(o))
+    .map((o) => o.trim().slice(0, MAX_OPTION_CHARS).trim())
+    .filter(Boolean);
+  return [...new Set(clean)].slice(0, MAX_OPTIONS);
+}
+
 /**
  * Parses the model text (JSON). Degrades gracefully for weaker models: only a non-empty
- * `reply` is mandatory; malformed changes are dropped (and counted), bad steps or texts
+ * `reply` is mandatory (`understood` and `options` default to '' and []); malformed changes are dropped (and counted), bad steps or texts
  * inside a change are dropped or clipped, `summary` defaults to '', `memory` keeps only
  * strings and `life_event` / `quedada` / `week_plans` (missing → null) are checked later.
  * Null → bad output.
@@ -265,10 +298,12 @@ export function parseCoachOutput(text: string): CoachOutput | null {
   if (!reply) return null;
   const { changes, malformed } = parseChanges(v.changes);
   return {
+    understood: typeof v.understood === 'string' ? v.understood.trim() : '',
     reply,
     summary: typeof v.summary === 'string' ? v.summary.trim() : '',
     changes,
     memory: Array.isArray(v.memory) ? v.memory.filter((m): m is string => typeof m === 'string') : [],
+    options: parseOptions(v.options),
     life_event: v.life_event ?? null,
     quedada: v.quedada ?? null,
     week_plans: v.week_plans ?? null,

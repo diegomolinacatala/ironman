@@ -8,7 +8,8 @@
  * decision, keeps its full sessions (steps, prescription) so it can still be
  * applied. Everything read back is validated: bad data → empty conversation.
  */
-import type { ISODate, PlanChange, PlanProposal, UUID, WorkoutDraft } from '@/domain/types';
+import { parseCheck, parseOptions } from '@/data/supabase/mappersAi';
+import type { CoachResponse, ISODate, PlanChange, PlanProposal, UUID, WorkoutDraft } from '@/domain/types';
 import { readJson, removeKey, writeJson } from '@/lib/storage';
 
 import type { ProposalResolution, TalkTurn } from './talkSession';
@@ -79,17 +80,35 @@ function isProposal(v: unknown): v is PlanProposal {
   return isObj(v) && typeof v.id === 'string' && typeof v.status === 'string' && typeof v.weekStart === 'string' && Array.isArray(v.changes);
 }
 
+/**
+ * What a conversation stored before quick replies and the week check (no `options`, `check`,
+ * `askClaude` or `retry`) or with damaged values still opens: those fields are optional and only
+ * kept when valid.
+ */
+function parseExtras(r: Obj): Pick<CoachResponse, 'options' | 'check' | 'askClaude' | 'retry'> {
+  const options = parseOptions(r.options);
+  const check = parseCheck(r.check);
+  return {
+    ...(options.length > 0 ? { options } : {}),
+    ...(check ? { check } : {}),
+    ...(r.askClaude === true ? { askClaude: true } : {}),
+    ...(r.retry === true ? { retry: true } : {}),
+  };
+}
+
 function parseTurn(raw: unknown): TalkTurn | null {
   if (!isObj(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null;
   const r = raw.response;
   if (!isObj(r) || typeof r.reply !== 'string') return null;
   const proposal = r.proposal == null ? null : isProposal(r.proposal) ? r.proposal : null;
+  const { options: _o, check: _c, askClaude: _a, retry: _r, ...known } = r;
   return {
     id: raw.id,
     text: raw.text,
     channel: raw.channel === 'voice' ? 'voice' : 'text',
     response: {
-      ...(r as unknown as TalkTurn['response']),
+      ...(known as unknown as TalkTurn['response']),
+      ...parseExtras(r),
       reply: r.reply,
       proposal,
       engine: r.engine === 'rules' ? 'rules' : 'ai',

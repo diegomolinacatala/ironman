@@ -47,6 +47,13 @@ describe('rules coach chat edits', () => {
     expect(edit?.summary).toMatch(/Ojo: el jue 29 oct ya tienes «Series 5×4»/);
   });
 
+  test('the days read as Spanish: «del» and «al», never «de el» nor «a el»', () => {
+    expect(chatEdit('pasa las series al sábado', ctx())?.summary).toMatch(/del jue 29 oct al sáb 31 oct/);
+    expect(chatEdit('mueve el rodaje de hoy a mañana', ctx())?.summary).toMatch(/de hoy a mañana/);
+    const texts = ['pasa las series al sábado', 'borra la tirada', 'cambia las series por un rodaje suave'].map((m) => JSON.stringify(chatEdit(m, ctx())));
+    for (const text of texts) expect(text).not.toMatch(/\b(?:de|a) el\b/);
+  });
+
   test('"pasa las series al sábado" finds the session by its title', () => {
     expect(ops(chatEdit('pasa las series al sábado', ctx())?.changes ?? [])).toEqual(['move:thu-series:2026-10-31']);
   });

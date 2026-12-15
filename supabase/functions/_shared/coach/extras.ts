@@ -48,9 +48,9 @@ async function remember(deps: ExtrasDeps, userId: UUID, raw: readonly string[], 
   }
 }
 
-async function logLifeEvent(deps: ExtrasDeps, userId: UUID, raw: unknown, context: PlanningContext, log: Logger): Promise<UUID | null> {
+async function logLifeEvent(deps: ExtrasDeps, userId: UUID, raw: unknown, context: PlanningContext, log: Logger, message: string | undefined): Promise<UUID | null> {
   if (raw === null || raw === undefined) return null;
-  const parsed = toLifeEventInsert(raw, context.today);
+  const parsed = toLifeEventInsert(raw, context.today, message);
   if (!parsed.ok) {
     log.info('coach life event dropped', { reason: parsed.error });
     return null;
@@ -117,7 +117,7 @@ export async function applyCoachExtras(
     return noExtras();
   }
   const memory = await remember(deps, userId, output.memory, log);
-  const lifeEventId = await logLifeEvent(deps, userId, output.life_event, context, log);
+  const lifeEventId = await logLifeEvent(deps, userId, output.life_event, context, log, request.message);
   const quedada = suggestQuedada(request, output.quedada, context, log);
   const weekPlans = await suggestWeekPlans(deps, userId, output.week_plans, context, log);
   return { memory, lifeEventId, quedada, weekPlans };

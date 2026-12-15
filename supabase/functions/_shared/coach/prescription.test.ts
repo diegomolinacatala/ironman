@@ -132,7 +132,7 @@ test('structured output publishes week_plans as a nullable array of complete wee
   assert.deepEqual(variants[0].items?.required, ['week_start', 'kind', 'target_minutes', 'note']);
   assert.equal(parseCoachOutput(JSON.stringify({ reply: 'Hola' }))?.week_plans, null);
   assert.match(COACH_SYSTEM_PROMPT, /week_plans: null, o las semanas/);
-  assert.match(COACH_SYSTEM_PROMPT, /athlete\.zones/);
+  assert.match(COACH_SYSTEM_PROMPT, /zonas de la ficha/);
   assert.match(COACH_SYSTEM_PROMPT, /Garmin o COROS/);
   assert.ok(!COACH_SYSTEM_PROMPT.includes('2026'), 'system prompt stays static (cacheable)');
 });

@@ -1129,3 +1129,21 @@ This supersedes the automatic behaviour described in §21, §23 and §25.
   ask with the figures, `reduce` = the lighter week, `keep` = normal load. The briefing's stress focus is advice
   («Si puedes, hoy suave…»), never a claim that the plan was lowered.
 
+## 29. Coach v6: facts by code, judgement by the model (2026-12-15)
+
+`docs/COACH.md` is the contract for the coach chat and its relation with Claude; where §13, §15 or §28 disagree on the chat, it wins.
+
+- **Pipeline** (`_shared/coach`): `when` (dates in the message) → `topics` → `dossier` (text file with the agenda, real free
+  gaps, trends, quedadas, recent proposals) → `prompt` (short core + only the rule blocks needed) → `ambiguity` → model
+  (`understood` → `changes` → … → `reply`) → `tidy` → `validate` → `planning/week-check` → `verify` → one `repair` →
+  `narrate` / `settle`. The model never sees UUIDs (`w1`, `f1`) nor computes dates, sums or gaps.
+- **Shared with Claude:** `planning/{agenda,trends,week-check,done-summary}.ts` feed both the dossier and the MCP
+  `get_planning_context`; `propose_plan_changes` (also `dry_run`) returns the same `weeks` and `warnings`. New MCP tools
+  `get_coach_conversation` and `remember_about_athlete`, and four MCP prompts.
+- **Model:** `AI_COACH_MODEL` (default Gemma 4 26B) for the chat only; `AI_MODEL` (Qwen 3.8) for the rest. The worker falls
+  back from each one to the other.
+- **App:** `CoachResponse.options` (quick replies), `.check` (how the week ends up), `.askClaude`. `runRulesFirst` answers only
+  when there is exactly one possible reading (`coachCertainty.ts`); `runRulesIfSure` is the only fallback when the AI fails,
+  otherwise the app says so and offers «Reintentar» and «Preguntárselo a Claude».
+- **No migrations.** `coach_jobs.extras` (jsonb) gained `options`, `check` and `before`.
+- **Evaluation:** `npm run eval:coach` runs real situations through the real job and model (local worker; mind the shared daily quota).

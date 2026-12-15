@@ -84,8 +84,8 @@ test('structured output publishes quedada as a nullable object; weaker models ma
   assert.deepEqual(variants[0].required, ['friend_id', 'date', 'start_time', 'sport', 'duration_min', 'intensity', 'title', 'location', 'reason']);
   assert.equal(parseCoachOutput(JSON.stringify({ reply: 'Hola' }))?.quedada, null);
   assert.deepEqual(parseCoachOutput(JSON.stringify({ reply: 'Hola', quedada: RAW }))?.quedada, RAW);
-  assert.match(COACH_SYSTEM_PROMPT, /quedada: si el atleta quiere entrenar con un amigo/);
-  assert.match(COACH_SYSTEM_PROMPT, /siete claves/);
+  assert.match(COACH_SYSTEM_PROMPT, /quedada \(sugerencia\): solo si quiere entrenar con un amigo/);
+  assert.match(COACH_SYSTEM_PROMPT, /friend_id .*reason/);
 });
 
 function output(overrides: Record<string, unknown>): string {
@@ -130,4 +130,26 @@ test('runCoachJob drops a quedada for a friend outside the request, outside a ch
     assert.equal(rec.jobs[0].status, 'done');
     assert.equal(rec.jobs[0].extras?.quedada, null);
   }
+});
+
+test('13. friends travel as f1, f2…: no UUID reaches the model and the quedada comes out with the right UUID', async () => {
+  const run = async (friendRef: string) => {
+    const rec = runningRecorder();
+    const seen: ClaudeRequest[] = [];
+    await runCoachJob(
+      { reader: fakeStore(stateWithFriend()), store: rec.store, claude: claudeReturning({ text: output({ quedada: { ...RAW, friend_id: friendRef } }) }, seen), now: fixedNow, logger: silentLogger },
+      job({ mode: 'chat', message: 'quiero rodar con David este finde', friendIds: [FRIEND] }),
+    );
+    return { job: rec.jobs[0], seen };
+  };
+  const byShort = await run('f1');
+  const prompt = [byShort.seen[0].system, ...byShort.seen[0].messages.map(messageText)].join('\n');
+  assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(prompt), 'no UUID in the prompt');
+  assert.match(prompt, /David \(friend_id f1\):/);
+  assert.equal(byShort.job.extras?.quedada?.friendId, FRIEND);
+  // The UUID, or the exact name when it is unique, still resolve; an unknown id does not.
+  assert.equal((await run(FRIEND)).job.extras?.quedada?.friendId, FRIEND);
+  assert.equal((await run('david')).job.extras?.quedada?.friendId, FRIEND);
+  assert.equal((await run('f2')).job.extras?.quedada, null);
+  assert.equal((await run('Pedro')).job.extras?.quedada, null);
 });

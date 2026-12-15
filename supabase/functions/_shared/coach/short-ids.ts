@@ -3,9 +3,8 @@
  * (a wrong character and the change was silently dropped), so the context
  * sent to the model names the editable workouts w1, w2… and the answer is
  * mapped back here. Unknown ids get a loose match (title, sport, date) and
- * are used only when exactly one planned workout fits. The prompt context is
- * also trimmed (labels, notes and timestamps the coach does not need), which
- * saves neurons of the shared free quota. Pure.
+ * are used only when exactly one planned workout fits. The dossier
+ * (coach/dossier.ts) writes these ids next to each upcoming session. Pure.
  */
 import { UUID_PATTERN } from '../planning/changes.ts';
 import type { PlanningContext, WorkoutView } from '../planning/context.ts';
@@ -17,8 +16,6 @@ export interface ShortIds {
   /** UUID → w1. */
   toShort: ReadonlyMap<UUID, string>;
 }
-
-type Obj = Record<string, unknown>;
 
 const SHORT_RE = /^#?\s*w\s*-?\s*(\d{1,3})$/i;
 const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -38,40 +35,6 @@ export function shortIdsFor(context: Pick<PlanningContext, 'week' | 'nextWeek'>)
     toShort.set(w.id, short);
   });
   return { toUuid, toShort };
-}
-
-/** The workout as the model sees it: short id, no Spanish labels (the prompt explains the codes). */
-function promptWorkout(w: WorkoutView, ids: ShortIds): Obj {
-  const { id, sportLabel: _s, intensityLabel: _i, ...rest } = w;
-  return { id: ids.toShort.get(id) ?? id, ...rest };
-}
-
-function promptRecent(w: WorkoutView): Obj {
-  // Past sessions cannot be changed: no id at all, so the model never targets them.
-  const { id: _id, sportLabel: _s, intensityLabel: _i, ...rest } = w;
-  return rest;
-}
-
-/**
- * The context JSON for the prompt: short ids, no labels, no MCP notes, no
- * timestamps or units (the system prompt states them).
- */
-export function promptContext(context: PlanningContext, ids: ShortIds): Obj {
-  const { generatedAt: _g, units: _u, notes: _n, week, nextWeek, recentSessions, jointSessions, ...rest } = context;
-  return {
-    ...rest,
-    ...(week ? { week: { ...week, workouts: (week.workouts ?? []).map((w) => promptWorkout(w, ids)) } } : {}),
-    ...(nextWeek ? { nextWeek: { ...nextWeek, workouts: (nextWeek.workouts ?? []).map((w) => promptWorkout(w, ids)) } } : {}),
-    ...(jointSessions
-      ? {
-          jointSessions: jointSessions.map((s) => {
-            const mine = typeof s.myWorkoutId === 'string' ? s.myWorkoutId : null;
-            return { ...s, myWorkoutId: mine ? ids.toShort.get(mine) ?? null : null };
-          }),
-        }
-      : {}),
-    ...(recentSessions ? { recentSessions: recentSessions.map(promptRecent) } : {}),
-  };
 }
 
 /** Workout UUIDs inside free text (chat history) → their short ids. */

@@ -21,7 +21,7 @@ test('the AI context never includes busy-block titles (only start/end)', async (
     job({ mode: 'plan_week' }),
   );
   const sent = seen[0].messages.map(messageText).join('\n');
-  assert.ok(sent.includes('"busy":[{"date":"2026-10-27","start":"09:00","end":"10:00"}]'));
+  assert.match(sent, /Ocupado: 09:00-10:00/);
   assert.ok(!sent.includes('Psicólogo'));
 });
 

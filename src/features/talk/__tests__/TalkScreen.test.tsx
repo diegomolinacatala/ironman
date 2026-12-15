@@ -448,7 +448,7 @@ describe('Talk — a new session in the proposal', () => {
     mockState.thresholds = { lthr: 170 };
     await render(<TalkScreen />);
     await sendTyped('Quiero series esta semana');
-    expect(await screen.findByText("jue 29: Series 3×8'")).toBeTruthy();
+    expect(await screen.findByText("Añadir Series 3×8' 55' · jue 29")).toBeTruthy();
     expect(screen.queryByText('Subir tu umbral sin pasarte.')).toBeNull();
     expect(screen.queryByRole('button', { name: /Ver detalles/ })).toBeNull();
   });
@@ -520,5 +520,90 @@ describe('Talk — plan general suggested by the coach', () => {
     await sendTyped('Me duele la rodilla');
     await screen.findByText('Descansa hoy.');
     expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
+  });
+});
+
+describe('Talk — quick replies, the week check and unanswered questions', () => {
+  beforeEach(() => {
+    mockVoice.available = false;
+  });
+
+  test('quick replies sit under the latest answer and a tap sends it as a message', async () => {
+    mockCoach.mockImplementationOnce(async () => makeCoachResponse({ reply: '¿Cuál de las dos?', options: ['La de natación', 'La de carrera'] }));
+    await render(<TalkScreen />);
+    await sendTyped('Quita la de ayer');
+    await fireEvent.press(await screen.findByRole('button', { name: 'La de carrera' }));
+    await waitFor(() => expect(mockCoach).toHaveBeenCalledTimes(2));
+    expect(mockCoach.mock.calls[1]?.[0]).toMatchObject({ mode: 'chat', message: 'La de carrera' });
+    // The history says what was offered.
+    expect(JSON.stringify(mockCoach.mock.calls[1]?.[0]?.history)).toContain('Opciones que ofrecí');
+  });
+
+  test('older answers keep no buttons: only the latest offers them', async () => {
+    mockCoach
+      .mockImplementationOnce(async () => makeCoachResponse({ reply: 'Primera.', options: ['Opción vieja'] }))
+      .mockImplementationOnce(async () => makeCoachResponse({ reply: 'Segunda.' }));
+    await render(<TalkScreen />);
+    await sendTyped('Uno');
+    expect(await screen.findByRole('button', { name: 'Opción vieja' })).toBeTruthy();
+    await sendTyped('Dos');
+    await screen.findByText('Segunda.');
+    expect(screen.queryByRole('button', { name: 'Opción vieja' })).toBeNull();
+  });
+
+  test('the week check is one line under the changes, with its note', async () => {
+    const check = { weeks: [{ weekStart: startOfWeek(todayISO()), beforeMin: 380, afterMin: 340, targetMin: 360 }], notes: ['Dos días duros seguidos.'] };
+    mockCoach.mockImplementationOnce(async () => makeCoachResponse({ reply: 'Va.', proposal: PROPOSAL, check }));
+    await render(<TalkScreen />);
+    await sendTyped('Quita el rodaje');
+    expect(await screen.findByText('La semana queda en 5 h 40 de 6 h')).toBeTruthy();
+    expect(screen.getByText('Dos días duros seguidos.')).toBeTruthy();
+  });
+
+  test('without check data there is no line at all', async () => {
+    mockCoach.mockImplementationOnce(async () => makeCoachResponse({ reply: 'Va.', proposal: PROPOSAL }));
+    await render(<TalkScreen />);
+    await sendTyped('Quita el rodaje');
+    await screen.findByText('Va.');
+    expect(screen.queryByText(/La semana queda/)).toBeNull();
+  });
+
+  test('an unanswered question offers Claude with the question written, and «Reintentar»; no «Modo sin IA»', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    mockCoach.mockImplementationOnce(async () =>
+      makeCoachResponse({ reply: 'Hoy ya has usado todas las respuestas del coach.', engine: 'rules', retry: true, askClaude: true }),
+    );
+    await render(<TalkScreen />);
+    await sendTyped('Reajústame la semana en base a lo del jueves');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Preguntárselo a Claude' }));
+    const url = String(open.mock.calls[0]?.[0]);
+    expect(decodeURIComponent(url)).toContain('«Reajústame la semana en base a lo del jueves»');
+    expect(screen.queryByText('Modo sin IA')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(mockCoach).toHaveBeenCalledTimes(2));
+    expect(mockCoach.mock.calls[1]?.[0]).toMatchObject({ message: 'Reajústame la semana en base a lo del jueves' });
+    open.mockRestore();
+  });
+
+  test('offline: only «Reintentar»', async () => {
+    mockCoach.mockImplementationOnce(async () => makeCoachResponse({ reply: 'No hay conexión con el coach.', engine: 'rules', retry: true }));
+    await render(<TalkScreen />);
+    await sendTyped('Hola');
+    await screen.findByText('No hay conexión con el coach.');
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Preguntárselo a Claude' })).toBeNull();
+  });
+
+  test('«Claude» in the header carries the last question once there is a conversation', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    mockCoach.mockImplementationOnce(async () => makeCoachResponse({ reply: 'Vale.' }));
+    await render(<TalkScreen />);
+    await sendTyped('¿Cómo llego a la media?');
+    await screen.findByText('Vale.');
+    await fireEvent.press(screen.getByRole('button', { name: 'Claude' }));
+    const prompt = decodeURIComponent(String(open.mock.calls[0]?.[0]));
+    expect(prompt).toContain('get_coach_conversation');
+    expect(prompt).toContain('«¿Cómo llego a la media?»');
+    open.mockRestore();
   });
 });

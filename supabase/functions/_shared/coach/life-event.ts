@@ -17,11 +17,29 @@ export const LIFE_EVENT_MAX_SPAN_DAYS = 120;
 
 const clip = (text: string, max: number): string => text.replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** Structured-output `life_event` → insert row (end defaults to start; end ≥ start; sane date window). */
-export function toLifeEventInsert(raw: unknown, today: ISODate): Result<LifeEventInsert> {
+const fold = (text: string): string => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+
+/** A bad night is not an imprevisto: these kinds need the athlete to have talked about them. */
+const SAID: Partial<Record<string, RegExp>> = {
+  stress: /\b(?:estres\w*|agobi\w*|ansied\w*|nervi\w*|presion|agobio)\b/,
+  overload: /\b(?:sobrecarg\w*|reventad\w*|fundid\w*|machacad\w*|molid\w*|me\s+he\s+pasado|pasarme)\b/,
+};
+
+/** Did the athlete's message talk about this kind of imprevisto? Kinds without a rule always pass. */
+export function saidInMessage(kind: string, message: string | undefined): boolean {
+  const rule = SAID[kind];
+  return !rule || message === undefined || rule.test(fold(message));
+}
+
+/**
+ * Structured-output `life_event` → insert row (end defaults to start; end ≥ start; sane date window).
+ * With the athlete's `message`, stress and overload are only logged when it talks about them.
+ */
+export function toLifeEventInsert(raw: unknown, today: ISODate, message?: string): Result<LifeEventInsert> {
   const parsed = lifeEventOutputSchema.parse(raw, 'life_event');
   if (!parsed.ok) return parsed;
   const e = parsed.value;
+  if (!saidInMessage(e.kind, message)) return { ok: false, error: `life_event: el mensaje no habla de ${e.kind}` };
   const start = e.start_date;
   const end = e.end_date ?? start;
   if (!isIsoDate(start) || !isIsoDate(end)) return { ok: false, error: 'life_event: fechas no válidas' };

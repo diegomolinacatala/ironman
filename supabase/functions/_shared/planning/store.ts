@@ -19,6 +19,8 @@ import type {
   PlanChange,
   Profile,
   ProposalDraft,
+  ProposalKind,
+  ProposalSource,
   Race,
   RaceDistance,
   RacePrep,
@@ -32,6 +34,46 @@ import type {
   Intensity,
   Sport,
 } from '../types.ts';
+
+export type StoredProposalStatus = 'pending' | 'applied' | 'partially_applied' | 'discarded';
+
+/** A row of `plan_proposals` (any status), as the reader returns it. */
+export interface StoredProposal {
+  id: UUID;
+  kind: ProposalKind;
+  source: ProposalSource;
+  weekStart: ISODate;
+  summary: string;
+  changes: PlanChange[];
+  status: StoredProposalStatus;
+  createdAt: ISODateTime;
+}
+
+/** A session as it was before a coach proposal touched it (`coach_jobs.extras.before`): what «Deshacer» restores. */
+export interface ProposalBefore {
+  workoutId: UUID;
+  date: ISODate;
+  startTime: ISOTime | null;
+  sport: Sport;
+  title: string;
+  durationMin: number;
+  intensity: Intensity;
+}
+
+/** One chat turn of the in-app coach (a row of `coach_jobs`) with what happened to its proposal. */
+export interface CoachTurn {
+  id: UUID;
+  /** What the athlete wrote (`request.message`); null when the job had no message. */
+  message: string | null;
+  reply: string | null;
+  status: 'running' | 'done' | 'error';
+  proposalId: UUID | null;
+  /** Status of the linked proposal; null when there is none (or it was deleted). */
+  proposalStatus: StoredProposalStatus | null;
+  /** The sessions its proposal touched, as they were before; null when the job saved none (or they were damaged). */
+  before: ProposalBefore[] | null;
+  createdAt: ISODateTime;
+}
 
 /** Who saved a daily metrics row through the server (Garmin sync, or Claude with the Garmin/COROS connector). */
 export type ServerMetricsSource = 'garmin' | 'coros';
@@ -55,6 +97,10 @@ export interface PlanningReader {
   getFriendWeek(viewerId: UUID, friendId: UUID, from: ISODate, to: ISODate): Promise<FriendWeekItem[]>;
   /** Week-level plans ("Plan → General") whose Monday is in [from, to], by week. */
   listWeekPlans(userId: UUID, from: ISODate, to: ISODate): Promise<WeekPlan[]>;
+  /** The user's proposals created at or after `sinceIso` plus every pending one, newest first. */
+  listRecentProposals(userId: UUID, sinceIso: ISODateTime): Promise<StoredProposal[]>;
+  /** The user's coach chat turns created at or after `sinceIso`, newest first. */
+  listCoachTurns(userId: UUID, sinceIso: ISODateTime): Promise<CoachTurn[]>;
 }
 
 export interface ApplyChangesResult {
@@ -162,8 +208,6 @@ export class StoreRejectedError extends Error {
 /** A proposal to store: pending (the user reviews it, notified) or already applied (apply_now, not notified). */
 export type ProposalInsert = ProposalDraft & { status?: 'pending' | 'applied' };
 
-export type StoredProposalStatus = 'pending' | 'applied' | 'partially_applied' | 'discarded';
-
 export interface PlanningWriter {
   insertProposal(userId: UUID, draft: ProposalInsert): Promise<UUID>;
   /** Sets the status of one of the user's proposals (e.g. after an apply_now that partly failed). */
@@ -202,6 +246,8 @@ export interface PlanningWriter {
   saveWeekPlans(userId: UUID, drafts: readonly WeekPlanDraft[]): Promise<WeekPlan[]>;
   /** Removes the plans of those Mondays; returns how many existed. */
   deleteWeekPlans(userId: UUID, weekStarts: readonly ISODate[]): Promise<number>;
+  /** Replaces `profiles.coach_notes` (the caller merges the new facts first); same contract as CoachStore. */
+  updateCoachNotes(userId: UUID, notes: string): Promise<void>;
 }
 
 export type PlanningStore = PlanningReader & PlanningWriter;

@@ -70,3 +70,35 @@ describe('talk storage', () => {
     expect(parsed[0]).toMatchObject({ id: 'ok', channel: 'voice', resolution: null, response: { reply: 'Vale', proposal: null, engine: 'ai', memory: ['Nada'], lifeEvent: null } });
   });
 });
+
+describe('conversations stored before quick replies and the week check', () => {
+  test('still open: the new fields are simply absent', () => {
+    const old = {
+      v: 1,
+      date: TODAY,
+      turns: [{ id: 't1', text: 'hola', channel: 'text', response: { reply: 'Buenas', proposal: null, engine: 'ai', memory: [], lifeEvent: null }, resolution: null }],
+    };
+    const [restored] = parseStoredTalk(old, TODAY);
+    expect(restored?.response.reply).toBe('Buenas');
+    expect(restored?.response.options).toBeUndefined();
+    expect(restored?.response.check).toBeUndefined();
+    expect(restored?.response.askClaude).toBeUndefined();
+  });
+
+  test('new fields survive a save and a load; damaged ones are dropped, not fatal', async () => {
+    const check = { weeks: [{ weekStart: '2026-10-26', beforeMin: 300, afterMin: 280, targetMin: 360 }], notes: ['Una nota.'] };
+    await saveTalk('me', TODAY, [turn('t1', { response: makeCoachResponse({ reply: '¿Cuál?', options: ['El jueves', 'El viernes'], check, askClaude: true, retry: true }) })]);
+    const [restored] = await loadTalk('me', TODAY);
+    expect(restored?.response).toMatchObject({ options: ['El jueves', 'El viernes'], check, askClaude: true, retry: true });
+    const damaged = {
+      v: 1,
+      date: TODAY,
+      turns: [{ id: 't1', text: 'x', channel: 'text', response: { reply: 'R', proposal: null, engine: 'ai', memory: [], lifeEvent: null, options: 'no', check: { weeks: 3 }, askClaude: 'yes' }, resolution: null }],
+    };
+    const [odd] = parseStoredTalk(damaged, TODAY);
+    expect(odd?.response.reply).toBe('R');
+    expect(odd?.response.options).toBeUndefined();
+    expect(odd?.response.check).toBeUndefined();
+    expect(odd?.response.askClaude).toBeUndefined();
+  });
+});
