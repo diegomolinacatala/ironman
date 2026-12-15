@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IllnessSignal } from '@/domain/illness';
@@ -12,7 +11,7 @@ import { formToCheckinDraft, type CheckinFormState } from '@/features/checkin/ch
 import { useTodayPlan } from '@/features/checkin/useTodayPlan';
 import { errorMessage, logger } from '@/lib/logger';
 import { Button, ErrorNotice, IconButton, Loading, Text, haptics, radius, space, useTheme } from '@/ui';
-import { FadeInView, layoutGlide } from '@/ui/motion';
+import { FadeInView } from '@/ui/motion';
 
 import { answerStep, currentAnswer, isSkippable, morningSteps, progressLabel, stepKey, type StepAnswer } from './morningModel';
 import { MorningReveal } from './MorningReveal';
@@ -164,9 +163,8 @@ function ProgressDots({ total, index }: { total: number; index: number }) {
   return (
     <View style={styles.dots} accessible accessibilityRole="progressbar" accessibilityLabel={progressLabel(index, total)}>
       {Array.from({ length: total }, (_, i) => (
-        <Animated.View
+        <View
           key={i}
-          layout={layoutGlide}
           style={[
             styles.dot,
             i === index && styles.dotCurrent,

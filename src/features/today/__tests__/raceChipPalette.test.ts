@@ -1,7 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import { contrastRatio } from '@/ui/color';
-import { brand, makeTheme } from '@/ui/theme';
+import { makeTheme } from '@/ui/theme';
 
 import { raceChipPalette } from '../raceChipPalette';
 
@@ -31,7 +31,7 @@ describe('race chip colours', () => {
     expect(Object.values(ink).map((c) => c.toUpperCase())).not.toContain(RETIRED_LIME);
   });
 
-  test('light mode keeps the navy brand on the chip', () => {
-    expect(raceChipPalette(makeTheme(false)).text).toBe(brand.navy);
+  test('light mode uses ink on the chip', () => {
+    expect(raceChipPalette(makeTheme(false)).text).toBe('#0B0C0E');
   });
 });

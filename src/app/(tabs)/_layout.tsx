@@ -11,9 +11,8 @@ export default function TabsLayout() {
   return (
     <NativeTabs
       backgroundColor={colors.bg}
-      indicatorColor={colors.accentSoft}
-      tintColor={colors.accentInk}
-      labelStyle={{ selected: { color: colors.accentInk } }}
+      tintColor={colors.accent}
+      labelStyle={{ selected: { color: colors.accent } }}
       minimizeBehavior="never">
       <NativeTabs.Trigger name="today">
         <NativeTabs.Trigger.Label>Hoy</NativeTabs.Trigger.Label>

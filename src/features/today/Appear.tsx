@@ -1,25 +1,14 @@
 import type { ReactNode } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
-import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
-
-/** Delay between consecutive sections (V2.md §5: 30–50 ms stagger). */
-const STAGGER_MS = 40;
-const DURATION_MS = 260;
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 export interface AppearProps {
-  /** Position in the screen; each step adds a small delay. */
+  /** Ignored: sections no longer stagger in (docs/DESIGN.md §4). */
   index?: number;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
-/** Soft entrance (fade + rise) for screen sections. Static when the user prefers reduced motion. */
-export function Appear({ index = 0, children, style }: AppearProps) {
-  const reduced = useReducedMotion();
-  const entering = reduced ? undefined : FadeInDown.delay(index * STAGGER_MS).duration(DURATION_MS);
-  return (
-    <Animated.View entering={entering} style={style}>
-      {children}
-    </Animated.View>
-  );
+/** Retired entrance: a plain `View`, kept so existing screens keep compiling. */
+export function Appear({ children, style }: AppearProps) {
+  return <View style={style}>{children}</View>;
 }

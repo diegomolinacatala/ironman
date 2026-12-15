@@ -98,10 +98,10 @@ describe('Tags', () => {
 });
 
 describe('SheetModal', () => {
-  test('has one footer action plus a Cancelar that closes', async () => {
+  test('closes from the cross; a Cancelar only when asked', async () => {
     const onClose = jest.fn();
     await render(
-      <SheetModal visible onClose={onClose} title="Mover entreno" overline="Ahora: Hoy" footer={<></>}>
+      <SheetModal visible onClose={onClose} title="Mover entreno" overline="Ahora: Hoy" footer={<></>} cancelLabel="Cancelar">
         <></>
       </SheetModal>,
     );

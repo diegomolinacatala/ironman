@@ -8,10 +8,6 @@ import { ScrollView, Text, View } from 'react-native';
 interface LayoutAnimationMock {
   delay: () => LayoutAnimationMock;
   duration: () => LayoutAnimationMock;
-  springify: () => LayoutAnimationMock;
-  damping: () => LayoutAnimationMock;
-  stiffness: () => LayoutAnimationMock;
-  mass: () => LayoutAnimationMock;
   reduceMotion: () => LayoutAnimationMock;
   withInitialValues: () => LayoutAnimationMock;
 }
@@ -19,10 +15,6 @@ interface LayoutAnimationMock {
 const layoutAnimation: LayoutAnimationMock = {
   delay: () => layoutAnimation,
   duration: () => layoutAnimation,
-  springify: () => layoutAnimation,
-  damping: () => layoutAnimation,
-  stiffness: () => layoutAnimation,
-  mass: () => layoutAnimation,
   reduceMotion: () => layoutAnimation,
   withInitialValues: () => layoutAnimation,
 };
@@ -34,20 +26,7 @@ const Animated = { View, Text, ScrollView, createAnimatedComponent: identity };
 export default Animated;
 export const createAnimatedComponent = identity;
 export const FadeIn = layoutAnimation;
-export const FadeInDown = layoutAnimation;
 export const FadeOut = layoutAnimation;
-export const FadeOutUp = layoutAnimation;
-export const FadeOutDown = layoutAnimation;
-export const FadeInUp = layoutAnimation;
-export const SlideInDown = layoutAnimation;
-export const SlideOutDown = layoutAnimation;
-export const ZoomOut = layoutAnimation;
-export const FadeInRight = layoutAnimation;
-export const FadeInLeft = layoutAnimation;
-export const FadeOutLeft = layoutAnimation;
-export const FadeOutRight = layoutAnimation;
-export const ZoomIn = layoutAnimation;
-export const LinearTransition = layoutAnimation;
 export const ReduceMotion = { System: 'system', Always: 'always', Never: 'never' } as const;
 
 const curve = () => (t: number) => t;
@@ -65,7 +44,10 @@ export function useAnimatedStyle<T>(factory: () => T): T {
 }
 
 export const withRepeat = <T,>(value: T): T => value;
-export const withTiming = <T,>(value: T): T => value;
+export const withTiming = <T,>(value: T, _config?: unknown, callback?: (finished?: boolean) => void): T => {
+  callback?.(true);
+  return value;
+};
 export const withSpring = <T,>(value: T): T => value;
 export const withSequence = <T,>(...values: T[]): T | undefined => values[values.length - 1];
 export const withDelay = <T,>(_delay: number, value: T): T => value;
@@ -73,5 +55,21 @@ export const cancelAnimation = (): void => undefined;
 export const runOnJS = <T extends (...args: never[]) => unknown>(fn: T): T => fn;
 
 export const Extrapolation = { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' } as const;
-export const interpolate = (_value: number, _input: readonly number[], output: readonly number[]): number => output[0] ?? 0;
+export const interpolate = (value: number, input: readonly number[], output: readonly number[]): number => {
+  const last = input.length - 1;
+  if (last < 1) return output[0] ?? 0;
+  if (value <= input[0]) return output[0];
+  if (value >= input[last]) return output[last];
+  for (let i = 1; i <= last; i += 1) {
+    if (value <= input[i]) {
+      const t = (value - input[i - 1]) / (input[i] - input[i - 1]);
+      return output[i - 1] + t * (output[i] - output[i - 1]);
+    }
+  }
+  return output[last];
+};
+export const useDerivedValue = <T,>(factory: () => T): { value: T } => ({ value: factory() });
 export const useAnimatedScrollHandler = (): (() => void) => () => undefined;
+
+export const isSharedValue = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && 'value' in value && 'get' in value;

@@ -7,7 +7,7 @@ import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
-  FadeInDown,
+  FadeIn as FadeInPreset,
   cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
@@ -18,13 +18,12 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { duration } from '@/ui';
+import { MS } from '@/ui/motion';
 
-const STAGGER_MS = 40;
-
-/** Soft entrance (fade + rise), staggered by `index`. */
-export function FadeIn({ children, index = 0, style }: { children: ReactNode; index?: number; style?: StyleProp<ViewStyle> }) {
+/** Plain 160 ms fade-in (no rise, no stagger). */
+export function FadeIn({ children, style }: { children: ReactNode; index?: number; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
-  const entering = reduced ? undefined : FadeInDown.duration(duration.normal).delay(index * STAGGER_MS);
+  const entering = reduced ? undefined : FadeInPreset.duration(MS.fade);
   return (
     <Animated.View entering={entering} style={style}>
       {children}

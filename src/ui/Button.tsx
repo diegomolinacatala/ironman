@@ -3,7 +3,7 @@ import Animated from 'react-native-reanimated';
 
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
-import { PRESS_SCALE, usePressMotion } from './motion';
+import { PRESS_OPACITY, PRESS_SCALE, usePressMotion } from './motion';
 import { Text } from './Text';
 import { continuous, fonts, iconSize, radius, space, useTheme, type ThemeColors } from './theme';
 
@@ -35,25 +35,24 @@ interface ButtonPalette {
   bg: string;
   pressed: string;
   fg: string;
-  border: string;
 }
 
 /**
- * One primary (accent fill) per screen; everything else is secondary (surface + border),
- * ghost (text link in brand ink), danger (destructive, outlined) or inverse (rare emphasis).
+ * One primary (ink fill) per screen; `secondary` is `surfaceAlt` without border, `ghost` a text link
+ * in `accentInk` (pressed = opacity 0.6), `danger` a destructive secondary, `inverse` rare emphasis.
  */
 export function buttonPalette(variant: ButtonVariant, colors: ThemeColors): ButtonPalette {
   switch (variant) {
     case 'primary':
-      return { bg: colors.accent, pressed: colors.accentPressed, fg: colors.onAccent, border: colors.accent };
+      return { bg: colors.accent, pressed: colors.accentPressed, fg: colors.onAccent };
     case 'secondary':
-      return { bg: colors.surface, pressed: colors.surfacePressed, fg: colors.text, border: colors.borderStrong };
+      return { bg: colors.surfaceAlt, pressed: colors.surfacePressed, fg: colors.text };
     case 'ghost':
-      return { bg: 'transparent', pressed: colors.surfacePressed, fg: colors.accentInk, border: 'transparent' };
+      return { bg: 'transparent', pressed: 'transparent', fg: colors.accentInk };
     case 'danger':
-      return { bg: colors.surface, pressed: colors.surfacePressed, fg: colors.danger, border: colors.borderStrong };
+      return { bg: colors.surfaceAlt, pressed: colors.surfacePressed, fg: colors.danger };
     case 'inverse':
-      return { bg: colors.inverseBg, pressed: colors.inverseBg, fg: colors.inverseText, border: colors.inverseBg };
+      return { bg: colors.inverseBg, pressed: colors.inverseBg, fg: colors.inverseText };
   }
 }
 
@@ -98,9 +97,8 @@ export function Button({
           minHeight: HEIGHT[size],
           paddingHorizontal: PADDING_X[size],
           backgroundColor: pressed ? palette.pressed : palette.bg,
-          borderColor: palette.border,
           // Press feedback never shifts layout: colour + a spring scale (transform only).
-          opacity: isDisabled ? 0.45 : pressed && variant === 'inverse' ? 0.9 : 1,
+          opacity: isDisabled ? 0.45 : pressed && (variant === 'inverse' || variant === 'ghost') ? PRESS_OPACITY : 1,
         },
         press.animatedStyle,
         fullWidth && styles.fullWidth,
@@ -179,7 +177,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
     borderRadius: radius.md,
     ...continuous,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

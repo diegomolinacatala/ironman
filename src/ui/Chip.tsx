@@ -31,7 +31,7 @@ const DOT = 8;
  *
  * Selection convention (app-wide): selected chips are an `accent` fill with `onAccent` content —
  * the same treatment as the primary button, so "chosen" always looks the same. Unselected chips
- * are `surface` + `border`. (`accentSoft` is reserved for highlighted surfaces, not controls.)
+ * are `surfaceAlt` without border.
  */
 export function Chip({ label, selected = false, onPress, icon, color, disabled }: ChipProps) {
   const { colors } = useTheme();
@@ -56,9 +56,8 @@ export function Chip({ label, selected = false, onPress, icon, color, disabled }
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? (pressed ? colors.accentPressed : colors.accent) : pressed ? colors.surfacePressed : colors.surface,
-          borderColor: selected ? colors.accent : colors.border,
-          opacity: disabled ? 0.45 : 1,
+          backgroundColor: selected ? (pressed ? colors.accentPressed : colors.accent) : pressed ? colors.surfacePressed : colors.surfaceAlt,
+                    opacity: disabled ? 0.45 : 1,
         },
         press.animatedStyle,
       ]}>
@@ -109,7 +108,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     paddingVertical: space.xs,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    ...continuous,
   },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 1 },
   label: { fontFamily: fonts.bodySemibold, flexShrink: 1 },
