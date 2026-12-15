@@ -27,6 +27,8 @@ function useAutoHours(profile: Profile): number {
 
 function AvailabilityForm({ profile }: { profile: Profile }) {
   const [value, setValue] = useState<Availability>(() => normalizeAvailability(profile.availability));
+  // The manual setup while Automático is on, so a stray tap on the switch does not lose it.
+  const [manualDraft, setManualDraft] = useState<Availability | null>(null);
   const { save, saving, error } = useProfileSave();
   const autoHours = useAutoHours(profile);
   const auto = isAutoAvailability(value);
@@ -53,7 +55,10 @@ function AvailabilityForm({ profile }: { profile: Profile }) {
           title="Automático"
           subtitle={auto ? `Hasta ${formatHours(autoHours)} por semana` : undefined}
           value={auto}
-          onChange={(on) => setValue(setAvailabilityMode(value, on ? 'auto' : 'manual', autoHours))}
+          onChange={(on) => {
+            if (on) setManualDraft(auto ? null : value);
+            setValue(!on && manualDraft ? manualDraft : setAvailabilityMode(value, on ? 'auto' : 'manual', autoHours));
+          }}
         />
       </List>
       {auto ? null : (

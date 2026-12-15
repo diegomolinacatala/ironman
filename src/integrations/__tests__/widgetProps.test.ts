@@ -84,6 +84,18 @@ describe('buildWidgetProps', () => {
     expect(today.weekSummary).toBe("1/4 sesiones · 45' de 3h 30'");
   });
 
+  test('week numbers match weekSummary: unplanned watch activities are not planned sessions', () => {
+    const workouts = [
+      workout({ id: 'a', date: '2026-10-26', sport: 'bike', durationMin: 60, status: 'completed', completed: { durationMin: 60 } }),
+      workout({ id: 'b', date: '2026-10-27', durationMin: 60 }),
+      workout({ id: 'c', date: '2026-10-28', sport: 'swim', durationMin: 60, status: 'skipped' }),
+      workout({ id: 'd', date: '2026-10-29', sport: 'bike', durationMin: 90, status: 'completed', completed: { durationMin: 90 }, source: 'garmin', externalId: 'g1' }),
+    ];
+    const { today } = buildWidgetProps(input({ workouts, races: [] }), NOW);
+    expect(today.weekSummary).toBe("1/3 sesiones · 2h 30' de 3h");
+    expect(today.weekPercent).toBe(83);
+  });
+
   test('a finished timed session is no longer "next"', () => {
     const { today, next } = buildWidgetProps(input(), new Date(2026, 9, 26, 13, 45));
     expect(today.next?.id).toBe('w3');

@@ -9,6 +9,7 @@ import type { DateRange, FriendWeekItem, ISODate, PlanChange, Profile, UUID } fr
 import { answersFor } from '@/domain/weekQuestions';
 import { socialLayer, type FriendSlots } from '@/domain/weekSocial';
 import { firstName } from '@/features/social/friendModel';
+import { futureSlots } from '@/features/together/compareModel';
 import { busySegments, DEFAULT_FRIEND_WINDOWS, MIN_SLOT_MINUTES, myBusyIntervals, windowsOrDefault } from '@/features/together/intervals';
 
 import type { WeekData } from './useWeekData';
@@ -28,14 +29,21 @@ export function socialPriority(profile: Profile | null, weekStart: ISODate) {
   return priority === 'together' || priority === 'mix' ? priority : null;
 }
 
-/** Common free slots with each friend for the week (from today on). */
-export function friendSlotsFor(data: Pick<WeekData, 'busyBlocks' | 'workouts' | 'profile' | 'today'>, weekStart: ISODate, friends: readonly FriendWeek[]): FriendSlots[] {
+/** Common free slots with each friend for the week (from now on: never an hour of today already gone). */
+export function friendSlotsFor(
+  data: Pick<WeekData, 'busyBlocks' | 'workouts' | 'profile' | 'today'>,
+  weekStart: ISODate,
+  friends: readonly FriendWeek[],
+  now: Date = new Date(),
+): FriendSlots[] {
   const range: DateRange = { from: weekStart, to: addDays(weekStart, 6) };
   const mine = { busy: myBusyIntervals(busySegments(data.busyBlocks, range), data.workouts), windows: windowsOrDefault(data.profile?.availability.windows) };
   return friends.map((f) => ({
     friendId: f.friendId,
     name: firstName(f.displayName),
-    slots: commonSlots({ range, mine, theirs: { busy: friendBusyIntervals(f.items), windows: [...DEFAULT_FRIEND_WINDOWS] }, minMinutes: MIN_SLOT_MINUTES }).filter((s) => s.date >= data.today),
+    slots: commonSlots({ range, mine, theirs: { busy: friendBusyIntervals(f.items), windows: [...DEFAULT_FRIEND_WINDOWS] }, minMinutes: MIN_SLOT_MINUTES })
+      .filter((s) => s.date >= data.today)
+      .flatMap((s) => (s.date === data.today ? futureSlots([s], now) : [s])),
   }));
 }
 

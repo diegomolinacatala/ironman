@@ -38,7 +38,7 @@ export function CorosCard() {
   };
 
   return (
-    <IntegrationCard icon="watch" title="COROS" badge="Por Apple Salud" status={{ tone: view.tone, label: view.label }}>
+    <IntegrationCard icon="watch" title="Por Apple Salud" status={{ tone: view.tone, label: view.label }}>
       <Text variant="callout" color="textMuted">
         La app COROS pasa a Apple Salud tus entrenos, tu sueño y tu pulso, y Road to Ironman los lee aquí, en el iPhone. La VFC,
         la recuperación y la carga llegan con tu Claude.

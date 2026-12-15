@@ -88,6 +88,15 @@ export function AnswerChips({ children }: { children: ReactNode }) {
   return <View style={styles.chips}>{children}</View>;
 }
 
+/** The answer did not reach the server: said inline, the card stays as it was so the athlete can try again. */
+export function SaveFailed() {
+  return (
+    <Text variant="caption" color="danger" accessibilityRole="alert">
+      No se ha podido guardar. Inténtalo de nuevo.
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
   block: { padding: space.lg, gap: space.sm },
   flat: { paddingHorizontal: 0, paddingVertical: space.md },

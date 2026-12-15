@@ -21,6 +21,9 @@ interface ItemBase {
   /** What it saves: `checkin:<date>` or `complete:<workoutId>`. */
   key: string;
   queuedAt: ISODateTime;
+  /** Flushes that failed for a reason we cannot tell (not "no connection"); the item stays until it is old enough to give up on. */
+  failures?: number;
+  firstFailedAt?: ISODateTime;
 }
 
 export type OfflineItem =
@@ -38,6 +41,7 @@ interface QueueState {
 }
 
 const EMPTY: readonly OfflineItem[] = [];
+const EMPTY_LOST: readonly LostOffline[] = [];
 
 let state: QueueState = { userId: null, items: EMPTY };
 let loaded: { userId: UUID; promise: Promise<void> } | null = null;
@@ -102,6 +106,8 @@ export function loadOfflineQueue(userId: UUID): Promise<void> {
   if (loaded?.userId === userId) return loaded.promise;
   if (state.userId !== userId) {
     state = { userId, items: EMPTY };
+    // What another account lost is not this one's news.
+    lost = EMPTY_LOST;
     emit();
   }
   const promise = AsyncStorage.getItem(storageKeyFor(userId))
@@ -126,7 +132,9 @@ export function getOfflineItems(userId: UUID | null | undefined): readonly Offli
 export async function enqueueOffline(userId: UUID, draft: OfflineItemDraft, now: Date = new Date()): Promise<OfflineItem> {
   await loadOfflineQueue(userId);
   seq += 1;
-  const item = { ...draft, id: `${now.getTime().toString(36)}-${seq}`, queuedAt: now.toISOString() } as OfflineItem;
+  // A «Hecho» keeps the moment it was done, not the moment it is finally sent.
+  const stamped = draft.kind === 'complete' && !draft.data.completedAt ? { ...draft, data: { ...draft.data, completedAt: now.toISOString() } } : draft;
+  const item = { ...stamped, id: `${now.getTime().toString(36)}-${seq}`, queuedAt: now.toISOString() } as OfflineItem;
   setItems(userId, [...getOfflineItems(userId).filter((other) => other.key !== draft.key), item]);
   return item;
 }
@@ -135,6 +143,49 @@ export async function enqueueOffline(userId: UUID, draft: OfflineItemDraft, now:
 export function removeOfflineItem(userId: UUID, id: string): void {
   const items = getOfflineItems(userId);
   if (items.some((item) => item.id === id)) setItems(userId, items.filter((item) => item.id !== id));
+}
+
+/** A flush failed for this item for a reason that may pass: count it, so it is not kept forever. */
+export function markOfflineFailure(userId: UUID, id: string, now: Date = new Date()): void {
+  const items = getOfflineItems(userId);
+  if (!items.some((item) => item.id === id)) return;
+  setItems(
+    userId,
+    items.map((item) => (item.id === id ? { ...item, failures: (item.failures ?? 0) + 1, firstFailedAt: item.firstFailedAt ?? now.toISOString() } : item)),
+  );
+}
+
+/** What the phone gave up on (refused for good), until the athlete has been told. */
+export interface LostOffline {
+  id: string;
+  kind: OfflineItem['kind'];
+  key: string;
+}
+
+let lost: readonly LostOffline[] = EMPTY_LOST;
+
+export function recordLostOffline(item: OfflineItem): void {
+  lost = [...lost, { id: item.id, kind: item.kind, key: item.key }];
+  emit();
+}
+
+/** «Entendido»: the athlete has been told. */
+export function acknowledgeLostOffline(): void {
+  if (lost.length === 0) return;
+  lost = EMPTY_LOST;
+  emit();
+}
+
+export function getLostOffline(): readonly LostOffline[] {
+  return lost;
+}
+
+export function useLostOffline(): readonly LostOffline[] {
+  return useSyncExternalStore(
+    subscribeOfflineQueue,
+    () => lost,
+    () => EMPTY_LOST,
+  );
 }
 
 /** Drops whatever is queued under `key` (a newer save went through, or «Reabrir» undid a «Hecho»). */
@@ -191,6 +242,7 @@ export function usePendingOffline(): readonly OfflineItem[] {
 export function resetOfflineQueueForTests(): void {
   state = { userId: null, items: EMPTY };
   loaded = null;
+  lost = EMPTY_LOST;
   writes = Promise.resolve();
   emit();
 }

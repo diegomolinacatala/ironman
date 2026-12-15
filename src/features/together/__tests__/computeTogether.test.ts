@@ -67,6 +67,15 @@ describe('computeTogether', () => {
     expect(result.opportunities[0]).toMatchObject({ date: '2026-10-31', sport: 'run', myWorkoutId: 'sat-run' });
   });
 
+  test('drops an opportunity of today whose start has already passed, keeps a later one', () => {
+    const items = [friendItem({ date: '2026-10-26', sport: 'swim', startTime: '07:00', durationMin: 45 })];
+    const mine = [workout({ id: 'am', date: '2026-10-26', sport: 'swim', startTime: '07:00', durationMin: 45 })];
+    const late = computeTogether({ ...base, now: new Date(2026, 9, 26, 21, 45), workouts: mine, blocks: [], friendItems: items });
+    expect(late.opportunities).toEqual([]);
+    const early = computeTogether({ ...base, workouts: mine, blocks: [], friendItems: items });
+    expect(early.opportunities).toHaveLength(1);
+  });
+
   test('drops opportunities and slots in the past', () => {
     const result = computeTogether({
       ...base,

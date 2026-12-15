@@ -191,6 +191,16 @@ test('plan-import HTTP: PDF text is extracted before the usage reservation; scan
   assert.equal(broken.usage.rows.length, 0);
 });
 
+test('plan-import HTTP: a PDF longer than the text limit is read in part and the athlete is told', async () => {
+  const long = harness({ pdfText: `Semana 1 ${'rodaje en zona 2 '.repeat(2000)}` });
+  const res = await handlePlanImportHttp(post({ kind: 'pdf', pdfBase64: PDF }), long.deps);
+  assert.equal(res.status, 200);
+  assert.ok(((await res.json()) as { warnings: string[] }).warnings.some((w) => /PDF es muy largo/.test(w)));
+  const short = harness();
+  const ok = (await (await handlePlanImportHttp(post({ kind: 'pdf', pdfBase64: PDF }), short.deps)).json()) as { warnings: string[] };
+  assert.ok(!ok.warnings.some((w) => /muy largo/.test(w)));
+});
+
 test('plan-import HTTP: auth, consent, daily limit, no AI and AI failures', async () => {
   const h = harness();
   assert.equal((await handlePlanImportHttp(post({ kind: 'text', text: 'x' }, 'Bearer bad'), h.deps)).status, 401);

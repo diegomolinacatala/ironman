@@ -27,16 +27,16 @@ export function WeekHeader({ weekStart, currentWeekStart, summary, onChange }: W
     <View style={styles.root}>
       <View style={styles.row}>
         <IconButton icon="chevronLeft" accessibilityLabel="Semana anterior" onPress={() => onChange(addDays(weekStart, -7))} size={44} />
-        <Text variant="title" accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.range}>
+        <Text variant="title" numberOfLines={1} accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.range}>
           {range}
         </Text>
         <IconButton icon="chevronRight" accessibilityLabel="Semana siguiente" onPress={() => onChange(addDays(weekStart, 7))} size={44} />
         <View style={styles.spacer} />
         {isCurrent ? null : <Button label="Hoy" variant="ghost" size="sm" onPress={() => onChange(currentWeekStart)} />}
-        <Text variant="metricSmall" numberOfLines={1}>
-          {weekHoursLine(summary, hoursLabel)}
-        </Text>
       </View>
+      <Text variant="metricSmall" style={styles.hours}>
+        {weekHoursLine(summary, hoursLabel)}
+      </Text>
       <SportBar summary={summary} />
     </View>
   );
@@ -67,7 +67,8 @@ function SportBar({ summary }: { summary: WeekSummary }) {
 const styles = StyleSheet.create({
   root: { gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginLeft: -space.sm },
-  range: { fontVariant: ['tabular-nums'] },
+  range: { fontVariant: ['tabular-nums'], flexShrink: 1 },
+  hours: { marginLeft: space.xs },
   spacer: { flex: 1 },
   track: { flexDirection: 'row', height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, overflow: 'hidden', gap: 2 },
   segment: { flexBasis: 0, height: BAR_HEIGHT, overflow: 'hidden' },

@@ -63,7 +63,7 @@ export function authError(error: unknown, fallback: string): RepositoryError {
     return new RepositoryError('validation', 'El código no es válido o ha caducado. Pide uno nuevo.', error);
   }
   if (code.startsWith('over_') || error.status === 429) {
-    return new RepositoryError('rate_limited', 'Espera un minuto antes de pedir otro código.', error);
+    return new RepositoryError('rate_limited', 'Demasiados intentos. Espera un minuto y vuelve a probar.', error);
   }
   if (code === 'email_address_invalid' || code === 'validation_failed') {
     return new RepositoryError('validation', 'Ese email no parece válido.', error);

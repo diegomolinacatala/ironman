@@ -150,6 +150,11 @@ describe('Layout', () => {
     await render(<Avatar name="Diego Molina" />);
     expect(screen.getByText('DM')).toBeTruthy();
   });
+
+  test('Avatar keeps an emoji initial whole', async () => {
+    await render(<Avatar name="🏊 Marta" />);
+    expect(screen.getByText('🏊M')).toBeTruthy();
+  });
 });
 
 describe('Card and Screen', () => {
@@ -178,5 +183,19 @@ describe('Card and Screen', () => {
     expect(screen.getByText('Semana 43')).toBeTruthy();
     const title = screen.getByRole('header', { name: 'Hoy' });
     expect(StyleSheet.flatten(title.props.style).fontSize).toBe(typeStyles.display.fontSize);
+  });
+
+  test('a pinned footer taller than the default room pushes the content up', async () => {
+    const metrics = { frame: { x: 0, y: 0, width: 375, height: 812 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <Screen footer={<></>}>
+          <></>
+        </Screen>
+      </SafeAreaProvider>,
+    );
+    expect(JSON.stringify(screen.toJSON())).toContain('"paddingBottom":96');
+    await fireEvent(screen.getByTestId('screen-footer'), 'layout', { nativeEvent: { layout: { height: 180 } } });
+    expect(JSON.stringify(screen.toJSON())).toContain('"paddingBottom":180');
   });
 });

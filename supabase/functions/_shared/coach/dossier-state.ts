@@ -9,7 +9,8 @@ import type { MetricTrend, ProposalView, Trends } from '../planning/trends.ts';
 import { fields, figure, isRecord, minutesText, outOf5, signed, unit } from './dossier-format.ts';
 import type { FieldSpec } from './dossier-format.ts';
 import { runCapText } from './run-cap.ts';
-import type { Workout } from '../types.ts';
+import { addDays } from '../dates.ts';
+import type { ISODate, Workout } from '../types.ts';
 
 const CHECKIN_FIELDS: readonly FieldSpec[] = [
   { key: 'sleepQuality', label: 'calidad de sueño', show: outOf5 },
@@ -32,27 +33,30 @@ const METRIC_FIELDS: readonly FieldSpec[] = [
 ];
 
 /** «Sueño: anoche 6 h · esta semana 6,5 h de media (2 noches) · 7 días 6,6 · 14 días 6,9 (-0,3) · 28 días 7,0». */
-function metricLine(label: string, unit: string, t: MetricTrend, digits = 0, last = 'última'): string | null {
+function metricLine(label: string, unit: string, t: MetricTrend, today: ISODate, digits = 0, last = 'última'): string | null {
   if (t.last === null) return null;
+  // A reading from days ago is dated, and its gap to the 14-day average does not describe today.
+  const stale = t.lastDate !== null && t.lastDate < addDays(today, -1);
+  const lastText = t.lastDate !== null && (stale || (last === 'anoche' && t.lastDate !== today)) ? `última (${dayLabel(t.lastDate)})` : last;
   const week = t.week ? `esta semana ${figure(t.week.avg, digits)} ${unit} de media (${t.week.nights} ${t.week.nights === 1 ? 'noche' : 'noches'})` : '';
   const parts = [
-    `${last} ${figure(t.last, digits)} ${unit}`,
+    `${lastText} ${figure(t.last, digits)} ${unit}`,
     week,
     t.avg7 !== null && t.avg7 !== undefined ? `7 días ${figure(t.avg7, digits)}` : '',
-    t.avg14 !== null ? `14 días ${figure(t.avg14, digits)}${t.diff14 !== null ? ` (${signed(t.diff14, digits)})` : ''}` : '',
+    t.avg14 !== null ? `14 días ${figure(t.avg14, digits)}${t.diff14 !== null && !stale ? ` (${signed(t.diff14, digits)})` : ''}` : '',
     t.avg28 !== null ? `28 días ${figure(t.avg28, digits)}` : '',
   ].filter(Boolean);
   return `  ${label}: ${parts.join(' · ')}`;
 }
 
-function trendLines(trends: Trends): string[] {
+function trendLines(trends: Trends, today: ISODate): string[] {
   const { load, adherence14: a } = trends;
   const loadLine =
     load.avg4w !== null && load.ratio !== null
       ? `  Carga de 7 días: ${figure(load.last7, 0)} frente a ${figure(load.avg4w, 0)} de media de las 4 semanas anteriores (×${figure(load.ratio, 2)})`
       : null;
   const adherence = a.planned > 0 ? `  Últimos 14 días: ${a.completed} de ${a.planned} sesiones hechas${a.skipped > 0 ? `, ${a.skipped} saltadas` : ''}` : null;
-  return [metricLine('VFC', 'ms', trends.hrv), metricLine('FC en reposo', 'ppm', trends.restingHr), metricLine('Sueño', 'h', trends.sleepHours, 1, 'anoche'), loadLine, adherence].filter(
+  return [metricLine('VFC', 'ms', trends.hrv, today), metricLine('FC en reposo', 'ppm', trends.restingHr, today), metricLine('Sueño', 'h', trends.sleepHours, today, 1, 'anoche'), loadLine, adherence].filter(
     (l): l is string => l !== null,
   );
 }
@@ -84,7 +88,7 @@ function reliefLines(relief: PlanningContext['relief']): string[] {
 
 /** «CÓMO ESTÁ»: trends with figures, watch signals, check-in, relief. */
 export function stateSection(context: PlanningContext): string {
-  const lines = [...trendLines(context.trends), ...wellnessLines(context.wellness), ...reliefLines(context.relief)];
+  const lines = [...trendLines(context.trends, context.today), ...wellnessLines(context.wellness), ...reliefLines(context.relief)];
   return lines.length > 0 ? `CÓMO ESTÁ:\n${lines.join('\n')}` : '';
 }
 

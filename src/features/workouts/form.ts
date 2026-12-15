@@ -11,7 +11,9 @@ import {
   type WorkoutStep,
 } from '@/domain/types';
 
-import { formatDistanceInput, parseDistanceInput } from './draft';
+import { resizedCoaching, resizedSteps, resizedText, scaledDistanceM } from '@/domain/stepScale';
+
+import { distanceFromField, formatDistanceInput } from './draft';
 import type { WorkoutTemplate } from './templates';
 
 export interface WorkoutFormState {
@@ -111,7 +113,7 @@ function cleanStep(step: WorkoutStep): WorkoutStep {
 }
 
 /** Form → draft accepted by the repository / validation schema. */
-export function formToDraft(state: WorkoutFormState, source?: WorkoutDraft['source']): WorkoutDraft {
+export function formToDraft(state: WorkoutFormState, source?: WorkoutDraft['source'], original?: Pick<Workout, 'sport' | 'distanceM'>): WorkoutDraft {
   const description = state.description.trim();
   return {
     date: state.date,
@@ -120,7 +122,7 @@ export function formToDraft(state: WorkoutFormState, source?: WorkoutDraft['sour
     title: state.title.trim(),
     description: description ? description : null,
     durationMin: state.sport === 'rest' ? 0 : Math.max(0, Math.round(state.durationMin)),
-    distanceM: state.sport === 'rest' ? null : parseDistanceInput(state.distance, state.sport),
+    distanceM: state.sport === 'rest' ? null : distanceFromField(state.distance, state.sport, original?.sport === state.sport ? original.distanceM : null),
     intensity: state.intensity,
     steps: state.steps.map(cleanStep),
     isKey: state.isKey,
@@ -150,7 +152,8 @@ export function withoutStaleCoaching(before: Pick<Workout, 'sport' | 'intensity'
 }
 
 /** Patch for an edited workout: re-estimated load and stale coaching cleared (`coaching: null`). */
-export function editPatch(before: Workout, draft: WorkoutDraft): WorkoutDraft {
+export function editPatch(before: Workout, edited: WorkoutDraft): WorkoutDraft {
+  const draft = followDuration(before, edited);
   const reset = shouldResetCoaching(before, draft);
   return {
     ...draft,
@@ -158,6 +161,31 @@ export function editPatch(before: Workout, draft: WorkoutDraft): WorkoutDraft {
     ...(reset ? { coaching: null } : {}),
     // Explicit targets were written for the old sport/intensity: let the zones derive new ones.
     ...(reset && draft.steps ? { steps: draft.steps.map(withoutExplicitTargets) } : {}),
+  };
+}
+
+/**
+ * A new duration on the same sport: the steps, distance and text the athlete did not touch follow it
+ * (what they edited by hand wins). Only what is saved: the live form never changes under the fingers.
+ */
+function followDuration(before: Workout, draft: WorkoutDraft): WorkoutDraft {
+  const to = draft.durationMin;
+  if (draft.sport !== before.sport || to === before.durationMin || !(to > 0) || !(before.durationMin > 0)) return draft;
+  const stepsUntouched = JSON.stringify(draft.steps ?? []) === JSON.stringify(before.steps.map(cleanStep));
+  const distanceUntouched = (draft.distanceM ?? null) === before.distanceM;
+  const textUntouched = before.description !== null && draft.description === (before.description.trim() || null);
+  const distanceM = distanceUntouched ? scaledDistanceM(before, to) : draft.distanceM;
+  // Steps edited by hand: the repetitions of the texts are theirs, only the leading duration follows.
+  const from = stepsUntouched ? before : { ...before, steps: [] };
+  const next = { durationMin: to, distanceM };
+  const coaching = resizedCoaching(before.coaching, from, to);
+  return {
+    ...draft,
+    ...(stepsUntouched ? { steps: resizedSteps(before, to) } : {}),
+    distanceM,
+    ...(draft.title === before.title.trim() ? { title: resizedText(before.title, from, next) } : {}),
+    ...(coaching && coaching !== before.coaching ? { coaching } : {}),
+    ...(textUntouched ? { description: resizedText(before.description ?? '', from, next) } : {}),
   };
 }
 

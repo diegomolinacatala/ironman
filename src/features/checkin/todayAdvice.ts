@@ -11,7 +11,7 @@ import { READINESS_EFFECTS } from '@/domain/constants';
 import { formatDuration } from '@/domain/dates';
 import { workoutHardPoints } from '@/domain/hardness';
 import { sportLabel } from '@/domain/labels';
-import type { Readiness } from '@/domain/readiness';
+import { hasReadinessCaveat, type Readiness } from '@/domain/readiness';
 import { isLongWorkout, isQualityWorkout } from '@/domain/replanCore';
 import { intensityRank } from '@/domain/restrictions';
 import type { ISODate, Intensity, Sport, UUID, Workout } from '@/domain/types';
@@ -141,7 +141,8 @@ export function todayAdvice(
   if (!w) return noSessionAdvice(level);
   const session = sessionLine(w, ctx);
   if (level === 'unknown') return { session, message: null, alternative: null, canAdjust: false };
-  if (level === 'green') return { session, message: GO_MESSAGE, alternative: null, canAdjust: false };
+  // One message only: a caveat already in the readiness sentence must not be followed by «hazla tal como está».
+  if (level === 'green') return { session, message: hasReadinessCaveat(readiness) ? null : GO_MESSAGE, alternative: null, canAdjust: false };
   const kind = classOf(w);
   return {
     session,

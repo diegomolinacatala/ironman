@@ -144,3 +144,14 @@ test('ICS HTTP: secret path, token scope, 404s and calendar response', async () 
   const head = await handleIcsHttp(new Request(`https://x/ics/${secret}.ics`, { method: 'HEAD' }), deps);
   assert.equal(head.status, 200);
 });
+
+test('feed: an athlete outside Europe/Madrid gets UTC instants, not Madrid wall-clock times', () => {
+  const w = workout({ id: 'w-canary', date: '2026-10-24', startTime: '08:00', durationMin: 60 });
+  const madrid = buildIcsFeed({ userId: USER, now: fixedNow(), workouts: [w], jointSessions: [] }).replace(/\r\n /g, '');
+  assert.match(madrid, /DTSTART;TZID=Europe\/Madrid:20261024T080000/);
+  const canary = buildIcsFeed({ userId: USER, now: fixedNow(), workouts: [w], jointSessions: [], timezone: 'Atlantic/Canary' }).replace(/\r\n /g, '');
+  assert.match(canary, /DTSTART:20261024T070000Z/);
+  assert.match(canary, /DTEND:20261024T080000Z/);
+  assert.match(canary, /X-WR-TIMEZONE:Atlantic\/Canary/);
+  assert.ok(!canary.includes('BEGIN:VTIMEZONE'));
+});

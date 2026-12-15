@@ -83,6 +83,15 @@ describe('thresholdSuggestions: bike FTP', () => {
     expect(thresholdSuggestions({ ftpW: 230 }, [ride('Rodaje con cambios de ritmo', 263)], TODAY)).toEqual([]);
     expect(thresholdSuggestions({ ftpW: 245 }, [ride('Test FTP', 263)], TODAY)).toEqual([]);
   });
+
+  test('a normal ride whose description mentions the FTP is not a test', () => {
+    const sst = done('2026-11-20', 'bike', { durationMin: 75, bestPower20MinW: 235 }, {
+      title: 'Sweet spot 2x20',
+      description: "2x20' en sweet spot (88-94 % del FTP) con 5' suaves entre series.",
+    });
+    expect(thresholdSuggestions({ ftpW: 260 }, [sst], TODAY)).toEqual([]);
+    expect(thresholdSuggestions({ ftpW: 260 }, [ride('Rodillo FTP 88 %', 235)], TODAY)).toEqual([]);
+  });
 });
 
 test('applyThresholdSuggestion changes only that field; formatPaceSec', () => {

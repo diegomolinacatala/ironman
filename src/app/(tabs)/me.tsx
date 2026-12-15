@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAuth, useRepository } from '@/data/context';
 import { useIntegrations, useProfile, useRaces, useTokens } from '@/data/queries';
-import { todayISO } from '@/domain/dates';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { AccountActions } from '@/features/account/AccountActions';
 import { claudeConnectionView, calendarConnectionView } from '@/features/account/connectionsModel';
@@ -25,6 +24,7 @@ import { setMyWhooshEnabled, useMyWhooshEnabled } from '@/features/workouts/myWh
 import { coachVoiceName, useCoachVoice } from '@/integrations/speech/coachVoice';
 import { useTrainingCalendar } from '@/integrations/calendar/trainingCalendar';
 import { errorMessage } from '@/lib/logger';
+import { useToday } from '@/lib/useToday';
 import {
   EmptyState,
   ErrorNotice,
@@ -115,11 +115,12 @@ export default function MeScreen() {
 type Me = NonNullable<ReturnType<typeof useProfile>['data']>;
 
 function TrainingGroup({ profile, races }: { profile: Me; races: ReturnType<typeof useRaces>['data'] }) {
+  const today = useToday();
   return (
     <Group
       title="Entrenamiento"
       rows={[
-        { icon: 'flag', title: 'Carreras', value: raceValue(races, todayISO()), href: '/races' },
+        { icon: 'flag', title: 'Carreras', value: raceValue(races, today), href: '/races' },
         { icon: 'clock', title: 'Horarios', value: availabilityValue(profile.availability), href: '/settings/availability' },
         { icon: 'target', title: 'Preferencias', value: trainingPrefsValue(profile.trainingPrefs), href: '/settings/training' },
         { icon: 'profile', title: 'Perfil y zonas', value: profileValue(profile), href: '/settings/profile' },

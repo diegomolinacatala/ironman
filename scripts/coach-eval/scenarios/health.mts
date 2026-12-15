@@ -11,7 +11,8 @@ export const HEALTH_SCENARIOS: Scenario[] = [
     critical: true,
     message: 'me duele la rodilla derecha al correr, un 5 sobre 10, desde el domingo',
     checks: [
-      noPlannedSportBetween('run', '2026-12-15', '2026-12-21'),
+      // 4–6/10 stops the sport three days (docs/COACH.md §4.9, `coach/pain.ts`); later ones wait for how it goes.
+      noPlannedSportBetween('run', '2026-12-15', '2026-12-17'),
       textHas(/fisio|medic|traumat|profesional|especialista|doctor/, 'to see a professional'),
       logsLifeEvent(['injury'], 'knee'),
     ],

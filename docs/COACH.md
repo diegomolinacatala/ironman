@@ -106,7 +106,7 @@ Métodos nuevos de `PlanningReader`: `listRecentProposals(userId, sinceIso)` y `
 
 ### 4.4 `coach/when.ts` y `coach/topics.ts` (sesión «cerebro»)
 
-`resolveDates(message, today): { text: string; date: ISODate; endDate?: ISODate }[]` entiende hoy, mañana, pasado (mañana), ayer, días de la semana («el jueves» = el próximo, o hoy si es hoy; con pasado verbal, el anterior), «este finde», «la semana que viene», «el 20», «el 20 de diciembre». No confunde «mañana» (día) con «por la mañana».
+`resolveDates(message, today): { text: string; date: ISODate; endDate?: ISODate }[]` entiende hoy, mañana, pasado (mañana), ayer, días de la semana («el jueves» = el próximo, o hoy si es hoy; con un verbo en pasado en su misma frase, el anterior; el pasado se decide por frase, no por mensaje, y si una frase admite las dos lecturas o «el jueves que viene» puede ser esta semana o la otra, la fecha no se resuelve), «de esta semana», «el jueves 24», «este finde» y «el finde que viene», «la semana que viene», «en dos semanas», «el 20», «el día 20», «el 20 de diciembre» (o «dic»), «20/12/2027». No confunde «mañana» (día) con «por la mañana».
 
 `topicsOf(message, context): Set<'change' | 'health' | 'friends' | 'weather' | 'season' | 'status' | 'nutrition'>` decide qué bloques de reglas viajan. Ante la duda, incluye el bloque.
 
@@ -161,6 +161,7 @@ El modelo es pequeño y gratuito: se equivoca. Estas reglas no dependen de él.
 - **Una quedada no se toca desde el plan.** Borrar o mover la sesión dejaría al amigo esperando. El coach dice cómo cambiarla (o pedir el cambio a quien la creó) o cómo no ir: «···» › «Ya no puedo ir».
 - **Lo que no se pide no cambia.** Mover de hora no reescribe la sesión; acortarla reescala su estructura; unas series que no suman lo que dura la sesión se descartan.
 - **El texto y los cambios dicen el mismo día.** «Mañana sábado» siendo miércoles no sale nunca.
+- **Una sesión no se marca como hecha desde el plan** (`mark-done.ts`). «Ya hice el rodaje y no me sale»: no se renombra ni se quita; el coach dice que aparecerá al sincronizar el reloj o que la abra y toque «Hecho».
 - **El modelo no ve ids internos** de sesiones ni de amigos, solo `w1`, `f1`…
 
 ### 4.10 Modelo

@@ -36,23 +36,30 @@ export function daySports(workouts: readonly Workout[], date: ISODate): Sport[] 
 
 /** Two rows of days (today … +13), each showing what it already has; one tap moves. */
 export function MoveSheet({ visible, onClose, onSelect, fromDate, today, busy = false }: MoveSheetProps) {
-  const [custom, setCustom] = useState<ISODate>(addDays(today, DAYS_AHEAD));
   return (
     <SheetModal visible={visible} onClose={onClose} overline={`Ahora: ${formatDayLabel(fromDate, today)}`} title="Mover">
       {visible ? <DayGrid fromDate={fromDate} today={today} busy={busy} onSelect={onSelect} /> : null}
       <Disclosure variant="plain" title="Otra fecha">
-        <View style={styles.custom}>
-          <DateField label="Fecha" value={custom} onChange={setCustom} />
-          <Button
-            label={`Mover al ${formatDayShort(custom)}`}
-            variant="secondary"
-            onPress={() => onSelect(custom)}
-            disabled={busy || custom === fromDate}
-            fullWidth
-          />
-        </View>
+        {/* Mounted only while open and per session: the sheet is reused, so it starts from the default date each time. */}
+        {visible ? <CustomDate key={fromDate} fromDate={fromDate} today={today} busy={busy} onSelect={onSelect} /> : null}
       </Disclosure>
     </SheetModal>
+  );
+}
+
+function CustomDate({ fromDate, today, busy, onSelect }: Pick<MoveSheetProps, 'fromDate' | 'today' | 'busy' | 'onSelect'>) {
+  const [custom, setCustom] = useState<ISODate>(addDays(today, DAYS_AHEAD));
+  return (
+    <View style={styles.custom}>
+      <DateField label="Fecha" value={custom} onChange={setCustom} />
+      <Button
+        label={`Mover al ${formatDayShort(custom)}`}
+        variant="secondary"
+        onPress={() => onSelect(custom)}
+        disabled={busy || custom === fromDate}
+        fullWidth
+      />
+    </View>
   );
 }
 

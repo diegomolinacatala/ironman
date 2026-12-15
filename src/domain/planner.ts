@@ -14,9 +14,9 @@
  * periodization volume and descarga flag; readiness, restrictions, the ramp
  * cap and the freshness guard still apply on top of it.
  */
-import { READINESS_EFFECTS, maxHardDays, type DistanceKind } from './constants';
+import { NOW_BUFFER_MIN, READINESS_EFFECTS, maxHardDays, type DistanceKind } from './constants';
 import { allocateWeek } from './allocation';
-import { addDays, daysInRange, formatDuration, maxDate, weekdayOf, weekRange } from './dates';
+import { addDays, daysInRange, formatDuration, maxDate, timeToMinutes, weekdayOf, weekRange } from './dates';
 import { distanceKindOf, phaseFor, racePrepOf, type PhaseInfo, type PhaseOptions } from './periodization';
 import { placeSessions, type Dropped, type Placed, type PlacementResult } from './placement';
 import { dailyLoads, estimateTss } from './load';
@@ -395,7 +395,8 @@ function examOf(events: readonly LifeEvent[], from: ISODate, to: ISODate): { fac
 /**
  * Fixed weekly sessions («Tu forma de entrenar») on the plannable days, unless
  * the athlete already has a session of that sport that day, a race is on it or
- * the day's restrictions (injury, illness, travel…) do not allow it.
+ * the day's restrictions (injury, illness, travel…) do not allow it. A timed one whose
+ * start has already gone today (`nowMinutes` + buffer) is not proposed.
  */
 function fixedPrefSessions(
   prefs: TrainingPrefs | null,
@@ -403,8 +404,10 @@ function fixedPrefSessions(
   existing: readonly Workout[],
   restrictions: Record<ISODate, DayRestriction>,
   raceDates: readonly ISODate[],
+  clock: { today?: ISODate; nowMinutes?: number } = {},
 ): PrefFixed[] {
   return fixedSessionsOn(prefs, plannable).flatMap(({ date, session, index }) => {
+    if (date === clock.today && session.startTime && clock.nowMinutes !== undefined && timeToMinutes(session.startTime) < clock.nowMinutes + NOW_BUFFER_MIN) return [];
     if (raceDates.includes(date) || existing.some((w) => w.date === date && w.sport === session.sport)) return [];
     const allowed = allowsSession(restrictions[date] ?? NO_RESTRICTION, { sport: session.sport, intensity: 'endurance', durationMin: session.durationMin, isLong: false, isQuality: false });
     return allowed ? [{ id: `fixed-${index}-${date}`, date, session }] : [];
@@ -441,7 +444,7 @@ function weekPlanContext(input: PlannerInput): WeekContext {
   const existing = active.filter((w) => w.sport !== 'rest');
   const prefs = input.profile.trainingPrefs ?? null;
   const raceDates = input.races.filter((r) => inWeek(r.date)).map((r) => r.date);
-  const prefFixed = fixedPrefSessions(prefs, plannable, existing, restrictions, raceDates);
+  const prefFixed = fixedPrefSessions(prefs, plannable, existing, restrictions, raceDates, { today: input.today, nowMinutes: input.nowMinutes });
   const fixed = [
     ...existing.map(workoutFixed),
     ...jointExtras(input.jointSessions, input.existing, input.profile.id).filter((f) => inWeek(f.date)),

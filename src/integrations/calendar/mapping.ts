@@ -75,55 +75,69 @@ function midnightOf(time: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
 }
 
-/** A busy all-day event (one or several days) as one whole-day block per local day inside the window. */
+/**
+ * [start, end) cut at every local midnight and at 24 h (the DB limit), so a
+ * 25 h fall-back day becomes two chunks and no minute is lost.
+ */
+function splitByLocalDay(start: number, end: number): [number, number][] {
+  const chunks: [number, number][] = [];
+  for (let from = start; from < end; ) {
+    const to = Math.min(nextMidnight(from), from + MAX_BLOCK_MS, end);
+    chunks.push([from, to]);
+    from = to;
+  }
+  return chunks;
+}
+
+function draftsFor(event: CalendarEventLike, chunks: [number, number][]): BusyBlockDraft[] {
+  return chunks.map(([from, to]) => ({
+    start: new Date(from).toISOString(),
+    end: new Date(to).toISOString(),
+    source: 'device_calendar',
+    title: cleanTitle(event.title),
+    externalId: event.id ? event.id.slice(0, MAX_TEXT) : null,
+  }));
+}
+
+/** A busy all-day event (one or several days) as whole-day blocks per local day inside the window. */
 function allDayBlocks(event: CalendarEventLike, window: TimeWindow): BusyBlockDraft[] {
   const rawStart = toTime(event.startDate);
   const rawEnd = toTime(event.endDate);
   if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd) || rawEnd < rawStart) return [];
-  const blocks: BusyBlockDraft[] = [];
   // EventKit ends all-day events at 23:59:59 of the last day (or at the next midnight).
-  const end = Math.min(Math.max(rawEnd, rawStart + 1), window.end.getTime());
-  for (let day = Math.max(midnightOf(rawStart), window.start.getTime()); day < end; day = nextMidnight(day)) {
-    blocks.push({
-      start: new Date(day).toISOString(),
-      end: new Date(nextMidnight(day)).toISOString(),
-      source: 'device_calendar',
-      title: cleanTitle(event.title),
-      externalId: event.id ? event.id.slice(0, MAX_TEXT) : null,
-    });
-  }
-  return blocks;
+  const last = Math.min(Math.max(rawEnd, rawStart + 1), window.end.getTime());
+  const first = Math.max(midnightOf(rawStart), window.start.getTime());
+  const end = last > first ? nextMidnightOnOrAfter(last) : first;
+  return draftsFor(event, splitByLocalDay(first, Math.min(end, window.end.getTime())));
 }
 
-function toBlock(event: CalendarEventLike, window: TimeWindow): BusyBlockDraft | null {
+/** `time` itself when it is a local midnight, else the next one. */
+function nextMidnightOnOrAfter(time: number): number {
+  return midnightOf(time) === time ? time : nextMidnight(time);
+}
+
+/** A timed event as one block per local day (each at most 24 h), clipped to the window. */
+function timedBlocks(event: CalendarEventLike, window: TimeWindow): BusyBlockDraft[] {
   const rawStart = toTime(event.startDate);
   const rawEnd = toTime(event.endDate);
-  if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd) || rawEnd <= rawStart) return null;
+  if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd) || rawEnd <= rawStart) return [];
   const start = Math.max(rawStart, window.start.getTime());
-  const end = Math.min(rawEnd, window.end.getTime(), start + MAX_BLOCK_MS);
-  if (end <= start) return null;
-  return {
-    start: new Date(start).toISOString(),
-    end: new Date(end).toISOString(),
-    source: 'device_calendar',
-    title: cleanTitle(event.title),
-    externalId: event.id ? event.id.slice(0, MAX_TEXT) : null,
-  };
+  const end = Math.min(rawEnd, window.end.getTime());
+  return end > start ? draftsFor(event, splitByLocalDay(start, end)) : [];
 }
 
 /**
  * Busy blocks for the window: skips free / cancelled events (and all-day ones
  * not marked busy), turns busy all-day events into whole-day blocks (the
- * planner leaves those days empty), clips to the window, clamps each block to
- * 24 h (DB constraint) and drops duplicates (same event id and start, e.g. an
+ * planner leaves those days empty), clips to the window, splits timed events per local day
+ * and every block at 24 h (DB constraint) and drops duplicates (same event id and start, e.g. an
  * event present in two selected calendars).
  */
 export function mapEventsToBusyBlocks(events: readonly CalendarEventLike[], window: TimeWindow): BusyBlockDraft[] {
   const seen = new Set<string>();
   return events
     .filter(isBlockingEvent)
-    .flatMap((e) => (e.allDay ? allDayBlocks(e, window) : [toBlock(e, window)]))
-    .filter((b): b is BusyBlockDraft => b !== null)
+    .flatMap((e) => (e.allDay ? allDayBlocks(e, window) : timedBlocks(e, window)))
     .filter((b) => {
       const key = `${b.externalId ?? ''}|${b.start}|${b.end}`;
       if (seen.has(key)) return false;

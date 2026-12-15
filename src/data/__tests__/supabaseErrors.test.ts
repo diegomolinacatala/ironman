@@ -106,6 +106,8 @@ describe('realtime topic mapping', () => {
       'joint_sessions',
       'workouts',
     ]);
+    // A proposal applied from Claude can delete sessions (a DELETE event never matches the user filter): refetch the plan.
+    expect(topicsForChange('notifications', { new: { type: 'plan_updated' } })).toEqual(['notifications', 'proposals', 'workouts']);
     expect(topicsForChange('unknown_table', {})).toEqual([]);
   });
 });

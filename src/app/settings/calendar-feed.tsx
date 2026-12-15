@@ -3,12 +3,13 @@ import { Stack } from 'expo-router';
 import { Linking } from 'react-native';
 
 import { useAuth } from '@/data/context';
+import { useTokens } from '@/data/queries';
 import { DemoBanner } from '@/features/account/DemoBanner';
 import { toWebcalUrl } from '@/features/settings/format';
 import { SecretUrlBox } from '@/features/settings/SecretUrlBox';
 import { StepCard } from '@/features/settings/StepCard';
 import { TokenList } from '@/features/settings/TokenList';
-import { useTokenGenerator } from '@/features/settings/useTokenGenerator';
+import { MAX_ACTIVE_TOKENS, useTokenGenerator } from '@/features/settings/useTokenGenerator';
 import { logger } from '@/lib/logger';
 import { Button, ErrorNotice, Screen, Section, Text } from '@/ui';
 
@@ -16,7 +17,10 @@ export default function CalendarFeedScreen() {
   const { mode } = useAuth();
   const generator = useTokenGenerator('ics', 'Calendario');
   const [openError, setOpenError] = useState<string | null>(null);
-  const webcal = generator.created ? toWebcalUrl(generator.created.url) : null;
+  const tokens = useTokens();
+  // Revoked below: the URL no longer works, so it is not offered any more.
+  const revoked = Boolean(generator.created && tokens.data?.find((t) => t.id === generator.created?.token.id)?.revokedAt);
+  const webcal = generator.created && !revoked ? toWebcalUrl(generator.created.url) : null;
 
   const addToCalendar = async (url: string) => {
     setOpenError(null);
@@ -52,6 +56,11 @@ export default function CalendarFeedScreen() {
             onPress={() => void generator.generate()}
           />
         )}
+        {generator.limitReached && !webcal ? (
+          <Text variant="caption" color="textMuted">
+            Ya tienes {MAX_ACTIVE_TOKENS} enlaces activos: revoca uno para crear otro.
+          </Text>
+        ) : null}
         {generator.error ? <ErrorNotice message={generator.error} /> : null}
         {openError ? <ErrorNotice message={openError} /> : null}
       </StepCard>

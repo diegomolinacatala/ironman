@@ -10,11 +10,14 @@ import type { CheckinDraft, CompletedData, DailyCheckin, Workout } from '@/domai
 import { makeWorkout } from '@/domain/__tests__/fixtures';
 
 import {
+  acknowledgeLostOffline,
   checkinKey,
   completeKey,
   enqueueOffline,
+  getLostOffline,
   getOfflineItems,
   loadOfflineQueue,
+  markOfflineFailure,
   offlineWritesSettled,
   parseOfflineItems,
   removeOfflineKey,
@@ -22,7 +25,10 @@ import {
   storageKeyFor,
   type OfflineItem,
 } from '../offline/offlineQueue';
-import { completionToSend, flushOfflineQueue, saveOrQueue, type FlushRepo, type SentValue } from '../offline/offlineSync';
+import { withPendingCompletion, withPendingCompletions } from '../offline/pendingOverlay';
+import { assertCheckinDraft } from '../demo/validation';
+import { GIVE_UP_AFTER_MS, completionToSend, flushOfflineQueue, isRetryableError, saveOrQueue, type FlushRepo, type SentValue } from '../offline/offlineSync';
+import { fromHttpStatus } from '../supabase/errors';
 import { RepositoryError } from '../repository';
 
 const ME = 'me';
@@ -246,5 +252,123 @@ describe('flushOfflineQueue', () => {
     const [a, b] = await Promise.all([flushOfflineQueue({ repo, userId: ME }), flushOfflineQueue({ repo, userId: ME })]);
     expect(a).toBe(b);
     expect(repo.upsertCheckin).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('what the phone never loses silently', () => {
+  const unknown = () => new RepositoryError('unknown', 'Algo ha fallado.');
+
+  test('every 5xx is "unavailable" (try later), never "unknown"', () => {
+    for (const status of [500, 502, 503, 504, 520, 522, 524, 599]) {
+      const error = fromHttpStatus(status, 'x');
+      expect(error.code).toBe('unavailable');
+      expect(isRetryableError(error)).toBe(true);
+    }
+    expect(fromHttpStatus(418, 'x').code).toBe('unknown');
+  });
+
+  test('an unknown failure keeps the item, the next ones still go, and it is counted', async () => {
+    const repo = fakeRepo([makeWorkout({ id: 'w1' }), makeWorkout({ id: 'w2' })]);
+    repo.completeWorkout.mockRejectedValueOnce(unknown());
+    await enqueueOffline(ME, completeItem('w1'));
+    await enqueueOffline(ME, completeItem('w2'));
+    const result = await flushOfflineQueue({ repo, userId: ME });
+    expect(result).toEqual({ sent: 1, dropped: 0, remaining: 1 });
+    expect(repo.server.get('w2')?.status).toBe('completed');
+    expect(getOfflineItems(ME)).toEqual([expect.objectContaining({ key: 'complete:w1', failures: 1 })]);
+  });
+
+  test('…and is given up on only after 5 failed flushes over more than a day, telling the athlete', async () => {
+    const repo = fakeRepo([makeWorkout({ id: 'w1' })]);
+    repo.completeWorkout.mockRejectedValue(unknown());
+    const item = await enqueueOffline(ME, completeItem('w1'));
+    const longAgo = new Date(Date.now() - GIVE_UP_AFTER_MS - 60_000);
+    for (let i = 0; i < 3; i += 1) markOfflineFailure(ME, item.id, longAgo);
+    expect((await flushOfflineQueue({ repo, userId: ME })).dropped).toBe(0);
+    expect(getOfflineItems(ME)).toHaveLength(1);
+    const last = await flushOfflineQueue({ repo, userId: ME });
+    expect(last).toEqual({ sent: 0, dropped: 1, remaining: 0 });
+    expect(getLostOffline()).toEqual([expect.objectContaining({ key: 'complete:w1', kind: 'complete' })]);
+    acknowledgeLostOffline();
+    expect(getLostOffline()).toEqual([]);
+  });
+
+  test('five quick failures do not give up (a hiccup of minutes is not enough)', async () => {
+    const repo = fakeRepo([makeWorkout({ id: 'w1' })]);
+    repo.completeWorkout.mockRejectedValue(unknown());
+    await enqueueOffline(ME, completeItem('w1'));
+    for (let i = 0; i < 7; i += 1) await flushOfflineQueue({ repo, userId: ME });
+    expect(getOfflineItems(ME)).toHaveLength(1);
+  });
+
+  test('a value the server refuses fails in the form and is never queued', async () => {
+    const send = jest.fn(async () => 'sent');
+    await expect(
+      saveOrQueue({
+        validate: () => {
+          throw new RepositoryError('validation', 'La duración debe estar entre 0 y 720 minutos.');
+        },
+        userId: ME,
+        item: completeItem('w1', { ...DONE, durationMin: 900 }),
+        send,
+        optimistic: () => 'optimistic',
+        isOnline: () => false,
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    expect(send).not.toHaveBeenCalled();
+    expect(getOfflineItems(ME)).toHaveLength(0);
+  });
+
+  test('check-in limits are the table\'s', () => {
+    expect(() => assertCheckinDraft(DRAFT)).not.toThrow();
+    expect(() => assertCheckinDraft({ ...DRAFT, sleepQuality: 6 as never })).toThrow(/1 a 5/);
+    expect(() => assertCheckinDraft({ ...DRAFT, sleepHours: 17 })).toThrow(/0 a 16/);
+    expect(() => assertCheckinDraft({ ...DRAFT, notes: 'x'.repeat(1001) })).toThrow(/1000/);
+  });
+
+  test('a queued «Hecho» keeps the moment it was done', async () => {
+    const queued = await enqueueOffline(ME, { kind: 'complete', key: completeKey('w1'), workoutId: 'w1', data: { durationMin: 40 } }, new Date('2026-11-26T10:00:00.000Z'));
+    expect(queued.kind === 'complete' && queued.data.completedAt).toBe('2026-11-26T10:00:00.000Z');
+    // …so a copy that already landed is recognised and not sent again.
+    const landed = makeWorkout({ id: 'w1', status: 'completed', completed: { source: 'manual', durationMin: 40, completedAt: '2026-11-26T10:00:05.000Z' } });
+    expect(completionToSend(landed, queued.kind === 'complete' ? queued.data : {})).toBeNull();
+  });
+
+  test('a flush stops when the sync is over (another account signed in)', async () => {
+    const repo = fakeRepo();
+    await enqueueOffline(ME, checkinItem());
+    const result = await flushOfflineQueue({ repo, userId: ME, stopped: () => true });
+    expect(repo.upsertCheckin).not.toHaveBeenCalled();
+    expect(result.remaining).toBe(1);
+  });
+
+  test('the flush of one account never answers for another', async () => {
+    const repo = fakeRepo();
+    await enqueueOffline(ME, checkinItem());
+    await enqueueOffline(OTHER, checkinItem());
+    const [mine, theirs] = await Promise.all([flushOfflineQueue({ repo, userId: ME }), flushOfflineQueue({ repo, userId: OTHER })]);
+    expect(mine).not.toBe(theirs);
+  });
+});
+
+describe('the queued «Hecho» laid over the screens', () => {
+  const watch = (): Workout =>
+    makeWorkout({ id: 'w1', status: 'completed', completed: { source: 'garmin', durationMin: 62, avgHr: 141, completedAt: '2026-11-26T09:00:00.000Z' } });
+  const queued = (data: CompletedData): OfflineItem[] => [{ id: 'q', key: 'complete:w1', queuedAt: '2026-11-26T10:00:00.000Z', kind: 'complete', workoutId: 'w1', data }];
+
+  test('the watch\'s numbers win; the queued one only adds RPE, sensations and notes', () => {
+    const [shown] = withPendingCompletions([watch()], queued({ durationMin: 50, rpe: 6, feel: 4, source: 'manual' }));
+    expect(shown?.completed).toMatchObject({ source: 'garmin', durationMin: 62, avgHr: 141, rpe: 6, feel: 4 });
+    expect(withPendingCompletion(watch(), queued({ durationMin: 50, rpe: 6, source: 'manual' }))?.completed).toMatchObject({ durationMin: 62, rpe: 6 });
+  });
+
+  test('a «Hecho» that already landed shows the server\'s copy', () => {
+    const landed = makeWorkout({ id: 'w1', status: 'completed', completed: { source: 'manual', durationMin: 50, completedAt: '2026-11-26T10:00:00.000Z' } });
+    expect(withPendingCompletions([landed], queued({ durationMin: 45, source: 'manual', completedAt: '2026-11-26T09:59:00.000Z' }))[0]).toBe(landed);
+  });
+
+  test('a planned session shows as done', () => {
+    const [shown] = withPendingCompletions([makeWorkout({ id: 'w1' })], queued({ durationMin: 50, source: 'manual' }));
+    expect(shown?.status).toBe('completed');
   });
 });

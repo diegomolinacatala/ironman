@@ -635,3 +635,57 @@ test('http: a refreshed token is stored again; missing secret answers 503 / erro
   const redirect = await handleCorosHttp(new Request(`${CLIENT.redirectUri}?code=x&state=y`), broken);
   assert.equal(redirect.headers.get('location'), `${APP_RETURN_URL}?coros=error&reason=server_misconfigured`);
 });
+
+test('sport records: a day-long activity is clamped to the 720 min the workouts table accepts (like Garmin)', () => {
+  const start = Date.UTC(2026, 9, 24, 5, 0) / 1000;
+  const text = `Sport Records — x (1 records)\n\n1. Road Bike — 2026-10-24\n   Time Window: startTimestamp=${start} | endTimestamp=${start + 47100}\n   Duration: 13:05:00 | Distance: 180.00 km\n   LabelId: 7000000000000000009 | SportType: 200\n`;
+  assert.equal(parseSportRecords(text, TZ)[0].durationMin, 720);
+});
+
+test('sync: a row the database rejects does not abort the rest of the sync', async () => {
+  const state = emptyState();
+  const base = fakeStore(state);
+  let calls = 0;
+  const store = {
+    ...base,
+    async insertCompletedWorkout(...args: Parameters<typeof base.insertCompletedWorkout>) {
+      calls += 1;
+      if (calls === 1) throw new Error('check constraint');
+      return base.insertCompletedWorkout(...args);
+    },
+  };
+  const result = await syncCorosUser({ store, now: fixedNow, logger: silentLogger }, fakeMcp(), { userId: USER, timezone: TZ, days: 3 });
+  assert.ok(calls >= 2);
+  assert.equal(result.activitiesImported, calls - 1);
+  assert.equal(result.metricsDays, 3);
+});
+
+test('credentials: a refresh lost to a concurrent sync retries with the newer stored bundle instead of expiring', async () => {
+  const deps = httpDeps();
+  const old: CorosTokenBundle = { endpoints: ENDPOINTS, client: CLIENT, accessToken: 'OLD', refreshToken: 'RT-0', expiresAt: NOW.getTime() - 1 };
+  const winner: CorosTokenBundle = { endpoints: ENDPOINTS, client: CLIENT, accessToken: 'AT-W', refreshToken: 'RT-W', expiresAt: NOW.getTime() + 3_600_000 };
+  await deps.credentials.saveCredential(USER, { ciphertext: await encryptBundle(old, SECRET, USER), keyExpiresAt: null });
+  const stale = deps.credentials.rows.get(USER) as GarminCredential;
+  // The other sync refreshed first: the stored bundle is now the winner's and RT-0 is spent.
+  await deps.credentials.saveCredential(USER, { ciphertext: await encryptBundle(winner, SECRET, USER), keyExpiresAt: null });
+  const inner = deps.fetch;
+  const fetchSpentToken: FetchLike = async (url, init) =>
+    String(init?.body ?? '').includes('RT-0') ? new Response('{"error":"invalid_grant"}', { status: 400 }) : inner(url, init);
+  const outcome = await syncWithCredential({ ...deps, fetch: fetchSpentToken, tokenSecret: SECRET }, stale);
+  assert.equal(outcome.ok, true);
+  assert.equal(deps.credentials.rows.get(USER)?.state, 'connected');
+
+  // A really revoked token (stored bundle unchanged) still expires.
+  const dead = httpDeps({ fetch: async () => new Response('', { status: 400 }) });
+  await dead.credentials.saveCredential(USER, { ciphertext: await encryptBundle(old, SECRET, USER), keyExpiresAt: null });
+  const row = dead.credentials.rows.get(USER) as GarminCredential;
+  const failed = await syncWithCredential({ ...dead, tokenSecret: SECRET }, row);
+  assert.equal(failed.ok, false);
+  assert.equal(dead.credentials.rows.get(USER)?.state, 'expired');
+});
+
+test('sync: when the database rejects every row the sync fails instead of reporting success', async () => {
+  const base = fakeStore(emptyState());
+  const store = { ...base, async insertCompletedWorkout(): Promise<never> { throw new Error('check constraint'); } };
+  await assert.rejects(syncCorosUser({ store, now: fixedNow, logger: silentLogger }, fakeMcp(), { userId: USER, timezone: TZ, days: 3 }), /check constraint/);
+});

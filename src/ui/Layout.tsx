@@ -305,7 +305,7 @@ export function Avatar({ name, size = 36, color }: { name: string; size?: number
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
+    .map((p) => Array.from(p)[0]?.toUpperCase() ?? '')
     .join('');
   return (
     <View

@@ -18,7 +18,9 @@ interface TileProps {
 /** Selected = ink fill with a check. */
 function DistanceTile({ distance, selected, onPress }: TileProps) {
   const { colors } = useTheme();
-  const detail = raceDistanceDetail(distance);
+  // "5 km" with the detail "5 km" adds nothing: show the detail only when it says more.
+  const rawDetail = raceDistanceDetail(distance);
+  const detail = rawDetail === raceDistanceLabel(distance) ? '' : rawDetail;
   return (
     <Pressable
       accessibilityRole="radio"

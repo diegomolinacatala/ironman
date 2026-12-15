@@ -127,3 +127,59 @@ describe('when the AI is not there (runRulesIfSure)', () => {
     expect(response?.reply).toMatch(/Rodaje Z2/);
   });
 });
+
+describe('days the window cannot place are not guessed', () => {
+  test.each([
+    ['mueve el rodaje al martes que viene', 'the weekday we are on, "que viene": next week'],
+    ['quita el rodaje del pasado jueves', 'a day gone by'],
+    ['pasa la bici al sábado 7 de noviembre', 'weekday + date a week away'],
+    ['pasa el rodillo al jueves 5', 'weekday and number do not match'],
+    ['mueve el rodaje al viernes 6', 'weekday and number do not match'],
+  ])('«%s» goes to the AI (%s)', async (message) => {
+    expect(await first(message)).toBeNull();
+  });
+
+  test('a weekday with its own number is that date', async () => {
+    const response = await first('pasa el rodillo al viernes 30');
+    expect(response?.proposal?.changes).toEqual([expect.objectContaining({ op: 'move', workoutId: 'wed-bike', toDate: '2026-10-30' })]);
+    const dated = await first('pasa el rodillo al viernes 30 de octubre');
+    expect(dated?.proposal?.changes).toEqual([expect.objectContaining({ op: 'move', toDate: '2026-10-30' })]);
+  });
+
+  test('a time of the day or a distance after a weekday is not a date', async () => {
+    const response = await first('pasa el rodillo al viernes 18:30');
+    expect(response?.proposal?.changes).toEqual([expect.objectContaining({ op: 'move', toDate: '2026-10-30' })]);
+  });
+});
+
+describe('one session per request, or the AI decides', () => {
+  const extraSwim = makeWorkout({ id: 'tue-swim', date: '2026-10-27', sport: 'swim', title: 'Técnica corta', durationMin: 30 });
+
+  test('"quita el rodaje y la natación del jueves" removes both when each has exactly one candidate', async () => {
+    const response = await first('quita el rodaje y la natación del jueves');
+    expect(response?.proposal?.changes.map((c) => (c.op === 'delete' ? c.workoutId : c.op))).toEqual(['thu-run', 'thu-swim']);
+  });
+
+  test('…and nothing when one of them has none or several', async () => {
+    expect(await first('quita el rodaje y la natación del viernes')).toBeNull();
+    expect(await first('quita el rodaje y la natación', repo([...BASE, extraSwim]))).toBeNull();
+  });
+
+  test('"rodaje en bici" is one sport, not two', () => {
+    expect(ambiguityOf('quita el rodaje en bici del viernes')).toBeNull();
+  });
+
+  test('a move that names a sport with several sessions and no day saying which is left to the AI', async () => {
+    const twoSwims = [...BASE, extraSwim];
+    expect(await first('pasa la natación al sábado', repo(twoSwims))).toBeNull();
+    expect((await first('pasa la natación del jueves al sábado', repo(twoSwims)))?.instant).toBe(true);
+    expect((await first('pasa la natación al sábado'))?.instant).toBe(true);
+  });
+});
+
+describe('the "tos" word of the AI-first list', () => {
+  test('"minutos" or "estos" do not hand the message to the AI; a cough does', async () => {
+    expect((await first('hoy solo tengo 30 minutos'))?.instant).toBe(true);
+    expect(await first('hoy no puedo entrenar, tengo tos')).toBeNull();
+  });
+});

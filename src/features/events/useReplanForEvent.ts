@@ -7,6 +7,8 @@ import type { DateRange, ISODate, LifeEvent } from '@/domain/types';
 import { useBusyBlocks, useCreateProposal, useJointSessions, useLifeEvents, useProfile, useRaces, useWeekPlans, useWorkouts } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
 
+import { LIFE_EVENT_LOOKBACK_DAYS } from './lifeEventLookback';
+
 export interface ReplanState {
   /** Runs the rules engine and opens the proposal; returns a message when nothing changes. */
   run: () => Promise<void>;
@@ -15,9 +17,6 @@ export interface ReplanState {
   /** Inline result message (no changes needed / error). */
   message: string | null;
 }
-
-/** Events that ended up to 14 days before still restrict the window (illness return, injuries, other sports). */
-const EVENT_LOOKBACK_DAYS = 14;
 
 export interface ReplanWindow {
   /** `today` for the engine: the real today, or the Monday of a future week. */
@@ -46,7 +45,7 @@ export function useReplanForEvent(event: LifeEvent): ReplanState {
   const { replanToday, weekStart, range } = replanWindowFor(event, todayISO());
   const workouts = useWorkouts(range);
   const busyBlocks = useBusyBlocks(range);
-  const lifeEvents = useLifeEvents({ from: addDays(range.from, -EVENT_LOOKBACK_DAYS), to: range.to });
+  const lifeEvents = useLifeEvents({ from: addDays(range.from, -LIFE_EVENT_LOOKBACK_DAYS), to: range.to });
   const profile = useProfile();
   const joint = useJointSessions(range);
   const races = useRaces();

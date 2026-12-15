@@ -38,6 +38,8 @@ export interface ConflictPreviewProps {
   invitees: readonly Friend[];
   /** My workout being converted into the quedada (not a conflict with itself). */
   excludeWorkoutId: UUID | null;
+  /** Edit mode: the quedada being changed (its workouts, mine and the friends', are not clashes). */
+  excludeJointSessionId?: UUID | null;
   onPickTime: (time: ISOTime) => void;
 }
 
@@ -113,8 +115,8 @@ function FriendDay({ friend, props, mine }: { friend: Friend; props: ConflictPre
   if (week.error) {
     return <Line tone="info" text={errorMessage(week.error, `No se ha podido ver la agenda de ${name}.`)} />;
   }
-  const items = week.data ?? [];
-  const report = findConflicts(friendDayEntries(props.date, items), props.startTime, props.durationMin);
+  const items = (week.data ?? []).filter((i) => !props.excludeJointSessionId || i.jointSessionId !== props.excludeJointSessionId);
+  const report = findConflicts(friendDayEntries(props.date, items, props.excludeJointSessionId), props.startTime, props.durationMin);
   const slots = daySlots(props.date, mine, items, Math.max(MIN_FIT_MINUTES, props.durationMin));
   return (
     <View style={styles.person}>
@@ -132,8 +134,8 @@ function FriendDay({ friend, props, mine }: { friend: Friend; props: ConflictPre
   );
 }
 
-function workoutsForSlots(workouts: readonly Workout[], exclude: UUID | null): Workout[] {
-  return workouts.filter((w) => w.id !== exclude);
+function workoutsForSlots(workouts: readonly Workout[], exclude: UUID | null, session: UUID | null = null): Workout[] {
+  return workouts.filter((w) => w.id !== exclude && (!session || w.jointSessionId !== session));
 }
 
 export function ConflictPreview(props: ConflictPreviewProps) {
@@ -143,14 +145,14 @@ export function ConflictPreview(props: ConflictPreviewProps) {
   const blocks = useBusyBlocks(range);
   const loading = workouts.isLoading || blocks.isLoading;
   const segments: BusySegment[] = busySegments(blocks.data ?? [], range).filter((s) => s.date === props.date);
-  const mineWorkouts = workoutsForSlots(workouts.data ?? [], props.excludeWorkoutId);
+  const mineWorkouts = workoutsForSlots(workouts.data ?? [], props.excludeWorkoutId, props.excludeJointSessionId ?? null);
   const mine: MineContext = {
     range,
     myBusy: myBusyIntervals(segments, mineWorkouts.filter((w) => w.date === props.date)),
     windows: windowsOrDefault(profile.data?.availability.windows),
   };
   const report = findConflicts(
-    myDayEntries(props.date, workouts.data ?? [], segments, props.excludeWorkoutId),
+    myDayEntries(props.date, workouts.data ?? [], segments, props.excludeWorkoutId, props.excludeJointSessionId),
     props.startTime,
     props.durationMin,
   );

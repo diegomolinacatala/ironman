@@ -1,4 +1,4 @@
-import { addDays, startOfWeek, todayISO } from '@/domain/dates';
+import { addDays, startOfWeek } from '@/domain/dates';
 import { garminSyncNotice, type GarminSyncNotice } from '@/domain/garminSync';
 import { nextRace, phaseFor, type PhaseInfo } from '@/domain/periodization';
 import type { ISODate, JointSession, PlanProposal, Race, RaceDistance, Thresholds, UUID, Workout } from '@/domain/types';
@@ -20,6 +20,7 @@ import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
 import { isGarminWatch } from '@/integrations/effects/useGarminSync';
 import { useHealthIntegration } from '@/integrations/hooks';
 import { logger } from '@/lib/logger';
+import { useToday } from '@/lib/useToday';
 
 import { checkinFor, pendingInvites, unreadCount, workoutsOn } from './selectors';
 import { refreshSyncFor, type RefreshSync } from './todayModel';
@@ -76,7 +77,7 @@ async function runSync(source: RefreshSync, garmin: () => Promise<unknown>, heal
 
 /** Composes every query the Hoy screen needs. */
 export function useTodayData(): TodayData {
-  const today = todayISO();
+  const today = useToday();
   const weekStart = startOfWeek(today);
   const { session } = useAuth();
 

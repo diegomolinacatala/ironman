@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 
-import { todayISO } from '@/domain/dates';
 import { buildSeason, manualWeeklyHours, type SeasonOverview, type SeasonWeek } from '@/domain/season';
 import { seasonWeekDetail } from '@/domain/seasonSessions';
 import type { ISODate, Profile, Race } from '@/domain/types';
 import { useProfile, useRaces, useWeekPlans } from '@/data/queries';
 import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
 import { logger } from '@/lib/logger';
+import { useToday } from '@/lib/useToday';
 
 import type { AdjustContext } from './adjustModel';
 import { seasonRange } from './seasonModel';
@@ -45,7 +45,7 @@ function keySessionsOf(week: SeasonWeek, profile: Profile, races: readonly Race[
  * have sessions, and each week's key sessions.
  */
 export function useSeasonData(): SeasonData {
-  const today = todayISO();
+  const today = useToday();
   const races = useRaces();
   const profile = useProfile();
   const raceList = races.data;

@@ -4,6 +4,7 @@ import type { ISODate, Workout } from '@/domain/types';
 import { partnerNameFor } from '@/features/workouts/draft';
 
 import { layoutDay, weekKeys } from './calendarModel';
+import { looseJointOn } from './WeekAgenda';
 import type { WeekData } from './useWeekData';
 import { WeekCalendar, type CalendarDayInput } from './WeekCalendar';
 import { busyIntervalsOn, eventsOn, workoutsOnDay } from './weekModel';
@@ -29,10 +30,11 @@ export function WeekCalendarSection({ days, data, onLongPressWorkout }: WeekCale
         return {
           ...layoutDay(date, workoutsOnDay(data.workouts, date), windows ?? [], busy),
           events: eventsOn(data.lifeEvents, date),
+          joint: looseJointOn(data.jointSessions, data.workouts, date, data.myId ?? null),
           busy,
         };
       }),
-    [days, data.workouts, data.busyBlocks, data.lifeEvents, windows],
+    [days, data.workouts, data.busyBlocks, data.lifeEvents, data.jointSessions, data.myId, windows],
   );
   const keyIds = useMemo(() => new Set(weekKeys(data.workouts).keys.map((w) => w.id)), [data.workouts]);
   return (

@@ -8,7 +8,7 @@ import { usePlanWeek } from '@/features/week/usePlanWeek';
 import { useWeekData } from '@/features/week/useWeekData';
 import { Button, Chip, TextField } from '@/ui';
 
-import { AnswerChips, QuestionCard } from './QuestionCard';
+import { AnswerChips, QuestionCard, SaveFailed } from './QuestionCard';
 
 type Save = (patch: Partial<Omit<WeekAnswers, 'weekStart'>>) => Promise<Profile | null>;
 
@@ -20,12 +20,20 @@ export function SundayCard({ weekStart, onSave, onAnswered }: { weekStart: strin
   const [priority, setPriority] = useState<WeekPriority | null>(null);
   const [plans, setPlans] = useState('');
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const save = async (patch: Parameters<Save>[0]) => {
+    setSaving(true);
+    setFailed(false);
+    const saved = await onSave(patch);
+    setSaving(false);
+    setFailed(!saved);
+    return saved;
+  };
 
   const answer = async (load: WeekLoad) => {
     if (!priority) return;
-    setSaving(true);
-    const saved = await onSave({ priority, load, sundayDone: true, ...(plans.trim() ? { plans: plans.trim().slice(0, PLANS_MAX) } : {}) });
-    setSaving(false);
+    const saved = await save({ priority, load, sundayDone: true, ...(plans.trim() ? { plans: plans.trim().slice(0, PLANS_MAX) } : {}) });
     if (saved) onAnswered();
   };
 
@@ -35,7 +43,7 @@ export function SundayCard({ weekStart, onSave, onAnswered }: { weekStart: strin
      
       title="Tu semana"
       detail={priority ? '¿Cómo de liada viene?' : `Semana del ${formatDayMedium(weekStart)}`}
-      onDismiss={() => void onSave({ sundayDone: true })}>
+      onDismiss={() => void save({ sundayDone: true })}>
       {priority ? (
         <>
           <TextField placeholder="¿Qué planes tienes? (opcional)" accessibilityLabel="¿Qué planes tienes?" value={plans} onChangeText={setPlans} maxLength={PLANS_MAX} />
@@ -52,6 +60,7 @@ export function SundayCard({ weekStart, onSave, onAnswered }: { weekStart: strin
           ))}
         </AnswerChips>
       )}
+      {failed ? <SaveFailed /> : null}
     </QuestionCard>
   );
 }

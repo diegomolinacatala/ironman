@@ -221,3 +221,9 @@ test('a flood of unknown tokens does not lock out a valid connector (global cap 
   }
   assert.equal((await call(post({ jsonrpc: '2.0', id: 99, method: 'ping' }), d)).status, 200);
 });
+
+test('a declared body over the limit is refused with 413 before reading it', async () => {
+  const req = post({ jsonrpc: '2.0', id: 1, method: 'ping' }, { 'content-length': String(2 * 1024 * 1024) });
+  const res = await handleMcpHttp(req, await deps());
+  assert.equal(res.status, 413);
+});

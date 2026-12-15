@@ -1,5 +1,5 @@
 import { uuidSchema, dateSchema } from '../../planning/changes.ts';
-import { addDays, datesBetween, DEFAULT_TZ, startOfWeek, todayIn, zonedToUtc } from '../../dates.ts';
+import { addDays, datesBetween, DEFAULT_TZ, localParts, startOfWeek, todayIn, zonedToUtc } from '../../dates.ts';
 import { commonSlots, friendBusyIntervals, myBusyIntervals, sameSportDays } from '../../planning/slots.ts';
 import { array, integer, object, optional } from '../../schema.ts';
 import type { FriendSummary, FriendWeekItem } from '../../types.ts';
@@ -38,6 +38,7 @@ async function friendBlock(
   range: { from: string; to: string },
   mine: { busy: ReturnType<typeof myBusyIntervals>; workouts: Parameters<typeof sameSportDays>[0]; windows: Parameters<typeof commonSlots>[0]['windows'] },
   minMinutes: number,
+  now: ReturnType<typeof localParts>,
 ): Promise<Record<string, unknown>> {
   const items = await ctx.store.getFriendWeek(ctx.userId, friend.friendId, range.from, range.to);
   const slots = commonSlots({
@@ -45,6 +46,7 @@ async function friendBlock(
     busy: [...mine.busy, ...friendBusyIntervals(items)],
     windows: mine.windows,
     minMinutes,
+    now,
   });
   const onlyBusy = items.length > 0 && items.every((i) => i.kind === 'busy');
   return {
@@ -87,7 +89,7 @@ export const getFriendsAvailabilityTool: RegisteredTool = defineTool({
       ctx.store.listWorkouts(ctx.userId, from, to),
     ]);
     const mine = { busy: myBusyIntervals(busy, workouts, tz), workouts, windows: profile?.availability.windows ?? [] };
-    const blocks = await Promise.all(selected.map((f) => friendBlock(ctx, f, { from, to }, mine, args.min_minutes ?? 45)));
+    const blocks = await Promise.all(selected.map((f) => friendBlock(ctx, f, { from, to }, mine, args.min_minutes ?? 45, localParts(ctx.now(), tz))));
     return toolOk({
       weekStart: from,
       weekEnd: to,

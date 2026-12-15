@@ -86,7 +86,7 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
   };
 
   return (
-    <IntegrationCard icon="watch" title="COROS" badge="Conexión directa" status={{ tone: view.tone, label: view.label }}>
+    <IntegrationCard icon="watch" title="Conexión directa" status={{ tone: view.tone, label: view.label }}>
       <Text variant="callout" color="textMuted">
         Entras con tu cuenta de COROS una vez y traemos solos, dos veces al día, tus entrenos (con distancia, pulso y carga) y tu
         sueño, VFC, pulso en reposo y recuperación. Sin Apple Salud ni Claude.

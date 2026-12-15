@@ -4,7 +4,7 @@
  */
 import { useMemo } from 'react';
 
-import { addDays } from '@/domain/dates';
+import { addDays, timeToMinutes } from '@/domain/dates';
 import { commonSlots, findOpportunities, friendBusyIntervals } from '@/domain/together';
 import type { CalendarVisibility, DateRange, FriendWeekItem, ISODate, Profile, UUID, Workout, BusyBlock } from '@/domain/types';
 import { useBusyBlocks, useFriends, useFriendWeek, useProfile, useWorkouts } from '@/data/queries';
@@ -52,6 +52,12 @@ function computeSlots(input: ComputeInput, segments: ReturnType<typeof busySegme
   return futureSlots(all, input.now);
 }
 
+/** An option for today whose start time has already passed (without a time it stays). */
+function startedToday(o: Opportunity, today: ISODate, now: Date): boolean {
+  if (o.date !== today || !o.start) return false;
+  return timeToMinutes(o.start) < now.getHours() * 60 + now.getMinutes();
+}
+
 export function computeTogether(input: ComputeInput): Computed {
   try {
     const segments = busySegments(input.blocks, input.range);
@@ -62,7 +68,7 @@ export function computeTogether(input: ComputeInput): Computed {
       friendItems: [...input.friendItems],
       slots,
     })
-      .filter((o) => o.date >= input.today)
+      .filter((o) => o.date >= input.today && !startedToday(o, input.today, input.now))
       .sort((a, b) => b.score - a.score);
     const days = buildCompareDays({
       range: input.range,

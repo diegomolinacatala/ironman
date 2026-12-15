@@ -95,15 +95,18 @@ function GoalForm({ nav, profile, onCreatePlan, onConnect, races }: GoalStepProp
       primary={{ label: 'Crear plan', onPress: () => void onNext(onCreatePlan), loading: saving }}
       secondary={{ label: 'Conectar primero', onPress: () => void onNext(onConnect), disabled: saving }}>
       <View style={styles.block}>
-        <Segmented<RaceMode>
-          accessibilityLabel="¿Tienes carrera?"
-          options={[
-            { value: 'race', label: 'Con carrera' },
-            { value: 'none', label: 'Sin carrera' },
-          ]}
-          value={goal.hasRace ? 'race' : 'none'}
-          onChange={(mode) => set({ hasRace: mode === 'race' })}
-        />
+        {/* With an upcoming race the toggle would pretend it is gone: it is edited here, not removed. */}
+        {goal.raceId ? null : (
+          <Segmented<RaceMode>
+            accessibilityLabel="¿Tienes carrera?"
+            options={[
+              { value: 'race', label: 'Con carrera' },
+              { value: 'none', label: 'Sin carrera' },
+            ]}
+            value={goal.hasRace ? 'race' : 'none'}
+            onChange={(mode) => set({ hasRace: mode === 'race' })}
+          />
+        )}
         {goal.hasRace ? (
           <View style={styles.block}>
             <TextField

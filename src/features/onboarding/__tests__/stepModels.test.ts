@@ -69,6 +69,14 @@ describe('goal', () => {
     expect(goalRaceDraft({ ...base, hasRace: false })).toBeNull();
   });
 
+  test('an edited race keeps its own priority', () => {
+    const races = [race({ id: 'b', priority: 'B', date: '2026-12-01' })];
+    const goal = initialGoal(profile, races, TODAY);
+    expect(goalRaceDraft(goal)?.priority).toBe('B');
+    expect(goalRaceDraft({ ...goal, raceId: null, priority: 'A' })?.priority).toBe('A');
+    expect(initialGoal(profile, [], TODAY).priority).toBe('A');
+  });
+
   test('the race is saved only when new or edited', () => {
     const races = [race({})];
     const goal = initialGoal(profile, races, TODAY);

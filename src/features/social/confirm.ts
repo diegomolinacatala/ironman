@@ -38,7 +38,7 @@ export function confirmAction(options: ConfirmOptions): Promise<boolean> {
   const { title, message, confirmLabel, cancelLabel = 'Cancelar', destructive = false } = options;
   if (Platform.OS === 'web') {
     const { confirm } = webDialogs();
-    return Promise.resolve(typeof confirm === 'function' ? confirm(joinText(title, message)) : true);
+    return Promise.resolve(typeof confirm === 'function' ? confirm(joinText(title, message)) : false);
   }
   return new Promise((resolve) => {
     Alert.alert(

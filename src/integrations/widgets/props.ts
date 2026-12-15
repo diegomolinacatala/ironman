@@ -5,6 +5,7 @@
  */
 import { addDays, diffDays, formatDayMedium, formatDayShort, formatDuration, formatTime, startOfWeek } from '@/domain/dates';
 import { raceDistanceLabel, sportLabel } from '@/domain/labels';
+import { weekSummary } from '@/domain/load';
 import { nextRace } from '@/domain/periodization';
 import type { ISODate, JointSession, Profile, Race, Workout } from '@/domain/types';
 import { mainTargetLine, prescriptionContext, type PrescriptionContext } from '@/features/coach/prescriptionContext';
@@ -126,15 +127,9 @@ interface WeekStats {
 }
 
 function weekStats(workouts: readonly Workout[], weekStart: ISODate): WeekStats {
-  const end = addDays(weekStart, 6);
-  const inWeek = workouts.filter((w) => w.date >= weekStart && w.date <= end && w.sport !== 'rest');
-  const completed = inWeek.filter((w) => w.status === 'completed');
-  return {
-    plannedMin: inWeek.reduce((sum, w) => sum + w.durationMin, 0),
-    completedMin: completed.reduce((sum, w) => sum + (w.completed?.durationMin ?? w.durationMin), 0),
-    sessions: inWeek.length,
-    completedSessions: completed.length,
-  };
+  // Same numbers as the Semana tab: unplanned watch activities add no planned side.
+  const { plannedMin, completedMin, sessions, completedSessions } = weekSummary(workouts, weekStart, weekStart);
+  return { plannedMin, completedMin, sessions, completedSessions };
 }
 
 function weekPercent(stats: WeekStats): number {

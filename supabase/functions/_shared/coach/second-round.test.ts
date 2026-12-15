@@ -161,6 +161,14 @@ test('8. undo with a pending proposal or none says there is nothing to undo; a m
   assert.deepEqual(beforeOf([{ op: 'add', workout: { date: '2026-12-18', sport: 'run', title: 'X', durationMin: 30, intensity: 'endurance' }, reason: 'x' }], []), []);
 });
 
+test('9b. a past fact next to a future day does not make the future day «past»', async () => {
+  for (const message of ['Ayer salí a correr; mueve las series del jueves al viernes', 'Hice 2 h de bici el domingo y quiero cambiar el rodaje del jueves']) {
+    const s: ClaudeRequest[] = [];
+    await run(scene(), sequence([answer('Vale.')], s), message);
+    assert.ok(!/FECHA PASADA/.test(first(s)), message);
+  }
+});
+
 // 9 ───────────────────────────────────────────────────────────────────────────────────────────
 test('9. a session of the past cannot be planned: the directive names the real route of the app', async () => {
   const seen: ClaudeRequest[] = [];

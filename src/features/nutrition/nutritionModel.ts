@@ -60,7 +60,9 @@ export function emptyNutritionForm(meal: MealSlot): NutritionFormState {
 
 /** '' → null, '12,5' → 12.5, garbage → NaN (caught by validation). */
 export function parseOptionalNumber(text: string): number | null {
-  const trimmed = text.trim().replace(',', '.');
+  // «1.250» is 1250 (thousands dot); «1,25», «1.2» and «0.250» stay decimals.
+  const raw = text.trim();
+  const trimmed = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(raw) ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(',', '.');
   if (trimmed.length === 0) return null;
   return /^\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : Number.NaN;
 }

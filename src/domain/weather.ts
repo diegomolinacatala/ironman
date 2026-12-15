@@ -606,11 +606,20 @@ function extreme(values: readonly (number | null)[], pick: (a: number, b: number
   return nums.length === 0 ? null : Math.round(nums.reduce((a, b) => pick(a, b)));
 }
 
+/** Contiguous runs of hours (consecutive hour numbers) as minute ranges. */
+function hourRuns(hours: readonly WeatherHour[]): MinuteRange[] {
+  const runs: MinuteRange[] = [];
+  for (const h of hours) {
+    const prev = runs[runs.length - 1];
+    if (prev && prev.end === h.hour * HOUR) runs[runs.length - 1] = { start: prev.start, end: (h.hour + 1) * HOUR };
+    else runs.push({ start: h.hour * HOUR, end: (h.hour + 1) * HOUR });
+  }
+  return runs;
+}
+
 function windSummary(day: readonly WeatherHour[]): string | null {
-  const windy = day.filter((h) => windLevel('bike', h) === 'strong');
-  const first = windy[0];
-  const last = windy[windy.length - 1];
-  return first && last ? `viento fuerte ${whenLabel({ start: first.hour * HOUR, end: (last.hour + 1) * HOUR })}` : null;
+  const runs = hourRuns(day.filter((h) => windLevel('bike', h) === 'strong'));
+  return runs.length > 0 ? runs.map((r) => `viento fuerte ${whenLabel(r)}`).join('; ') : null;
 }
 
 function outlookSummary(day: readonly WeatherHour[], gaps: readonly MinuteRange[]): string {
@@ -620,15 +629,13 @@ function outlookSummary(day: readonly WeatherHour[], gaps: readonly MinuteRange[
 
 function rainSummary(day: readonly WeatherHour[], gaps: readonly MinuteRange[]): string {
   const rainy = day.filter((h) => hourState(h) === 'rain');
-  const first = rainy[0];
-  const last = rainy[rainy.length - 1];
-  if (!first || !last) {
+  if (rainy.length === 0) {
     const allDry = gaps.length === 1 && gaps[0] !== undefined && gaps[0].end - gaps[0].start >= day.length * HOUR;
     return allDry ? 'seco todo el día' : 'sin lluvia importante';
   }
   if (rainy.length >= day.length * 0.75) return 'lluvia casi todo el día';
-  const rain = `lluvia ${whenLabel({ start: first.hour * HOUR, end: (last.hour + 1) * HOUR })}`;
-  return [rain, ...gaps.map((g) => `seco ${whenLabel(g)}`)].join('; ');
+  const rain = hourRuns(rainy).map((r) => `lluvia ${whenLabel(r)}`);
+  return [...rain, ...gaps.map((g) => `seco ${whenLabel(g)}`)].join('; ');
 }
 
 /** Shortest dry stretch worth naming in a day outlook (an hour's run with its margin). */

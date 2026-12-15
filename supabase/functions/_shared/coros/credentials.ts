@@ -10,6 +10,7 @@ import type { IntegrationStatus, ISODateTime, SyncResult } from '../types.ts';
 import { CorosApiError, createCorosMcp } from './mcp.ts';
 import type { FetchLike } from './mcp.ts';
 import { decryptBundle, encryptBundle, freshBundle } from './oauth.ts';
+import type { CorosTokenBundle } from './oauth.ts';
 import { FIRST_SYNC_DAYS, SYNC_DAYS, syncCorosUser } from './sync.ts';
 import type { CorosSyncDeps } from './sync.ts';
 
@@ -57,16 +58,36 @@ export interface SyncOptions {
   days?: number;
 }
 
+/**
+ * The usable bundle: refreshes when expired and stores the rotated refresh token. A rejected refresh may only
+ * mean a concurrent sync (cron or user) spent the token first, so the stored bundle is re-read and used once
+ * more before the connection is given up.
+ */
+async function currentBundle(deps: CorosCredentialDeps, c: CorosCredential): Promise<CorosTokenBundle> {
+  const attempt = async (ciphertext: string): Promise<CorosTokenBundle> => {
+    const stored = await decryptBundle(ciphertext, deps.tokenSecret, c.userId);
+    const { bundle, refreshed } = await freshBundle(deps.fetch, stored, deps.now().getTime());
+    if (refreshed) {
+      await deps.credentials.saveCredential(c.userId, { ciphertext: await encryptBundle(bundle, deps.tokenSecret, c.userId), keyExpiresAt: null });
+    }
+    return bundle;
+  };
+  try {
+    return await attempt(c.ciphertext);
+  } catch (error) {
+    if (!(error instanceof CorosApiError) || error.status !== 401) throw error;
+    const latest = await deps.credentials.getCredential(c.userId);
+    if (!latest || latest.ciphertext === c.ciphertext) throw error;
+    return attempt(latest.ciphertext);
+  }
+}
+
 /** Refreshes the token if needed, syncs and records the state. Never throws for COROS errors. */
 export async function syncWithCredential(deps: CorosCredentialDeps, c: CorosCredential, options: SyncOptions = {}): Promise<SyncOutcome> {
   const days = options.days ?? (c.lastSyncAt ? SYNC_DAYS : FIRST_SYNC_DAYS);
   const tz = (await deps.credentials.getTimezone(c.userId)) ?? DEFAULT_TZ;
   try {
-    const stored = await decryptBundle(c.ciphertext, deps.tokenSecret, c.userId);
-    const { bundle, refreshed } = await freshBundle(deps.fetch, stored, deps.now().getTime());
-    if (refreshed) {
-      await deps.credentials.saveCredential(c.userId, { ciphertext: await encryptBundle(bundle, deps.tokenSecret, c.userId), keyExpiresAt: null });
-    }
+    const bundle = await currentBundle(deps, c);
     const mcp = createCorosMcp({ resource: bundle.endpoints.resource, accessToken: bundle.accessToken, fetch: deps.fetch });
     const result = await syncCorosUser(deps, mcp, { userId: c.userId, timezone: tz, days });
     return { ok: true, result, status: await markState(deps, c, 'connected', null, deps.now().toISOString()) };

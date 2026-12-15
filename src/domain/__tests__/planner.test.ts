@@ -327,3 +327,36 @@ describe('planner invariants (property-style)', () => {
     expect(planWeek(input)).toEqual(result);
   });
 });
+
+describe('timed life events block the planner', () => {
+  function overlapsEvent(drafts: readonly WorkoutDraft[], dates: readonly string[], from: number, to: number): WorkoutDraft[] {
+    return drafts.filter((d) => {
+      if (!dates.includes(d.date) || !d.startTime) return false;
+      const s = timeToMinutes(d.startTime);
+      return s < to && from < s + d.durationMin;
+    });
+  }
+
+  test('a timed work event without duration blocks its default 90 minutes', () => {
+    const date = addDays(NEXT_MONDAY, 1);
+    const ev = makeEvent({ kind: 'work', startDate: date, endDate: date, startTime: '07:00', durationMin: null });
+    const out = adds(planWeek(baseInput({ lifeEvents: [ev] })).changes);
+    expect(overlapsEvent(out, [date], 7 * 60, 8 * 60 + 30)).toEqual([]);
+  });
+
+  test('a multi-day timed event blocks its time on every day it covers', () => {
+    const days = [0, 1, 2, 3, 4].map((i) => addDays(NEXT_MONDAY, i));
+    const ev = makeEvent({ kind: 'work', startDate: days[0], endDate: days[4], startTime: '07:00', durationMin: 240 });
+    const out = adds(planWeek(baseInput({ lifeEvents: [ev] })).changes);
+    expect(overlapsEvent(out, days, 7 * 60, 11 * 60)).toEqual([]);
+  });
+});
+
+describe('summary header', () => {
+  test('does not repeat the distance when the race name already has it', () => {
+    const race = makeRace({ name: 'Triatlón de Valencia · Media distancia', distance: 'half' });
+    const { summary } = generateWeek(baseInput({ races: [race] }));
+    expect(summary).toContain('Triatlón de Valencia · Media distancia');
+    expect(summary).not.toMatch(/Media distancia \(Media distancia\)/);
+  });
+});

@@ -127,7 +127,8 @@ export function fromHttpStatus(status: number, fallback: string, cause?: unknown
   if (status === 409) return new RepositoryError('conflict', serverMessage || MESSAGES.conflict, cause);
   if (status === 429) return new RepositoryError('rate_limited', serverMessage || MESSAGES.rateLimited, cause);
   if (status === 400 || status === 422) return new RepositoryError('validation', serverMessage || MESSAGES.invalid, cause);
-  if (status === 502 || status === 503 || status === 504) {
+  // Any server-side failure (a gateway 500, Cloudflare's 52x…) passes: try again later, never "this is wrong".
+  if (status >= 500 && status <= 599) {
     return new RepositoryError('unavailable', serverMessage || MESSAGES.unavailable, cause);
   }
   if (status === 0) return new RepositoryError('network', MESSAGES.network, cause);

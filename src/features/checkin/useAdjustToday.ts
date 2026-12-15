@@ -3,10 +3,12 @@ import { useState } from 'react';
 
 import { addDays, startOfWeek, weekRange } from '@/domain/dates';
 import type { Readiness } from '@/domain/readiness';
-import { replanForReadiness } from '@/domain/replanner';
+import { REPLAN_WINDOW_DAYS, replanForReadiness } from '@/domain/replanner';
 import type { ISODate } from '@/domain/types';
 import { useBusyBlocks, useCreateProposal, useJointSessions, useLifeEvents, useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
+
+import { LIFE_EVENT_LOOKBACK_DAYS } from '../events/lifeEventLookback';
 
 /**
  * "Ajustar hoy" on an amber or red check-in: re-plans today's sessions within the current week
@@ -19,11 +21,14 @@ export function useAdjustToday(date: ISODate): {
   message: string | null;
 } {
   const weekStart = startOfWeek(date);
-  const range = weekRange(weekStart);
+  const week = weekRange(weekStart);
+  // The re-planner looks at today..today+6 and searches a few days further: load from this week's Monday
+  // (its completed sessions count for the weekly load) to today + 13, as the event re-plan does.
+  const range = { from: week.from, to: addDays(date, REPLAN_WINDOW_DAYS * 2 - 1) };
   const workouts = useWorkouts(range);
   const busyBlocks = useBusyBlocks(range);
-  // Events that ended up to 14 days before the week still restrict it (illness return, injuries, other sports).
-  const lifeEvents = useLifeEvents({ from: addDays(weekStart, -14), to: range.to });
+  // Events that ended up to three weeks before still restrict it (cardiac block and return, illness, injuries).
+  const lifeEvents = useLifeEvents({ from: addDays(weekStart, -LIFE_EVENT_LOOKBACK_DAYS), to: range.to });
   const profile = useProfile();
   const joint = useJointSessions(range);
   const races = useRaces();

@@ -193,6 +193,14 @@ async function markFailed(deps: CoachJobDeps, job: CoachJob, log: Logger, error:
   }
 }
 
+async function discardProposal(deps: CoachJobDeps, job: CoachJob, log: Logger, proposalId: UUID): Promise<void> {
+  try {
+    await deps.store.discardProposal(job.userId, proposalId);
+  } catch (error) {
+    log.error('coach proposal could not be discarded', errorInfo(error));
+  }
+}
+
 function attemptError(attempt: Attempt): CoachAiError {
   return attempt.problems.some((p) => p.kind === 'cut') ? new CoachAiError('max_tokens', CUT_MESSAGE) : new CoachAiError('bad_output', BAD_OUTPUT_MESSAGE);
 }
@@ -204,6 +212,8 @@ export async function runCoachJob(deps: CoachJobDeps, job: CoachJob): Promise<vo
   const deadline = startDeadline(budget);
   const started = Date.now();
   const clock: Clock = { signal: deadline.signal, remaining: () => budget - (Date.now() - started) };
+  let storedProposal: UUID | null = null;
+  let closed = false;
   try {
     // A session done but not synced yet must be in the data before the coach talks about it.
     const garmin = await syncGarminForCoach(deps, job, clock.signal);
@@ -215,11 +225,13 @@ export async function runCoachJob(deps: CoachJobDeps, job: CoachJob): Promise<vo
     // Past the deadline the app has already fallen back: do not add a competing proposal.
     if (clock.signal.aborted) throw timeoutError();
     const proposalId = await storeProposal(deps, job, prep.context, output, validated.changes, attempt.model);
+    storedProposal = proposalId;
     // First what is really saved or suggested: the text may only lean on that.
     const side = await withDeadline(applyCoachExtras(deps, job.userId, job.request, output, prep.context, log), clock.signal);
     const written = composeReply(attempt, prep, proposalId !== null, side);
     const extras = withCheck(side, written.options, attempt, prep);
     const finished = await deps.store.finishJob(job.userId, job.jobId, { reply: written.reply, proposalId, extras });
+    closed = finished;
     if (!finished) log.warn('coach job was no longer running when it finished', { proposalId });
     log.info('coach job done', {
       ms: Date.now() - started,
@@ -233,6 +245,8 @@ export async function runCoachJob(deps: CoachJobDeps, job: CoachJob): Promise<vo
   } catch (error) {
     await markFailed(deps, job, log, error);
   } finally {
+    // A job that is not done must not leave its proposal pending next to the fallback the app shows.
+    if (storedProposal && !closed) await discardProposal(deps, job, log, storedProposal);
     deadline.dispose();
   }
 }

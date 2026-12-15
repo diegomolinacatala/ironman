@@ -43,7 +43,7 @@ function useSubmit(form: JointForm, today: ISODate, editing: JointSession | null
   const update = useUpdateJointSession();
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
-    const problem = validateJointForm(form, today);
+    const problem = validateJointForm(form, today, editing !== null);
     if (problem) {
       haptics.warning();
       setError(problem);
@@ -139,6 +139,7 @@ function JointNewForm({ friends, initial, today, editing = null }: JointNewFormP
         sport={form.sport}
         invitees={invitees}
         excludeWorkoutId={form.fromWorkoutId}
+        excludeJointSessionId={editing?.id ?? null}
         onPickTime={(value) => update({ time: value })}
       />
       <TextField
@@ -203,6 +204,7 @@ export default function JointNewScreen() {
       </Screen>
     );
   }
+  if (raw.edit) return <JointEdit id={raw.edit} friends={accepted} today={today} />;
   if (accepted.length === 0) {
     return (
       <Screen inSheet>
@@ -215,7 +217,6 @@ export default function JointNewScreen() {
       </Screen>
     );
   }
-  if (raw.edit) return <JointEdit id={raw.edit} friends={accepted} today={today} />;
   const initial = initialForm(parseJointParams(raw), today, accepted.map((f) => f.profile.id));
   return <JointNewForm friends={accepted} initial={initial} today={today} />;
 }

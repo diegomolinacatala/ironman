@@ -8,7 +8,7 @@
 import type { DailyCheckin, DateRange, UUID, Workout } from '@/domain/types';
 
 import type { OfflineItem } from './offlineQueue';
-import { checkinOf, completedWorkout } from './offlineSync';
+import { checkinOf, completedWorkout, completionToSend } from './offlineSync';
 
 function pendingCompletions(items: readonly OfflineItem[]): Map<UUID, Extract<OfflineItem, { kind: 'complete' }>> {
   const map = new Map<UUID, Extract<OfflineItem, { kind: 'complete' }>>();
@@ -16,19 +16,22 @@ function pendingCompletions(items: readonly OfflineItem[]): Map<UUID, Extract<Of
   return map;
 }
 
+/** The session with its queued «Hecho» over it, as it will be sent: the watch's numbers win, the queued one only adds RPE, sensations and notes. */
+function withQueued(workout: Workout, item: Extract<OfflineItem, { kind: 'complete' }> | undefined): Workout {
+  if (!item) return workout;
+  const data = completionToSend(workout, item.data);
+  return data ? completedWorkout(workout, data) : workout;
+}
+
 export function withPendingCompletions(workouts: Workout[], items: readonly OfflineItem[]): Workout[] {
   const pending = pendingCompletions(items);
   if (pending.size === 0 || !workouts.some((w) => pending.has(w.id))) return workouts;
-  return workouts.map((w) => {
-    const item = pending.get(w.id);
-    return item ? completedWorkout(w, item.data) : w;
-  });
+  return workouts.map((w) => withQueued(w, pending.get(w.id)));
 }
 
 export function withPendingCompletion(workout: Workout | null, items: readonly OfflineItem[]): Workout | null {
   if (!workout) return workout;
-  const item = pendingCompletions(items).get(workout.id);
-  return item ? completedWorkout(workout, item.data) : workout;
+  return withQueued(workout, pendingCompletions(items).get(workout.id));
 }
 
 /** Check-ins of `range` with the ones waiting on the phone (they replace the server's row of that day). */

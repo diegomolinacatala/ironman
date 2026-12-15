@@ -21,6 +21,7 @@ import type {
   WorkoutCoaching,
   WorkoutDraft,
 } from '@/domain/types';
+import { showsIntensityZone } from '@/features/workouts/format';
 
 import { NO_PRESCRIPTION_CONTEXT, type PrescriptionContext } from './prescriptionContext';
 import { notesText, sessionPreview, structureText, type SessionInput, type SessionPreview } from './sessionPreview';
@@ -103,9 +104,8 @@ function when(date: ISODate, startTime: ISOTime | null | undefined): string {
 
 /** "mar 27 · 18:30 · Bici · 1h 30' · Fondo Z2" */
 export function workoutLine(w: LineInput): string {
-  return [when(w.date, w.startTime), sportLabel(w.sport), formatDuration(w.durationMin), intensityLabel(w.intensity)].join(
-    ' · ',
-  );
+  const zone = showsIntensityZone(w.sport) ? [intensityLabel(w.intensity)] : [];
+  return [when(w.date, w.startTime), sportLabel(w.sport), formatDuration(w.durationMin), ...zone].join(' · ');
 }
 
 function distanceText(m: number | null | undefined, sport: Sport): string {

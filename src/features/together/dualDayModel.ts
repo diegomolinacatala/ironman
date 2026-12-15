@@ -4,7 +4,7 @@
  * activity into the quedada that proposes it.
  */
 import { timeToMinutes } from '@/domain/dates';
-import type { ISODate, JointSessionDraft, UUID } from '@/domain/types';
+import type { ISODate, ISOTime, JointSessionDraft, UUID } from '@/domain/types';
 
 import { clampDuration, defaultTitle, JOINT_LIMITS } from './jointForm';
 import type { CompareDay, LaneEntry, Slot } from './types';
@@ -112,13 +112,15 @@ export function defaultDay(days: readonly Pick<CompareDay, 'date' | 'isToday' | 
 }
 
 /** A friend's activity can be proposed when it is a visible, future workout not already shared. */
-export function canProposeFriendEntry(entry: LaneEntry, date: ISODate, today: ISODate): boolean {
-  return entry.kind === 'workout' && entry.sport !== null && entry.sport !== 'rest' && !entry.isJoint && entry.status !== 'completed' && date >= today;
+export function canProposeFriendEntry(entry: LaneEntry, date: ISODate, today: ISODate, nowTime: ISOTime | null = null): boolean {
+  // Today's session whose hour has already passed cannot be done together any more.
+  const started = date === today && nowTime !== null && entry.startTime !== null && entry.startTime < nowTime;
+  return !started && entry.kind === 'workout' && entry.sport !== null && entry.sport !== 'rest' && !entry.isJoint && entry.status !== 'completed' && date >= today;;
 }
 
 /** My own workout can become a quedada with the friend (same rules, plus it must be mine). */
-export function canInviteToMine(entry: LaneEntry, date: ISODate, today: ISODate): boolean {
-  return entry.workout !== null && canProposeFriendEntry(entry, date, today);
+export function canInviteToMine(entry: LaneEntry, date: ISODate, today: ISODate, nowTime: ISOTime | null = null): boolean {
+  return entry.workout !== null && canProposeFriendEntry(entry, date, today, nowTime);
 }
 
 /**
@@ -168,7 +170,8 @@ export function myClashes(mine: readonly LaneEntry[], entry: LaneEntry): string[
 /** Short day summary for the day strip's VoiceOver label. */
 export function dayStripLabel(day: Pick<CompareDay, 'mine' | 'theirs' | 'slots'>, friendName: string): string {
   const count = (list: readonly LaneEntry[]) => list.filter((e) => e.kind === 'workout').length;
-  const parts = [`tú ${count(day.mine)} entrenos`, `${friendName} ${count(day.theirs)}`];
+  const sessions = (n: number) => (n === 1 ? '1 entreno' : `${n} entrenos`);
+  const parts = [`tú ${sessions(count(day.mine))}`, `${friendName} ${sessions(count(day.theirs))}`];
   if (day.slots.length > 0) parts.push('tenéis huecos comunes');
   return parts.join(', ');
 }

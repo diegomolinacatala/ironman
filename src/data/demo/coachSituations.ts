@@ -17,7 +17,7 @@ import { easyPatch, isLongWorkout, isLowPriority, isQualityWorkout, shortenedPat
 import { replanForEvent, replanForReadiness } from '@/domain/replanner';
 import type { ISODate, ISOTime, LifeEvent, LifeEventDraft, LifeEventKind, PlanChange, Severity, Sport, Workout, WorkoutDraft } from '@/domain/types';
 
-import { capitalized, dayLabel, dayRefs, editable, fromDay, quoted, rangeIn, timeIn, WINDOW_DAYS, type DateRange, type EditContext, type EditResult } from './coachWords';
+import { capitalized, dayLabel, dayRefs, editable, fromDay, hasGappedDays, quoted, rangeIn, timeIn, WINDOW_DAYS, type DateRange, type EditContext, type EditResult } from './coachWords';
 
 export type SituationGroup = 'told' | 'asked';
 
@@ -82,33 +82,36 @@ interface PlanKind {
   title: string;
   time: ISOTime;
   durationMin: number;
+  /** An evening plan: an hour from 1 to 11 with no part of the day written means p.m. */
+  evening?: true;
 }
 
 const PLANS: Readonly<Record<string, PlanKind>> = {
-  cena: { name: 'la cena', title: 'Cena', time: '21:00', durationMin: 150 },
+  cena: { name: 'la cena', title: 'Cena', time: '21:00', durationMin: 150, evening: true },
   comida: { name: 'la comida', title: 'Comida', time: '14:00', durationMin: 150 },
   boda: { name: 'la boda', title: 'Boda', time: '12:00', durationMin: 720 },
-  cumple: { name: 'el cumpleaños', title: 'Cumpleaños', time: '20:00', durationMin: 180 },
-  cumpleanos: { name: 'el cumpleaños', title: 'Cumpleaños', time: '20:00', durationMin: 180 },
-  fiesta: { name: 'la fiesta', title: 'Fiesta', time: '22:00', durationMin: 240 },
+  cumple: { name: 'el cumpleaños', title: 'Cumpleaños', time: '20:00', durationMin: 180, evening: true },
+  cumpleanos: { name: 'el cumpleaños', title: 'Cumpleaños', time: '20:00', durationMin: 180, evening: true },
+  fiesta: { name: 'la fiesta', title: 'Fiesta', time: '22:00', durationMin: 240, evening: true },
   evento: { name: 'el evento', title: 'Evento', time: '19:00', durationMin: 120 },
   reunion: { name: 'la reunión', title: 'Reunión', time: '18:00', durationMin: 90 },
-  concierto: { name: 'el concierto', title: 'Concierto', time: '21:00', durationMin: 180 },
-  cine: { name: 'el cine', title: 'Cine', time: '20:00', durationMin: 150 },
-  teatro: { name: 'el teatro', title: 'Teatro', time: '20:00', durationMin: 150 },
-  despedida: { name: 'la despedida', title: 'Despedida', time: '21:00', durationMin: 300 },
-  celebracion: { name: 'la celebración', title: 'Celebración', time: '20:00', durationMin: 180 },
+  concierto: { name: 'el concierto', title: 'Concierto', time: '21:00', durationMin: 180, evening: true },
+  cine: { name: 'el cine', title: 'Cine', time: '20:00', durationMin: 150, evening: true },
+  teatro: { name: 'el teatro', title: 'Teatro', time: '20:00', durationMin: 150, evening: true },
+  despedida: { name: 'la despedida', title: 'Despedida', time: '21:00', durationMin: 300, evening: true },
+  celebracion: { name: 'la celebración', title: 'Celebración', time: '20:00', durationMin: 180, evening: true },
+  copas: { name: 'las copas', title: 'Copas', time: '21:30', durationMin: 180, evening: true },
   cita: { name: 'la cita', title: 'Cita', time: '20:00', durationMin: 120 },
 };
 
-const PLAN_RE = /\b(?:tengo|hay|me han invitado a|voy a ir a|voy a una?|voy al|me voy de|nos vamos de)\b[^.?!]*?\b(cena|comida|boda|cumpleanos|cumple|fiesta|evento|reunion|concierto|cine|teatro|despedida|celebracion|cita)\b/;
+const PLAN_RE = /\b(?:tengo|hay|me han invitado a|voy a ir a|voy a una?|voy al|me voy de|nos vamos de)\b[^.?!]*?\b(cena|comida|boda|cumpleanos|cumple|fiesta|evento|reunion|concierto|cine|teatro|despedida|celebracion|copas|cita)\b/;
 
 function eveningPlan(text: string, ctx: EditContext): EditResult | null {
   const word = PLAN_RE.exec(text)?.[1];
   const plan = word ? PLANS[word] : undefined;
   const date = dayRefs(text, ctx.today)[0]?.date;
   if (!plan || !date) return null;
-  const startTime = timeIn(text) ?? plan.time;
+  const startTime = timeIn(text, { evening: plan.evening === true }) ?? plan.time;
   const logEvent: LifeEventDraft = { kind: 'social', title: plan.title, startDate: date, endDate: date, startTime, durationMin: plan.durationMin, severity: 1 };
   const result = replanWith(logEvent, ctx);
   if (result.changes.length > 0) return { ...result, logEvent };
@@ -188,7 +191,7 @@ function workOrStress(text: string, ctx: EditContext): EditResult | null {
 // Told: no pool
 // ---------------------------------------------------------------------------
 
-const NO_POOL_RE = /\bno (?:tengo|hay|tendre|tendremos|voy a tener|puedo ir a la|puedo usar la)\b[^.?!]*\bpiscina\b|\bpiscina (?:esta )?cerrada\b|\bcierran la piscina\b|\bsin piscina\b|\bno puedo nadar\b/;
+const NO_POOL_RE = /\bno (?:tengo|hay|tendre|tendremos|voy a tener|puedo ir a la|puedo usar la)\b(?![^.?!]*\b(?:tiempo|ganas|dinero|hueco|motivacion|ni ganas)\b)[^.?!]*\bpiscina\b|\bpiscina (?:esta )?cerrada\b|\bcierran la piscina\b|\bsin piscina\b|\bno puedo nadar\b/;
 const DRY_SWIM_MIN = 30;
 
 function drySwimPatch(): Partial<WorkoutDraft> {
@@ -397,6 +400,8 @@ const ASKED = [softerWeek, sportShift, tiredToday] as const;
 
 /** The situation in a (plain) chat message, as a proposal or an explanation; null when there is none. */
 export function situationEdit(text: string, ctx: EditContext, group: SituationGroup): EditResult | null {
+  // "el lunes y el jueves" is two days, not the span between them: not one reading, left to the AI.
+  if (hasGappedDays(text, ctx.today)) return null;
   for (const handler of group === 'told' ? TOLD : ASKED) {
     const result = handler(text, ctx);
     if (result) return result;

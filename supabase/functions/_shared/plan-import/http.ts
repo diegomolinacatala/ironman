@@ -69,7 +69,15 @@ export interface PlanImportHttpDeps {
 
 class ScannedPdfError extends Error {}
 
-export async function pdfToText(port: PdfTextPort, bytes: Uint8Array): Promise<string> {
+/** What the model reads from a PDF, and whether the text had to be cut to fit. */
+export interface PdfReading {
+  text: string;
+  truncated: boolean;
+}
+
+export const PDF_TRUNCATED_WARNING = 'El PDF es muy largo: solo he leído el principio. Revisa que estén todas las semanas.';
+
+export async function pdfToText(port: PdfTextPort, bytes: Uint8Array): Promise<PdfReading> {
   let result: PdfText;
   try {
     result = await port(bytes, PDF_MAX_PAGES);
@@ -78,7 +86,7 @@ export async function pdfToText(port: PdfTextPort, bytes: Uint8Array): Promise<s
   }
   const text = result.text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   if ((text.match(/\p{L}/gu) ?? []).length < PDF_MIN_TEXT) throw new ScannedPdfError();
-  return text.slice(0, MAX_TEXT);
+  return { text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT };
 }
 
 export function planContent(request: { kind: 'text'; text: string } | { kind: 'image'; image: Extract<PlanImportRequest, { kind: 'image' }>['image'] }, origin: 'texto' | 'PDF'): ClaudeContentBlock[] {
@@ -91,7 +99,7 @@ export function planContent(request: { kind: 'text'; text: string } | { kind: 'i
   return [{ type: 'text', text: `Plan de entrenamiento (${origin}):\n"""\n${request.text}\n"""\nPásalo a la lista de sesiones.` }];
 }
 
-type ReadableRequest = { kind: 'text'; text: string; origin: 'texto' | 'PDF' } | Extract<PlanImportRequest, { kind: 'image' }>;
+type ReadableRequest = { kind: 'text'; text: string; origin: 'texto' | 'PDF'; truncated?: boolean } | Extract<PlanImportRequest, { kind: 'image' }>;
 
 async function read(deps: PlanImportHttpDeps & { port: ClaudePort }, userId: UUID, request: ReadableRequest, usageId: number): Promise<PlanImportResponse> {
   const content = request.kind === 'image' ? planContent(request, 'texto') : planContent(request, request.origin);
@@ -111,7 +119,8 @@ async function read(deps: PlanImportHttpDeps & { port: ClaudePort }, userId: UUI
   assertCompleted(response);
   const plan = toPlanImportResponse(jsonObject(response.text));
   deps.logger.info('plan read', { kind: request.kind === 'image' ? 'image' : request.origin, sessions: plan.sessions.length, confidence: plan.confidence, model: response.model });
-  return plan;
+  const truncated = request.kind === 'text' && request.truncated === true;
+  return truncated ? { ...plan, warnings: [...plan.warnings, PDF_TRUNCATED_WARNING] } : plan;
 }
 
 async function readBody(req: Request): Promise<unknown | Response> {
@@ -122,6 +131,11 @@ async function readBody(req: Request): Promise<unknown | Response> {
     if (error instanceof BodyError) return errorResponse(error.status, error.code, error.message);
     throw error;
   }
+}
+
+async function readableOf(deps: PlanImportHttpDeps, value: PlanImportRequest): Promise<ReadableRequest> {
+  if (value.kind === 'pdf') return { kind: 'text', ...(await pdfToText(deps.pdfText, value.pdf)), origin: 'PDF' };
+  return value.kind === 'text' ? { ...value, origin: 'texto' } : value;
 }
 
 async function route(req: Request, deps: PlanImportHttpDeps): Promise<Response> {
@@ -137,8 +151,7 @@ async function route(req: Request, deps: PlanImportHttpDeps): Promise<Response> 
   const port = value.kind === 'image' ? deps.vision : deps.text;
   if (!port) return errorResponse(503, 'ai_unavailable', 'La lectura con IA no está configurada en el servidor. Importa un Excel o CSV.');
   // The PDF text is extracted before the usage reservation: a scan or a broken file costs nothing.
-  const readable: ReadableRequest =
-    value.kind === 'pdf' ? { kind: 'text', text: await pdfToText(deps.pdfText, value.pdf), origin: 'PDF' } : value.kind === 'text' ? { ...value, origin: 'texto' } : value;
+  const readable = await readableOf(deps, value);
   const access = await reserveAiCall(deps.usage, userId, GATE);
   if (!access.ok) return access.response;
   return json(await read({ ...deps, port }, userId, readable, access.usageId));

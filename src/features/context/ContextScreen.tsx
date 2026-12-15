@@ -31,6 +31,15 @@ type Mode = 'interview' | 'summary' | 'chat';
 
 const WATCH_DAYS = 21;
 
+/** The periods of the current context with the event ids the save just created (a newer answer may have changed the rest). */
+function withEventIds(now: AthleteContext['periods'], stored: AthleteContext['periods']): AthleteContext['periods'] {
+  return now.map((p) => {
+    if (p.eventId) return p;
+    const match = stored.find((s) => s.kind === p.kind && s.from === p.from && s.to === p.to && s.label === p.label);
+    return match ? { ...p, eventId: match.eventId } : p;
+  });
+}
+
 /**
  * Tú › Sobre ti: a short guided interview (one question at a time, chips,
  * resumable, every answer saved) and, at the end, «¿Algo más que deba saber?»
@@ -52,7 +61,7 @@ export function ContextScreen({ profile }: { profile: Profile }) {
     setCtx(next);
     void save(next, previous).then((stored) => {
       // Keep the life-event ids of new periods (the next save must not create them again).
-      if (stored) setCtx((now) => (now === next ? stored : { ...now, periods: stored.periods }));
+      if (stored) setCtx((now) => (now === next ? stored : { ...now, periods: withEventIds(now.periods, stored.periods) }));
     });
   };
 

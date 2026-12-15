@@ -2,12 +2,14 @@
  * Changes the coach must not propose whatever the model says (docs/COACH.md
  * §4.6), found before the plan check so the repair message can say why:
  * - a delete or move of a session linked to a quedada (the friend would wait);
- * - a session placed on a day (or an hour) the athlete said they cannot train.
+ * - a session placed on a day (or an hour) the athlete said they cannot train;
+ * - a session «marked» as done by renaming it.
  * What falls here is narrated like any dropped change. Pure.
  */
 import type { PlanChange, Workout } from '../types.ts';
 import { hitsBlocked, whyText } from './blocked.ts';
 import type { BlockedSlot } from './blocked.ts';
+import { markDoneReason } from './mark-done.ts';
 import { describeChange } from './narrate.ts';
 import type { DroppedChange } from './narrate.ts';
 import { jointDrop } from './quedada-guard.ts';
@@ -69,7 +71,7 @@ export function screenChanges(changes: readonly PlanChange[], scope: ValidationS
   const issues: string[] = [];
   for (const change of changes) {
     const target = change.op === 'add' ? undefined : workouts.find((w) => w.id === change.workoutId);
-    const refused = jointDrop(change, target, context) ?? blockedReason(change, target, scope.blocked ?? []) ?? sportOffReason(change, target, scope.sportsOff ?? []);
+    const refused = jointDrop(change, target, context) ?? blockedReason(change, target, scope.blocked ?? []) ?? sportOffReason(change, target, scope.sportsOff ?? []) ?? markDoneReason(change, target);
     if (!refused) {
       kept.push(change);
       continue;

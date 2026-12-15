@@ -16,13 +16,14 @@ const mockPlans: WeekPlan[] = [
   { weekStart: monday, kind: 'push', targetMinutes: null, note: 'Puente', source: 'manual', updatedAt: '2026-11-09T08:00:00Z' },
 ];
 const mockWeekPlans = jest.fn((_range: DateRange) => mockPlans);
+const mockLifeEvents = jest.fn((_range: DateRange) => [] as unknown[]);
 
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'user-me' } }) }));
 jest.mock('@/data/queries', () => {
   const ok = <T,>(data: T) => ({ data, isLoading: false, isRefetching: false, error: null, refetch: jest.fn(async () => undefined) });
   return {
     useWorkouts: () => ok([]),
-    useLifeEvents: () => ok([]),
+    useLifeEvents: (range: DateRange) => ok(mockLifeEvents(range)),
     useBusyBlocks: () => ok([]),
     useJointSessions: () => ok([]),
     useRaces: () => ok(mockRaces),
@@ -35,6 +36,11 @@ jest.mock('@/data/queries', () => {
 });
 
 describe('useWeekData', () => {
+  test('loads imprevistos far enough back for a cardiac block and its return (21 days)', async () => {
+    await renderHook(() => useWeekData(monday));
+    expect(mockLifeEvents).toHaveBeenCalledWith({ from: addDays(monday, -21), to: weekRange(monday).to });
+  });
+
   test("loads the week's plan and exposes the adjusted phase and objective", async () => {
     const { result } = await renderHook(() => useWeekData(monday));
     expect(mockWeekPlans).toHaveBeenCalledWith(weekRange(monday));

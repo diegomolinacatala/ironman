@@ -9,7 +9,7 @@ import { useCompleteWorkout } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
 import { Button, Chip, Disclosure, ErrorNotice, Stepper, Text, TextField, fonts, haptics, radius, space, useTheme } from '@/ui';
 
-import { distanceUnit, formatDistanceInput, parseDistanceInput } from './draft';
+import { distanceFromField, distanceInputError, distanceUnit, formatDistanceInput } from './draft';
 import { FEEL_OPTIONS, feelLabel } from './feel';
 import { FormLabel } from './FormLabel';
 import { RPE_VALUES, rpeLabel, type Rpe } from './rpe';
@@ -37,7 +37,9 @@ function hasDistance(workout: Workout): boolean {
 export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance = null, onAnalyze }: CompleteSheetProps) {
   const complete = useCompleteWorkout();
   const [durationMin, setDurationMin] = useState(workout.completed?.durationMin ?? workout.durationMin);
-  const [distance, setDistance] = useState(formatDistanceInput(workout.completed?.distanceM ?? workout.distanceM, workout.sport));
+  const startDistanceM = workout.completed?.distanceM ?? workout.distanceM;
+  const [distance, setDistance] = useState(formatDistanceInput(startDistanceM, workout.sport));
+  const [distanceError, setDistanceError] = useState<string | null>(null);
   const [rpe, setRpe] = useState<Rpe | null>(null);
   const [feel, setFeel] = useState<Score5 | null>(workout.completed?.feel ?? null);
   const [notes, setNotes] = useState('');
@@ -48,7 +50,13 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
   const plannedRpe = plannedRange ? formatRpe(plannedRange) : null;
 
   const submit = async () => {
-    const distanceM = parseDistanceInput(distance, workout.sport);
+    const invalid = hasDistance(workout) ? distanceInputError(distance, workout.sport) : null;
+    setDistanceError(invalid);
+    if (invalid) {
+      haptics.warning();
+      return;
+    }
+    const distanceM = distanceFromField(distance, workout.sport, startDistanceM);
     const data: CompletedData = {
       durationMin,
       ...(distanceM != null ? { distanceM } : {}),
@@ -79,6 +87,7 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
       title="¿Qué tal ha ido?"
       footer={
         <View style={styles.footer}>
+          {distanceError ? <ErrorNotice message={distanceError} /> : null}
           {complete.error ? <ErrorNotice message={errorMessage(complete.error)} /> : null}
           <Button label="Guardar" onPress={() => void submit()} loading={complete.isPending} fullWidth size="lg" />
         </View>
@@ -99,7 +108,10 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
             <TextField
               label={`Distancia (${unit})`}
               value={distance}
-              onChangeText={setDistance}
+              onChangeText={(text) => {
+                setDistance(text);
+                setDistanceError(null);
+              }}
               keyboardType="decimal-pad"
               placeholder={unit === 'm' ? '2500' : '10,5'}
               accessibilityLabel={`Distancia en ${unit === 'm' ? 'metros' : 'kilómetros'}`}

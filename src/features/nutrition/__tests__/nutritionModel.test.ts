@@ -60,7 +60,12 @@ describe('nutritionModel', () => {
     expect(parseOptionalNumber('')).toBeNull();
     expect(parseOptionalNumber(' 45 ')).toBe(45);
     expect(parseOptionalNumber('12,5')).toBe(12.5);
+    expect(parseOptionalNumber('0.250')).toBe(0.25);
     expect(parseOptionalNumber('abc')).toBeNaN();
+    expect(parseOptionalNumber('1.250')).toBe(1250);
+    expect(parseOptionalNumber('1.250,5')).toBe(1250.5);
+    expect(parseOptionalNumber('1,25')).toBe(1.25);
+    expect(parseOptionalNumber('1.2')).toBe(1.2);
   });
 
   test('validates the inline form into a draft (macros rounded)', () => {

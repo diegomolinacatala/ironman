@@ -17,21 +17,29 @@
  * request the coach understands but cannot map to one session gets an
  * explanation instead of a proposal. Pure.
  */
-import { addDays, diffDays, weekdayOf } from '@/domain/dates';
+import { addDays, diffDays, formatDayMedium, weekdayOf } from '@/domain/dates';
 import { easyPatch } from '@/domain/replanCore';
 import { replanForEvent, replanMissed } from '@/domain/replanner';
-import type { ISODate, Intensity, LifeEvent, LifeEventKind, PlanChange } from '@/domain/types';
+import type { ISODate, Intensity, LifeEvent, LifeEventKind, PlanChange, Sport } from '@/domain/types';
 
+import { slotForMove } from './coachSlots';
 import { situationEdit } from './coachSituations';
 import {
+  capitalized,
   dateOfWord,
   dayLabel,
   dayRefs,
   editable,
   findSession,
   fromDay,
+  inPart,
+  isGapped,
   isWeekdayWord,
+  listedSports,
+  namedDays,
   nextOfSport,
+  ofSport,
+  partOfDayIn,
   notFound,
   plain,
   quoted,
@@ -39,6 +47,8 @@ import {
   timeIn,
   timeOfDay,
   toDay,
+  WINDOW_DAYS,
+  type DayPart,
   type EditContext,
   type EditResult,
 } from './coachWords';
@@ -55,6 +65,7 @@ const FORWARD_MOVE_MIN_DAYS = 4;
 // ---------------------------------------------------------------------------
 
 const OTHER_SPORT_RE = /\b(?:tengo|juego|jugare|jugar|voy a jugar|hay)\b.*?\b(padel|tenis|futbol|futbito|partido|baloncesto)\b/;
+const SPECIFIC_SPORT_RE = /\b(padel|tenis|futbol|futbito|baloncesto)\b/;
 const CANT_RE = /\bno\s+(?:puedo|podre|voy a poder|me da tiempo|llego)\b/;
 const DELETE_RE = /\b(?:quita|quitame|quitar|quitalo|quitala|borra|borrame|borrar|borralo|borrala|elimina|eliminame|eliminar|eliminalo|cancela|cancelar|cancelalo|anula|anular|saltate)\b/;
 const REPLACE_RE = /\b(?:cambia|cambiame|cambiar|sustituye|sustituyeme|reemplaza)\b(.+?)\bpor\b(.+)/;
@@ -74,8 +85,9 @@ const EVENT_TITLES: Record<string, string> = { padel: 'Pádel', tenis: 'Tenis', 
 
 function otherSport(text: string, ctx: EditContext): EditResult | null {
   const m = OTHER_SPORT_RE.exec(text);
-  const word = m?.[1];
-  if (!word) return null;
+  if (!m?.[1]) return null;
+  // "un partido de pádel": the sport wins over the word "partido".
+  const word = SPECIFIC_SPORT_RE.exec(text.slice(m.index))?.[1] ?? m[1];
   const date = dayRefs(text, ctx.today)[0]?.date ?? null;
   if (!date) return null;
   const startTime = timeIn(text);
@@ -99,28 +111,64 @@ function otherSport(text: string, ctx: EditContext): EditResult | null {
   return { changes: result.changes, summary: result.summary, logEvent };
 }
 
+const PART_WORDS: Readonly<Record<DayPart, string>> = { morning: 'por la mañana', afternoon: 'por la tarde', night: 'por la noche' };
+const SPORT_NOUNS: Readonly<Partial<Record<Sport, string>>> = { swim: 'natación', bike: 'bici', run: 'carrera', strength: 'fuerza', mobility: 'movilidad', brick: 'brick' };
+
+/** "hoy y mañana", "del jue 29 oct al sáb 31 oct", "el lun 2 nov y el jue 5 nov". */
+function daysLabel(days: readonly ISODate[], today: ISODate): string {
+  const first = days[0]!;
+  const last = days[days.length - 1]!;
+  if (days.length === 1) return dayLabel(first, today);
+  if (!isGapped(days)) return days.length === 2 ? `${dayLabel(first, today)} y ${dayLabel(last, today)}` : `del ${formatDayMedium(first)} al ${formatDayMedium(last)}`;
+  return days.map((d) => dayLabel(d, today)).join(' y ');
+}
+
 function cantTrain(text: string, ctx: EditContext): EditResult | null {
   if (!CANT_RE.test(text)) return null;
-  const date = dayRefs(text, ctx.today)[0]?.date ?? ctx.today;
-  const label = dayLabel(date, ctx.today);
-  const sessions = editable(ctx).filter((w) => w.date === date);
-  if (sessions.length === 0) return { changes: [], summary: `No tienes nada planificado ${label}: no hace falta cambiar nada.` };
-  // The day is lost: treat its sessions as missed from the next day on (key ones move or shrink).
-  const missed = replanMissed({ ...ctx.replanInput, today: addDays(date, 1), weekWorkouts: [...ctx.workouts], missed: sessions });
+  const last = addDays(ctx.today, WINDOW_DAYS - 1);
+  const named = namedDays(text, ctx.today).filter((d) => d <= last);
+  const days = named.length > 0 ? named : [ctx.today];
+  const sport = sportIn(text);
+  const part = partOfDayIn(text);
+  const what = `${days.length > 1 ? daysLabel(days, ctx.today) : dayLabel(days[0]!, ctx.today)}${part ? ` ${PART_WORDS[part]}` : ''}`;
+  const sessions = editable(ctx).filter((w) => days.includes(w.date) && (!sport || ofSport(w, sport)) && (!part || inPart(w, part)));
+  if (sessions.length === 0) {
+    const none = sport ? `No tienes ${SPORT_NOUNS[sport] ?? 'ese deporte'}` : 'No tienes nada planificado';
+    return { changes: [], summary: `${none} ${what}: no hace falta cambiar nada.` };
+  }
+  // The days are lost: treat their sessions as missed from the day after the last lost one on, so nothing lands on another lost day.
+  const resume = addDays(days[days.length - 1]!, 1);
+  const missed = replanMissed({ ...ctx.replanInput, today: resume, weekWorkouts: [...ctx.workouts], missed: sessions });
   const touched = new Set(missed.changes.flatMap((c) => (c.op === 'add' ? [] : [c.workoutId])));
   const drops: PlanChange[] = sessions
     .filter((w) => !touched.has(w.id) && !w.jointSessionId)
-    .map((w) => ({ op: 'delete', workoutId: w.id, reason: `${label[0]!.toUpperCase()}${label.slice(1)} no puedes entrenar: ${quoted(w)} no hace falta recuperarla.` }));
+    .map((w) => ({ op: 'delete', workoutId: w.id, reason: `${capitalized(what)} no puedes entrenar: ${quoted(w)} no hace falta recuperarla.` }));
   const quedadas = sessions.filter((w) => w.jointSessionId && !touched.has(w.id));
   const changes = [...missed.changes, ...drops];
   const notes = quedadas.map((w) => `${quoted(w)} es una quedada: avisa a tu compañero desde Juntos.`);
-  const head = changes.length > 0 ? `Vale, ${label} no entrenas: recoloco lo importante y quito lo que no hace falta recuperar.` : `Vale, ${label} no entrenas.`;
+  const head = changes.length > 0 ? `Vale, ${what} no entrenas: recoloco lo importante y quito lo que no hace falta recuperar.` : `Vale, ${what} no entrenas.`;
   return { changes, summary: [head, ...notes].join(' ') };
+}
+
+/** "Quita el rodaje y la natación del viernes": each sport must have exactly one session there, else nothing is guessed. */
+function deleteSeveral(sports: readonly Sport[], date: ISODate | null, ctx: EditContext): EditResult {
+  const targets = sports.map((sport) => editable(ctx).filter((w) => (!date || w.date === date) && ofSport(w, sport)));
+  if (targets.some((found) => found.length !== 1)) {
+    const where = date ? ` ${dayLabel(date, ctx.today)}` : ' en los próximos 7 días';
+    return { changes: [], summary: `No sé a cuáles te refieres: no tengo una sola sesión de cada deporte${where}. Dime cada una por separado.` };
+  }
+  const sessions = targets.map(([w]) => w!);
+  return {
+    changes: sessions.map((w): PlanChange => ({ op: 'delete', workoutId: w.id, reason: `Me pides quitar ${quoted(w)} (${dayLabel(w.date, ctx.today)}).` })),
+    summary: `Te quito ${sessions.map((w) => `${quoted(w)} ${fromDay(w.date, ctx.today)}`).join(' y ')}.`,
+  };
 }
 
 function deleteSession(text: string, ctx: EditContext): EditResult | null {
   if (!DELETE_RE.test(text)) return null;
   const date = dayRefs(text, ctx.today)[0]?.date ?? null;
+  const sports = listedSports(text);
+  if (sports.length >= 2) return deleteSeveral(sports, date, ctx);
   const target = findSession(ctx, text, date);
   if (!target) return notFound('ese entreno', date, ctx);
   const warning = target.isKey ? ' Era una sesión clave: si prefieres moverla, dime «mueve… al jueves».' : '';
@@ -183,14 +231,22 @@ function moveSession(text: string, ctx: EditContext): EditResult | null {
   const target = sameDay ?? findSession(ctx, words, source) ?? (source ? null : nextOfSport(ctx, words, dest.date));
   if (!target) return notFound('ese entreno', source, ctx);
   const toDate = destinationFor(dest.word, dest.date, target.date, ctx.today);
-  const when = `${toDay(toDate, ctx.today)}${toStartTime ? ` a las ${toStartTime}` : ''}`;
-  if (target.date === toDate && (!toStartTime || toStartTime === target.startTime)) {
+  // Same day, new time: "mañana a las 18:00", not "de mañana a mañana a las 18:00".
+  const sameDate = target.date === toDate;
+  if (sameDate && (!toStartTime || toStartTime === target.startTime)) {
     return { changes: [], summary: `${quoted(target)} ya está ${dayLabel(toDate, ctx.today)}.` };
   }
+  // The hour must not land on top of something else that day (the athlete's own hour is kept, and said).
+  const slot = slotForMove(ctx, target, toDate, toStartTime);
+  const when = `${sameDate ? dayLabel(toDate, ctx.today) : toDay(toDate, ctx.today)}${slot.toStartTime ? ` a las ${slot.toStartTime}` : ''}`;
+  const fromWords = sameDate ? '' : `${fromDay(target.date, ctx.today)} `;
   const busy = ctx.workouts.filter((w) => w.status === 'planned' && w.sport !== 'rest' && w.date === toDate && w.id !== target.id);
   const restDay = ctx.replanInput.profile.availability.restDay;
+  const clash = toStartTime && slot.clashes.length > 0 ? `Se pisa con ${slot.clashes.join(' y ')}.` : '';
   const notes = [
-    busy.length > 0 ? `Ojo: ${dayLabel(toDate, ctx.today)} ya tienes ${busy.map(quoted).join(' y ')}.` : '',
+    clash,
+    !clash && busy.length > 0 ? `Ojo: ${dayLabel(toDate, ctx.today)} ya tienes ${busy.map(quoted).join(' y ')}.` : '',
+    slot.noGap ? 'Ese día no queda hueco libre: la paso sin hora.' : '',
     restDay !== null && weekdayOf(toDate) === restDay ? 'Es tu día de descanso: si puedes, busca otro.' : '',
     target.jointSessionId ? 'Es una quedada: avisa a tu compañero desde Juntos.' : '',
   ].filter(Boolean);
@@ -198,10 +254,10 @@ function moveSession(text: string, ctx: EditContext): EditResult | null {
     op: 'move',
     workoutId: target.id,
     toDate,
-    ...(toStartTime ? { toStartTime } : {}),
-    reason: `Me pides pasar ${quoted(target)} ${fromDay(target.date, ctx.today)} ${when}.`,
+    ...(slot.toStartTime !== undefined ? { toStartTime: slot.toStartTime } : {}),
+    reason: `Me pides pasar ${quoted(target)} ${fromWords}${when}.`,
   };
-  return { changes: [move], summary: [`Paso ${quoted(target)} ${fromDay(target.date, ctx.today)} ${when}.`, ...notes].join(' ') };
+  return { changes: [move], summary: [`Paso ${quoted(target)} ${fromWords}${when}.`, ...notes].join(' ') };
 }
 
 /** A move with an explicit destination ("…mueve la sesión al jueves"): the athlete said where, so it wins. */

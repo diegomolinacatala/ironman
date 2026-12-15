@@ -2,7 +2,7 @@
  * "Huecos" (common free slots) and "Oportunidades" (same sport, same day)
  * between the athlete and a friend. Works on local wall-clock minutes per date.
  */
-import { localParts, minutesToTime, timeToMinutes, weekdayOf } from '../dates.ts';
+import { addDays, localParts, minutesToTime, timeToMinutes, weekdayOf } from '../dates.ts';
 import type { BusyBlock, FriendWeekItem, ISODate, Sport, TrainingWindow, UUID, Workout } from '../types.ts';
 
 export interface DayInterval {
@@ -21,13 +21,24 @@ export interface Slot {
 const DAY_START = 6 * 60;
 const DAY_END = 22 * 60;
 
+/** One interval per local day the block touches (a trip or a night shift covers every day of its span). */
+function blockByDay(b: BusyBlock, tz: string): DayInterval[] {
+  const s = localParts(b.start, tz);
+  const e = localParts(b.end, tz);
+  const endMin = timeToMinutes(e.time);
+  const days: DayInterval[] = [];
+  for (let date = s.date; date <= e.date; date = addDays(date, 1)) {
+    const startMin = date === s.date ? timeToMinutes(s.time) : 0;
+    const dayEnd = date === e.date ? endMin : 24 * 60;
+    // A block that ends exactly at midnight does not touch the next day.
+    if (dayEnd > startMin || date === s.date) days.push({ date, startMin, endMin: dayEnd });
+  }
+  return days;
+}
+
 /** Busy blocks (split per local day) + timed workouts of the athlete. */
 export function myBusyIntervals(busy: readonly BusyBlock[], workouts: readonly Workout[], tz: string): DayInterval[] {
-  const fromBlocks = busy.map((b) => {
-    const s = localParts(b.start, tz);
-    const e = localParts(b.end, tz);
-    return { date: s.date, startMin: timeToMinutes(s.time), endMin: e.date === s.date ? timeToMinutes(e.time) : 24 * 60 };
-  });
+  const fromBlocks = busy.flatMap((b) => blockByDay(b, tz));
   const fromWorkouts = workouts
     .filter((w) => w.startTime && w.status !== 'skipped' && w.sport !== 'rest')
     .map((w) => {
@@ -68,11 +79,19 @@ export interface CommonSlotsInput {
   windows: readonly TrainingWindow[];
   minMinutes: number;
   bufferMin?: number;
+  /** The athlete's local now: past days and the hours of today already gone are never offered. */
+  now?: { date: ISODate; time: string };
 }
+
+/** A start a quedada can have: the next quarter of an hour. */
+const SLOT_ROUND_MIN = 15;
 
 export function commonSlots(input: CommonSlotsInput): Slot[] {
   const buffer = input.bufferMin ?? 15;
+  const { now } = input;
   return input.dates.flatMap((date) => {
+    if (now && date < now.date) return [];
+    const from = now?.date === date ? Math.ceil(timeToMinutes(now.time) / SLOT_ROUND_MIN) * SLOT_ROUND_MIN : 0;
     const dayWindows = input.windows.filter((w) => w.weekday === weekdayOf(date));
     const base: [number, number][] = dayWindows.length
       ? dayWindows.map((w) => [timeToMinutes(w.start), timeToMinutes(w.end)])
@@ -81,6 +100,7 @@ export function commonSlots(input: CommonSlotsInput): Slot[] {
       .filter((b) => b.date === date)
       .map((b): [number, number] => [b.startMin - buffer, b.endMin + buffer]);
     return subtract(base, busy)
+      .map(([s, e]): [number, number] => [Math.max(s, from), e])
       .filter(([s, e]) => e - s >= input.minMinutes)
       .map(([s, e]) => ({ date, start: minutesToTime(s), end: minutesToTime(e), minutes: e - s }));
   });
@@ -103,7 +123,7 @@ export function sameSportDays(mine: readonly Workout[], friendItems: readonly Fr
     .filter((w) => w.status === 'planned' && w.sport !== 'rest' && !w.jointSessionId)
     .flatMap((w) =>
       friendItems
-        .filter((f) => f.kind === 'workout' && f.date === w.date && f.status !== 'completed' && sportsMatch(w.sport, f.sport))
+        .filter((f) => f.kind === 'workout' && f.date === w.date && f.status !== 'completed' && f.status !== 'skipped' && sportsMatch(w.sport, f.sport))
         .map((f) => ({
           date: w.date,
           sport: w.sport,

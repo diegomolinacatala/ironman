@@ -119,7 +119,9 @@ describe('demo workouts', () => {
     const db = await repo.store.read();
     const alexWorkout = db.workouts.find((w) => w.userId === DEMO_USERS.alex);
     expect(await repo.getWorkout(alexWorkout?.id ?? '')).toBeNull();
-    await expect(repo.deleteWorkout(alexWorkout?.id ?? '')).rejects.toMatchObject({ code: 'not_found' });
+    // Like the database (RLS hides the row): deleting someone else's workout does nothing and says nothing.
+    await expect(repo.deleteWorkout(alexWorkout?.id ?? '')).resolves.toBeUndefined();
+    expect((await repo.store.read()).workouts.some((w) => w.id === alexWorkout?.id)).toBe(true);
     await repo.store.dispose();
   });
 });

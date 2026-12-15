@@ -6,7 +6,7 @@ import { answersFor, asksAboutRide, weekendOf } from '@/domain/weekQuestions';
 import { openJointNew } from '@/features/together/navigation';
 import { Button, Chip, Text } from '@/ui';
 
-import { AnswerChips, QuestionCard } from './QuestionCard';
+import { AnswerChips, QuestionCard, SaveFailed } from './QuestionCard';
 import { markRideAsked } from './rideAskStore';
 import type { FriendOption } from './friendOptions';
 
@@ -50,12 +50,15 @@ export function WednesdayCard({
   onAway: (saved: Profile) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const away = profile.places?.away?.name ?? 'tu otra ciudad';
   const step = wednesdayStep(profile, weekStart);
   const save = async (patch: Partial<Omit<WeekAnswers, 'weekStart'>>) => {
     setBusy(true);
+    setFailed(false);
     const saved = await onSave(patch);
     setBusy(false);
+    setFailed(!saved);
     return saved;
   };
   const dismiss = () => void save({ wednesdayDone: true });
@@ -71,6 +74,7 @@ export function WednesdayCard({
           <Chip label={`Sí, a ${away}`} disabled={busy} onPress={() => void yes()} />
           <Chip label="No, me quedo" disabled={busy} onPress={() => void save({ awayWeekend: false, wednesdayDone: true })} />
         </AnswerChips>
+        {failed ? <SaveFailed /> : null}
       </QuestionCard>
     );
   }
@@ -82,6 +86,7 @@ export function WednesdayCard({
           <Chip label="Sí, salgo" disabled={busy} onPress={() => void save({ awayRide: true })} />
           <Chip label="Esta vez no" disabled={busy} onPress={() => void save({ awayRide: false, wednesdayDone: true })} />
         </AnswerChips>
+        {failed ? <SaveFailed /> : null}
       </QuestionCard>
     );
   }
@@ -111,6 +116,7 @@ export function WednesdayCard({
         <Chip label="Solo" disabled={busy} onPress={dismiss} />
       </AnswerChips>
       {friends.length === 0 ? <Button label="Añadir amigos" size="sm" variant="ghost" onPress={() => router.push('/friends/add')} /> : null}
+      {failed ? <SaveFailed /> : null}
     </QuestionCard>
   );
 }

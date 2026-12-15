@@ -97,6 +97,15 @@ describe('the planner honours «Tu forma de entrenar»', () => {
     expect(result.placed.reduce((s, p) => s + p.spec.durationMin, 0)).toBeLessThanOrEqual(result.targetMinutes);
   });
 
+  test('a timed fixed session whose start has passed today is not proposed', () => {
+    const club = { sport: 'swim' as const, weekday: 1 as const, startTime: '07:00', durationMin: 60, title: 'Natación del club' };
+    const today = addDays(WEEK, 1);
+    const late = adds(planWeek({ ...input(prefs({ fixedSessions: [club] })), today, nowMinutes: 15 * 60 }));
+    expect(late.filter((d) => d.title === 'Natación del club')).toEqual([]);
+    const early = adds(planWeek({ ...input(prefs({ fixedSessions: [club] })), today, nowMinutes: 5 * 60 }));
+    expect(early.filter((d) => d.title === 'Natación del club')).toHaveLength(1);
+  });
+
   test('a fixed weekly session appears as a new workout and the week is planned around it', () => {
     const club = { sport: 'swim' as const, weekday: 1 as const, startTime: '20:00', durationMin: 60, title: 'Natación del club' };
     const result = planWeek(input(prefs({ fixedSessions: [club] })));

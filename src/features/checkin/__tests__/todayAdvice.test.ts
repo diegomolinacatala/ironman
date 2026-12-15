@@ -119,3 +119,17 @@ describe('todayAdvice', () => {
     expect(advice.canAdjust).toBe(false);
   });
 });
+
+describe('green day with a caveat', () => {
+  test('the readiness sentence already says what to do: no second, opposite message', () => {
+    const caveat: Readiness = {
+      score: 70,
+      level: 'green',
+      factors: ['Fatiga alta (4/5)'],
+      recommendation: 'Sigue el plan, pero si te notas cansado cambia la sesión dura por una suave.',
+    };
+    const advice = todayAdvice(caveat, [SERIES], DATE, CTX);
+    expect(advice.message).toBeNull();
+    expect(advice.session?.id).toBe('series');
+  });
+});

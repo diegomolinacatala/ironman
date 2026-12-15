@@ -63,15 +63,18 @@ interface SyncDeps {
   repo: FlushRepo;
   client: QueryClient;
   userId: UUID;
+  /** True once the sync was stopped (sign-out, another account). */
+  stopped?: () => boolean;
 }
 
 /** Sends the queue once; the screens get each sent change at once, then refetch. True when nothing waits any more. */
-async function sendQueue({ repo, client, userId }: SyncDeps): Promise<boolean> {
+async function sendQueue({ repo, client, userId, stopped }: SyncDeps): Promise<boolean> {
   const roots = new Set<string>();
   try {
     const result = await flushOfflineQueue({
       repo,
       userId,
+      stopped,
       onSent: (_item, value) => {
         applySentToCache(client, value);
         ROOTS[value.kind].forEach((root) => roots.add(root));
@@ -109,7 +112,7 @@ export function startOfflineSync(deps: SyncDeps, delays: readonly number[] = RET
     if (timer) clearTimeout(timer);
     timer = null;
     running = true;
-    const done = await sendQueue(deps);
+    const done = await sendQueue({ ...deps, stopped: () => disposed });
     running = false;
     if (done) attempt = 0;
     schedule();

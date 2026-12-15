@@ -102,6 +102,16 @@ describe('L03 and same-sport rules', () => {
     expect(points[6]).toBe(0);
   });
 
+  test('two strength sessions are never placed on the same day', () => {
+    const only = addDays(MON, 2);
+    const specs: SessionSpec[] = [
+      { code: 'ST_HEAVY', durationMin: 40, priority: 4, allowedDates: [only] },
+      { code: 'ST_MAINT', durationMin: 35, priority: 5, allowedDates: [only] },
+    ];
+    const r = placeSessions(specs, week(), ctx);
+    expect(r.placed.filter((p) => p.date === only && specSport(p.spec) === 'strength')).toHaveLength(1);
+  });
+
   test('a brick is never stacked with another ride or run on the same day', () => {
     const windows: TrainingWindow[] = [
       ...[0, 1, 2, 3, 4].map((weekday) => ({ weekday: weekday as 0, start: '18:00', end: '19:15' })),

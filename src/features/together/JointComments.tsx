@@ -2,7 +2,7 @@
  * Short messages of a quedada ("¿Llevo geles?", "Salgo 5 min tarde"):
  * participants only. Newest at the bottom, composer under the list.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAddJointComment, useJointComments } from '@/data/queries';
@@ -64,8 +64,11 @@ export function JointComments({ sessionId, myId, canWrite, now = new Date() }: J
   const [error, setError] = useState<string | null>(null);
   const text = draft.trim();
 
+  // A ref, not `add.isPending`: the return key can fire twice before the next render.
+  const sending = useRef(false);
   const send = async () => {
-    if (!text) return;
+    if (!text || sending.current) return;
+    sending.current = true;
     setError(null);
     try {
       await add.mutateAsync({ sessionId, body: text });
@@ -74,6 +77,8 @@ export function JointComments({ sessionId, myId, canWrite, now = new Date() }: J
     } catch (e) {
       logger.warn('joint comment failed', e);
       setError(errorMessage(e, 'No se ha podido enviar el mensaje.'));
+    } finally {
+      sending.current = false;
     }
   };
 

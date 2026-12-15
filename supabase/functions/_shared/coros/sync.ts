@@ -193,15 +193,37 @@ async function fetchDetails(mcp: CorosMcp, logger: Logger, activities: CorosActi
   return focus;
 }
 
+/** Rows the database rejected (constraint, race): logged and skipped, but remembered so a total failure is not hidden. */
+interface RowFailures {
+  first: unknown;
+  failed: number;
+  ok: number;
+}
+
+async function tryRow(deps: CorosSyncDeps, failures: RowFailures, what: string, run: () => Promise<unknown>): Promise<boolean> {
+  try {
+    const done = Boolean(await run());
+    failures.ok += 1;
+    return done;
+  } catch (error) {
+    deps.logger.warn('coros import row failed', { what, ...errorInfo(error) });
+    if (failures.failed === 0) failures.first = error;
+    failures.failed += 1;
+    return false;
+  }
+}
+
 async function applyImport(deps: CorosSyncDeps, userId: UUID, plan: ImportPlan): Promise<{ completed: number; inserted: number }> {
+  const failures: RowFailures = { first: null, failed: 0, ok: 0 };
   let completed = 0;
   let inserted = 0;
   for (const c of plan.completions) {
-    if (await deps.store.completeWorkout(userId, c.workoutId, c.completed)) completed += 1;
+    if (await tryRow(deps, failures, 'complete', () => deps.store.completeWorkout(userId, c.workoutId, c.completed))) completed += 1;
   }
   for (const row of plan.inserts) {
-    if (await deps.store.insertCompletedWorkout(userId, row)) inserted += 1;
+    if (await tryRow(deps, failures, 'insert', () => deps.store.insertCompletedWorkout(userId, row))) inserted += 1;
   }
+  if (failures.failed > 0 && failures.ok === 0) throw failures.first;
   return { completed, inserted };
 }
 

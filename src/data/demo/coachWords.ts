@@ -5,7 +5,7 @@
  * by the plan edits (`coachEdits`) and the situations (`coachSituations`).
  * Spanish (Spain), accents optional. Pure.
  */
-import { addDays, formatDayMedium, startOfWeek, weekdayOf } from '@/domain/dates';
+import { addDays, diffDays, formatDayMedium, startOfWeek, weekdayOf } from '@/domain/dates';
 import type { Readiness } from '@/domain/readiness';
 import type { ReplanInput } from '@/domain/replanner';
 import type { ISODate, ISOTime, LifeEventDraft, PlanChange, Sport, Workout } from '@/domain/types';
@@ -82,19 +82,62 @@ export function isWeekdayWord(word: string): boolean {
   return WEEKDAYS.includes(word);
 }
 
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** "sábado 7", "viernes 6 de noviembre": a number right after a weekday (not a clock time or a distance). */
+const DAY_NUMBER_RE = new RegExp(`^\\s+(\\d{1,2})(?:\\s+de\\s+(${MONTHS.join('|')}))?(?=$|[\\s,.;?!])(?!\\s*(?:h\\b|min|km|k\\b|m\\b|x\\b|series|vueltas|:))`);
+const NEXT_WEEKDAY_RE = /^\s+(?:que viene|proximo|proxima)\b/;
+
+export interface DayScan {
+  refs: DayRef[];
+  /** Weekdays given with a number that is not that day inside the window ("sábado 7" a month away): not placeable. */
+  unplaced: number;
+}
+
+/** True when `date` is the `day` (and `month` when given) the athlete wrote. */
+function matchesNumber(date: ISODate, day: number, month: string | undefined): boolean {
+  if (Number(date.slice(8, 10)) !== day) return false;
+  return month === undefined || MONTHS.indexOf(month) === Number(date.slice(5, 7)) - 1;
+}
+
 /** Day references in order ("por la mañana" / "esta mañana" are times of day, not tomorrow). */
-export function dayRefs(message: string, today: ISODate): DayRef[] {
+export function scanDays(message: string, today: ISODate): DayScan {
   const text = plain(message);
   const refs: DayRef[] = [];
+  let unplaced = 0;
   for (const match of text.matchAll(DAY_RE)) {
     const word = match[1] ?? '';
     const index = match.index ?? 0;
     const before = text.slice(Math.max(0, index - 10), index);
     if (word === 'manana' && /(?:la|esta)\s+$/.test(before)) continue;
-    const date = dateOfWord(word, today);
+    const after = text.slice(index + word.length);
+    const weekday = isWeekdayWord(word);
+    // "el pasado jueves" / "el jueves pasado" is a day gone by: the window cannot place it.
+    if (weekday && (/\bpasad[oa]\s+$/.test(before) || /^\s+pasad[oa]\b/.test(after))) {
+      unplaced += 1;
+      continue;
+    }
+    let date = dateOfWord(word, today);
+    if (date && weekday) {
+      const num = DAY_NUMBER_RE.exec(after);
+      if (num && !matchesNumber(date, Number(num[1]), num[2])) {
+        unplaced += 1;
+        continue;
+      }
+      // The weekday we are on, "que viene": next week's, outside the window.
+      if (date === today && NEXT_WEEKDAY_RE.test(after)) date = addDays(today, WINDOW_DAYS);
+    }
     if (date) refs.push({ word, date, index, destination: /(?:\bal|\ba|\bpara(?: el)?|\bhasta el)\s+$/.test(before), source: /\bdel?\s+$/.test(before) });
   }
-  return refs;
+  return { refs, unplaced };
+}
+
+export function dayRefs(message: string, today: ISODate): DayRef[] {
+  return scanDays(message, today).refs;
+}
+
+/** A weekday the message gives with a number or "pasado" that the window cannot place. */
+export function hasUnplacedDay(message: string, today: ISODate): boolean {
+  return scanDays(message, today).unplaced > 0;
 }
 
 export function dayLabel(date: ISODate, today: ISODate): string {
@@ -150,8 +193,53 @@ export function rangeIn(message: string, today: ISODate): DateRange | null {
     // On Saturday or Sunday "esta semana" means the days ahead.
     return { from: today, to: sunday > addDays(today, 1) ? sunday : addDays(today, WINDOW_DAYS - 1) };
   }
-  const [first] = dayRefs(message, today);
-  return first ? { from: first.date, to: first.date } : null;
+  const days = listedDays(message, today);
+  const first = days[0];
+  const last = days[days.length - 1];
+  return first && last ? { from: first, to: last } : null;
+}
+
+/** Words between two day words that still make one list: "hoy y mañana", "ni hoy ni mañana", "el jueves, el viernes y el sábado". */
+const LIST_GAP_RE = /^[\s,]*(?:y|e|ni|o)?\s*(?:el|la)?\s*$/;
+
+/**
+ * The days a message lists: "el jueves y el viernes", "ni hoy ni mañana" → both; one day → that day.
+ * A day after unrelated words ("mañana no puedo, el sábado tampoco") starts another list and is left out.
+ */
+export function listedDays(message: string, today: ISODate): ISODate[] {
+  const text = plain(message);
+  const { refs } = scanDays(message, today);
+  const first = refs[0];
+  if (!first) return [];
+  const dates = [first.date];
+  let end = first.index + first.word.length;
+  for (const ref of refs.slice(1)) {
+    if (!LIST_GAP_RE.test(text.slice(end, ref.index)) || ref.source || ref.destination) break;
+    dates.push(ref.date);
+    end = ref.index + ref.word.length;
+  }
+  return [...new Set(dates)].sort();
+}
+
+/** True when the days are not one after another ("el lunes y el jueves"): not a span. */
+export function isGapped(dates: readonly ISODate[]): boolean {
+  return dates.some((d, i) => i > 0 && diffDays(d, dates[i - 1]!) > 1);
+}
+
+/** Every day the message covers: a range expanded ("del jueves al sábado", "hasta el viernes", "esta semana"), else the listed days. */
+export function namedDays(message: string, today: ISODate): ISODate[] {
+  const text = plain(message);
+  const explicit = RANGE_RE.test(text) || UNTIL_RE.test(text) || NEXT_WEEK_RE.test(text) || THIS_WEEK_RE.test(text);
+  const range = explicit ? rangeIn(message, today) : null;
+  if (!range) return listedDays(message, today);
+  const days: ISODate[] = [];
+  for (let d = range.from; d <= range.to && days.length < 14; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+/** "el lunes y el jueves" style list that is not a span, or any day the window cannot place: not one reading. */
+export function hasGappedDays(message: string, today: ISODate): boolean {
+  return isGapped(listedDays(message, today));
 }
 
 // ---------------------------------------------------------------------------
@@ -160,12 +248,24 @@ export function rangeIn(message: string, today: ISODate): DateRange | null {
 
 const TIME_RE = /\ba las (\d{1,2})(?:[:.](\d{2}))?/;
 
-export function timeIn(text: string): ISOTime | null {
+/** The part of the day written right after the hour: "a las 8 de la mañana", "a las 9 por la noche". */
+const HOUR_MARKER_RE = /^(?:[:.]\d{2})?\s*(?:h|horas)?\s*(?:de|por|en)\s+la\s+(manana|madrugada|tarde|noche)\b/;
+
+/**
+ * "a las 7:30" → "07:30". An hour from 1 to 11 is p.m. with "de la tarde / noche" next to it, or
+ * anywhere in the message when `evening` says the plan is an evening one (a dinner); "de la mañana"
+ * next to it always wins. "las 12 de la noche" is 23:59 of the same day (every time here belongs to one day).
+ */
+export function timeIn(text: string, opts: { evening?: boolean } = {}): ISOTime | null {
   const m = TIME_RE.exec(text);
   if (!m) return null;
   let hour = Number(m[1]);
-  // "a las 7 de la tarde", "a las 8" in the evening context of a match.
-  if (hour < 12 && /tarde|noche/.test(text)) hour += 12;
+  const marker = HOUR_MARKER_RE.exec(text.slice(m.index + m[0].length))?.[1];
+  if (marker === 'noche' && hour === 12) return '23:59';
+  if (hour >= 1 && hour < 12) {
+    const pm = marker ? marker === 'tarde' || marker === 'noche' : opts.evening === true || /tarde|noche/.test(text);
+    if (pm) hour += 12;
+  }
   if (hour > 23) return null;
   return `${String(hour).padStart(2, '0')}:${m[2] ?? '00'}`;
 }
@@ -181,6 +281,28 @@ const TIME_OF_DAY: readonly [RegExp, ISOTime][] = [
 export function timeOfDay(text: string): ISOTime | null {
   const p = plain(text);
   return timeIn(p) ?? TIME_OF_DAY.find(([re]) => re.test(p))?.[1] ?? null;
+}
+
+export type DayPart = 'morning' | 'afternoon' | 'night';
+
+const DAY_PARTS: readonly [DayPart, RegExp][] = [
+  ['morning', /\bpor la manana\b|\besta manana\b|\ba primera hora\b|\btemprano\b/],
+  ['afternoon', /\bpor la tarde\b|\besta tarde\b/],
+  ['night', /\bpor la noche\b|\besta noche\b/],
+];
+
+/** The part of the day the message names, or null when it names none or several. */
+export function partOfDayIn(text: string): DayPart | null {
+  const p = plain(text);
+  const found = DAY_PARTS.filter(([, re]) => re.test(p));
+  return found.length === 1 ? found[0]![0] : null;
+}
+
+/** A session with a start time inside the part (before 12, 12–20, from 20); untimed ones belong to none. */
+export function inPart(w: Pick<Workout, 'startTime'>, part: DayPart): boolean {
+  if (!w.startTime) return false;
+  const hour = Number(w.startTime.slice(0, 2));
+  return part === 'morning' ? hour < 12 : part === 'afternoon' ? hour >= 12 && hour < 20 : hour >= 20;
 }
 
 // ---------------------------------------------------------------------------
@@ -206,6 +328,28 @@ export function sportIn(text: string): Sport | null {
   return sportsIn(text)[0] ?? null;
 }
 
+const SPORT_LIST_GAP = new Set(['y', 'e', 'el', 'la', 'los', 'las', 'ni', 'o']);
+
+/** Sports listed one after another ("el rodaje y la natación"), not one qualifying the other ("rodaje en bici"). */
+export function listedSports(text: string): Sport[] {
+  const tokens = [...plain(text).matchAll(/[a-z0-9]+/g)].map((m) => m[0]);
+  const found: Sport[] = [];
+  let gap = true;
+  for (const token of tokens) {
+    const sport = SPORT_WORDS.find(([, re]) => re.test(token))?.[0];
+    if (sport) {
+      if (!gap) break;
+      if (!found.includes(sport)) found.push(sport);
+      gap = false;
+    } else if (found.length === 0) {
+      gap = true;
+    } else if (SPORT_LIST_GAP.has(token)) {
+      gap = true;
+    } else break;
+  }
+  return found;
+}
+
 /** Words of 5+ letters of the message that appear in the title ("series", "umbral", "tirada"…). */
 function titleScore(w: Workout, text: string): number {
   const title = plain(w.title);
@@ -214,19 +358,22 @@ function titleScore(w: Workout, text: string): number {
     .filter((word) => word.length >= 5 && title.includes(word)).length;
 }
 
-export function editable(ctx: EditContext): Workout[] {
+/** What reading the plan needs: today and the workouts. */
+export type PlanView = Pick<EditContext, 'today' | 'workouts'>;
+
+export function editable(ctx: PlanView): Workout[] {
   const last = addDays(ctx.today, WINDOW_DAYS - 1);
   return ctx.workouts
     .filter((w) => w.status === 'planned' && w.sport !== 'rest' && w.date >= ctx.today && w.date <= last)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? '').localeCompare(b.startTime ?? ''));
 }
 
-function ofSport(w: Workout, sport: Sport): boolean {
+export function ofSport(w: Workout, sport: Sport): boolean {
   return w.sport === sport || (sport === 'run' && w.sport === 'brick');
 }
 
 /** The one session the words point to (day, sport, title words), or null when none or ambiguous. */
-export function findSession(ctx: EditContext, text: string, date: ISODate | null): Workout | null {
+export function findSession(ctx: PlanView, text: string, date: ISODate | null): Workout | null {
   let candidates = editable(ctx);
   if (date) candidates = candidates.filter((w) => w.date === date);
   const sport = sportIn(text);
@@ -234,6 +381,8 @@ export function findSession(ctx: EditContext, text: string, date: ISODate | null
     const bySport = candidates.filter((w) => ofSport(w, sport));
     if (bySport.length > 0) candidates = bySport;
     else if (!date) return null;
+    // «Quita la natación de hoy» with only a run that day: never another sport's session, unless its title says so.
+    else candidates = candidates.filter((w) => titleScore(w, text) > 0);
   }
   if (candidates.length <= 1) return candidates[0] ?? null;
   const scored = candidates.map((w) => ({ w, score: titleScore(w, text) }));

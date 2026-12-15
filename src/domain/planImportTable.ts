@@ -174,14 +174,16 @@ export function parseDateCell(value: string): string | null {
   return null;
 }
 
-/** Duration cell: "1:30" (h:mm), "1:30:00", "90", "1,5 h", "45'". Plain numbers are minutes (≤ 12 with decimals = hours). */
-export function parseDurationCell(value: string): number | null {
+/** Duration cell (`unit` from the column header): "1:30" (h:mm), "1:30:00", "90", "1,5 h", "45'". Plain numbers are minutes (≤ 12 with decimals = hours). */
+export function parseDurationCell(value: string, unit: 'minutes' | 'hours' = 'minutes'): number | null {
   const v = value.trim();
   if (!v) return null;
   const hm = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/.exec(v);
   if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
   if (/^\d+([.,]\d+)?$/.test(v)) {
     const n = Number(v.replace(',', '.'));
+    // The header says hours ("Horas", "Duración (h)"): every plain number is hours.
+    if (unit === 'hours') return n > 0 ? Math.round(n * 60) : null;
     // Excel time cells come as fractions of a day (0.0625 = 1:30).
     if (n > 0 && n < 1) return Math.round(n * 24 * 60);
     return n <= 12 && /[.,]/.test(v) ? Math.round(n * 60) : Math.round(n);
@@ -212,7 +214,9 @@ function parseTimeCell(value: string): string | null {
 // Rows → plan
 // ---------------------------------------------------------------------------
 
-function listToPlan(rows: readonly string[][], mapping: ColumnMapping, source: PlanImportSource, title?: string): ImportedPlan {
+function listToPlan(rows: readonly string[][], mapping: ColumnMapping, source: PlanImportSource, title?: string, headers: readonly string[] = []): ImportedPlan {
+  const durationHeader = fold(headers[mapping.indexOf('duration')] ?? '');
+  const durationUnit = /\b(h|hr|hrs|hora|horas|hours?)\b/.test(durationHeader) ? 'hours' : 'minutes';
   const cell = (row: readonly string[], col: PlanColumn): string =>
     mapping
       .map((c, i) => (c === col ? (row[i] ?? '').trim() : ''))
@@ -248,7 +252,7 @@ function listToPlan(rows: readonly string[][], mapping: ColumnMapping, source: P
       continue;
     }
     const known = sport ?? 'other';
-    const durationMin = parseDurationCell(cell(row, 'duration')) ?? parseDuration(text);
+    const durationMin = parseDurationCell(cell(row, 'duration'), durationUnit) ?? parseDuration(text);
     const distanceM = parseDistanceCell(cell(row, 'distance'), known) ?? parseDistance(text);
     const intensity = parseIntensity(intensityCell) ?? parseIntensity(text);
     const steps = parseSteps(text);
@@ -312,5 +316,5 @@ export function readTable(table: readonly string[][]): TableParse {
 export function tableToPlan(table: TableParse, source: PlanImportSource, mapping: ColumnMapping = table.mapping, title?: string): ImportedPlan {
   const days = gridDays(table.headers);
   if (days) return gridToPlan(table.rows, days, source, title);
-  return listToPlan(table.rows, mapping, source, title);
+  return listToPlan(table.rows, mapping, source, title, table.headers);
 }

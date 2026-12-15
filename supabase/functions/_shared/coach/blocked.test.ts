@@ -19,6 +19,8 @@ const CASES: readonly [string, string][] = [
   ['el jueves no puedo pasalo al viernes', 'jueves 17 dic'],
   ['el domingo tengo una boda que hago con la tirada del sabado', 'domingo 20 dic'],
   ['pasa la tirada del domingo al sabado que tengo una boda', 'domingo 20 dic'],
+  // A past fact in the same message does not turn the blocked day into a past one.
+  ['Ayer entrené fuerte y el jueves no puedo', 'jueves 17 dic'],
   // Only its hours.
   ['el jueves tengo una cena', 'jueves 17 dic de 20:00 a 24:00'],
   ['el sabado tengo comida familiar', 'sábado 19 dic de 13:30 a 17:00'],

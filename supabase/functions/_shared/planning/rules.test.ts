@@ -132,6 +132,25 @@ test('common slots subtract both calendars inside training windows', () => {
   assert.deepEqual(windowed.map((s) => `${s.start}-${s.end}`), ['07:00-09:00']);
 });
 
+test('a busy block that spans several days blocks every day of it', () => {
+  const trip = { id: 'b', start: '2026-10-27T10:00:00Z', end: '2026-10-29T16:00:00Z', title: 'Viaje' };
+  const days = myBusyIntervals([trip], [], 'Europe/Madrid');
+  assert.deepEqual(days, [
+    { date: '2026-10-27', startMin: 11 * 60, endMin: 24 * 60 },
+    { date: '2026-10-28', startMin: 0, endMin: 24 * 60 },
+    { date: '2026-10-29', startMin: 0, endMin: 17 * 60 },
+  ]);
+  const midnight = myBusyIntervals([{ id: 'c', start: '2026-10-27T20:00:00Z', end: '2026-10-27T23:00:00Z', title: 'Turno' }], [], 'Europe/Madrid');
+  assert.deepEqual(midnight, [{ date: '2026-10-27', startMin: 21 * 60, endMin: 24 * 60 }]);
+});
+
+test('same sport days ignore a friend session that was skipped', () => {
+  const mine = [workout({ id: 'mine', date: '2026-10-29', sport: 'bike' })];
+  const friend = { kind: 'workout' as const, id: 'f1', date: '2026-10-29', startTime: '18:00', endTime: null, durationMin: 90, sport: 'bike' as const, intensity: 'tempo' as const, title: 'Rodillo', jointSessionId: null };
+  assert.equal(sameSportDays(mine, [{ ...friend, status: 'skipped' }]).length, 0);
+  assert.equal(sameSportDays(mine, [{ ...friend, status: 'planned' }]).length, 1);
+});
+
 test('same sport days pair planned workouts with the friend plan', () => {
   const mine = [workout({ id: 'mine', date: '2026-10-29', sport: 'bike' }), workout({ date: '2026-10-30', sport: 'swim' })];
   const ops = sameSportDays(mine, [

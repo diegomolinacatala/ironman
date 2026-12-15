@@ -3,7 +3,7 @@ import type { PlanChange, Workout } from '@/domain/types';
 import { makeProfile, makeWorkout } from '@/domain/__tests__/fixtures';
 
 import { chatEdit, type EditContext } from '../demo/coachEdits';
-import { rangeIn, timeOfDay } from '../demo/coachWords';
+import { hasGappedDays, listedDays, rangeIn, timeIn, timeOfDay } from '../demo/coachWords';
 
 // 2026-10-27 is a Tuesday: the editable window is Tue 27 → Mon 2.
 const TODAY = '2026-10-27';
@@ -146,5 +146,69 @@ describe('what the athlete asks for', () => {
 
   test('a question about exams is not an exam', () => {
     expect(chatEdit('¿Cómo afectan los exámenes al rendimiento?', ctx())).toBeNull();
+  });
+});
+
+describe('evening plans, hours and several days', () => {
+  const friday = (startTime: string | null) => [
+    ...WORKOUTS.filter((w) => w.id !== 'fri-swim'),
+    makeWorkout({ id: 'fri-swim', date: '2026-10-30', sport: 'swim', title: 'Natación fondo', intensity: 'endurance', durationMin: 45, startTime }),
+  ];
+
+  test('an hour from 1 to 11 with an evening plan and no marker is p.m.; "de la mañana" always wins', () => {
+    // The 08:00 swim is not in the way of an 20:30 dinner (it used to be read as 08:30 and move the swim)…
+    const morning = chatEdit('Tengo una cena el viernes a las 8:30', ctx(friday('08:00')));
+    expect(morning?.changes).toEqual([]);
+    expect(morning?.summary).toMatch(/no choca con la cena/);
+    // …and a 20:00 one is.
+    const edit = chatEdit('Tengo una cena el viernes a las 8:30', ctx(friday('20:00')));
+    expect(edit?.logEvent).toMatchObject({ title: 'Cena', startDate: '2026-10-30', startTime: '20:30' });
+    expect(ops(edit?.changes ?? []).some((o) => o.includes('fri-swim'))).toBe(true);
+    expect(chatEdit('Tengo copas el viernes a las 9', ctx(friday('21:00')))?.logEvent).toMatchObject({ title: 'Copas', startTime: '21:00' });
+    expect(timeIn('a las 8 de la manana', { evening: true })).toBe('08:00');
+    expect(timeIn('a las 8 de la manana y luego algo por la noche')).toBe('08:00');
+    expect(timeIn('a las 8 por la noche')).toBe('20:00');
+    expect(timeIn('a las 8')).toBe('08:00');
+  });
+
+  test('"las 12 de la noche" is 23:59 of the same day, midday stays 12:00', () => {
+    expect(timeIn('a las 12 de la noche')).toBe('23:59');
+    expect(timeIn('a las 12', { evening: true })).toBe('12:00');
+  });
+
+  test('a trip over consecutive days is one range; days that are not consecutive are left to the AI', () => {
+    const trip = chatEdit('Estaré de viaje el sábado y el domingo', ctx());
+    expect(trip?.logEvent).toMatchObject({ kind: 'travel', startDate: '2026-10-31', endDate: '2026-11-01' });
+    expect(rangeIn('el sábado y el domingo', TODAY)).toEqual({ from: '2026-10-31', to: '2026-11-01' });
+    expect(listedDays('ni hoy ni mañana', TODAY)).toEqual(['2026-10-27', '2026-10-28']);
+    expect(hasGappedDays('el miércoles y el sábado', TODAY)).toBe(true);
+    expect(hasGappedDays('el sábado y el domingo', TODAY)).toBe(false);
+    expect(chatEdit('Estaré de viaje el miércoles y el sábado', ctx())).toBeNull();
+  });
+
+  test('a match of padel, tenis or baloncesto is that sport, not football', () => {
+    expect(chatEdit('Tengo un partido de pádel mañana por la tarde', ctx())?.logEvent).toMatchObject({ kind: 'padel', title: 'Pádel' });
+    expect(chatEdit('Tengo un partido de baloncesto el jueves', ctx())?.logEvent).toMatchObject({ kind: 'other_sport', title: 'Baloncesto' });
+    expect(chatEdit('Tengo un partido de fútbol el jueves', ctx())?.logEvent).toMatchObject({ kind: 'football' });
+  });
+
+  test('"no tengo tiempo / ganas de ir a la piscina" is not "no tengo piscina"', () => {
+    expect(chatEdit('No tengo ganas de ir a la piscina', ctx())).toBeNull();
+    expect(chatEdit('No tengo tiempo de ir a la piscina', ctx())).toBeNull();
+    expect(ops(chatEdit('No tengo piscina esta semana', ctx())?.changes ?? [])).toContain('update:wed-swim');
+  });
+
+  test('a move to another time of the same day does not say "de mañana a mañana"', () => {
+    const edit = chatEdit('Pon la natación mañana a las 6 de la tarde', ctx());
+    expect(edit?.changes).toEqual([expect.objectContaining({ op: 'move', workoutId: 'wed-swim', toDate: '2026-10-28', toStartTime: '18:00' })]);
+    expect(edit?.summary).not.toMatch(/de mañana a mañana/);
+    expect(edit?.summary).toMatch(/^Paso «Natación técnica» mañana a las 18:00/);
+  });
+
+  test('"quita el rodaje y la natación del viernes" removes both; one missing is explained, not guessed', () => {
+    const both = chatEdit('Quita el rodaje y la natación del viernes', ctx());
+    expect(ops(both?.changes ?? []).sort()).toEqual(['delete:fri-run', 'delete:fri-swim']);
+    const none = chatEdit('Quita el rodaje y la natación del jueves', ctx());
+    expect(none?.changes).toEqual([]);
   });
 });

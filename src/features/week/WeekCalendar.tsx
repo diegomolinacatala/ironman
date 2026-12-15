@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-nativ
 
 import { formatDayLong, formatDuration } from '@/domain/dates';
 import { lifeEventLabel } from '@/domain/labels';
-import type { ISODate, LifeEvent, Workout } from '@/domain/types';
+import type { ISODate, JointSession, LifeEvent, Workout } from '@/domain/types';
 import { lifeEventIcon } from '@/features/events/kinds';
 import { displayDurationMin, workoutA11yLabel } from '@/features/workouts/format';
 import { Icon, Text, fonts, radius, readableTextOn, space, useTheme } from '@/ui';
@@ -32,6 +32,8 @@ const MINUTES_PER_HOUR = 60;
 
 export interface CalendarDayInput extends CalendarDay {
   events: LifeEvent[];
+  /** Quedadas of the day that are not one of my sessions (the agenda lists them too). */
+  joint?: JointSession[];
   busy: DayInterval[];
 }
 
@@ -57,7 +59,7 @@ export function WeekCalendar({ days, today, keyIds, nowMinutes, partnerName, onL
   const hours = hourRange(days);
   const columnWidth = width > 0 ? (width - GUTTER - RIGHT_INSET) / days.length : 0;
   const gridHeight = (hours.end - hours.start) * HOUR_HEIGHT;
-  const hasTopRow = days.some((d) => d.untimed.length > 0 || d.events.length > 0);
+  const hasTopRow = days.some((d) => d.untimed.length > 0 || d.events.length > 0 || (d.joint?.length ?? 0) > 0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
   const y = (minutes: number) => ((minutes - hours.start * MINUTES_PER_HOUR) / MINUTES_PER_HOUR) * HOUR_HEIGHT;
 
@@ -81,6 +83,9 @@ export function WeekCalendar({ days, today, keyIds, nowMinutes, partnerName, onL
               ))}
               {day.events.map((e) => (
                 <EventPill key={e.id} event={e} />
+              ))}
+              {(day.joint ?? []).map((s) => (
+                <JointPill key={s.id} session={s} />
               ))}
             </View>
           ))}
@@ -277,6 +282,20 @@ function EventPill({ event }: { event: LifeEvent }) {
       onPress={() => router.push(`/event/edit?id=${event.id}&date=${event.startDate}`)}
       style={({ pressed }) => [styles.pill, { backgroundColor: pressed ? colors.surfacePressed : colors.surfaceAlt, borderColor: colors.borderStrong }, styles.eventPill]}>
       <Icon name={lifeEventIcon(event.kind)} size={12} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+function JointPill({ session }: { session: JointSession }) {
+  const { colors } = useTheme();
+  const label = [`Quedada: ${session.title}`, session.startTime?.slice(0, 5)].filter(Boolean).join(' · ');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => router.push(`/joint/${session.id}`)}
+      style={({ pressed }) => [styles.pill, { backgroundColor: pressed ? colors.surfacePressed : colors.surfaceAlt, borderColor: colors.borderStrong }, styles.eventPill]}>
+      <Icon name="together" size={12} color={colors.textMuted} />
     </Pressable>
   );
 }

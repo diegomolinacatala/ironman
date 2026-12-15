@@ -23,14 +23,20 @@ export interface ConflictReport {
   sameDay: DayEntry[];
 }
 
+function isOfSession(sessionId: UUID | null | undefined, excluded: UUID | null | undefined): boolean {
+  return Boolean(excluded) && sessionId === excluded;
+}
+
 export function myDayEntries(
   date: ISODate,
   workouts: readonly Workout[],
   busy: readonly BusySegment[],
   excludeWorkoutId?: UUID | null,
+  /** The quedada being edited: its linked workout is not a clash with itself. */
+  excludeJointSessionId?: UUID | null,
 ): DayEntry[] {
   const fromWorkouts = workouts
-    .filter((w) => w.date === date && w.id !== excludeWorkoutId && w.status !== 'skipped' && w.sport !== 'rest')
+    .filter((w) => w.date === date && w.id !== excludeWorkoutId && !isOfSession(w.jointSessionId, excludeJointSessionId) && w.status !== 'skipped' && w.sport !== 'rest')
     .map((w) => ({ kind: 'workout' as const, sport: w.sport, title: w.title, start: w.startTime, end: workoutEnd(w) }));
   const fromBusy = busy
     .filter((b) => b.date === date)
@@ -38,9 +44,9 @@ export function myDayEntries(
   return [...fromBusy, ...fromWorkouts];
 }
 
-export function friendDayEntries(date: ISODate, items: readonly FriendWeekItem[]): DayEntry[] {
+export function friendDayEntries(date: ISODate, items: readonly FriendWeekItem[], excludeJointSessionId?: UUID | null): DayEntry[] {
   return items
-    .filter((i) => i.date === date && i.status !== 'skipped' && i.sport !== 'rest')
+    .filter((i) => i.date === date && !isOfSession(i.jointSessionId, excludeJointSessionId) && i.status !== 'skipped' && i.sport !== 'rest')
     .map((i) => ({
       kind: i.kind,
       sport: i.kind === 'workout' ? i.sport : null,
