@@ -3,14 +3,15 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useWorkouts } from '@/data/queries';
-import { addDays } from '@/domain/dates';
-import type { PlanProposal } from '@/domain/types';
+import { todayISO } from '@/domain/dates';
+import type { CoachCheck, PlanProposal } from '@/domain/types';
 import { changeLine } from '@/features/coach/changeLine';
 import { changeCountLabel } from '@/features/coach/labels';
-import { buildDiffRows } from '@/features/coach/proposalDiff';
+import { buildDiffRows, proposalSpan } from '@/features/coach/proposalDiff';
 import { usePrescriptionContext } from '@/features/coach/usePrescriptionContext';
 import { Button, ErrorNotice, Icon, Text, sportIcon, useTheme } from '@/ui';
 
+import { checkLines } from './checkLine';
 import { BlockLine, ProposalBlock } from './ProposalBlock';
 import type { ProposalDecision } from './useProposalDecision';
 
@@ -20,13 +21,15 @@ export const MAX_INLINE_CHANGES = 4;
 export interface ProposalPanelProps {
   proposal: PlanProposal;
   decision: ProposalDecision;
+  /** How the week ends up (from the server); nothing is shown without it. */
+  check?: CoachCheck;
 }
 
 /** What changes in the plan, a line each, with «Aplicar» and «Ver». */
-export function ProposalPanel({ proposal, decision }: ProposalPanelProps) {
+export function ProposalPanel({ proposal, decision, check }: ProposalPanelProps) {
   const { sport } = useTheme();
-  // Plan proposals may cover two weeks.
-  const range = useMemo(() => ({ from: proposal.weekStart, to: addDays(proposal.weekStart, 13) }), [proposal.weekStart]);
+  // Plan proposals may cover two weeks, and a change may move a session from the week before.
+  const range = useMemo(() => proposalSpan(proposal), [proposal]);
   const workouts = useWorkouts(range);
   const prescription = usePrescriptionContext();
   const rows = useMemo(
@@ -35,6 +38,7 @@ export function ProposalPanel({ proposal, decision }: ProposalPanelProps) {
   );
   const hidden = rows.length - MAX_INLINE_CHANGES;
   const busy = decision.isApplying || decision.isDiscarding;
+  const notes = checkLines(check, todayISO());
 
   return (
     <ProposalBlock
@@ -74,6 +78,15 @@ export function ProposalPanel({ proposal, decision }: ProposalPanelProps) {
           </Text>
         </View>
       ) : null}
+      {notes.length > 0 ? (
+        <View style={styles.notes} accessible accessibilityLabel={notes.join('. ')}>
+          {notes.map((note, i) => (
+            <Text key={note} variant="caption" color={i === 0 ? 'text' : 'textMuted'}>
+              {note}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {decision.error ? <ErrorNotice message={decision.error} /> : null}
     </ProposalBlock>
   );
@@ -82,4 +95,5 @@ export function ProposalPanel({ proposal, decision }: ProposalPanelProps) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   more: { paddingTop: 4 },
+  notes: { paddingTop: 6, gap: 2 },
 });

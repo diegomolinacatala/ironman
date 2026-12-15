@@ -113,6 +113,7 @@ export function chatBody(req: ClaudeRequest, model: string): Obj {
     response_format: { type: 'json_schema', json_schema: { name: 'output', schema: toStrictSchema(req.schema), strict: true } },
     max_completion_tokens: req.maxTokens,
     enable_thinking: req.effort !== 'low',
+    ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
   };
 }
 

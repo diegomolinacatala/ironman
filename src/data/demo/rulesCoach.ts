@@ -37,6 +37,7 @@ import type {
 import { logger } from '@/lib/logger';
 
 import { RepositoryError, type Repository } from '../repository';
+import { isConfidentEdit } from './coachCertainty';
 import { chatEdit, type EditContext, type EditResult } from './coachEdits';
 import { detectIntent, detectPlanAction, detectWeekPlanRequest, requestedWeekStart } from './coachIntents';
 import { buildChatReply, weekPlanSuggestion } from './coachReply';
@@ -392,27 +393,62 @@ async function editResponse(repo: RulesCoachRepo, ctx: CoachContext, edit: EditR
 
 /** Better with the AI: pain or illness (advice and logging), friends (quedadas). */
 const AI_FIRST_RE = /dolor|duele|lesi[oó]n|molest|enferm|fiebre|gripe|resfriad|catarro|tos\b|covid|amig[oa]|quedada|entrenar con|coincidir|juntos/i;
-/** Long, free-form messages go to the AI: the rules engine is for short, concrete requests. */
-const RULES_FIRST_MAX_WORDS = 30;
-const EDIT_VERB_RE = /\b(?:mueve|muev[ea]l[oa]|pasa|p[aá]sal[oa]|pon|p[oó]nl[oa]|quita|qu[ií]tal[oa]|borra|elimina|cancela|cambia|c[aá]mbial[oa])\b/gi;
+
+/** Chat messages the rules coach can look at at all: a clear plan or season request goes elsewhere. */
+function isPlainChat(request: CoachRequest, today: ISODate): boolean {
+  const message = request.message?.trim() ?? '';
+  if (request.mode !== 'chat' || (request.friendIds?.length ?? 0) > 0 || !message) return false;
+  return !detectPlanAction(message) && !detectWeekPlanRequest(message, today);
+}
 
 /**
- * The rules engine first, for the concrete plan changes it is sure about ("mueve…", "hoy no
- * puedo", "tengo exámenes", "no tengo piscina", "solo tengo 30'"…): exact changes, instantly and
- * without spending AI quota. Questions, pain, friends, planning a whole week and long or
- * compound messages go to the AI: null.
+ * The edit of the message when there is exactly ONE possible reading (one session, one day, one
+ * change, no quedada in the way, nobody else involved), or null. Doubt always means null.
+ */
+async function confidentEditOf(
+  repo: RulesCoachRepo,
+  request: CoachRequest,
+  today: ISODate,
+): Promise<{ ctx: CoachContext; edit: EditResult } | null> {
+  const message = request.message?.trim() ?? '';
+  const ctx = await loadCoachContext(repo, request, today);
+  const edit = chatEditFor(request, ctx);
+  if (!edit) return null;
+  const { workouts } = editContext(ctx);
+  return isConfidentEdit({ message, today, edit, workouts, jointSessions: ctx.jointSessions, friendIds: request.friendIds }) ? { ctx, edit } : null;
+}
+
+/**
+ * The rules engine first, for the concrete plan changes it is sure about ("mueve el rodaje del
+ * martes al jueves", "hoy no puedo", "tengo exámenes"): exact and instant, without spending AI
+ * quota. With any doubt (pain, friends, conditions, two requests in one, a quedada that day, a
+ * session that could be two) it answers null and the AI reads the message.
  */
 export async function runRulesFirst(repo: RulesCoachRepo, request: CoachRequest, options: Pick<RulesCoachOptions, 'today'>): Promise<CoachResponse | null> {
   const message = request.message?.trim() ?? '';
-  if (request.mode !== 'chat' || (request.friendIds?.length ?? 0) > 0 || !message) return null;
-  if (AI_FIRST_RE.test(message) || message.split(/\s+/).length > RULES_FIRST_MAX_WORDS) return null;
-  if ((message.match(EDIT_VERB_RE)?.length ?? 0) > 1) return null;
-  if (detectPlanAction(message) || detectWeekPlanRequest(message, options.today)) return null;
-  const ctx = await loadCoachContext(repo, request, options.today);
-  const edit = chatEditFor(request, ctx);
-  if (!edit || (edit.changes.length === 0 && !edit.logEvent)) return null;
-  const response = await editResponse(repo, ctx, edit, undefined);
+  if (!isPlainChat(request, options.today) || AI_FIRST_RE.test(message)) return null;
+  const sure = await confidentEditOf(repo, request, options.today);
+  if (!sure) return null;
+  const response = await editResponse(repo, sure.ctx, sure.edit, undefined);
   return { ...response, instant: true };
+}
+
+/**
+ * Answer when the AI could not: a plan or season request (the rules engine plans weeks), a
+ * confident edit, or a question it has a real answer for. Anything else → null, and the caller
+ * says what happened and points to Claude. Never a generic reply.
+ */
+export async function runRulesIfSure(repo: RulesCoachRepo, request: CoachRequest, options: RulesCoachOptions): Promise<CoachResponse | null> {
+  const message = request.message?.trim() ?? '';
+  if (request.mode !== 'chat') return runRulesCoach(repo, request, options);
+  if (!message || (request.friendIds?.length ?? 0) > 0) return null;
+  if (detectWeekPlanRequest(message, options.today) || detectPlanAction(message)) return runRulesCoach(repo, request, options);
+  const sure = await confidentEditOf(repo, request, options.today);
+  if (sure) return editResponse(repo, sure.ctx, sure.edit, options.notice);
+  // Not an edit: only the questions the engine truly answers (today's session, zones, progress, the season…).
+  const intent = detectIntent(message);
+  if (intent === 'general' || intent === 'plan' || intent === 'other_sport' || chatEditFor(request, await loadCoachContext(repo, request, options.today))) return null;
+  return runRulesCoach(repo, request, options);
 }
 
 /** Runs the rules engine for a coach request and stores the proposal (if any). */

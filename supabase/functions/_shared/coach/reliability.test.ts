@@ -5,7 +5,7 @@ import { fakeStore, fixedNow } from '../testing/fakes.ts';
 import { coachJob as job, PLANNED, runningRecorder, stateWithWeek } from '../testing/coach-fakes.ts';
 import { defaultCoaching, withDefaultCoaching, zoneKey } from './defaults.ts';
 import { claimsChanges, mentionsNextWeek, wantsPlanChange } from './intent.ts';
-import { composeReply, FIRST_CALL_MAX_MS, friendlyIssue, runCoachJob } from './job.ts';
+import { FIRST_CALL_MAX_MS, friendlyIssue, runCoachJob } from './job.ts';
 import { parseCoachOutput, toPlanChanges } from './output.ts';
 import { messageText } from './ports.ts';
 import type { ClaudePort, ClaudeRequest, ClaudeResponse } from './ports.ts';
@@ -65,9 +65,8 @@ test('the model sees short ids (w1…) instead of workout UUIDs, also in the his
   );
   const sent = seen[0].messages.map(messageText).join('\n');
   assert.ok(!sent.includes(PLANNED), 'no UUID of a workout reaches the model');
-  assert.match(sent, /"id":"w1"/);
+  assert.match(sent, /\bw1 .*«Series»/);
   assert.match(sent, /mover w1 al 2026-10-29/);
-  assert.ok(!sent.includes('"notes"') && !sent.includes('"sportLabel"'), 'trimmed context');
   assert.equal(seen[0].effort, 'low');
   assert.ok((seen[0].timeoutMs ?? 0) <= FIRST_CALL_MAX_MS && (seen[0].timeoutMs ?? 0) > 0, 'each call has its own timeout');
 });
@@ -94,7 +93,7 @@ test('a requested change that the model forgot triggers ONE repair with the id l
   assert.equal(seen.length, 2);
   const repair = seen[1].messages;
   assert.equal(repair[repair.length - 2].role, 'assistant');
-  assert.match(messageText(repair[repair.length - 1]), /no has devuelto ninguno[\s\S]*w1 martes 2026-10-27 run «Series»/);
+  assert.match(messageText(repair[repair.length - 1]), /no has devuelto ninguno[\s\S]*w1 .*«Series»/);
   assert.equal(rec.proposals.length, 1);
   assert.equal(rec.usage.length, 2, 'both calls are recorded');
 });
@@ -108,7 +107,7 @@ test('every change dropped → repair; still dropped → honest reply and no pro
   assert.match(messageText(seen[1].messages[seen[1].messages.length - 1]), /Ninguno de tus cambios era válido/);
   assert.equal(rec.proposals.length, 0);
   assert.equal(rec.jobs[0].status, 'done');
-  assert.match(rec.jobs[0].reply ?? '', /^No he podido preparar el cambio en tu plan: no he encontrado esa sesión/);
+  assert.match(rec.jobs[0].reply ?? '', /^No he podido[^:]*: no he encontrado esa sesión/);
   assert.ok(!/he movido/.test(rec.jobs[0].reply ?? ''));
 });
 
@@ -179,13 +178,7 @@ test('server defaults: a new session without prescription gets one with the athl
   assert.ok(kept.op === 'add' && kept.workout.coaching?.objective === 'Mío', 'the model prescription wins');
 });
 
-test('composeReply never claims changes that are not in the proposal', () => {
-  const output = parseCoachOutput(answer('Te he quitado el rodaje.'));
-  assert.ok(output);
-  const none = { changes: [], dropped: 0, issues: [], loose: 0 };
-  assert.match(composeReply(output, none, false), /^No he podido preparar ese cambio/);
-  assert.equal(composeReply({ ...output, reply: 'Bebe agua.' }, none, false), 'Bebe agua.');
-  assert.match(composeReply({ ...output, reply: 'Te propongo esto.' }, { ...none, dropped: 1 }, true), /He descartado 1 cambio[\s\S]*Revisa la propuesta/);
+test('friendly reasons never show raw validator text', () => {
   assert.equal(friendlyIssue(['la fecha 2026-10-20 ya ha pasado (hoy es 2026-10-24)']), 'esa fecha ya ha pasado');
   assert.equal(friendlyIssue(['el entreno w2 («Series») ya está completado']), 'esa sesión ya está hecha o saltada');
 });

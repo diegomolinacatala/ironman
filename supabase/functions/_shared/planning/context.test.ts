@@ -58,7 +58,7 @@ test('builds a compact context for the requested week (normalized to Monday)', a
   assert.equal(ctx.loadHistory[5].completedSessions, 1);
   assert.equal(ctx.wellness.metrics.length, 1);
   assert.equal(ctx.nextWeek, undefined);
-  assert.equal(ctx.recentSessions, undefined);
+  assert.deepEqual(ctx.recentSessions?.map((x) => x.id), ['w-past'], 'concise carries the last two weeks too (v6)');
   assert.deepEqual((ctx.athlete.availability as { restDay: string }).restDay, 'lunes');
 });
 
@@ -126,4 +126,42 @@ test('throws NotFoundError without a profile', async () => {
   const state = emptyState();
   state.profiles = [];
   await assert.rejects(buildPlanningContext(fakeStore(state), { userId: USER, now: NOW, detail: 'concise' }), NotFoundError);
+});
+
+test('recentSessions (concise): done or skipped sessions of the last 14 days, none already in the week, none planned', async () => {
+  const state = emptyState();
+  state.workouts.push(
+    workout({ id: 'old', date: '2026-10-09', status: 'completed', completed: { durationMin: 40 } }), // 15 days before today: out
+    workout({ id: 'edge', date: '2026-10-10', status: 'completed', completed: { durationMin: 40 } }),
+    workout({ id: 'skipped', date: '2026-10-15', status: 'skipped' }),
+    workout({ id: 'unplanned-past', date: '2026-10-16', status: 'planned' }), // a past session nobody resolved: not "recent activity"
+    workout({ id: 'in-week', date: '2026-10-21', status: 'completed', completed: { durationMin: 40 } }), // Wed of the current week: it is in `week`
+  );
+  const ctx = await buildPlanningContext(fakeStore(state), { userId: USER, now: NOW, detail: 'concise' }); // Saturday 24 Oct
+  assert.deepEqual(ctx.recentSessions?.map((x) => x.id), ['edge', 'skipped']);
+  assert.ok(ctx.week.workouts.some((x) => x.id === 'in-week'));
+  assert.ok(!ctx.recentSessions?.some((x) => x.id === 'in-week'));
+});
+
+test('recentSessions stays compact in concise: no description, no steps', async () => {
+  const state = emptyState();
+  state.workouts.push(workout({ id: 'edge', date: '2026-10-10', status: 'completed', completed: { durationMin: 40 }, description: 'Largo texto' }));
+  const ctx = await buildPlanningContext(fakeStore(state), { userId: USER, now: NOW, detail: 'concise' });
+  assert.equal(ctx.recentSessions?.[0].description, undefined);
+  assert.equal(ctx.recentSessions?.[0].steps, undefined);
+});
+
+test('the context carries the athlete clock and an agenda for the window', async () => {
+  const ctx = await buildPlanningContext(fakeStore(emptyState()), { userId: USER, now: NOW, detail: 'concise', includeNextWeek: true });
+  assert.deepEqual(ctx.now, { date: '2026-10-24', time: '12:00' });
+  assert.equal(ctx.agenda.length, 14);
+  assert.deepEqual(ctx.proposals, []);
+});
+
+test('recentSessions carry what was really done, next to the plan comparison', async () => {
+  const state = emptyState();
+  state.workouts.push(workout({ id: 'sun', date: '2026-10-18', sport: 'run', status: 'completed', completed: { durationMin: 70, distanceM: 12400, avgHr: 148 } }));
+  const ctx = await buildPlanningContext(fakeStore(state), { userId: USER, now: NOW, detail: 'concise' });
+  assert.equal(ctx.recentSessions?.[0].doneSummary, "70' · 12,4 km · 5:39 /km · FC media 148 ppm");
+  assert.ok(ctx.recentSessions?.[0].planVsDone, 'planVsDone is unchanged');
 });

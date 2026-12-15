@@ -57,6 +57,10 @@ export interface DiffRow {
   summary: string | null;
   /** Changed fields not in the summary (notes, structure, sport…): shown only under "Ver detalles". */
   details: FieldDiff[];
+  /** The day the session is on (for a move or an update, the day it leaves), «jue 17». */
+  day: string | null;
+  /** Duration before and after, in minutes (null = unknown or not applicable). */
+  minutes: { before: number | null; after: number | null };
 }
 
 /** Fields the summary line already tells. */
@@ -206,6 +210,8 @@ function addRow(change: Extract<PlanChange, { op: 'add' }>, index: number, ctx: 
     session: sessionPreview(w, ctx.prescription),
     summary: workoutLine(w),
     details: [],
+    day: formatDayShort(w.date),
+    minutes: { before: null, after: Math.round(w.durationMin) },
   };
 }
 
@@ -223,16 +229,18 @@ function rowFor(change: PlanChange, index: number, ctx: RowContext): DiffRow {
     warnings: warningsFor(target, ctx.jointNames),
     missing: !target,
     session: null,
+    day: target ? formatDayShort(target.date) : null,
   };
   if (change.op === 'delete') {
     const line = target ? workoutLine(target) : null;
-    return { ...common, before: line, after: 'Se quita del plan', fields: [], summary: line, details: [] };
+    return { ...common, before: line, after: 'Se quita del plan', fields: [], summary: line, details: [], minutes: { before: target?.durationMin ?? null, after: null } };
   }
   if (change.op === 'move') {
     const toTime = change.toStartTime === undefined ? (target?.startTime ?? null) : change.toStartTime;
     const before = target ? when(target.date, target.startTime) : null;
     const after = when(change.toDate, toTime);
-    return { ...common, before, after, fields: [], summary: before ? arrow(before, after) : after, details: [] };
+    const minutes = { before: target?.durationMin ?? null, after: target?.durationMin ?? null };
+    return { ...common, before, after, fields: [], summary: before ? arrow(before, after) : after, details: [], minutes };
   }
   const rewritten = target && rewritesSession(change.patch) ? sessionPreview(patchedSession(target, change.patch), ctx.prescription) : null;
   const fields = target ? updateFieldDiffs(target, change.patch) : [];
@@ -245,6 +253,10 @@ function rowFor(change: PlanChange, index: number, ctx: RowContext): DiffRow {
     session: rewritten,
     summary: target ? updateSummary(target, fields) : null,
     details: fields.filter((f) => !SUMMARY_LABELS.has(f.label)),
+    minutes: {
+      before: target?.durationMin ?? null,
+      after: change.patch.durationMin !== undefined ? Math.round(change.patch.durationMin) : (target?.durationMin ?? null),
+    },
   };
 }
 

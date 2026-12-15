@@ -6,8 +6,11 @@
  * General"), the week as the app shows it (week plan applied) and, per
  * workout, the main-set targets, the coach's prescription and plan vs done.
  */
-import { addDays, DEFAULT_TZ, localParts, startOfWeek, todayIn, weekdayOf, WEEKDAYS_ES, zonedToUtc } from '../dates.ts';
+import { addDays, datesBetween, DEFAULT_TZ, localParts, startOfWeek, todayIn, weekdayOf, WEEKDAYS_ES, zonedToUtc } from '../dates.ts';
 import type { BusyBlock, DailyCheckin, ISODate, JointSession, LifeEvent, Profile, Race, UUID, WeekPlan, Workout } from '../types.ts';
+import { buildAgenda } from './agenda.ts';
+import { personName } from './person-name.ts';
+import type { AgendaDay, LocalNow } from './agenda.ts';
 import { athleteView } from './athlete-view.ts';
 import { lifeEventLabel, raceDistanceLabel } from './labels.ts';
 import { fitnessWeeklyMinutesOf, weeklyLoadHistory, weekTotals } from './load.ts';
@@ -18,16 +21,18 @@ import { manualWeeklyHours, weeklyHoursFor } from './domain/season.ts';
 import { athleteLevel, phaseFor } from './phase.ts';
 import type { PhaseInfo } from './phase.ts';
 import { seasonOf, seasonView } from './season-view.ts';
+import { buildProposalViews, buildTrends } from './trends.ts';
+import type { ProposalView, Trends } from './trends.ts';
 import type { SeasonView } from './season-view.ts';
 import { reliefView } from './relief.ts';
 import type { ReliefView } from './relief.ts';
-import type { PlanningReader } from './store.ts';
+import type { CoachTurn, PlanningReader, StoredProposal } from './store.ts';
 import { illnessView, mergeMetricsByDate, stressSleepView, wellnessSignals } from './wellness.ts';
 import type { IllnessView, StressSleepView, WellnessSignals } from './wellness.ts';
 import { workoutView } from './workout-view.ts';
 import type { Detail, ViewContext, WorkoutView } from './workout-view.ts';
 
-export type { Detail, WorkoutView };
+export type { AgendaDay, Detail, LocalNow, ProposalView, Trends, WorkoutView };
 
 /** Nights read for the illness signal's baseline (domain/illness.ts: median of up to 28 nights). */
 export const ILLNESS_BASELINE_DAYS = 28;
@@ -70,6 +75,14 @@ export interface PlanningContext {
   timezone: string;
   today: ISODate;
   todayWeekday: string;
+  /** The athlete's wall clock right now (profile timezone). */
+  now: LocalNow;
+  /** The days of the window, one by one: relative label, sessions with times, quedadas, busy and free slots. Read this first. */
+  agenda: AgendaDay[];
+  /** HRV, resting HR and sleep against their averages, load of 7 days against the 4-week average, 14-day adherence. */
+  trends: Trends;
+  /** Pending proposals and those resolved in the last 3 days (from the coach, the rules engine or Claude). */
+  proposals: ProposalView[];
   weekStart: ISODate;
   weekEnd: ISODate;
   units: string;
@@ -80,7 +93,7 @@ export interface PlanningContext {
   races: Record<string, unknown>[];
   week: { totals: WeekTotals; workouts: WorkoutView[] };
   nextWeek?: { weekStart: ISODate; totals: WeekTotals; workouts: WorkoutView[] };
-  jointSessions: Record<string, unknown>[];
+  jointSessions: JointView[];
   lifeEvents: Record<string, unknown>[];
   /** Busy intervals only: event titles never leave the account (they are not sent to any AI). */
   busy: BusyView[];
@@ -99,6 +112,7 @@ export interface PlanningContext {
    */
   relief: ReliefView[];
   loadHistory: WeeklyLoad[];
+  /** Done or skipped sessions of the last 14 days before this week (today included), compact. Always present from v6. */
   recentSessions?: WorkoutView[];
   nutrition?: Record<string, unknown>[];
   friends: { friendId: UUID; name: string; username: string }[];
@@ -140,20 +154,43 @@ function raceView(r: Race, today: ISODate): Record<string, unknown> {
   return { ...race, distanceLabel: raceDistanceLabel(r.distance), daysToRace: days };
 }
 
-/** Local busy intervals. The block title is deliberately dropped (privacy: only start/end are shared). */
+/** Local busy intervals, one per day: a night shift also takes the early hours of the next day. The block title is deliberately dropped (privacy: only start/end are shared). */
 export function busyView(blocks: readonly BusyBlock[], tz: string, from: ISODate, to: ISODate): BusyView[] {
   return blocks
-    .map((b): BusyView => {
+    .flatMap((b): BusyView[] => {
       const start = localParts(b.start, tz);
       const end = localParts(b.end, tz);
-      return { date: start.date, start: start.time, end: end.date === start.date ? end.time : '23:59' };
+      return datesBetween(start.date, end.date)
+        .map((date) => ({ date, start: date === start.date ? start.time : '00:00', end: date === end.date ? end.time : '23:59' }))
+        .filter((piece) => piece.start < piece.end);
     })
     .filter((b) => inRange(b.date, from, to))
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 }
 
-function jointView(s: JointSession, userId: UUID): Record<string, unknown> {
+/** A quedada as the coach and Claude see it (the athlete's own status and workout included). */
+export type JointView = {
+  id: UUID;
+  date: ISODate;
+  startTime: string | null;
+  sport: JointSession['sport'];
+  title: string;
+  durationMin: number;
+  status: JointSession['status'];
+  location: string | null;
+  /** null when the athlete is not a participant (nor the organiser). */
+  myStatus: 'invited' | 'accepted' | 'declined' | null;
+  myWorkoutId: UUID | null;
+  /** The athlete created it (only the organiser can cancel or edit a quedada in the app). */
+  iOrganize: boolean;
+  /** Who created it (the one who can change it), by display name; null when unknown. */
+  organizerName: string | null;
+  partners: { name: string; status: string }[];
+};
+
+function jointView(s: JointSession, userId: UUID): JointView {
   const mine = s.participants.find((p) => p.userId === userId);
+  const organizer = s.participants.find((p) => p.userId === s.organizerId);
   return {
     id: s.id,
     date: s.date,
@@ -165,7 +202,9 @@ function jointView(s: JointSession, userId: UUID): Record<string, unknown> {
     location: s.location,
     myStatus: mine?.status ?? (s.organizerId === userId ? 'accepted' : null),
     myWorkoutId: mine?.workoutId ?? null,
-    partners: s.participants.filter((p) => p.userId !== userId).map((p) => ({ name: p.displayName, status: p.status })),
+    iOrganize: s.organizerId === userId,
+    organizerName: organizer ? personName(organizer.displayName) : null,
+    partners: s.participants.filter((p) => p.userId !== userId).map((p) => ({ name: personName(p.displayName), status: p.status })),
   };
 }
 
@@ -185,7 +224,14 @@ interface RawContext {
   joint: JointSession[];
   friends: Awaited<ReturnType<PlanningReader['listFriends']>>;
   weekPlans: WeekPlan[];
+  proposals: StoredProposal[];
+  /** Coach jobs of the last days: they carry the state before each proposal of the app's coach. */
+  turns: CoachTurn[];
 }
+
+/** Resolved proposals stay visible this long (docs/COACH.md §4.3). */
+const PROPOSAL_DAYS = 3;
+const MS_PER_DAY = 86_400_000;
 
 async function loadRaw(reader: PlanningReader, opts: ContextOptions): Promise<RawContext> {
   const profile = await reader.getProfile(opts.userId);
@@ -197,7 +243,8 @@ async function loadRaw(reader: PlanningReader, opts: ContextOptions): Promise<Ra
   const historyFrom = addDays(weekStart < today ? weekStart : today, -42);
   const thisMonday = startOfWeek(today);
   const plansFrom = weekStart < thisMonday ? weekStart : thisMonday;
-  const [workouts, races, events, busy, checkins, metrics, nutrition, joint, friends, weekPlans] = await Promise.all([
+  const proposalsSince = new Date(opts.now.getTime() - PROPOSAL_DAYS * MS_PER_DAY).toISOString();
+  const [workouts, races, events, busy, checkins, metrics, nutrition, joint, friends, weekPlans, proposals, turns] = await Promise.all([
     reader.listWorkouts(opts.userId, historyFrom, windowEnd),
     reader.listRaces(opts.userId),
     reader.listLifeEvents(opts.userId, historyFrom, windowEnd),
@@ -209,8 +256,10 @@ async function loadRaw(reader: PlanningReader, opts: ContextOptions): Promise<Ra
     reader.listJointSessions(opts.userId, weekStart, windowEnd),
     reader.listFriends(opts.userId),
     reader.listWeekPlans(opts.userId, plansFrom, addDays(thisMonday, WEEK_PLAN_LOOKAHEAD_DAYS)),
+    reader.listRecentProposals(opts.userId, proposalsSince),
+    reader.listCoachTurns(opts.userId, proposalsSince),
   ]);
-  return { profile, tz, today, weekStart, windowEnd, workouts, races, events, busy, checkins, metrics, nutrition, joint, friends, weekPlans };
+  return { profile, tz, today, weekStart, windowEnd, workouts, races, events, busy, checkins, metrics, nutrition, joint, friends, weekPlans, proposals, turns };
 }
 
 function weekBlock(raw: RawContext, view: ViewContext, from: ISODate, to: ISODate): { totals: WeekTotals; workouts: WorkoutView[] } {
@@ -272,6 +321,11 @@ function recentBlock(raw: RawContext, view: ViewContext): WorkoutView[] {
 
 /** Builds the planning context. Throws NotFoundError when the user has no profile. */
 export async function buildPlanningContext(reader: PlanningReader, opts: ContextOptions): Promise<PlanningContext> {
+  const base = await buildBaseContext(reader, opts);
+  return { ...base, agenda: buildAgenda(base, base.now) };
+}
+
+async function buildBaseContext(reader: PlanningReader, opts: ContextOptions): Promise<Omit<PlanningContext, 'agenda'>> {
   const raw = await loadRaw(reader, opts);
   const weekEnd = addDays(raw.weekStart, 6);
   const eventsFrom = addDays(raw.weekStart < raw.today ? raw.weekStart : raw.today, -7);
@@ -303,6 +357,9 @@ export async function buildPlanningContext(reader: PlanningReader, opts: Context
     timezone: raw.tz,
     today: raw.today,
     todayWeekday: dayName(raw.today),
+    now: localParts(opts.now, raw.tz),
+    trends: buildTrends({ metrics: raw.metrics, workouts: raw.workouts, today: raw.today }),
+    proposals: buildProposalViews(raw.proposals, opts.now.getTime(), raw.turns),
     weekStart: raw.weekStart,
     weekEnd,
     units: UNITS,
@@ -320,8 +377,9 @@ export async function buildPlanningContext(reader: PlanningReader, opts: Context
       reliefView({ weekStart, today: raw.today, profile: raw.profile, events: raw.events, checkins: raw.checkins, stressSleep: wellness.stressSleep }),
     ),
     loadHistory: weeklyLoadHistory(raw.workouts, raw.events, raw.weekStart, 6),
-    ...(opts.detail === 'detailed' ? { recentSessions: recentBlock(raw, view), nutrition: raw.nutrition.map((n) => ({ ...n })) } : {}),
-    friends: raw.friends.map((f) => ({ friendId: f.friendId, name: f.displayName, username: f.username })),
+    recentSessions: recentBlock(raw, view),
+    ...(opts.detail === 'detailed' ? { nutrition: raw.nutrition.map((n) => ({ ...n })) } : {}),
+    friends: raw.friends.map((f) => ({ friendId: f.friendId, name: personName(f.displayName), username: f.username })),
     notes: NOTES,
   };
 }

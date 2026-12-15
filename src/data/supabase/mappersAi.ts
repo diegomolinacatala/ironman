@@ -12,6 +12,7 @@ import {
   WEEK_PLAN_KINDS,
   type Briefing,
   type ISODate,
+  type CoachCheck,
   type ISODateTime,
   type MealAnalysis,
   type MealAnalysisInput,
@@ -20,6 +21,7 @@ import {
   type SleepVerdict,
   type UUID,
   type WeekPlanDraft,
+  type WeekTotalsView,
   type WorkoutAnalysis,
 } from '@/domain/types';
 
@@ -153,9 +155,63 @@ export interface CoachExtras {
   quedada: QuedadaSuggestion | null;
   /** Week-level plan the coach suggests (Plan → General), saved only on the athlete's tap. */
   weekPlans: WeekPlanDraft[];
+  /** Quick replies the coach offers (at most three). */
+  options: string[];
+  /** How the week ends up after the proposal, or null without data. */
+  check: CoachCheck | null;
 }
 
-export const EMPTY_COACH_EXTRAS: CoachExtras = { memory: [], lifeEventId: null, quedada: null, weekPlans: [] };
+export const EMPTY_COACH_EXTRAS: CoachExtras = { memory: [], lifeEventId: null, quedada: null, weekPlans: [], options: [], check: null };
+
+const MAX_OPTIONS = 3;
+/** The server keeps options to 40 characters; a little slack here, longer ones are dropped. */
+const OPTION_MAX = 60;
+const MAX_CHECK_WEEKS = 3;
+const MAX_CHECK_NOTES = 2;
+const CHECK_NOTE_MAX = 200;
+const MAX_WEEK_MINUTES = 6000;
+
+/** Quick replies: short non-empty strings, no repeats, at most three. */
+export function parseOptions(value: unknown): string[] {
+  const seen = new Set<string>();
+  const options: string[] = [];
+  for (const item of asArray(value)) {
+    const option = text(item);
+    if (!option || option.length > OPTION_MAX || seen.has(option)) continue;
+    seen.add(option);
+    options.push(option);
+    if (options.length === MAX_OPTIONS) break;
+  }
+  return options;
+}
+
+function weekTotals(value: unknown): WeekTotalsView | null {
+  const r = asJsonRecord(value);
+  if (!r) return null;
+  const weekStart = asString(pick(r, 'weekStart', 'week_start'));
+  const beforeMin = nonNegative(pick(r, 'beforeMin', 'before_min'));
+  const afterMin = nonNegative(pick(r, 'afterMin', 'after_min'));
+  const rawTarget = pick(r, 'targetMin', 'target_min');
+  const target = rawTarget === null || rawTarget === undefined ? null : nonNegative(rawTarget);
+  if (!weekStart || !isISODate(weekStart) || beforeMin === null || afterMin === null) return null;
+  if (beforeMin > MAX_WEEK_MINUTES || afterMin > MAX_WEEK_MINUTES) return null;
+  return { weekStart, beforeMin, afterMin, targetMin: target !== null && target > 0 && target <= MAX_WEEK_MINUTES ? target : null };
+}
+
+/** `extras.check` → CoachCheck, or null when it has no usable week and no note (nothing to say). */
+export function parseCheck(value: unknown): CoachCheck | null {
+  const r = asJsonRecord(value);
+  if (!r) return null;
+  const weeks = asArray(r.weeks)
+    .map(weekTotals)
+    .filter((w): w is WeekTotalsView => w !== null)
+    .slice(0, MAX_CHECK_WEEKS);
+  const notes = asArray(r.notes)
+    .map(text)
+    .filter((n): n is string => n !== null && n.length <= CHECK_NOTE_MAX)
+    .slice(0, MAX_CHECK_NOTES);
+  return weeks.length === 0 && notes.length === 0 ? null : { weeks, notes };
+}
 
 /** Same limits as `week_plans` (and the repository validation). */
 const WEEK_PLAN_LIMITS = { maxMinutes: 3000, noteMax: 300, maxWeeks: 52 } as const;
@@ -262,6 +318,8 @@ export function parseCoachExtras(value: unknown): CoachExtras {
     lifeEventId: id && UUID_RE.test(id) ? id : null,
     quedada: parseQuedadaSuggestion(r.quedada),
     weekPlans: parseWeekPlanSuggestions(pick(r, 'weekPlans', 'week_plans')),
+    options: parseOptions(r.options),
+    check: parseCheck(r.check),
   };
 }
 

@@ -15,12 +15,19 @@ import {
   mapWorkout,
 } from '../db/rows.ts';
 import { StoreRejectedError } from '../planning/store.ts';
-import type { MetricsUpsert, PlanningStore, ProposedJointSession, RaceWrite } from '../planning/store.ts';
+import type { CoachTurn, MetricsUpsert, PlanningStore, ProposedJointSession, RaceWrite, StoredProposal } from '../planning/store.ts';
 import { normalizeTime } from '../dates.ts';
 import { INTENSITIES, SPORTS } from '../types.ts';
 import type { JointParticipant, JointSession, UUID, WeekPlanDraft } from '../types.ts';
 import { rowsOf, unwrap } from './db.ts';
 import type { Db } from './db.ts';
+import { COACH_TURN_COLS, mapCoachTurn, mapStoredProposal, PROPOSAL_COLS, proposalIdsOf, proposalStatuses } from './recent-rows.ts';
+
+/** Same limit as the `profiles.coach_notes` check constraint. */
+const MAX_COACH_NOTES_CHARS = 4000;
+
+/** Rows read by the recent-activity queries (the newest ones). */
+const RECENT_ROWS = 20;
 
 const WORKOUT_COLS =
   'id,user_id,date,start_time,sport,title,description,duration_min,distance_m,intensity,tss,steps,status,completed,source,is_key,joint_session_id,external_id,coaching,created_at,updated_at';
@@ -111,6 +118,33 @@ async function listJointSessions(db: Db, userId: UUID, from: string, to: string)
   const userIds = [...new Set(participants.map((p) => String(asRow(p).user_id)))];
   const profiles = rowsOf(await db.from('profiles').select('id,display_name').in('id', userIds), 'joint profiles');
   return assembleJointSessions(sessions, participants, profiles);
+}
+
+async function listRecentProposals(db: Db, userId: UUID, sinceIso: string): Promise<StoredProposal[]> {
+  // Normalised: the value goes inside a PostgREST `or` filter, so it must be a plain instant.
+  const since = new Date(sinceIso).toISOString();
+  const rows = rowsOf(
+    await db
+      .from('plan_proposals')
+      .select(PROPOSAL_COLS)
+      .eq('user_id', userId)
+      .or(`status.eq.pending,created_at.gte.${since}`)
+      .order('created_at', { ascending: false })
+      .limit(RECENT_ROWS),
+    'recent proposals',
+  );
+  return rows.map(mapStoredProposal);
+}
+
+async function listCoachTurns(db: Db, userId: UUID, sinceIso: string): Promise<CoachTurn[]> {
+  const jobs = rowsOf(
+    await db.from('coach_jobs').select(COACH_TURN_COLS).eq('user_id', userId).gte('created_at', sinceIso).order('created_at', { ascending: false }).limit(RECENT_ROWS),
+    'coach turns',
+  );
+  const ids = proposalIdsOf(jobs);
+  const proposals = ids.length === 0 ? [] : rowsOf(await db.from('plan_proposals').select('id,status').eq('user_id', userId).in('id', ids), 'turn proposals');
+  const statuses = proposalStatuses(proposals);
+  return jobs.map((job) => mapCoachTurn(job, statuses));
 }
 
 /** SQLSTATE of `private.raise_error` kinds the caller can act on (see 20261025000200_helpers.sql). */
@@ -231,6 +265,11 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
       return rows.map(mapNutrition);
     },
     listJointSessions: (userId, from, to) => listJointSessions(db, userId, from, to),
+    async updateCoachNotes(userId, notes) {
+      unwrap(await db.from('profiles').update({ coach_notes: notes.slice(0, MAX_COACH_NOTES_CHARS) }).eq('id', userId), 'coach notes');
+    },
+    listRecentProposals: (userId, sinceIso) => listRecentProposals(db, userId, sinceIso),
+    listCoachTurns: (userId, sinceIso) => listCoachTurns(db, userId, sinceIso),
     async listFriends(userId) {
       return mapAcceptedFriends(rowsOf(await db.rpc('svc_list_friends', { p_user: userId }), 'svc_list_friends'));
     },

@@ -147,14 +147,49 @@ describe('coach job extras', () => {
       lifeEventId: id,
       quedada: null,
       weekPlans: [],
+      options: [],
+      check: null,
     });
     expect(parseCoachExtras(JSON.stringify({ memory: ['a', 'b', 'c', 'd', 'e', 'f'], life_event_id: 'not-a-uuid' }))).toEqual({
       memory: ['a', 'b', 'c', 'd', 'e'],
       lifeEventId: null,
       quedada: null,
       weekPlans: [],
+      options: [],
+      check: null,
     });
-    expect(parseCoachExtras(null)).toEqual({ memory: [], lifeEventId: null, quedada: null, weekPlans: [] });
+    expect(parseCoachExtras(null)).toEqual({ memory: [], lifeEventId: null, quedada: null, weekPlans: [], options: [], check: null });
+  });
+
+  test('quick replies: at most three short, distinct strings', () => {
+    expect(parseCoachExtras({ options: [' El jueves ', 'El jueves', 'El viernes', 3, '', 'x'.repeat(61), 'Ninguno', 'Otro'] }).options).toEqual([
+      'El jueves',
+      'El viernes',
+      'Ninguno',
+    ]);
+    expect(parseCoachExtras({ options: 'El jueves' }).options).toEqual([]);
+  });
+
+  test('the week check keeps valid weeks and notes, and is null when there is nothing to say', () => {
+    const check = parseCoachExtras({
+      check: {
+        weeks: [
+          { weekStart: '2026-10-26', beforeMin: 360, afterMin: 340, targetMin: 360 },
+          { weekStart: '2026-11-02', before_min: 300, after_min: 300, target_min: null },
+          { weekStart: '2026-10-27', beforeMin: 1, afterMin: 1, targetMin: null },
+          { weekStart: '2026-11-09', beforeMin: -5, afterMin: 1, targetMin: null },
+        ],
+        notes: [' Dos días duros seguidos. ', '', 7],
+      },
+    }).check;
+    expect(check?.weeks).toEqual([
+      { weekStart: '2026-10-26', beforeMin: 360, afterMin: 340, targetMin: 360 },
+      { weekStart: '2026-11-02', beforeMin: 300, afterMin: 300, targetMin: null },
+      { weekStart: '2026-10-27', beforeMin: 1, afterMin: 1, targetMin: null },
+    ]);
+    expect(check?.notes).toEqual(['Dos días duros seguidos.']);
+    expect(parseCoachExtras({ check: { weeks: [], notes: [] } }).check).toBeNull();
+    expect(parseCoachExtras({ check: 'nope' }).check).toBeNull();
   });
 
   const QUEDADA = {

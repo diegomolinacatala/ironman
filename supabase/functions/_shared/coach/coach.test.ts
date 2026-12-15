@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { silentLogger } from '../log.ts';
-import { fakeStore, fixedNow } from '../testing/fakes.ts';
+import { fakeStore, fixedNow, USER } from '../testing/fakes.ts';
 import { claudeReturning, coachJob as job, flat, PLANNED, runningRecorder, stateWithWeek } from '../testing/coach-fakes.ts';
 import { runCoachJob } from './job.ts';
 import { buildCoachMessages } from './messages.ts';
 import { COACH_OUTPUT_JSON_SCHEMA, parseCoachOutput, toPlanChanges } from './output.ts';
 import { CoachAiError, messageText } from './ports.ts';
 import type { ClaudeRequest, ClaudeResponse } from './ports.ts';
-import { COACH_SYSTEM_PROMPT } from './prompt.ts';
+import { COACH_CORE_PROMPT, COACH_SYSTEM_PROMPT } from './prompt.ts';
+import { buildPlanningContext } from '../planning/context.ts';
 import { parseCoachRequest } from './request.ts';
 
 test('parseCoachRequest validates and normalizes the app request', () => {
@@ -24,7 +25,7 @@ test('parseCoachRequest validates and normalizes the app request', () => {
 
 test('the system prompt states the app planner volume rules (ramp cap and weekly run cap)', () => {
   assert.ok(COACH_SYSTEM_PROMPT.includes('+20 % como máximo (+15 % principiante, +10 % con estrés si el atleta pidió bajar la carga'));
-  assert.ok(COACH_SYSTEM_PROMPT.includes('phase.runMaxMinutes'));
+  assert.ok(COACH_SYSTEM_PROMPT.includes("como mucho N' más"), 'the run cap reaches the model already subtracted in SEMANA');
   assert.ok(!COACH_SYSTEM_PROMPT.includes('10-15 %'), 'the old ramp wording is gone');
 });
 
@@ -35,7 +36,7 @@ test('the system prompt prepares B/C races by their prep', () => {
 
 test('structured output schema has every property required and no numeric bounds', () => {
   const schema = COACH_OUTPUT_JSON_SCHEMA as { required: string[]; properties: { changes: { items: { required: string[]; additionalProperties: boolean } } } };
-  assert.deepEqual(schema.required, ['reply', 'summary', 'changes', 'memory', 'life_event', 'quedada', 'week_plans']);
+  assert.deepEqual(schema.required, ['understood', 'changes', 'life_event', 'quedada', 'week_plans', 'memory', 'options', 'summary', 'reply']);
   // Short change shape: the prescription is one nullable object, so a move is op + id + date + nulls.
   assert.deepEqual(schema.properties.changes.items.required, ['op', 'workoutId', 'reason', 'date', 'startTime', 'sport', 'title', 'durationMin', 'intensity', 'prescription']);
   assert.equal(schema.properties.changes.items.additionalProperties, false);
@@ -62,14 +63,15 @@ test('flat changes convert to strict PlanChange and invalid ones are rejected', 
   assert.equal(parseCoachOutput(JSON.stringify({ summary: 'x', changes: [] })), null);
 });
 
-test('messages put the context first and always end with a user turn', () => {
+test('messages put the context first and always end with a user turn', async () => {
+  const context = await buildPlanningContext(fakeStore(stateWithWeek()), { userId: USER, now: fixedNow(), detail: 'concise' });
   const msgs = buildCoachMessages(
     { mode: 'chat', weekStart: '2026-10-26', history: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }] },
-    { weekStart: '2026-10-26' } as never,
+    context,
     {},
   );
   assert.equal(msgs[0].role, 'user');
-  assert.match(messageText(msgs[0]), /Contexto del atleta/);
+  assert.match(messageText(msgs[0]), /Ficha del atleta/);
   assert.equal(msgs[msgs.length - 1].role, 'user');
   assert.equal(msgs.length, 4);
   assert.ok(!COACH_SYSTEM_PROMPT.includes('2026'), 'system prompt stays static (cacheable)');
@@ -93,14 +95,16 @@ test('runCoachJob stores validated changes as an ai_coach proposal and finishes 
   );
   assert.equal(rec.jobs[0].status, 'done');
   assert.equal(rec.jobs[0].proposalId, 'proposal-1');
-  assert.match(rec.jobs[0].reply ?? '', /He descartado 2 cambios/);
+  assert.match(rec.jobs[0].reply ?? '', /No he podido/);
   assert.equal(rec.proposals[0].source, 'ai_coach');
   assert.equal(rec.proposals[0].kind, 'replan');
   assert.equal(rec.proposals[0].model, 'claude-opus-5-5');
   assert.equal(rec.proposals[0].changes.length, 1);
-  assert.deepEqual(rec.usage, [{ model: 'claude-opus-5-5', inputTokens: 1000, outputTokens: 200 }]);
+  // Two of the three changes were dropped, so the job repairs once (same answer here) and bills both calls.
+  assert.deepEqual(rec.usage, Array(2).fill({ model: 'claude-opus-5-5', inputTokens: 1000, outputTokens: 200 }));
+  assert.equal(seen.length, 2);
   assert.equal(seen[0].effort, 'medium');
-  assert.equal(seen[0].system, COACH_SYSTEM_PROMPT);
+  assert.ok(seen[0].system.startsWith(COACH_CORE_PROMPT), 'the core prompt always goes first, byte-identical');
   assert.ok(seen[0].signal instanceof AbortSignal, 'the Claude call gets the job deadline signal');
   assert.equal(seen[0].messages[seen[0].messages.length - 1].role, 'user');
 });

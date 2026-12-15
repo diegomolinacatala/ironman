@@ -148,7 +148,7 @@ describe('requests and history', () => {
     const pendingTurn = turn('p', { response: makeCoachResponse({ reply: 'Te propongo esto.', proposal }) });
     const content = coachHistory([pendingTurn])[1]?.content ?? '';
     expect(content).toBe(
-      "Te propongo esto.\n\n[Propuesta pendiente: el atleta aún no la ha aceptado: 1) mover w-uuid-1 al 2026-10-29; 2) quitar w-uuid-2; 3) añadir «Técnica» el 2026-10-30 (swim, 40'); 4) cambiar w-uuid-3 («Rodaje suave», 40')]",
+      "Te propongo esto.\n\n[Propuesta pendiente: el atleta aún no la ha aceptado: 1) mover w-uuid-1 al jue 29 oct (2026-10-29) — «Pádel»; 2) quitar w-uuid-2 — «Descanso»; 3) añadir «Técnica» el vie 30 oct (2026-10-30) (swim, 40') — «Piscina»; 4) cambiar w-uuid-3 («Rodaje suave», 40') — «Más suave»]",
     );
     const applied = coachHistory([{ ...pendingTurn, resolution: { kind: 'applied', applied: 3, failed: 1 } }])[1]?.content;
     expect(applied).toMatch(/\[Propuesta aplicada en parte \(3 de 4\):/);
@@ -222,5 +222,22 @@ describe('voice model', () => {
     expect(appendDictation('Pasta', ' con atún ')).toBe('Pasta con atún');
     expect(appendDictation('', 'Yogur')).toBe('Yogur');
     expect(appendDictation('Pasta', '  ')).toBe('Pasta');
+  });
+});
+
+describe('the history tells what was offered and what happened', () => {
+  test('quick replies and an unanswered question travel with the coach message', () => {
+    const asked = turn('q', { response: makeCoachResponse({ reply: '¿Cuál de las dos?', options: ['La de natación', 'La de carrera'] }) });
+    expect(coachHistory([asked])[1]?.content).toBe('¿Cuál de las dos?\n\n[Opciones que ofrecí: La de natación | La de carrera]');
+    const failed = turn('f', { response: makeCoachResponse({ reply: 'Hoy ya has usado todas las respuestas del coach.', retry: true, askClaude: true }) });
+    expect(coachHistory([failed])[1]?.content).toMatch(/\[No pude responder a esto; no hay ninguna propuesta\]$/);
+  });
+
+  test('days are readable and exact, and the reasons say which session each change was', () => {
+    const proposal = makeProposal({ changes: [{ op: 'delete', workoutId: 'w-1', reason: 'Quito «Rodaje de vuelta» del jueves' }] });
+    const content = coachHistory([turn('p', { response: makeCoachResponse({ reply: 'Vale.', proposal }) })])[1]?.content ?? '';
+    expect(content).toContain('quitar w-1 — «Quito «Rodaje de vuelta» del jueves»');
+    const moved = makeProposal({ changes: [{ op: 'move', workoutId: 'w-2', toDate: '2026-12-18', reason: '' }] });
+    expect(coachHistory([turn('m', { response: makeCoachResponse({ proposal: moved }) })])[1]?.content).toContain('mover w-2 al vie 18 dic (2026-12-18)');
   });
 });

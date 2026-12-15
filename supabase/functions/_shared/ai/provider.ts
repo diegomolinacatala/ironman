@@ -15,12 +15,20 @@ import type { EnvReader } from '../secrets.ts';
  * 2026-10-27: Llama 4 Scout reads meal photos best (~3 s, right meal slot) — Gemma 4 was slower and less exact.
  */
 export const DEFAULT_WORKERS_MODEL = '@cf/qwen/qwen3.8-27b';
+/**
+ * The chat coach runs on Gemma 4 26B. Measured on 2026-12-15 with `npm run eval:coach` (the real
+ * pipeline): 50-180 neurons (about 85 on average) and 3-47 s per question against ~740 neurons with Qwen 3.8, so the free
+ * 10,000 neurons a day the whole team shares last for about 115 questions instead of ~13. The code
+ * gives it the dates, sums and clashes already worked out and checks what it answers
+ * (docs/COACH.md). If it fails, the worker retries on Qwen.
+ */
+export const DEFAULT_COACH_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WORKERS_VISION_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 /** The worker refuses shorter shared secrets (misconfigured), so they never select it here. */
 export const MIN_WORKER_SECRET_LENGTH = 32;
 
-/** 'text' = coach and briefing (AI_MODEL); 'vision' = meal photos (AI_VISION_MODEL). */
-export type AiPurpose = 'text' | 'vision';
+/** 'coach' = the chat coach (AI_COACH_MODEL); 'text' = briefing, analysis and plan import (AI_MODEL); 'vision' = photos (AI_VISION_MODEL). */
+export type AiPurpose = 'coach' | 'text' | 'vision';
 
 export type AiProviderChoice =
   | { kind: 'workers'; url: string; secret: string; model: string }
@@ -29,14 +37,19 @@ export type AiProviderChoice =
 
 const value = (env: EnvReader, name: string): string => (env(name) ?? '').trim();
 
+/** Secret that overrides the model of each purpose, and its default. */
+const MODEL_FOR: Readonly<Record<AiPurpose, { secret: string; fallback: string }>> = {
+  coach: { secret: 'AI_COACH_MODEL', fallback: DEFAULT_COACH_MODEL },
+  text: { secret: 'AI_MODEL', fallback: DEFAULT_WORKERS_MODEL },
+  vision: { secret: 'AI_VISION_MODEL', fallback: DEFAULT_WORKERS_VISION_MODEL },
+};
+
 export function chooseAiProvider(env: EnvReader, purpose: AiPurpose): AiProviderChoice {
   const url = value(env, 'AI_WORKER_URL');
   const secret = value(env, 'AI_WORKER_SECRET');
   if (url && secret.length >= MIN_WORKER_SECRET_LENGTH) {
-    const model =
-      purpose === 'vision'
-        ? value(env, 'AI_VISION_MODEL') || DEFAULT_WORKERS_VISION_MODEL
-        : value(env, 'AI_MODEL') || DEFAULT_WORKERS_MODEL;
+    const { secret: override, fallback } = MODEL_FOR[purpose];
+    const model = value(env, override) || fallback;
     return { kind: 'workers', url, secret, model };
   }
   const apiKey = value(env, 'ANTHROPIC_API_KEY');

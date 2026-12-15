@@ -2,8 +2,18 @@
  * In-memory test doubles for the store ports (used only by *.test.ts).
  * Mirrors the user scoping of the real adapters: every method filters by userId.
  */
+import { parseProposalBefore } from '../planning/proposal-before.ts';
 import { StoreRejectedError } from '../planning/store.ts';
-import type { ApplyChangesResult, MetricsUpsert, PlanningStore, ProposedJointSession, RaceWrite, ServerMetricsSource } from '../planning/store.ts';
+import type {
+  ApplyChangesResult,
+  MetricsUpsert,
+  PlanningStore,
+  ProposalBefore,
+  ProposedJointSession,
+  RaceWrite,
+  ServerMetricsSource,
+  StoredProposalStatus,
+} from '../planning/store.ts';
 import type {
   BusyBlock,
   DailyCheckin,
@@ -82,6 +92,19 @@ export function workout(overrides: Partial<Workout> = {}): Workout {
   };
 }
 
+/** A `coach_jobs` row of the fake database. */
+export interface FakeCoachJob {
+  id: UUID;
+  userId: UUID;
+  message: string | null;
+  reply: string | null;
+  status: 'running' | 'done' | 'error';
+  proposalId: UUID | null;
+  /** `coach_jobs.extras` (e.g. `{ before: [...] }`). */
+  extras?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface FakeState {
   profiles: Profile[];
   workouts: Workout[];
@@ -94,7 +117,8 @@ export interface FakeState {
   joint: JointSession[];
   friends: Map<UUID, FriendSummary[]>;
   friendWeeks: Map<UUID, FriendWeekItem[]>;
-  proposals: (ProposalDraft & { id: UUID; userId: UUID; status?: string })[];
+  proposals: (ProposalDraft & { id: UUID; userId: UUID; status?: string; createdAt?: string })[];
+  coachJobs: FakeCoachJob[];
   applied: { userId: UUID; changes: PlanChange[]; proposalId: UUID }[];
   metricUpserts: { userId: UUID; source: ServerMetricsSource; rows: MetricsUpsert[] }[];
   weekPlans: (WeekPlan & { userId: UUID })[];
@@ -114,6 +138,7 @@ export function emptyState(): FakeState {
     friends: new Map(),
     friendWeeks: new Map(),
     proposals: [],
+    coachJobs: [],
     applied: [],
     metricUpserts: [],
     weekPlans: [],
@@ -153,6 +178,11 @@ function fakeWeekPlans(state: FakeState): Pick<PlanningStore, 'listWeekPlans' | 
   };
 }
 
+function beforeOf(extras: FakeCoachJob['extras']): ProposalBefore[] | null {
+  const before = parseProposalBefore(extras?.before);
+  return before.length > 0 ? before : null;
+}
+
 export function fakeStore(state: FakeState, applyResult?: ApplyChangesResult): PlanningStore {
   const findByExternalId: PlanningStore['findByExternalId'] = async (userId, externalId, rawId) =>
     state.workouts.find((w) => w.userId === userId && (w.externalId === externalId || w.completed?.externalId === rawId)) ?? null;
@@ -170,9 +200,41 @@ export function fakeStore(state: FakeState, applyResult?: ApplyChangesResult): P
       state.joint.filter((s) => inRange(s.date, from, to) && (s.organizerId === userId || s.participants.some((p) => p.userId === userId))),
     listFriends: async (userId) => state.friends.get(userId) ?? [],
     getFriendWeek: async (_viewer, friendId, from, to) => (state.friendWeeks.get(friendId) ?? []).filter((i) => inRange(i.date, from, to)),
+    updateCoachNotes: async (userId, notes) => {
+      const idx = state.profiles.findIndex((p) => p.id === userId);
+      if (idx !== -1) state.profiles[idx] = { ...state.profiles[idx], coachNotes: notes };
+    },
+    listRecentProposals: async (userId, sinceIso) =>
+      state.proposals
+        .filter((p) => p.userId === userId && (p.status === 'pending' || (p.createdAt ?? NOW.toISOString()) >= sinceIso))
+        .map((p) => ({
+          id: p.id,
+          kind: p.kind,
+          source: p.source,
+          weekStart: p.weekStart,
+          summary: p.summary,
+          changes: p.changes,
+          status: (p.status ?? 'pending') as StoredProposalStatus,
+          createdAt: p.createdAt ?? NOW.toISOString(),
+        }))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    listCoachTurns: async (userId, sinceIso) =>
+      state.coachJobs
+        .filter((j) => j.userId === userId && j.createdAt >= sinceIso)
+        .map((j) => ({
+          id: j.id,
+          message: j.message,
+          reply: j.reply,
+          status: j.status,
+          proposalId: j.proposalId,
+          proposalStatus: (state.proposals.find((p) => p.id === j.proposalId && p.userId === userId)?.status ?? null) as StoredProposalStatus | null,
+          before: beforeOf(j.extras),
+          createdAt: j.createdAt,
+        }))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     insertProposal: async (userId, draft) => {
       const id = uuid();
-      state.proposals.push({ ...draft, id, userId, status: draft.status ?? 'pending' });
+      state.proposals.push({ ...draft, id, userId, status: draft.status ?? 'pending', createdAt: NOW.toISOString() });
       return id;
     },
     applyPlanChanges: async (userId, changes, proposalId) => {

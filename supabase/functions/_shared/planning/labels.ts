@@ -62,6 +62,15 @@ export function formatDuration(min: number): string {
   return rest === 0 ? `${h}h` : `${h}h ${rest}'`;
 }
 
+/** The athlete-facing duration of every check text: 340 → «5 h 40», 245 → «4 h 05», 45 → «45'», 360 → «6 h». */
+export function formatMinutes(min: number): string {
+  const rounded = Math.max(0, Math.round(min));
+  if (rounded < 60) return `${rounded}'`;
+  const h = Math.floor(rounded / 60);
+  const m = rounded % 60;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;
+}
+
 /** Swim "2.500 m", others "42,2 km". */
 export function formatDistance(meters: number, sport: Sport): string {
   if (sport === 'swim') return `${Math.round(meters).toLocaleString('es-ES')} m`;

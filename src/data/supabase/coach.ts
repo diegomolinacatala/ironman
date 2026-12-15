@@ -16,7 +16,7 @@ import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
 
 import { RepositoryError, type Repository } from '../repository';
-import { runRulesCoach, runRulesFirst, type RulesCoachRepo } from '../demo/rulesCoach';
+import { runRulesCoach, runRulesFirst, runRulesIfSure, type RulesCoachRepo } from '../demo/rulesCoach';
 import { contextRulesResponse, isContextRequest } from '../demo/coachContext';
 import { run, type SupabaseCtx } from './base';
 import { functionErrorInfo, isNetworkError } from './errors';
@@ -38,6 +38,18 @@ export const COACH_NOTICES = {
     'Para usar el coach IA primero tienes que darnos tu permiso para que la IA lea tus datos. Mientras, te respondo con el motor de reglas.',
 } as const;
 
+/** Why the AI did not answer: the one sentence the athlete reads when the rules engine cannot help. */
+export type AiFailure = 'unavailable' | 'rateLimited' | 'failed' | 'timeout' | 'consentRequired' | 'offline';
+
+export const UNANSWERED_TEXT: Readonly<Record<AiFailure, string>> = {
+  unavailable: 'El coach IA no está activado todavía.',
+  rateLimited: 'Hoy ya has usado todas las respuestas del coach.',
+  failed: 'El coach no ha podido responder ahora.',
+  timeout: 'El coach está tardando demasiado en responder.',
+  consentRequired: 'Para responderte, el coach necesita tu permiso para usar la IA.',
+  offline: 'No hay conexión con el coach.',
+};
+
 /** Server sentences that point to the old "plan automático" wording: the notice adds its own ending. */
 const FALLBACK_TAILS = [/,?\s*o usa el plan automático/gi, /\s*Te propongo el plan automático mientras tanto\.?/gi, /\s*Usa el plan automático\.?/gi];
 const MIN_REASON_LENGTH = 8;
@@ -47,12 +59,23 @@ const MAX_REASON_LENGTH = 240;
  * Notice for a failed AI job that says WHY (the job's Spanish error: free quota used up,
  * answer cut, bad format, too slow…), then that the rules engine answers instead.
  */
-export function failureNotice(error: string | null | undefined): string {
+function failureReason(error: string | null | undefined): string | null {
   const reason = FALLBACK_TAILS.reduce((text, tail) => text.replace(tail, ''), (error ?? '').replace(/\s+/g, ' ')).trim();
-  if (reason.length < MIN_REASON_LENGTH) return COACH_NOTICES.failed;
+  if (reason.length < MIN_REASON_LENGTH) return null;
   const clipped = reason.slice(0, MAX_REASON_LENGTH).trim();
-  const sentence = /[.!?…]$/.test(clipped) ? clipped : `${clipped}.`;
-  return `${sentence} Mientras, te respondo con el motor de reglas.`;
+  return /[.!?…]$/.test(clipped) ? clipped : `${clipped}.`;
+}
+
+export function failureNotice(error: string | null | undefined): string {
+  const reason = failureReason(error);
+  return reason ? `${reason} Mientras, te respondo con el motor de reglas.` : COACH_NOTICES.failed;
+}
+
+/** A failed AI request: its kind, the notice for when the rules engine answers instead, and the server's own reason if any. */
+interface Failure {
+  kind: AiFailure;
+  notice: string;
+  reason?: string;
 }
 
 export interface CoachDeps {
@@ -64,7 +87,9 @@ export interface CoachDeps {
   maxWaitMs?: number;
 }
 
-type StartResult = { jobId: UUID } | { notice: string };
+type StartResult = { jobId: UUID } | { failure: Failure };
+
+const failure = (kind: AiFailure, notice: string, reason?: string): Failure => ({ kind, notice, ...(reason ? { reason } : {}) });
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -85,20 +110,21 @@ async function startJob(ctx: SupabaseCtx, request: CoachRequest): Promise<StartR
     response = await ctx.client.functions.invoke('coach', { body: request });
   } catch (error) {
     logger.warn('coach invoke threw', error);
-    return { notice: COACH_NOTICES.failed };
+    return { failure: isNetworkError(error) ? failure('offline', COACH_NOTICES.failed) : failure('failed', COACH_NOTICES.failed) };
   }
   if (response.error) {
     const info = await functionErrorInfo(response.error);
     logger.warn('coach invoke failed', { status: info.status, error: info.errorCode });
     if (info.status === 401) throw new RepositoryError('not_authenticated', 'Tu sesión ha caducado. Vuelve a iniciar sesión.');
     // 403 { error: 'consent_required' }: no AI consent stored (profiles.ai_consent_at is null).
-    if (info.errorCode === 'consent_required') return { notice: COACH_NOTICES.consentRequired };
-    if (info.status === 503 || info.errorCode === 'ai_unavailable') return { notice: COACH_NOTICES.unavailable };
-    if (info.status === 429) return { notice: COACH_NOTICES.rateLimited };
-    return { notice: COACH_NOTICES.failed };
+    if (info.errorCode === 'consent_required') return { failure: failure('consentRequired', COACH_NOTICES.consentRequired) };
+    if (info.status === 503 || info.errorCode === 'ai_unavailable') return { failure: failure('unavailable', COACH_NOTICES.unavailable) };
+    if (info.status === 429) return { failure: failure('rateLimited', COACH_NOTICES.rateLimited) };
+    if (isNetworkError(response.error)) return { failure: failure('offline', COACH_NOTICES.failed) };
+    return { failure: failure('failed', COACH_NOTICES.failed) };
   }
   const jobId = parseJobId(response.data);
-  return jobId ? { jobId } : { notice: COACH_NOTICES.failed };
+  return jobId ? { jobId } : { failure: failure('failed', COACH_NOTICES.failed) };
 }
 
 async function readJob(ctx: SupabaseCtx, jobId: UUID): Promise<CoachJobRow | null> {
@@ -154,7 +180,14 @@ async function readLifeEvent(ctx: SupabaseCtx, id: UUID): Promise<LifeEvent | nu
   }
 }
 
-async function jobToResponse(deps: CoachDeps, job: CoachJobRow): Promise<CoachResponse> {
+/** Planning several weeks is long work: the athlete's Claude does it better than a short chat answer. */
+const LONG_PLAN_RE = /pr[oó]xim[oa]s?\s+(?:\d+|dos|tres|cuatro|cinco|seis|siete|ocho)\s+semanas|pr[oó]ximos?\s+(?:mes|meses)|plan(?:ifica\w*)?\s+(?:de\s+)?(?:\d+|todo|toda)\s|(?:plan|organiz|prep[aá]r)[^.?!]*hasta la carrera|toda la temporada|plan de entrenamiento/i;
+
+export function isLongPlanning(message: string | undefined): boolean {
+  return LONG_PLAN_RE.test(message ?? '');
+}
+
+async function jobToResponse(deps: CoachDeps, job: CoachJobRow, request: CoachRequest): Promise<CoachResponse> {
   const [proposal, extras] = await Promise.all([
     job.proposal_id ? deps.repo.getProposal(job.proposal_id) : Promise.resolve(null),
     readExtras(deps.ctx, job.id),
@@ -171,12 +204,30 @@ async function jobToResponse(deps: CoachDeps, job: CoachJobRow): Promise<CoachRe
     lifeEvent,
     quedada: extras.quedada,
     ...(weekPlans.length > 0 ? { weekPlans } : {}),
+    ...(extras.options.length > 0 ? { options: extras.options } : {}),
+    ...(extras.check ? { check: extras.check } : {}),
+    ...(isLongPlanning(request.message) ? { askClaude: true } : {}),
   };
 }
 
+/** The AI did not answer and the rules engine is not sure: say what happened, offer Claude (unless offline) and «Reintentar». */
+export function unansweredResponse(kind: AiFailure, reason?: string): CoachResponse {
+  const reply = kind === 'failed' && reason ? reason : UNANSWERED_TEXT[kind];
+  return { reply, proposal: null, engine: 'rules', memory: [], lifeEvent: null, retry: true, ...(kind === 'offline' ? {} : { askClaude: true }) };
+}
+
 export function createCoachRequester(deps: CoachDeps): (request: CoachRequest) => Promise<CoachResponse> {
-  const fallback = (request: CoachRequest, notice: string): Promise<CoachResponse> =>
-    isContextRequest(request) ? Promise.resolve(contextRulesResponse()) : runRulesCoach(deps.repo, request, { today: deps.today(), notice });
+  const fallback = async (request: CoachRequest, failed: Failure): Promise<CoachResponse> => {
+    if (isContextRequest(request)) return contextRulesResponse();
+    // Only a reading the rules engine is sure about is answered; otherwise the athlete is told what happened.
+    try {
+      const answer = await runRulesIfSure(deps.repo, request, { today: deps.today(), notice: failed.notice });
+      if (answer) return answer;
+    } catch (error) {
+      logger.warn('coach rules fallback failed', error instanceof RepositoryError ? error.code : error);
+    }
+    return unansweredResponse(failed.kind, failed.reason);
+  };
 
   return async (request) => {
     // AI off (EXPO_PUBLIC_AI_COACH=0): the rules engine IS the coach, so no notice.
@@ -191,13 +242,13 @@ export function createCoachRequester(deps: CoachDeps): (request: CoachRequest) =
       }
     }
     const started = await startJob(deps.ctx, request);
-    if ('notice' in started) return fallback(request, started.notice);
+    if ('failure' in started) return fallback(request, started.failure);
     const job = await pollJob(deps, started.jobId);
-    if (!job) return fallback(request, COACH_NOTICES.timeout);
+    if (!job) return fallback(request, failure('timeout', COACH_NOTICES.timeout));
     if (job.status === 'error') {
       logger.warn('coach job error', job.error);
-      return fallback(request, failureNotice(job.error));
+      return fallback(request, failure('failed', failureNotice(job.error), failureReason(job.error) ?? undefined));
     }
-    return jobToResponse(deps, job);
+    return jobToResponse(deps, job, request);
   };
 }

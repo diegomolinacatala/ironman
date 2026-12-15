@@ -103,6 +103,16 @@ export function dayLabel(date: ISODate, today: ISODate): string {
   return `el ${formatDayMedium(date)}`;
 }
 
+/** «del jue 17 dic», «de hoy». */
+export function fromDay(date: ISODate, today: ISODate): string {
+  return `de ${dayLabel(date, today)}`.replace(/^de el /, 'del ');
+}
+
+/** «al vie 18 dic», «a mañana». */
+export function toDay(date: ISODate, today: ISODate): string {
+  return `a ${dayLabel(date, today)}`.replace(/^a el /, 'al ');
+}
+
 export interface DateRange {
   from: ISODate;
   to: ISODate;

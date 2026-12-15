@@ -618,6 +618,36 @@ export interface CoachJobExtras {
   quedada: CoachQuedada | null;
   /** Week-level plan suggested in chat (saved by the app only when the athlete taps). */
   weekPlans?: WeekPlanDraft[];
+  /** Quick answers (≤ 40 characters, at most 3) when the coach needs the athlete to choose. */
+  options?: string[];
+  /** How the week ends up with the proposed changes (planning/week-check.ts) and the notes worth telling. */
+  check?: CoachJobCheck;
+  /** The state of every session the proposal moves, changes or removes, so «deshaz lo último» can undo it (the app ignores it). */
+  before?: CoachJobBefore[];
+}
+
+/** A session as it was before a proposal touched it. */
+export interface CoachJobBefore {
+  workoutId: UUID;
+  date: ISODate;
+  startTime: ISOTime | null;
+  sport: Sport;
+  title: string;
+  durationMin: number;
+  intensity: Intensity;
+}
+
+/** One week of `CoachJobExtras.check` (same shape as `WeekTotalsView` of planning/week-check.ts). */
+export interface CoachJobCheckWeek {
+  weekStart: ISODate;
+  beforeMin: number;
+  afterMin: number;
+  targetMin: number | null;
+}
+
+export interface CoachJobCheck {
+  weeks: CoachJobCheckWeek[];
+  notes: string[];
 }
 
 /** Week-level plan ("Plan → General"): overrides a prep/base/build week of the periodization. */

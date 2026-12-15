@@ -29,6 +29,7 @@ import {
   dayRefs,
   editable,
   findSession,
+  fromDay,
   isWeekdayWord,
   nextOfSport,
   notFound,
@@ -37,6 +38,7 @@ import {
   sportIn,
   timeIn,
   timeOfDay,
+  toDay,
   type EditContext,
   type EditResult,
 } from './coachWords';
@@ -124,7 +126,7 @@ function deleteSession(text: string, ctx: EditContext): EditResult | null {
   const warning = target.isKey ? ' Era una sesión clave: si prefieres moverla, dime «mueve… al jueves».' : '';
   return {
     changes: [{ op: 'delete', workoutId: target.id, reason: `Me pides quitar ${quoted(target)} (${dayLabel(target.date, ctx.today)}).` }],
-    summary: `Te quito ${quoted(target)} de ${dayLabel(target.date, ctx.today)}.${warning}`,
+    summary: `Te quito ${quoted(target)} ${fromDay(target.date, ctx.today)}.${warning}`,
   };
 }
 
@@ -150,7 +152,7 @@ function replaceSession(text: string, ctx: EditContext): EditResult | null {
   const title = (patch.title ?? (intensity === 'recovery' ? 'Sesión de recuperación' : 'Sesión suave')).slice(0, TITLE_MAX);
   return {
     changes: [{ op: 'update', workoutId: target.id, patch: { ...patch, title, isKey: false }, reason: `Cambias ${quoted(target)} por ${title.toLowerCase()}.` }],
-    summary: `Cambio ${quoted(target)} de ${dayLabel(target.date, ctx.today)} por «${title}».`,
+    summary: `Cambio ${quoted(target)} ${fromDay(target.date, ctx.today)} por «${title}».`,
   };
 }
 
@@ -181,7 +183,7 @@ function moveSession(text: string, ctx: EditContext): EditResult | null {
   const target = sameDay ?? findSession(ctx, words, source) ?? (source ? null : nextOfSport(ctx, words, dest.date));
   if (!target) return notFound('ese entreno', source, ctx);
   const toDate = destinationFor(dest.word, dest.date, target.date, ctx.today);
-  const when = `${dayLabel(toDate, ctx.today)}${toStartTime ? ` a las ${toStartTime}` : ''}`;
+  const when = `${toDay(toDate, ctx.today)}${toStartTime ? ` a las ${toStartTime}` : ''}`;
   if (target.date === toDate && (!toStartTime || toStartTime === target.startTime)) {
     return { changes: [], summary: `${quoted(target)} ya está ${dayLabel(toDate, ctx.today)}.` };
   }
@@ -197,9 +199,9 @@ function moveSession(text: string, ctx: EditContext): EditResult | null {
     workoutId: target.id,
     toDate,
     ...(toStartTime ? { toStartTime } : {}),
-    reason: `Me pides pasar ${quoted(target)} de ${dayLabel(target.date, ctx.today)} a ${when}.`,
+    reason: `Me pides pasar ${quoted(target)} ${fromDay(target.date, ctx.today)} ${when}.`,
   };
-  return { changes: [move], summary: [`Paso ${quoted(target)} de ${dayLabel(target.date, ctx.today)} a ${when}.`, ...notes].join(' ') };
+  return { changes: [move], summary: [`Paso ${quoted(target)} ${fromDay(target.date, ctx.today)} ${when}.`, ...notes].join(' ') };
 }
 
 /** A move with an explicit destination ("…mueve la sesión al jueves"): the athlete said where, so it wins. */

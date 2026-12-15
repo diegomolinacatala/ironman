@@ -197,12 +197,39 @@ function checkDate(date: string, ctx: ChangeCheckContext): string | null {
   return null;
 }
 
-function checkTarget(id: UUID, ctx: ChangeCheckContext, deleted: ReadonlySet<UUID>): string | null {
+/** The user's workouts by id as the changes seen so far leave them (a chain of valid changes on one id builds on the last). */
+type LiveWorkouts = Map<UUID, Workout>;
+
+function checkTarget(id: UUID, ctx: ChangeCheckContext, live: LiveWorkouts, deleted: ReadonlySet<UUID>): string | null {
   if (deleted.has(id)) return `el entreno ${id} ya se elimina en un cambio anterior`;
-  const target = ctx.workouts.find((w) => w.id === id);
+  const target = live.get(id);
   if (!target) return `el entreno ${id} no existe en las dos semanas desde ${ctx.weekStart}`;
   if (target.status !== 'planned') return `el entreno ${id} («${target.title}») ya está ${target.status === 'completed' ? 'completado' : 'saltado'}`;
   return null;
+}
+
+/** Only the fields the patch really sets (undefined means "leave it"). */
+function definedOnly<T extends object>(patch: T): Partial<T> {
+  return Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as Partial<T>;
+}
+
+/** The workout after a move or an update (the same rule the database applies). Immutable. */
+export function editedWorkout(w: Workout, change: Extract<PlanChange, { op: 'move' | 'update' }>): Workout {
+  if (change.op === 'update') return { ...w, ...definedOnly(change.patch) };
+  return { ...w, date: change.toDate, ...(change.toStartTime === undefined ? {} : { startTime: change.toStartTime }) };
+}
+
+/** Deep equality of two field values; a field the workout does not carry (undefined) is never equal to null: it is unknown. */
+const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** «no cambia nada» when the move or update leaves the session exactly as it is now; says how it is now. */
+function checkNoOp(change: PlanChange, target: Workout): string | null {
+  if (change.op !== 'move' && change.op !== 'update') return null;
+  const after = editedWorkout(target, change);
+  const unchanged = (Object.keys(after) as (keyof Workout)[]).every((key) => sameValue(after[key], target[key]));
+  if (!unchanged) return null;
+  const time = target.startTime ? `a las ${target.startTime}` : 'sin hora';
+  return `el cambio no cambia nada: «${target.title}» ya está el ${target.date} ${time} (${target.durationMin} min)`;
 }
 
 /** A timed session [startTime, +durationMin) on `date` that overlaps a busy calendar block, explained; else null. */
@@ -215,46 +242,56 @@ function checkBusy(date: ISODate, startTime: string | null | undefined, duration
   return `el ${date} a las ${startTime} (${Math.round(durationMin)} min) choca con una franja ocupada del calendario (${clash.start}–${clash.end}): elige otra hora libre o startTime null`;
 }
 
-function checkOne(change: PlanChange, ctx: ChangeCheckContext, deleted: ReadonlySet<UUID>): string | null {
+function checkMove(change: Extract<PlanChange, { op: 'move' }>, ctx: ChangeCheckContext, live: LiveWorkouts, deleted: ReadonlySet<UUID>): string | null {
+  const error = checkTarget(change.workoutId, ctx, live, deleted);
+  const target = live.get(change.workoutId);
+  if (error || !target) return error;
+  const after = editedWorkout(target, change);
+  return checkNoOp(change, target) ?? checkDate(change.toDate, ctx) ?? checkBusy(after.date, after.startTime, after.durationMin, ctx);
+}
+
+function checkUpdate(change: Extract<PlanChange, { op: 'update' }>, ctx: ChangeCheckContext, live: LiveWorkouts, deleted: ReadonlySet<UUID>): string | null {
+  if (Object.keys(change.patch).length === 0) return 'patch vacío: indica al menos un campo';
+  const error = checkTarget(change.workoutId, ctx, live, deleted);
+  const target = live.get(change.workoutId);
+  if (error || !target) return error;
+  const dateError = change.patch.date ? checkDate(change.patch.date, ctx) : null;
+  const noOp = checkNoOp(change, target);
+  if (noOp ?? dateError) return noOp ?? dateError;
+  const p = change.patch;
+  if (p.date === undefined && p.startTime === undefined && p.durationMin === undefined) return null;
+  const after = editedWorkout(target, change);
+  return checkBusy(after.date, after.startTime, after.durationMin, ctx);
+}
+
+function checkOne(change: PlanChange, ctx: ChangeCheckContext, live: LiveWorkouts, deleted: ReadonlySet<UUID>): string | null {
   switch (change.op) {
     case 'add':
       return checkDate(change.workout.date, ctx) ?? checkBusy(change.workout.date, change.workout.startTime, change.workout.durationMin, ctx);
     case 'delete':
-      return checkTarget(change.workoutId, ctx, deleted);
-    case 'move': {
-      const error = checkTarget(change.workoutId, ctx, deleted) ?? checkDate(change.toDate, ctx);
-      if (error) return error;
-      const target = ctx.workouts.find((w) => w.id === change.workoutId);
-      const time = change.toStartTime === undefined ? target?.startTime : change.toStartTime;
-      return checkBusy(change.toDate, time, target?.durationMin ?? 0, ctx);
-    }
-    case 'update': {
-      if (Object.keys(change.patch).length === 0) return 'patch vacío: indica al menos un campo';
-      const targetError = checkTarget(change.workoutId, ctx, deleted);
-      if (targetError) return targetError;
-      const dateError = change.patch.date ? checkDate(change.patch.date, ctx) : null;
-      if (dateError) return dateError;
-      const p = change.patch;
-      if (p.date === undefined && p.startTime === undefined && p.durationMin === undefined) return null;
-      const target = ctx.workouts.find((w) => w.id === change.workoutId);
-      const time = p.startTime === undefined ? target?.startTime : p.startTime;
-      return checkBusy(p.date ?? target?.date ?? '', time, p.durationMin ?? target?.durationMin ?? 0, ctx);
-    }
+      return checkTarget(change.workoutId, ctx, live, deleted);
+    case 'move':
+      return checkMove(change, ctx, live, deleted);
+    case 'update':
+      return checkUpdate(change, ctx, live, deleted);
   }
 }
 
 /** Splits changes into valid ones and issues (index + Spanish reason). Pure. */
 export function checkChanges(changes: readonly PlanChange[], ctx: ChangeCheckContext): ChangeCheckResult {
   const deleted = new Set<UUID>();
+  const live: LiveWorkouts = new Map(ctx.workouts.map((w) => [w.id, w]));
   const valid: PlanChange[] = [];
   const issues: ChangeIssue[] = [];
   changes.forEach((change, index) => {
-    const error = checkOne(change, ctx, deleted);
+    const error = checkOne(change, ctx, live, deleted);
     if (error) {
       issues.push({ index, error });
       return;
     }
     if (change.op === 'delete') deleted.add(change.workoutId);
+    const target = change.op === 'move' || change.op === 'update' ? live.get(change.workoutId) : undefined;
+    if (target && (change.op === 'move' || change.op === 'update')) live.set(change.workoutId, editedWorkout(target, change));
     valid.push(change);
   });
   return { valid, issues };

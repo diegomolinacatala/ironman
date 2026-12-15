@@ -136,7 +136,7 @@ test('modelInput never turns thinking on for Qwen 3.8 or Gemma 4 and keeps gpt-o
   assert.equal(modelInput(gemma.value).reasoning_effort, undefined);
 });
 
-test('fallbackModel: vision requests fall back to Llama 4 Scout, text to Gemma 4, never to themselves', () => {
+test('fallbackModel: vision requests fall back to Llama 4 Scout, text to Gemma 4 and Gemma 4 to Qwen, never to themselves', () => {
   const vision = parseChatRequest(valid);
   assert.ok(vision.ok);
   assert.equal(fallbackModel(vision.value), '@cf/meta/llama-4-scout-17b-16e-instruct');
@@ -145,7 +145,10 @@ test('fallbackModel: vision requests fall back to Llama 4 Scout, text to Gemma 4
   assert.equal(fallbackModel(text.value), '@cf/google/gemma-4-26b-a4b-it');
   const already = parseChatRequest({ ...valid, model: '@cf/google/gemma-4-26b-a4b-it', messages: [{ role: 'user', content: 'hola' }] });
   assert.ok(already.ok);
-  assert.equal(fallbackModel(already.value), null);
+  assert.equal(fallbackModel(already.value), '@cf/qwen/qwen3.8-27b');
+  const scout = parseChatRequest({ ...valid, model: '@cf/meta/llama-4-scout-17b-16e-instruct' });
+  assert.ok(scout.ok);
+  assert.equal(fallbackModel(scout.value), null);
 });
 
 test('isModelUnavailable: deprecated or off-plan models, never quota or timeouts', () => {

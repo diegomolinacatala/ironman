@@ -5,9 +5,11 @@
  * done line. Compact: 'concise' keeps the objective only, 'detailed' adds the
  * full prescription of upcoming sessions, the description and the raw steps.
  */
+import { personName } from './person-name.ts';
 import { weekdayOf, WEEKDAYS_ES } from '../dates.ts';
 import type { ISODate, JointSession, RaceDistance, Thresholds, UUID, Workout, WorkoutCoaching } from '../types.ts';
 import { targetSummary } from './domain/prescription.ts';
+import { doneSummary } from './done-summary.ts';
 import { fileMetricsOf } from './file-metrics.ts';
 import { intensityLabel, sportLabel } from './labels.ts';
 import { workoutLoad } from './load.ts';
@@ -43,6 +45,8 @@ export interface WorkoutView {
   completed?: Record<string, unknown>;
   /** "FC media 156 ppm (plan 142–150 ppm: por encima) · RPE 6 (plan 3–4: por encima) · sensaciones 2/5". */
   planVsDone?: string;
+  /** What was really done, from the watch or the athlete (never the plan): "70' · 12,4 km · 5:39 /km · FC media 148 ppm". */
+  doneSummary?: string;
   description?: string | null;
   steps?: Workout['steps'];
 }
@@ -61,7 +65,7 @@ function partnersFor(w: Workout, sessions: readonly JointSession[], userId: UUID
   if (!w.jointSessionId) return undefined;
   const session = sessions.find((s) => s.id === w.jointSessionId);
   if (!session) return undefined;
-  return session.participants.filter((p) => p.userId !== userId && p.status !== 'declined').map((p) => p.displayName);
+  return session.participants.filter((p) => p.userId !== userId && p.status !== 'declined').map((p) => personName(p.displayName));
 }
 
 function prescriptionOf(w: Workout, ctx: ViewContext): Pick<WorkoutView, 'targets' | 'objective' | 'coaching'> {
@@ -76,10 +80,11 @@ function prescriptionOf(w: Workout, ctx: ViewContext): Pick<WorkoutView, 'target
   };
 }
 
-function doneOf(w: Workout, ctx: ViewContext): Pick<WorkoutView, 'completed' | 'planVsDone'> {
+function doneOf(w: Workout, ctx: ViewContext): Pick<WorkoutView, 'completed' | 'planVsDone' | 'doneSummary'> {
   const c = w.completed;
   if (!c) return {};
   const review = doneVsPlan(w, { thresholds: ctx.thresholds, raceDistance: ctx.raceDistance });
+  const summary = doneSummary(w);
   return {
     completed: {
       durationMin: c.durationMin,
@@ -93,6 +98,7 @@ function doneOf(w: Workout, ctx: ViewContext): Pick<WorkoutView, 'completed' | '
       ...fileMetricsOf(c),
     },
     ...(review ? { planVsDone: review.line } : {}),
+    ...(summary ? { doneSummary: summary } : {}),
   };
 }
 

@@ -35,6 +35,8 @@ export const RETIRED_MODELS: Readonly<Record<string, Model>> = {
  * briefly failing (no capacity, upstream 5xx).
  */
 export const FALLBACK_TEXT_MODEL: Model = '@cf/google/gemma-4-26b-a4b-it';
+/** When the model that fails is Gemma 4 itself (the chat coach runs on it since 2026-12-15). */
+export const SECOND_TEXT_MODEL: Model = '@cf/qwen/qwen3.8-27b';
 export const FALLBACK_VISION_MODEL: Model = '@cf/meta/llama-4-scout-17b-16e-instruct';
 
 /** Thinking makes these models far too slow for a phone (Qwen 3.8 timed out at 120 s): always off. */
@@ -201,8 +203,8 @@ const hasImages = (req: ChatRequest): boolean =>
 
 /** The model to try when `req.model` is gone, or null when there is nothing else to try. */
 export function fallbackModel(req: ChatRequest): Model | null {
-  const fallback = hasImages(req) ? FALLBACK_VISION_MODEL : FALLBACK_TEXT_MODEL;
-  return fallback === req.model ? null : fallback;
+  if (hasImages(req)) return req.model === FALLBACK_VISION_MODEL ? null : FALLBACK_VISION_MODEL;
+  return req.model === FALLBACK_TEXT_MODEL ? SECOND_TEXT_MODEL : FALLBACK_TEXT_MODEL;
 }
 
 /**

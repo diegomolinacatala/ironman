@@ -21,6 +21,7 @@ import {
   SUPPORTED_VERSIONS,
 } from './protocol.ts';
 import type { Era, JsonRpcId, RpcReply } from './protocol.ts';
+import { getPrompt, listPrompts } from './prompts.ts';
 import { toolListEntry } from './tool.ts';
 import type { ToolContext, ToolRegistry } from './tool.ts';
 
@@ -32,7 +33,7 @@ export interface DispatchDeps {
   logger: Logger;
 }
 
-const CAPABILITIES = { tools: { listChanged: false } } as const;
+const CAPABILITIES = { tools: { listChanged: false }, prompts: { listChanged: false } } as const;
 const TOOLS_TTL_MS = 5 * 60_000;
 const DISCOVER_TTL_MS = 60 * 60_000;
 
@@ -88,6 +89,13 @@ async function callTool(id: JsonRpcId, era: Era, params: Record<string, unknown>
   return era === 'modern' ? modernResult(id, payload) : rpcResult(id, payload);
 }
 
+function promptGet(id: JsonRpcId, era: Era, params: Record<string, unknown> | undefined): RpcReply {
+  const found = getPrompt(params?.name, params?.arguments);
+  if (!found.ok) return rpcError(200, id, RPC.INVALID_PARAMS, found.error);
+  const payload = { ...found.value } as Record<string, unknown>;
+  return era === 'modern' ? modernResult(id, payload) : rpcResult(id, payload);
+}
+
 function initializeResult(id: JsonRpcId, params: Record<string, unknown> | undefined, deps: DispatchDeps): RpcReply {
   const protocolVersion = negotiateLegacyVersion(params?.protocolVersion);
   deps.logger.info('mcp initialize', { requested: String(params?.protocolVersion ?? ''), negotiated: protocolVersion });
@@ -123,6 +131,10 @@ function handleModern(
       return modernResult(id, { tools: deps.tools.list().map(toolListEntry), ttlMs: TOOLS_TTL_MS, cacheScope: 'private' });
     case 'tools/call':
       return callTool(id, 'modern', params, deps);
+    case 'prompts/list':
+      return modernResult(id, { prompts: listPrompts(), ttlMs: TOOLS_TTL_MS, cacheScope: 'public' });
+    case 'prompts/get':
+      return promptGet(id, 'modern', params);
     default:
       return rpcError(404, id, RPC.METHOD_NOT_FOUND, `Method not found: ${method}`);
   }
@@ -150,6 +162,10 @@ function handleLegacy(
       return rpcResult(id, { tools: deps.tools.list().map(toolListEntry) });
     case 'tools/call':
       return callTool(id, 'legacy', params, deps);
+    case 'prompts/list':
+      return rpcResult(id, { prompts: listPrompts() });
+    case 'prompts/get':
+      return promptGet(id, 'legacy', params);
     default:
       return rpcError(200, id, RPC.METHOD_NOT_FOUND, `Method not found: ${method}`);
   }

@@ -73,6 +73,8 @@ export interface ClaudeRequest {
   /** JSON Schema for structured outputs (already stripped of unsupported keywords). */
   schema: Record<string, unknown>;
   maxTokens: number;
+  /** Sampling temperature (Workers AI, 0-2); the Claude port ignores it. A low one avoids broken sentences. */
+  temperature?: number;
   /** Aborts the streamed call when the job deadline passes. */
   signal?: AbortSignal;
   /**

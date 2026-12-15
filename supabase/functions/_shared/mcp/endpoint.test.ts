@@ -54,7 +54,7 @@ test('legacy initialize echoes a supported version and negotiates down otherwise
     const r = await call(post({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: requested, capabilities: {}, clientInfo: { name: 'claude-ai', version: '1' } } }));
     assert.equal(r.status, 200);
     assert.equal(result(r).protocolVersion, expected);
-    assert.deepEqual(result(r).capabilities, { tools: { listChanged: false } });
+    assert.deepEqual(result(r).capabilities, { tools: { listChanged: false }, prompts: { listChanged: false } });
     assert.equal((result(r).serverInfo as { name: string }).name, 'road-to-ironman');
     assert.equal(typeof result(r).instructions, 'string');
     assert.equal(r.headers.get('mcp-session-id'), null, 'stateless: no session id');
@@ -79,7 +79,7 @@ test('GET and DELETE are 405 with Allow: POST; OPTIONS is a CORS preflight', asy
   assert.equal(pre.status, 204);
 });
 
-test('legacy ping, tools/list (11 tools, stable order: new ones last) and unknown method', async () => {
+test('legacy ping, tools/list (13 tools, stable order: new ones last) and unknown method', async () => {
   const ping = await call(post({ jsonrpc: '2.0', id: 1, method: 'ping' }, { 'mcp-protocol-version': '2025-11-25' }));
   assert.deepEqual(ping.body, { jsonrpc: '2.0', id: 1, result: {} });
   const list = await call(post({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }));
@@ -96,6 +96,8 @@ test('legacy ping, tools/list (11 tools, stable order: new ones last) and unknow
     'manage_race',
     'set_week_plans',
     'save_briefing',
+    'get_coach_conversation',
+    'remember_about_athlete',
   ]);
   const weekPlans = tools[9];
   assert.deepEqual(

@@ -35,11 +35,14 @@ mensaje ─▶ when.ts      fechas que menciona, resueltas por código
         ─▶ topics.ts    de qué va (cambio, salud, amigos, tiempo, temporada, cómo voy)
         ─▶ dossier.ts   la ficha: hoy, agenda día a día, estado, carga, quedadas, huecos
         ─▶ prompt.ts    núcleo corto + solo los bloques de reglas que hacen falta
+        ─▶ ambiguity    «quita la de mañana» con dos sesiones: se pregunta cuál
         ─▶ modelo       understood → changes → … → reply   (en ese orden)
+        ─▶ tidy.ts      junta cambios repetidos y deja solo lo que cambia de verdad
         ─▶ week-check   simula la semana y saca avisos
         ─▶ verify.ts    ¿el texto dice lo mismo que los cambios?
         ─▶ reparación   una, con los fallos concretos (también si cae solo una parte)
         ─▶ narrate.ts   si el texto sigue sin cuadrar, lo escribe el código
+        ─▶ settle.ts    última pasada: pregunta pendiente, ids y fechas mal dichas fuera del texto
 ```
 
 Principio: **el código calcula los hechos y el modelo pone el criterio y las palabras.** Nada que se pueda calcular (fechas, sumas, huecos, choques, medias) se deja al modelo.
@@ -97,7 +100,7 @@ export function checkPlan(workouts: readonly Workout[], changes: readonly PlanCh
 
 ### 4.3 `planning/context.ts` y el store (sesión «ficha»)
 
-`PlanningContext` gana, sin quitar nada: `now: LocalNow`, `agenda: AgendaDay[]`, `recentSessions` también en `concise` (14 días), `trends: Trends` (VFC, FC en reposo y sueño: último valor, media de 14 y 28 días y diferencia; carga de 7 días frente a la media de 4 semanas; sesiones planificadas y cumplidas en 14 días) y `proposals: ProposalView[]` (las pendientes y las resueltas en los últimos 3 días: origen, resumen, estado, hace cuánto).
+`PlanningContext` gana, sin quitar nada: `now: LocalNow`, `agenda: AgendaDay[]`, `recentSessions` también en `concise` (14 días), `trends: Trends` (VFC, FC en reposo y sueño: último valor, media de esta semana, de 7, 14 y 28 días y diferencia; carga de 7 días frente a la media de 4 semanas, solo con 3 semanas de historia o más; sesiones planificadas y cumplidas en 14 días) y `proposals: ProposalView[]` (las pendientes y las resueltas en los últimos 3 días: origen, resumen, estado, hace cuánto).
 
 Métodos nuevos de `PlanningReader`: `listRecentProposals(userId, sinceIso)` y `listCoachTurns(userId, sinceIso)` (de `coach_jobs`: mensaje, respuesta, estado de su propuesta, cuándo). Sin migraciones: las tablas ya existen.
 
@@ -142,7 +145,27 @@ Si la petición es ambigua de verdad (dos sesiones encajan, falta el día), el c
 
 ### 4.8 Extras del trabajo
 
-`CoachJobExtras` gana `options?: string[]` y `check?: { weeks: WeekTotalsView[]; notes: string[] }`. En la app, `CoachResponse` gana `options?: string[]`, `check?` (igual) y `askClaude?: boolean` (la IA no ha respondido, o la petición es de planificación larga).
+`CoachJobExtras` gana `options?: string[]`, `check?: { weeks: WeekTotalsView[]; notes: string[] }` y `before?: ProposalBefore[]` (cada sesión tocada, tal como estaba). Con `before`, «deshaz lo último» devuelve la sesión a su sitio sin que el modelo tenga que recordarlo (`coach/undo.ts`). En la app, `CoachResponse` gana `options?: string[]`, `check?` (igual) y `askClaude?: boolean` (la IA no ha respondido, o la petición es de planificación larga).
+
+### 4.9 Lo que el código garantiza
+
+El modelo es pequeño y gratuito: se equivoca. Estas reglas no dependen de él.
+
+- **Nunca llega una propuesta que pisa el calendario, dos sesiones a la vez o el tope de carrera.** Si tras la reparación sigue el fallo, ese cambio se quita y se dice por qué.
+- **Un día que el atleta no puede, queda libre** (`blocked.ts`). «El domingo tengo una boda» bloquea el domingo entero; «cena el jueves» o «pádel a las 19:00», solo esa franja.
+- **Un deporte que no puede hacer falta solo esos días** (`sport-off.ts`). «Sin bici hasta el lunes»: no queda bici antes del lunes y la de después no se toca. Sin fecha, o por lluvia, no hace nada.
+- **El dolor con número tiene su escalón calculado** (`pain.ts`): hasta 3 sobre 10, −30 % y sin calidad 7 días; de 4 a 6, tres días sin ese deporte; de 7 en adelante, descanso. Siempre recomienda ir a un médico o fisioterapeuta. Sin número, manda la regla general del prompt.
+- **Cada sesión habla las unidades de su deporte** (`sport-fit.ts`). Al pasar de correr a bici, la prescripción se rehace con las zonas de bici.
+- **No se apuntan imprevistos que el atleta no ha contado.** Dormir mal una noche no es «estrés».
+- **Los nombres de los amigos llegan limpios** (`planning/person-name.ts`): los escriben ellos, así que van en una línea, sin comillas y con 30 caracteres como máximo.
+- **Una quedada no se toca desde el plan.** Borrar o mover la sesión dejaría al amigo esperando. El coach dice cómo cambiarla (o pedir el cambio a quien la creó) o cómo no ir: «···» › «Ya no puedo ir».
+- **Lo que no se pide no cambia.** Mover de hora no reescribe la sesión; acortarla reescala su estructura; unas series que no suman lo que dura la sesión se descartan.
+- **El texto y los cambios dicen el mismo día.** «Mañana sábado» siendo miércoles no sale nunca.
+- **El modelo no ve ids internos** de sesiones ni de amigos, solo `w1`, `f1`…
+
+### 4.10 Modelo
+
+El coach usa Gemma 4 26B (`DEFAULT_COACH_MODEL` en `_shared/ai/provider.ts`, secreto `AI_COACH_MODEL`), con Qwen 3.8 de reserva en el worker. El informe de la mañana, el análisis de sesión y la importación del plan siguen con Qwen 3.8. Una pregunta de la captura costaba 743 neuronas con Qwen; con Gemma, entre 50 y 180. No se cambia de modelo sin pasar el banco de §7.
 
 ## 5. Claude (sesión «claude»)
 
@@ -169,7 +192,8 @@ Claude con el plan Pro de cada uno es el cerebro largo; la app, el corto. Compar
 
 - `npm run eval:coach -- --only <id>` · `--model <id>` · `--max-neurons 2000` (tope por defecto: la cuota diaria de 10.000 es la misma que usa producción).
 - La primera situación es la de la captura. Además, la misma situación vive como prueba unitaria con las respuestas del modelo grabadas.
-- Se aprueba con un 90 % de las situaciones y el 100 % de las marcadas como críticas.
+- Se aprueba con un 90 % de las situaciones y el 100 % de las marcadas como críticas. Además de los aciertos, se leen las respuestas: pasar no es lo mismo que contestar bien.
+- `scenarios/holdout.mts` son frases reservadas. No se ajusta el prompt mirando esas respuestas: sirven para saber si el coach mejora de verdad o solo se ha aprendido el examen.
 
 Precios (neuronas por 1.000 tokens de entrada / salida): Qwen 3.8 27B 41 / 291; Gemma 4 26B 9 / 27; gpt-oss-120b 32 / 68.
 

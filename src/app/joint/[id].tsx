@@ -31,6 +31,10 @@ function menuActions(session: JointSession, myId: UUID | null, today: string, ac
   }
   // Opens the new-quedada form prefilled a week later: the athlete reviews it and sends it.
   if (canRepeat(session, myId)) items.push({ label: 'Repetir la semana que viene', onSelect: () => openJointNew(repeatPrefill(session, myId, today)) });
+  // Accepted and then something came up: out of my plan and the organizer is told (`respond_joint_session`).
+  if (!organizer && active && me?.status === 'accepted' && session.date >= today) {
+    items.push({ label: 'Ya no puedo ir', destructive: true, onSelect: () => void actions.respond(false) });
+  }
   if (organizer && active) items.push({ label: 'Cancelar quedada', destructive: true, onSelect: () => void actions.cancel() });
   return items;
 }

@@ -11,7 +11,7 @@ import type { CoachRouteParams, PreparedRequest } from '@/features/coach/request
 import { ThinkingCard } from '@/features/talk/LiveCards';
 import { friendPhrases } from '@/features/talk/friendMentions';
 import { TalkDock } from '@/features/talk/TalkDock';
-import { openClaudeChat } from '@/features/talk/claudeLink';
+import { conversationPrompt, openClaudeChat } from '@/features/talk/claudeLink';
 import { examplePrompts, openProposal } from '@/features/talk/talkSession';
 import { addDays, todayISO } from '@/domain/dates';
 import { useWorkouts } from '@/data/queries';
@@ -107,6 +107,8 @@ export default function TalkScreen() {
   };
 
   const hasConversation = state.turns.length > 0 || sending || state.failed !== null;
+  // The athlete's last words: Claude continues from there (and reads the rest with get_coach_conversation).
+  const lastQuestion = state.pending?.text ?? state.failed?.text ?? state.turns.at(-1)?.text ?? null;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + space.xs }]}>
@@ -119,8 +121,10 @@ export default function TalkScreen() {
           label="Claude"
           variant="ghost"
           size="sm"
-          accessibilityHint="Abre un chat nuevo en Claude con tu plan de Road to Ironman"
-          onPress={() => void openClaudeChat()}
+          accessibilityHint={
+            lastQuestion ? 'Abre Claude con tu última pregunta para seguir la conversación' : 'Abre un chat nuevo en Claude con tu plan de Road to Ironman'
+          }
+          onPress={() => void openClaudeChat(conversationPrompt(lastQuestion))}
         />
         {hasConversation ? (
           <IconButton icon="edit" size={44} accessibilityLabel="Nueva conversación" disabled={sending} onPress={() => void reset()} />
@@ -163,6 +167,9 @@ export default function TalkScreen() {
                 speaker.speak(turn.response.reply);
               }}
               onStopSpeaking={speaker.stop}
+              onOption={(option) => session.send(option, 'text')}
+              onAskClaude={(question) => void openClaudeChat(conversationPrompt(question))}
+              onRetry={(question) => session.send(question, 'text')}
             />
           ))}
           {state.pending ? <UserBubble text={state.pending.text} channel={state.pending.channel} /> : null}

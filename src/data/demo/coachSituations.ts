@@ -17,7 +17,7 @@ import { easyPatch, isLongWorkout, isLowPriority, isQualityWorkout, shortenedPat
 import { replanForEvent, replanForReadiness } from '@/domain/replanner';
 import type { ISODate, ISOTime, LifeEvent, LifeEventDraft, LifeEventKind, PlanChange, Severity, Sport, Workout, WorkoutDraft } from '@/domain/types';
 
-import { capitalized, dayLabel, dayRefs, editable, quoted, rangeIn, timeIn, WINDOW_DAYS, type DateRange, type EditContext, type EditResult } from './coachWords';
+import { capitalized, dayLabel, dayRefs, editable, fromDay, quoted, rangeIn, timeIn, WINDOW_DAYS, type DateRange, type EditContext, type EditResult } from './coachWords';
 
 export type SituationGroup = 'told' | 'asked';
 
@@ -337,7 +337,7 @@ function sportShift(text: string, ctx: EditContext): EditResult | null {
     if (more) return { changes: [], summary: 'Para sumar fuerza, dime qué día te viene bien y te añado 30\' de fuerza de mantenimiento.' };
     const strength = sessions.find((w) => w.sport === 'strength');
     return strength
-      ? { changes: [{ op: 'delete', workoutId: strength.id, reason: `Menos fuerza esta semana: quito ${quoted(strength)}.` }], summary: `Te quito ${quoted(strength)} de ${dayLabel(strength.date, ctx.today)}.` }
+      ? { changes: [{ op: 'delete', workoutId: strength.id, reason: `Menos fuerza esta semana: quito ${quoted(strength)}.` }], summary: `Te quito ${quoted(strength)} ${fromDay(strength.date, ctx.today)}.` }
       : { changes: [], summary: 'No tienes fuerza en los próximos días.' };
   }
   if (more) {
@@ -350,7 +350,7 @@ function sportShift(text: string, ctx: EditContext): EditResult | null {
     const title = patch.title ?? `${capitalized(word)} suave`;
     return {
       changes: [{ op: 'update', workoutId: donor.id, patch: { ...patch, isKey: false }, reason: `Más ${word}: ${quoted(donor)} pasa a ${title.toLowerCase()} de ${durationMin}'.` }],
-      summary: `Cambio ${quoted(donor)} de ${dayLabel(donor.date, ctx.today)} por «${title}» de ${durationMin}': más ${word} sin subir la carga.`,
+      summary: `Cambio ${quoted(donor)} ${fromDay(donor.date, ctx.today)} por «${title}» de ${durationMin}': más ${word} sin subir la carga.`,
     };
   }
   const victim = [...sessions].reverse().find((w) => w.sport === sport && isLowPriority(w));
@@ -363,7 +363,7 @@ function sportShift(text: string, ctx: EditContext): EditResult | null {
   const title = patch.title ?? `${capitalized(SPORT_WORD[to])} suave`;
   return {
     changes: [{ op: 'update', workoutId: victim.id, patch: { ...patch, isKey: false }, reason: `Menos ${word}: ${quoted(victim)} pasa a ${title.toLowerCase()} de ${durationMin}'.` }],
-    summary: `Cambio ${quoted(victim)} de ${dayLabel(victim.date, ctx.today)} por «${title}» de ${durationMin}'.`,
+    summary: `Cambio ${quoted(victim)} ${fromDay(victim.date, ctx.today)} por «${title}» de ${durationMin}'.`,
   };
 }
 
