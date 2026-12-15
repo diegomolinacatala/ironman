@@ -32,7 +32,7 @@ import { FormFooter } from '@/features/workouts/FormFooter';
 import { FormScreen } from '@/features/workouts/FormScreen';
 import { ModalCancel } from '@/features/workouts/ModalClose';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Chip, EmptyState, ErrorNotice, Loading, Screen, Stepper, Tag, Text, TextField, haptics, space, useTheme } from '@/ui';
+import { Button, Chip, Disclosure, EmptyState, ErrorNotice, Loading, Screen, Stepper, Tag, TextField, haptics, space, useTheme } from '@/ui';
 
 function toggle(ids: readonly UUID[], id: UUID): UUID[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
@@ -70,10 +70,9 @@ function useSubmit(form: JointForm, today: ISODate, editing: JointSession | null
 }
 
 function submitLabel(editing: boolean, isOpen: boolean, invitees: number): string {
-  if (editing) return 'Guardar cambios';
-  if (invitees > 1) return `Invitar a ${invitees}`;
-  if (invitees === 0 && isOpen) return 'Abrir quedada';
-  return 'Enviar invitación';
+  if (editing) return 'Guardar';
+  if (invitees === 0 && isOpen) return 'Abrir';
+  return 'Proponer';
 }
 
 interface JointNewFormProps {
@@ -101,7 +100,7 @@ function JointNewForm({ friends, initial, today, editing = null }: JointNewFormP
   // The error lives in the pinned footer: the form is long and the button is always on screen.
   const footer = (
     <FormFooter errors={[error]}>
-      <Button label={label} icon={editing ? 'check' : 'send'} size="lg" fullWidth loading={pending} onPress={() => void submit()} />
+      <Button label={label} size="lg" fullWidth loading={pending} onPress={() => void submit()} />
     </FormFooter>
   );
 
@@ -114,39 +113,7 @@ function JointNewForm({ friends, initial, today, editing = null }: JointNewFormP
           <FriendChips friends={friends} selected={form.inviteeIds} onToggle={(id) => update({ inviteeIds: toggle(form.inviteeIds, id) })} />
         </View>
       )}
-      <View style={styles.group}>
-        <Chip
-          label="Abierta a todos mis amigos"
-          icon="together"
-          selected={form.isOpen}
-          onPress={() => update({ isOpen: !form.isOpen })}
-        />
-        <Text variant="caption" color="textMuted">
-          {form.isOpen
-            ? 'Cualquier amigo podrá verla y apuntarse con un toque. Les avisaremos.'
-            : 'Solo la verán las personas que invites.'}
-        </Text>
-      </View>
-      <View style={styles.group}>
-        <FieldLabel>Deporte</FieldLabel>
-        <SportChips value={form.sport} onChange={setSport} />
-      </View>
-      <TextField
-        label="Título"
-        value={form.title}
-        maxLength={JOINT_LIMITS.titleMax}
-        onChangeText={(title) => {
-          setTitleTouched(true);
-          update({ title });
-        }}
-        placeholder="Rodaje largo juntos"
-      />
-      {form.fromWorkoutId ? (
-        <View style={styles.linked}>
-          <Tag label="Se vinculará tu entreno" color={colors.accentInk} icon="link" />
-          <Button label="No vincular" variant="ghost" size="sm" onPress={() => update({ fromWorkoutId: null })} />
-        </View>
-      ) : null}
+      <SportChips value={form.sport} onChange={setSport} />
       <View style={styles.group}>
         <FieldLabel>Día</FieldLabel>
         <DayChips value={form.date} today={today} onChange={(date) => update({ date })} />
@@ -164,25 +131,6 @@ function JointNewForm({ friends, initial, today, editing = null }: JointNewFormP
         max={JOINT_LIMITS.maxDuration}
         format={formatDuration}
       />
-      <View style={styles.group}>
-        <FieldLabel>Intensidad</FieldLabel>
-        <IntensityChips value={form.intensity} onChange={(intensity) => update({ intensity })} />
-      </View>
-      <TextField
-        label="Lugar"
-        value={form.location}
-        maxLength={JOINT_LIMITS.locationMax}
-        onChangeText={(location) => update({ location })}
-        placeholder="Piscina municipal"
-      />
-      <TextField
-        label="Notas"
-        value={form.notes}
-        maxLength={JOINT_LIMITS.notesMax}
-        onChangeText={(notes) => update({ notes })}
-        placeholder="Series, ritmo, quién lleva qué…"
-        multiline
-      />
       <ConflictPreview
         date={form.date}
         today={today}
@@ -193,6 +141,43 @@ function JointNewForm({ friends, initial, today, editing = null }: JointNewFormP
         excludeWorkoutId={form.fromWorkoutId}
         onPickTime={(value) => update({ time: value })}
       />
+      <TextField
+        value={form.location}
+        maxLength={JOINT_LIMITS.locationMax}
+        onChangeText={(location) => update({ location })}
+        placeholder="Lugar"
+        accessibilityLabel="Lugar"
+      />
+      <TextField
+        value={form.notes}
+        maxLength={JOINT_LIMITS.notesMax}
+        onChangeText={(notes) => update({ notes })}
+        placeholder="Nota"
+        accessibilityLabel="Nota"
+      />
+      <Disclosure title="Más">
+        <View style={styles.group}>
+          <TextField
+            label="Título"
+            value={form.title}
+            maxLength={JOINT_LIMITS.titleMax}
+            onChangeText={(title) => {
+              setTitleTouched(true);
+              update({ title });
+            }}
+            placeholder="Rodaje largo juntos"
+          />
+          <FieldLabel>Intensidad</FieldLabel>
+          <IntensityChips value={form.intensity} onChange={(intensity) => update({ intensity })} />
+          <Chip label="Abierta a mis amigos" selected={form.isOpen} onPress={() => update({ isOpen: !form.isOpen })} />
+          {form.fromWorkoutId ? (
+            <View style={styles.linked}>
+              <Tag label="Con tu entreno" color={colors.accentInk} icon="link" />
+              <Button label="Quitar" variant="ghost" size="sm" onPress={() => update({ fromWorkoutId: null })} />
+            </View>
+          ) : null}
+        </View>
+      </Disclosure>
     </FormScreen>
   );
 }
@@ -225,7 +210,6 @@ export default function JointNewScreen() {
         <EmptyState
           icon="together"
           title="Primero, un amigo"
-          message="Las quedadas se proponen a amigos que hayan aceptado tu solicitud."
           action={<Button label="Añadir amigo" icon="add" onPress={() => router.replace('/friends/add')} />}
         />
       </Screen>

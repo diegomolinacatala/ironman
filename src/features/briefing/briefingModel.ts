@@ -337,3 +337,45 @@ export function playerMode(speaker: { speaking: boolean; paused: boolean }): Pla
   if (speaker.paused) return 'paused';
   return speaker.speaking ? 'playing' : 'idle';
 }
+
+// ---------------------------------------------------------------------------
+// Coach-written text: first sentence, then «Leer más» (design contract §5)
+// ---------------------------------------------------------------------------
+
+/** First sentence of a text (up to the first full stop, question or exclamation mark followed by a space). */
+export function firstSentence(text: string): string {
+  const trimmed = text.trim();
+  const match = /^.*?[.!?](?=\s|$)/s.exec(trimmed);
+  return match ? match[0].trim() : trimmed;
+}
+
+/** «Buenas tardes, Diego.» and «Hoy es martes quince de diciembre.»: fine to hear, empty to read. */
+const OPENERS = [/^(hola|buen[oa]s)\b.{0,30}[.!]$/i, /^hoy es (lunes|martes|miércoles|jueves|viernes|sábado|domingo)\b.{0,40}[.!]$/i];
+
+/** The script without its greeting and its date: the first line shown should carry news. */
+export function withoutGreeting(text: string): string {
+  return OPENERS.reduce((left, opener) => {
+    const first = firstSentence(left);
+    const rest = left.slice(first.length).trim();
+    return opener.test(first) && rest ? rest : left;
+  }, text.trim());
+}
+
+/** The text without its first sentence ('' when there is nothing more). */
+export function afterFirstSentence(text: string): string {
+  const trimmed = text.trim();
+  return trimmed.slice(firstSentence(trimmed).length).trim();
+}
+
+/** Readable paragraphs: blank-line separated blocks, or groups of up to three sentences. */
+export function paragraphsOf(text: string): string[] {
+  const blocks = text
+    .split(/\n\s*\n/)
+    .map((block) => block.replace(/\s*\n\s*/g, ' ').trim())
+    .filter(Boolean);
+  if (blocks.length > 1) return blocks;
+  const sentences = (blocks[0] ?? '').match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g)?.map((s) => s.trim()) ?? [];
+  const out: string[] = [];
+  for (let i = 0; i < sentences.length; i += 3) out.push(sentences.slice(i, i + 3).join(' '));
+  return out;
+}

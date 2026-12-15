@@ -1,8 +1,10 @@
+import { Stack } from 'expo-router';
+
 import { PrivacyCard } from '@/features/account/PrivacyCard';
 import { KeyboardAvoider } from '@/features/settings/KeyboardAvoider';
 import { ProfileForm } from '@/features/settings/ProfileForm';
 import { ProfileGate } from '@/features/settings/ProfileGate';
-import { Screen, SectionHeader } from '@/ui';
+import { Screen, Section } from '@/ui';
 
 export default function ProfileSettingsScreen() {
   return (
@@ -10,9 +12,11 @@ export default function ProfileSettingsScreen() {
       <ProfileGate>
         {(profile) => (
           <Screen inSheet>
+            <Stack.Screen options={{ title: 'Perfil y zonas' }} />
             <ProfileForm profile={profile} />
-            <SectionHeader title="Qué ven tus amigos" />
-            <PrivacyCard value={profile.visibility} />
+            <Section title="Qué ven tus amigos">
+              <PrivacyCard value={profile.visibility} />
+            </Section>
           </Screen>
         )}
       </ProfileGate>

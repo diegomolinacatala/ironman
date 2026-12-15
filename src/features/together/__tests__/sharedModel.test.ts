@@ -76,7 +76,7 @@ describe('shared races', () => {
     const shared = sharedRaces([race(), race({ id: 'old', date: '2026-01-01' })], [friendRace()], TODAY);
     expect(shared).toHaveLength(1);
     expect(shared[0]?.friends.map((f) => f.friendId)).toEqual([ALEX]);
-    expect(countdownLabel(shared[0]?.daysLeft ?? 0)).toMatch(/^Faltan \d+ días$/);
+    expect(countdownLabel(shared[0]?.daysLeft ?? 0)).toMatch(/^\d+ días$/);
     expect(countdownLabel(1)).toBe('Es mañana');
     expect(countdownLabel(0)).toBe('Es hoy');
   });

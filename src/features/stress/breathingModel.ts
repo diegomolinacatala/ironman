@@ -37,8 +37,7 @@ export function breathAt(elapsedSec: number): BreathState {
   };
 }
 
-export const PHASE_LABEL: Record<BreathPhase, string> = { inhale: 'Inspira', exhale: 'Suelta el aire' };
-export const PHASE_HINT: Record<BreathPhase, string> = { inhale: 'por la nariz, despacio', exhale: 'largo y suave, como si empañaras un cristal' };
+export const PHASE_LABEL: Record<BreathPhase, string> = { inhale: 'Inspira', exhale: 'Suelta' };
 
 /** «2:40». */
 export function clockText(sec: number): string {

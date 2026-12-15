@@ -3,8 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { mealLabel } from '@/domain/labels';
 import { MEAL_SLOTS, type MealAnalysis } from '@/domain/types';
 import type { NutritionFormState } from '@/features/nutrition/nutritionModel';
-import { FadeIn } from '@/features/talk/motion';
-import { Card, Chip, Icon, Text, TextField, fonts, haptics, radius, space, useTheme, type IconName } from '@/ui';
+import { Chip, Icon, Text, TextField, fonts, haptics, radius, space, useTheme, type IconName } from '@/ui';
 
 import { MACRO_FIELDS, confidenceHint, macroStep, stepMacro, type MacroField } from './mealForm';
 
@@ -19,7 +18,7 @@ function StepButton({ icon, label, onPress }: { icon: IconName; label: string; o
         haptics.tap();
         onPress();
       }}
-      style={({ pressed }) => [styles.step, { backgroundColor: pressed ? colors.surfacePressed : colors.surfaceAlt }]}>
+      style={({ pressed }) => [styles.step, { backgroundColor: pressed ? colors.surfacePressed : colors.surface }]}>
       <Icon name={icon} size={16} color={colors.text} />
     </Pressable>
   );
@@ -30,7 +29,7 @@ function MacroInput({ field, value, onChange }: { field: MacroField; value: stri
   const step = macroStep(field.key);
   const unitText = field.unit === 'g' ? `${step} g` : `${step} kcal`;
   return (
-    <View style={[styles.macro, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}>
+    <View style={[styles.macro, { backgroundColor: colors.surfaceAlt }]}>
       <Text variant="caption" color="textMuted" style={styles.label}>
         {`${field.label} (${field.unit})`}
       </Text>
@@ -74,61 +73,41 @@ export interface MealResultFormProps {
   onChange: (patch: Partial<NutritionFormState>) => void;
 }
 
-/** Editable estimate: description, what was recognised, macros, meal slot and a tip. */
+/** The estimate to correct: description, macros, meal slot. What was seen and the tip are plain lines. */
 export function MealResultForm({ form, analysis, manualReason, onChange }: MealResultFormProps) {
-  const { colors } = useTheme();
   const confidence = analysis ? confidenceHint(analysis.confidence) : null;
   return (
     <View style={styles.root}>
       {manualReason ? <Hint icon="info" text={manualReason} /> : null}
-      <FadeIn index={0}>
-        <TextField
-          label="Descripción"
-          value={form.description}
-          onChangeText={(description) => onChange({ description })}
-          placeholder="Pasta con atún y tomate"
-          multiline
-          maxLength={1000}
-        />
-      </FadeIn>
+      <TextField
+        label="Descripción"
+        value={form.description}
+        onChangeText={(description) => onChange({ description })}
+        placeholder="Pasta con atún y tomate"
+        multiline
+        maxLength={1000}
+      />
       {analysis && analysis.items.length > 0 ? (
-        <FadeIn index={1} style={styles.items}>
-          <Text variant="caption" color="textMuted" style={styles.label}>
-            Lo que veo
-          </Text>
+        <View style={styles.items}>
           {analysis.items.map((item) => (
-            <Text key={item} variant="callout">
-              {`· ${item}`}
+            <Text key={item} variant="callout" color="textMuted">
+              {item}
             </Text>
           ))}
-        </FadeIn>
+        </View>
       ) : null}
-      <FadeIn index={2} style={styles.grid}>
+      <View style={styles.grid}>
         {MACRO_FIELDS.map((field) => (
           <MacroInput key={field.key} field={field} value={form[field.key]} onChange={(text) => onChange({ [field.key]: text })} />
         ))}
-      </FadeIn>
+      </View>
       {confidence ? <Hint icon="warning" text={confidence} /> : null}
-      <FadeIn index={3} style={styles.items}>
-        <Text variant="caption" color="textMuted" style={styles.label}>
-          ¿Qué comida es?
-        </Text>
-        <View style={styles.chips} accessibilityRole="radiogroup">
-          {MEAL_SLOTS.map((slot) => (
-            <Chip key={slot} label={mealLabel(slot)} selected={form.meal === slot} onPress={() => onChange({ meal: slot })} />
-          ))}
-        </View>
-      </FadeIn>
-      {analysis?.tip ? (
-        <Card variant="tinted" tint={colors.accentSoft} padding="md">
-          <View style={styles.hint}>
-            <Icon name="lightbulb" size={18} color={colors.onAccentSoft} />
-            <Text variant="callout" style={styles.flex}>
-              {analysis.tip}
-            </Text>
-          </View>
-        </Card>
-      ) : null}
+      <View style={styles.chips} accessibilityRole="radiogroup">
+        {MEAL_SLOTS.map((slot) => (
+          <Chip key={slot} label={mealLabel(slot)} selected={form.meal === slot} onPress={() => onChange({ meal: slot })} />
+        ))}
+      </View>
+      {analysis?.tip ? <Text variant="callout">{analysis.tip}</Text> : null}
       {analysis?.engine === 'rules' ? (
         <Text variant="caption" color="textMuted">
           Estimación automática (sin IA)
@@ -142,7 +121,7 @@ const styles = StyleSheet.create({
   root: { gap: space.lg },
   items: { gap: space.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  macro: { flexGrow: 1, flexBasis: '45%', gap: space.xs, padding: space.sm, borderRadius: radius.md, borderWidth: 1 },
+  macro: { flexGrow: 1, flexBasis: '45%', gap: space.xs, padding: space.sm, borderRadius: radius.md },
   macroRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   macroInput: { flex: 1, minHeight: 44, textAlign: 'center', fontFamily: fonts.numeric, fontSize: 26, paddingVertical: 4, fontVariant: ['tabular-nums'] },
   step: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

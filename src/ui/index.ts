@@ -27,6 +27,7 @@ export {
   type SectionProps,
 } from './Layout';
 export { Sheet, type SheetProps } from './Sheet';
+export { useSheetTarget, type SheetTarget } from './useSheetTarget';
 export { Screen, type ScreenProps } from './Screen';
 export { MS, PRESS_OPACITY, PRESS_SCALE, easeOut, timing, usePressMotion, FadeInView } from './motion';
 export { SportBadge } from './SportBadge';

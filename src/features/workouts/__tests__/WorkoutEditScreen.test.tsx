@@ -51,7 +51,7 @@ describe('workout editor', () => {
     await render(<WorkoutEditScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Series 6×1000' }));
     expect(screen.getByDisplayValue('Series 6×1000')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Añadir entreno' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir' }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({
       date: '2026-10-27',
@@ -68,7 +68,7 @@ describe('workout editor', () => {
   test('a failed save stays open and shows the error above the button', async () => {
     mockCreate.mockRejectedValueOnce(new Error('Sin conexión'));
     await render(<WorkoutEditScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Añadir entreno' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir' }));
     expect(await within(screen.getByTestId('form-footer')).findByText('Sin conexión')).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
@@ -76,7 +76,7 @@ describe('workout editor', () => {
   test('an unknown id can be closed', async () => {
     mockParams = { id: 'missing' };
     await render(<WorkoutEditScreen />);
-    expect(screen.getByText('No encontramos este entreno')).toBeTruthy();
+    expect(screen.getByText('Entreno no encontrado')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Cerrar' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
@@ -84,7 +84,7 @@ describe('workout editor', () => {
   test('empty title gets a sensible default', async () => {
     mockParams = { date: '2026-10-27', sport: 'swim' };
     await render(<WorkoutEditScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Añadir entreno' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir' }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0]?.[0].title).toMatch(/45'/);
   });
@@ -94,7 +94,7 @@ describe('workout editor', () => {
     mockWorkout = makeWorkout({ id: 'w1', tss: 50, durationMin: 45 });
     await render(<WorkoutEditScreen />);
     await fireEvent.press(screen.getAllByRole('button', { name: /^Sumar/ })[0]!);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0]?.[0]).toMatchObject({ id: 'w1', patch: { durationMin: 50, tss: null } });
   });
@@ -104,7 +104,7 @@ describe('workout editor', () => {
     mockWorkout = makeWorkout({ id: 'w1', intensity: 'endurance', coaching: COACHING });
     await render(<WorkoutEditScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Umbral Z4' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0]?.[0]).toMatchObject({ id: 'w1', patch: { intensity: 'threshold', coaching: null } });
   });
@@ -114,7 +114,7 @@ describe('workout editor', () => {
     mockWorkout = makeWorkout({ id: 'w1', durationMin: 45, coaching: COACHING });
     await render(<WorkoutEditScreen />);
     await fireEvent.press(screen.getAllByRole('button', { name: /^Sumar/ })[0]!);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0]?.[0].patch).not.toHaveProperty('coaching');
   });
@@ -124,8 +124,8 @@ describe('workout editor', () => {
     mockWorkout = makeWorkout({ id: 'w1', steps: [{ kind: 'work', durationMin: 45 }] });
     await render(<WorkoutEditScreen />);
     expect(screen.getByLabelText(/^Zona objetivo: .*145–151 ppm/)).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Sensaciones o técnica del paso 1'), '  Suelto, respiración cómoda  ');
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await fireEvent.changeText(screen.getByLabelText('Nota del paso 1'), '  Suelto, respiración cómoda  ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0]?.[0].patch.steps).toEqual([{ kind: 'work', durationMin: 45, cue: 'Suelto, respiración cómoda' }]);
   });

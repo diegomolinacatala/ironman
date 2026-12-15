@@ -1,11 +1,6 @@
-import { WeatherPlaceSettings } from '@/features/weather/WeatherPlaceSettings';
-import { Screen } from '@/ui';
+import { Redirect } from 'expo-router';
 
-/** "Tu ciudad para el tiempo" (Tú › Entrenamiento; also from the Plan hint). */
-export default function WeatherPlaceScreen() {
-  return (
-    <Screen inSheet>
-      <WeatherPlaceSettings />
-    </Screen>
-  );
+/** The weather city lives in «Sitios y tiempo»; the old route (Plan hint, links) lands there. */
+export default function WeatherPlaceRedirect() {
+  return <Redirect href="/settings/places" />;
 }

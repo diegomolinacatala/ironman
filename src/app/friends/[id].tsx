@@ -6,7 +6,6 @@
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { useFriends, useProfile, useRemoveFriend } from '@/data/queries';
 import { startOfWeek, todayISO } from '@/domain/dates';
@@ -20,13 +19,13 @@ import { DualDayTimeline } from '@/features/together/DualDayTimeline';
 import { canInviteToMine, canProposeFriendEntry, defaultDay } from '@/features/together/dualDayModel';
 import { prefillFromOpportunity, prefillFromSlot } from '@/features/together/jointForm';
 import { openJointNew, openWorkout, returnToTogether } from '@/features/together/navigation';
-import { OpportunityCard } from '@/features/together/OpportunityCard';
+import { OpportunityRow } from '@/features/together/OpportunityRow';
 import { ProposeSheet, type ProposeTarget } from '@/features/together/ProposeSheet';
 import { useTogetherWeek, type TogetherWeek } from '@/features/together/useTogetherWeek';
 import { VisibilityNotice } from '@/features/together/VisibilityNotice';
 import { WeekSwitcher } from '@/features/together/WeekSwitcher';
 import { errorMessage, logger } from '@/lib/logger';
-import { Avatar, Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, SectionHeader, Text, space } from '@/ui';
+import { Button, EmptyState, ErrorNotice, IconButton, List, Loading, Screen, Section, useSheetTarget } from '@/ui';
 
 const WEEK_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -59,25 +58,6 @@ function useRemoveFlow(friend: Friend | null) {
   };
 }
 
-function Header({ friend }: { friend: Friend }) {
-  return (
-    <View style={styles.header}>
-      <Avatar name={friend.profile.displayName} size={48} />
-      <View style={styles.headerText}>
-        <Text variant="caption" color="textMuted">
-          Tú y
-        </Text>
-        <Text variant="title" numberOfLines={1}>
-          {friend.profile.displayName}
-        </Text>
-        <Text variant="caption" color="textMuted">
-          @{friend.profile.username}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
 interface WeekContentProps {
   data: TogetherWeek;
   friendId: UUID;
@@ -89,7 +69,7 @@ interface WeekContentProps {
 
 function WeekContent({ data, friendId, friendName, myName, today, weekStart }: WeekContentProps) {
   const [picked, setPicked] = useState<{ week: ISODate; date: ISODate } | null>(null);
-  const [target, setTarget] = useState<ProposeTarget | null>(null);
+  const proposing = useSheetTarget<ProposeTarget>();
   // A new week opens on its own default day (today, or the first day you both have free time).
   const selected = picked?.week === weekStart ? picked.date : defaultDay(data.days);
   const day = data.days.find((d) => d.date === selected) ?? data.days[0];
@@ -97,12 +77,7 @@ function WeekContent({ data, friendId, friendName, myName, today, weekStart }: W
 
   return (
     <>
-      <View style={styles.section}>
-        <DayStrip days={data.days} selected={day?.date ?? null} friendName={friendName} onSelect={(date) => setPicked({ week: weekStart, date })} />
-        <Text variant="caption" color="textMuted">
-          {`Toca un entreno de ${friendName} para proponer hacerlo juntos, o una franja «Libres los dos» para quedar.`}
-        </Text>
-      </View>
+      <DayStrip days={data.days} selected={day?.date ?? null} friendName={friendName} onSelect={(date) => setPicked({ week: weekStart, date })} />
       {day ? (
         <DualDayTimeline
           day={day}
@@ -111,34 +86,37 @@ function WeekContent({ data, friendId, friendName, myName, today, weekStart }: W
           isActionable={(entry, owner) =>
             owner === 'friend' ? canProposeFriendEntry(entry, day.date, today) : entry.workout !== null
           }
-          onFriendEntry={(entry) => setTarget({ entry, date: day.date, owner: 'friend' })}
+          onFriendEntry={(entry) => proposing.open({ entry, date: day.date, owner: 'friend' })}
           onMyEntry={(entry) => {
-            if (canInviteToMine(entry, day.date, today)) setTarget({ entry, date: day.date, owner: 'me' });
+            if (canInviteToMine(entry, day.date, today)) proposing.open({ entry, date: day.date, owner: 'me' });
             else if (entry.workout) openWorkout(entry.workout.id);
           }}
           onSlot={(slot) => openJointNew(prefillFromSlot(slot, friendId))}
         />
       ) : null}
       {data.opportunities.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Os encaja entrenar juntos" />
-          {data.opportunities.map((opportunity) => (
-            <OpportunityCard
-              key={opportunity.id}
-              opportunity={opportunity}
-              today={today}
-              onPropose={() => openJointNew(prefillFromOpportunity(opportunity, friendId))}
-            />
-          ))}
-        </View>
+        <Section title="Encajáis">
+          <List>
+            {data.opportunities.map((opportunity) => (
+              <OpportunityRow
+                key={opportunity.id}
+                opportunity={opportunity}
+                today={today}
+                onPropose={() => openJointNew(prefillFromOpportunity(opportunity, friendId))}
+              />
+            ))}
+          </List>
+        </Section>
       ) : null}
       <ProposeSheet
-        target={target}
+        key={proposing.key}
+        target={proposing.value}
+        visible={proposing.visible}
         friendId={friendId}
         friendName={friendName}
         today={today}
         mine={day?.mine ?? []}
-        onClose={() => setTarget(null)}
+        onClose={proposing.close}
         onCustomize={(prefill) => openJointNew(prefill)}
       />
     </>
@@ -158,11 +136,11 @@ export default function FriendWeekScreen() {
   const moderation = useModeration();
 
   const headerOptions = {
-    title: friend ? `Con ${name}` : 'Juntos',
+    title: friend ? friend.profile.displayName : 'Juntos',
     headerRight: friend
       ? () => (
           <IconButton
-            icon="settings"
+            icon="more"
             accessibilityLabel="Opciones de amistad"
             onPress={() =>
               showActionMenu(friend.profile.displayName, [
@@ -195,7 +173,6 @@ export default function FriendWeekScreen() {
           <EmptyState
             icon="together"
             title="No es tu amigo todavía"
-            message="Solo puedes comparar la semana con amigos que hayan aceptado tu solicitud."
             action={<Button label="Añadir amigo" icon="add" onPress={() => router.replace('/friends/add')} />}
           />
         )}
@@ -212,14 +189,12 @@ export default function FriendWeekScreen() {
       footer={
         <Button
           label="Proponer quedada"
-          icon="send"
           fullWidth
           size="lg"
           onPress={() => openJointNew({ friendId, date: weekStart > today ? weekStart : today })}
         />
       }>
       <Stack.Screen options={headerOptions} />
-      <Header friend={friend} />
       <WeekSwitcher weekStart={weekStart} today={today} onChange={(week) => router.setParams({ week })} />
       <VisibilityNotice friendName={name} visibility={data.visibility} />
       {data.isLoading ? <Loading label={`Comparando con ${name}`} /> : null}
@@ -240,9 +215,3 @@ export default function FriendWeekScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  headerText: { flex: 1 },
-  section: { gap: space.sm },
-});

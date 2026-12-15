@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ActionSheetIOS, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Divider, Icon, Text, haptics, space, useTheme, type IconName } from '@/ui';
+import { Divider, Icon, Text, haptics, space, useSheetTarget, useTheme, type IconName } from '@/ui';
 
 import { SheetModal } from './SheetModal';
 
@@ -25,7 +25,8 @@ export interface ActionSheetConfig {
  */
 export function useActionSheet(): { open: (config: ActionSheetConfig) => void; element: ReactNode } {
   const { colors, isDark } = useTheme();
-  const [config, setConfig] = useState<ActionSheetConfig | null>(null);
+  const sheet = useSheetTarget<ActionSheetConfig>();
+  const config = sheet.value;
 
   const open = (next: ActionSheetConfig) => {
     if (Platform.OS === 'ios') {
@@ -45,12 +46,11 @@ export function useActionSheet(): { open: (config: ActionSheetConfig) => void; e
       );
       return;
     }
-    setConfig(next);
+    sheet.open(next);
   };
 
-  const close = () => setConfig(null);
   const element = (
-    <SheetModal visible={config != null} onClose={close} title={config?.title ?? ''}>
+    <SheetModal visible={sheet.visible} onClose={sheet.close} title={config?.title ?? ''}>
       {config?.message ? (
         <Text variant="callout" color="textMuted">
           {config.message}
@@ -63,7 +63,7 @@ export function useActionSheet(): { open: (config: ActionSheetConfig) => void; e
             <ActionRow
               action={action}
               onSelect={() => {
-                close();
+                sheet.close();
                 action.onPress();
               }}
             />

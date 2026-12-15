@@ -4,7 +4,7 @@ import { formatDuration } from '@/domain/dates';
 import { fuelingHint } from '@/domain/fueling';
 import { intensityLabel } from '@/domain/labels';
 import type { Workout } from '@/domain/types';
-import { Card, SportBadge, Tag, Text, fonts, space, useTheme } from '@/ui';
+import { List, ListRow, Sheet, Text, fonts, sportIcon, space, useSheetTarget, useTheme } from '@/ui';
 
 function TipLine({ label, text }: { label: string; text: string }) {
   return (
@@ -19,57 +19,51 @@ function TipLine({ label, text }: { label: string; text: string }) {
   );
 }
 
-function SessionTip({ workout }: { workout: Workout }) {
-  const theme = useTheme();
-  const hint = fuelingHint({ sport: workout.sport, durationMin: workout.durationMin, intensity: workout.intensity });
-  return (
-    <Card variant="flat" padding="md" rail={theme.sport(workout.sport).base} style={styles.card}>
-      <View style={styles.head}>
-        <SportBadge sport={workout.sport} size={32} />
-        <View style={styles.flex}>
-          <Text variant="bodyStrong" numberOfLines={1}>
-            {workout.title}
-          </Text>
-          <Text variant="caption" color="textMuted">
-            {`${formatDuration(workout.durationMin)} · ${intensityLabel(workout.intensity)}`}
-          </Text>
-        </View>
-        {hint.carbsPerHour != null ? (
-          <Tag label={`${hint.carbsPerHour} g/h`} color={theme.colors.info} tone="soft" icon="drop" />
-        ) : null}
-      </View>
-      <TipLine label="Antes" text={hint.before} />
-      {hint.during ? <TipLine label="Durante" text={hint.during} /> : null}
-      <TipLine label="Después" text={hint.after} />
-    </Card>
-  );
+function hintOf(workout: Workout) {
+  return fuelingHint({ sport: workout.sport, durationMin: workout.durationMin, intensity: workout.intensity });
 }
 
-/** Fueling guidance for the day's key sessions (general advice). */
+/** The day's sessions as rows with their carbs per hour; a tap opens before, during and after. */
 export function FuelingTips({ workouts }: { workouts: readonly Workout[] }) {
-  if (workouts.length === 0) {
-    return (
-      <Text variant="callout" color="textMuted">
-        Hoy no hay sesiones que pidan un plan de comida especial. Come normal y bebe agua.
-      </Text>
-    );
-  }
+  const { sport } = useTheme();
+  const sheet = useSheetTarget<Workout>();
+  const hint = sheet.value ? hintOf(sheet.value) : null;
   return (
-    <View style={styles.list}>
-      {workouts.map((w) => (
-        <SessionTip key={w.id} workout={w} />
-      ))}
-      <Text variant="caption" color="textMuted">
-        Orientación general, no es consejo médico. g/h = gramos de hidratos por hora.
-      </Text>
-    </View>
+    <>
+      <List>
+        {workouts.map((w) => {
+          const carbs = hintOf(w).carbsPerHour;
+          return (
+            <ListRow
+              key={w.id}
+              icon={sportIcon(w.sport)}
+              iconColor={sport(w.sport).base}
+              title={w.title}
+              subtitle={`${formatDuration(w.durationMin)} · ${intensityLabel(w.intensity)}`}
+              value={carbs != null && carbs > 0 ? `${carbs} g/h` : 'Agua'}
+              onPress={() => sheet.open(w)}
+            />
+          );
+        })}
+      </List>
+      <Sheet visible={sheet.visible} onClose={sheet.close} title={sheet.value?.title ?? ''}>
+        {hint ? (
+          <View style={styles.tips}>
+            <TipLine label="Antes" text={hint.before} />
+            {hint.during ? <TipLine label="Durante" text={hint.during} /> : null}
+            <TipLine label="Después" text={hint.after} />
+            <Text variant="caption" color="textMuted">
+              Orientación general, no es consejo médico. g/h son gramos de hidratos por hora.
+            </Text>
+          </View>
+        ) : null}
+      </Sheet>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space.md },
-  card: { gap: space.sm },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  tips: { gap: space.md },
   tipLine: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   tipLabel: { width: 62, paddingTop: 2, fontFamily: fonts.bodySemibold },
   flex: { flex: 1 },

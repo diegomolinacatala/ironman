@@ -78,7 +78,7 @@ export interface SegmentedProps<T extends string> {
 }
 
 export function Segmented<T extends string>({ options, value, onChange, accessibilityLabel }: SegmentedProps<T>) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
   const count = Math.max(1, options.length);
   const index = Math.max(0, options.findIndex((option) => option.value === value));
@@ -98,7 +98,7 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
       accessibilityLabel={accessibilityLabel}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width - SEGMENT_PAD * 2)}
       style={[styles.segmented, { backgroundColor: colors.surfaceAlt }]}>
-      {width > 0 ? <Animated.View pointerEvents="none" style={[styles.thumb, { backgroundColor: colors.surface }, thumb]} /> : null}
+      {width > 0 ? <Animated.View pointerEvents="none" style={[styles.thumb, { backgroundColor: isDark ? colors.borderStrong : colors.surface }, thumb]} /> : null}
       {options.map((option) => {
         const selected = option.value === value;
         return (

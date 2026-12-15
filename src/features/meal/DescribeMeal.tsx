@@ -23,8 +23,7 @@ function DictateButton({ voice, onPress }: { voice: VoiceInput; onPress: () => v
       style={({ pressed }) => [
         styles.mic,
         {
-          backgroundColor: listening ? colors.accent : pressed ? colors.surfacePressed : colors.surface,
-          borderColor: listening ? colors.accent : colors.borderStrong,
+          backgroundColor: listening ? colors.accent : pressed ? colors.surfacePressed : colors.surfaceAlt,
           opacity: busy ? 0.5 : 1,
         },
       ]}>
@@ -45,19 +44,13 @@ export function DescribeMeal({ text, voice, onText, onMic }: DescribeMealProps) 
   const live = isLive(voice.state);
   return (
     <View style={styles.root}>
-      <Text variant="title" accessibilityRole="header">
-        Cuéntame qué has comido
-      </Text>
-      <Text variant="callout" color="textMuted">
-        Con cantidades aproximadas me basta: «un plato grande de pasta con atún y un yogur».
-      </Text>
       <View style={styles.inputRow}>
         <View style={styles.flex}>
           <TextField
             label="Tu comida"
             value={text}
             onChangeText={onText}
-            placeholder="Pasta con atún, un plato grande…"
+            placeholder="Un plato grande de pasta con atún y un yogur"
             multiline
             maxLength={MAX_MEAL_TEXT}
             autoFocus={!voice.available}
@@ -88,6 +81,6 @@ const styles = StyleSheet.create({
   root: { gap: space.md },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   flex: { flex: 1 },
-  mic: { width: 56, height: 56, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
+  mic: { width: 56, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   error: { gap: space.sm, alignItems: 'flex-start' },
 });

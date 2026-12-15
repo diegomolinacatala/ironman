@@ -1,9 +1,8 @@
 /**
- * Pure helpers for the notifications inbox: grouping, deep links and icons.
+ * Pure helpers for the notifications inbox: grouping and deep links.
  */
 import { startOfWeek, toISODate } from '@/domain/dates';
 import type { AppNotification, NotificationType } from '@/domain/types';
-import type { IconName } from '@/ui';
 
 export type NotificationGroupKey = 'today' | 'week' | 'older';
 
@@ -100,21 +99,13 @@ export function isTabPath(path: string): boolean {
   return TAB_PATH.test(path);
 }
 
-const TYPE_ICON: Record<NotificationType, IconName> = {
-  friend_request: 'together',
-  friend_accepted: 'checkCircle',
-  joint_invite: 'calendarBadge',
-  joint_response: 'send',
-  joint_cancelled: 'close',
-  plan_updated: 'sparkles',
-  friend_completed: 'flag',
-  kudos: 'heart',
-  joint_updated: 'edit',
-  joint_comment: 'send',
-  joint_open: 'calendarPlus',
-  morning_briefing: 'sunrise',
-};
-
-export function notificationIcon(type: NotificationType): IconName {
-  return TYPE_ICON[type] ?? 'bell';
+/**
+ * The news minus what «Por responder» already asks: an invite or proposal that waits for an
+ * answer must not repeat below as a notification linking to the same screen.
+ */
+export function withoutPending(items: readonly AppNotification[], pendingPaths: ReadonlySet<string>): AppNotification[] {
+  return items.filter((n) => {
+    const href = notificationHref(n);
+    return !href || !pendingPaths.has(href);
+  });
 }

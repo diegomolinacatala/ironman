@@ -29,11 +29,10 @@ describe('MealGroup', () => {
     await render(
       <MealGroup
         group={{ slot: 'lunch', entries: [log('with-photo', 'Pasta con atún'), log('plain', 'Yogur')] }}
-        deletingId={null}
-        onDelete={jest.fn()}
+        onOpen={jest.fn()}
       />,
     );
-    expect(screen.getByText('Comida')).toBeTruthy();
+    expect(screen.getAllByText('Comida').length).toBeGreaterThan(0);
     expect(screen.getByText('Pasta con atún')).toBeTruthy();
     expect(screen.getAllByText('640 kcal · 95 g HC')).toHaveLength(2);
     expect(screen.getByTestId('meal-photo-with-photo').props.source).toEqual({ uri: 'file:///meals/with-photo.jpg' });

@@ -29,10 +29,20 @@ jest.mock('@/data/queries', () => ({
   useMarkNotificationsRead: () => ({ mutate: mockMarkRead, mutateAsync: jest.fn(), isPending: false, variables: undefined }),
 }));
 
+// The pending list has its own tests (pending, PendingBlock): here Avisos only renders what it is given.
+let mockPendingItems: unknown[] = [];
+jest.mock('@/features/today/useTodayData', () => ({ useTodayData: () => ({ today: '2026-10-25' }) }));
+jest.mock('@/features/today/usePending', () => ({ usePending: () => ({ items: mockPendingItems }) }));
+jest.mock('@/features/today/PendingBlock', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { PendingBlock: ({ item }: { item: { kind: string } }) => <Text>{`pendiente ${item.kind}`}</Text> };
+});
+
 jest.setTimeout(30000);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockPendingItems = [];
 });
 
 describe('Avisos', () => {
@@ -53,5 +63,23 @@ describe('Avisos', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Álex te invita/ }));
     expect(mockRouter.push).toHaveBeenCalledWith('/joint/j1');
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+
+  test('what waits for an answer comes first under «Por responder»', async () => {
+    mockPendingItems = [{ kind: 'invite', key: 'i1', session: { id: 'j1' } }];
+    mockItems = [notification({ id: 'n1', title: 'Noticia' }), notification({ id: 'n2', title: 'Álex te invita a entrenar', data: { url: '/joint/j1' } })];
+    await render(<NotificationsScreen />);
+    expect(screen.getByText('Por responder')).toBeTruthy();
+    expect(screen.getByText('pendiente invite')).toBeTruthy();
+    // The invite is asked above, so it does not repeat below as news.
+    expect(screen.queryByText('Álex te invita a entrenar')).toBeNull();
+    expect(screen.getByText('Noticia')).toBeTruthy();
+  });
+
+  test('with nothing pending and no news everything is up to date', async () => {
+    mockItems = [];
+    await render(<NotificationsScreen />);
+    expect(screen.getByText('Todo al día')).toBeTruthy();
+    expect(screen.queryByText('Por responder')).toBeNull();
   });
 });

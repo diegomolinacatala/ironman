@@ -13,7 +13,7 @@ export function CorosGuideIntro({ error }: { error: string | null }) {
   return (
     <View style={styles.wrap}>
       <NumberedSteps items={COROS_HEALTH_STEPS} />
-      <StatusLine icon="sparkles" text={COROS_CLAUDE_NOTE} />
+      <StatusLine icon="coach" text={COROS_CLAUDE_NOTE} />
       {error ? <ErrorNotice message={error} /> : null}
       <GuideLink />
     </View>
@@ -29,7 +29,7 @@ export function CorosImported({ coros }: { coros: CorosConnect }) {
   if (coros.phase === 'simulated') {
     return (
       <SuccessHero title="COROS conectado" message={SIMULATED_COROS_MESSAGE}>
-        <StatusLine icon="sparkles" text={COROS_CLAUDE_NOTE} />
+        <StatusLine icon="coach" text={COROS_CLAUDE_NOTE} />
       </SuccessHero>
     );
   }
@@ -37,10 +37,7 @@ export function CorosImported({ coros }: { coros: CorosConnect }) {
   if (view.kind === 'seen') {
     return (
       <SuccessHero title={view.title} message={view.message}>
-        <Text variant="caption" color="textMuted">
-          Por Apple Salud. Llega solo cada vez que la app COROS sincroniza tu reloj.
-        </Text>
-        <StatusLine icon="sparkles" text={COROS_CLAUDE_NOTE} />
+        <StatusLine icon="coach" text={COROS_CLAUDE_NOTE} />
       </SuccessHero>
     );
   }
@@ -93,10 +90,9 @@ export function CorosOnlyOnIphone() {
         </Text>
       </View>
       <Text variant="callout" color="textMuted">
-        Tu COROS llega por Apple Salud, y eso solo funciona en la app del iPhone. Sigue sin reloj y conéctalo desde el iPhone en
-        Tú › Conexiones.
+        Tu COROS llega por Apple Salud, que solo funciona en la app del iPhone.
       </Text>
-      <StatusLine icon="sparkles" text="Mientras, tu Claude con COROS puede guardar tu VFC, tu sueño y tus entrenos (siguiente paso)." />
+      <StatusLine icon="coach" text="Mientras, tu Claude con COROS puede guardar tu VFC, tu sueño y tus entrenos (siguiente paso)." />
       <GuideLink />
     </Card>
   );

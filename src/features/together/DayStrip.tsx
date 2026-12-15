@@ -64,11 +64,10 @@ function DayPill({ day, selected, friendName, onPress }: { day: CompareDay; sele
         styles.pill,
         {
           backgroundColor: selected ? colors.accent : pressed ? colors.surfacePressed : colors.surface,
-          borderColor: selected ? colors.accent : day.isToday ? colors.accentInk : colors.border,
           opacity: day.isPast && !selected ? 0.55 : 1,
         },
       ]}>
-      <Text variant="caption" style={{ color: selected ? colors.onAccent : colors.textMuted }}>
+      <Text variant="caption" style={{ color: selected ? colors.onAccent : day.isToday ? colors.text : colors.textMuted, fontFamily: day.isToday ? fonts.bodySemibold : undefined }}>
         {weekdayInitial(weekday)}
       </Text>
       <Text variant="metricSmall" style={{ color: selected ? colors.onAccent : colors.text, fontFamily: fonts.numeric }}>
@@ -79,7 +78,7 @@ function DayPill({ day, selected, friendName, onPress }: { day: CompareDay; sele
         <Dots entries={day.theirs} />
       </View>
       {day.slots.length > 0 ? (
-        <View style={[styles.together, { backgroundColor: selected ? colors.onAccent : colors.accentInk }]} />
+        <View style={[styles.together, { backgroundColor: selected ? colors.onAccent : colors.textMuted }]} />
       ) : (
         <View style={styles.togetherSpacer} />
       )}
@@ -93,7 +92,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     borderRadius: radius.md,
-    borderWidth: 1,
     alignItems: 'center',
     paddingTop: space.sm,
     paddingBottom: space.xs,

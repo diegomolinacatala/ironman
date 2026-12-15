@@ -41,24 +41,20 @@ export function HealthCard() {
   };
 
   return (
-    <IntegrationCard icon="health" title="Apple Salud" status={status}>
-      <Text variant="callout" color="textMuted">
-        Si la app de tu reloj (Garmin Connect, COROS…) pasa tus datos a “Apple Salud”, tus entrenos, sueño y pulso llegan a Salud
-        y Road to Ironman los lee aquí, en el móvil: marcamos como hechos los entrenos que coincidan.
-      </Text>
-      <Text variant="caption" color="textMuted">
-        Ojo: la VFC y la recuperación de tu reloj no suelen llegar por Salud. Para eso conecta tu Garmin o pídele a tu Claude que
-        las guarde.
-        {isAiCoachEnabled() ? ' Si das permiso al Coach IA, un resumen de estas métricas se envía a Cloudflare (Workers AI) para planificar.' : ''}
-      </Text>
+    <IntegrationCard title="Apple Salud" status={status}>
+      {isAiCoachEnabled() ? (
+        <Text variant="caption" color="textMuted">
+          Con tu permiso al Coach IA, un resumen de estas métricas se envía a Cloudflare (Workers AI) para planificar.
+        </Text>
+      ) : null}
       {!health.available ? (
         <Text variant="caption" color="textMuted">
-          Disponible en la app del iPhone (no en la web ni en la demo del navegador).
+          Solo en la app del iPhone.
         </Text>
       ) : health.enabled ? (
         <View style={styles.panel}>
           <Text variant="caption" color="textMuted">
-            Última lectura: {formatRelativeTime(health.lastSync)}
+            {`Leído ${formatRelativeTime(health.lastSync)}`}
           </Text>
           <View style={styles.actions}>
             <Button

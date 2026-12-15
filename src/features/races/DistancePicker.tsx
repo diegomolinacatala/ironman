@@ -15,7 +15,7 @@ interface TileProps {
   onPress: () => void;
 }
 
-/** Selected = soft brand tint + accent border + check (not a saturated fill). */
+/** Selected = ink fill with a check. */
 function DistanceTile({ distance, selected, onPress }: TileProps) {
   const { colors } = useTheme();
   const detail = raceDistanceDetail(distance);
@@ -31,18 +31,17 @@ function DistanceTile({ distance, selected, onPress }: TileProps) {
       style={({ pressed }) => [
         styles.tile,
         {
-          backgroundColor: selected ? colors.accentSoft : pressed ? colors.surfacePressed : colors.surface,
-          borderColor: selected ? colors.accent : colors.border,
+          backgroundColor: selected ? colors.accent : pressed ? colors.surfacePressed : colors.surface,
         },
       ]}>
       <View style={styles.titleRow}>
-        <Text variant="bodyStrong" style={[styles.flex, { color: selected ? colors.onAccentSoft : colors.text }]} numberOfLines={1}>
+        <Text variant="bodyStrong" style={[styles.flex, { color: selected ? colors.onAccent : colors.text }]}>
           {raceDistanceLabel(distance)}
         </Text>
-        {selected ? <Icon name="checkCircle" size={16} color={colors.onAccentSoft} /> : null}
+        {selected ? <Icon name="check" size={16} color={colors.onAccent} /> : null}
       </View>
       {detail ? (
-        <Text variant="caption" style={{ color: selected ? colors.onAccentSoft : colors.textMuted }} numberOfLines={1}>
+        <Text variant="caption" style={{ color: selected ? colors.onAccent : colors.textMuted }} numberOfLines={1}>
           {detail}
         </Text>
       ) : null}
@@ -78,7 +77,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     borderRadius: radius.md,
-    borderWidth: 1.5,
     gap: 2,
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },

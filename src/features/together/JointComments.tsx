@@ -11,7 +11,7 @@ import { showActionMenu } from '@/features/social/confirm';
 import { relativeTime } from '@/features/social/relativeTime';
 import { useModeration } from '@/features/social/useModeration';
 import { errorMessage, logger } from '@/lib/logger';
-import { Avatar, Button, Card, ErrorNotice, Loading, SectionHeader, Text, TextField, haptics, space } from '@/ui';
+import { ErrorNotice, IconButton, Loading, Section, Text, TextField, haptics, radius, space, useTheme } from '@/ui';
 
 export const COMMENT_MAX = 500;
 
@@ -32,21 +32,25 @@ interface CommentRowProps {
 }
 
 function CommentRow({ comment, isMe, now, onMore }: CommentRowProps) {
+  const { colors } = useTheme();
   return (
     <Pressable
-      style={styles.comment}
+      style={[styles.bubbleRow, isMe && styles.mine]}
       onLongPress={onMore}
       disabled={!onMore}
       accessibilityLabel={`${isMe ? 'Tú' : comment.displayName}: ${comment.body}`}
       accessibilityHint={onMore ? 'Mantén pulsado para denunciar o bloquear' : undefined}
       accessibilityActions={onMore ? [{ name: 'longpress', label: 'Denunciar o bloquear' }] : undefined}
       onAccessibilityAction={onMore ? () => onMore() : undefined}>
-      <Avatar name={comment.displayName} size={32} />
-      <View style={styles.flex}>
-        <Text variant="caption" color="textMuted">
-          {isMe ? 'Tú' : comment.displayName} · {relativeTime(comment.createdAt, now)}
+      <View style={[styles.bubble, { backgroundColor: isMe ? colors.accent : colors.surface }]}>
+        {isMe ? null : (
+          <Text variant="caption" color="textMuted">
+            {comment.displayName} · {relativeTime(comment.createdAt, now)}
+          </Text>
+        )}
+        <Text variant="body" style={isMe ? { color: colors.onAccent } : undefined}>
+          {comment.body}
         </Text>
-        <Text variant="body">{comment.body}</Text>
       </View>
     </Pressable>
   );
@@ -75,64 +79,61 @@ export function JointComments({ sessionId, myId, canWrite, now = new Date() }: J
 
   const list = comments.data ?? [];
   return (
-    <View style={styles.section}>
-      <SectionHeader title="Mensajes" />
+    <Section title="Mensajes">
       {comments.isLoading ? <Loading label="Cargando mensajes" /> : null}
       {comments.error ? (
         <ErrorNotice message={errorMessage(comments.error, 'No se han podido cargar los mensajes.')} onRetry={() => void comments.refetch()} />
       ) : null}
       {list.length > 0 ? (
-        <Card padding="md">
-          <View style={styles.list}>
-            {list.map((c) => (
-              <CommentRow
-                key={c.id}
-                comment={c}
-                isMe={c.userId === myId}
-                now={now}
-                onMore={
-                  c.userId === myId
-                    ? undefined
-                    : () =>
-                        showActionMenu(
-                          c.displayName,
-                          moderation.actions({ userId: c.userId, displayName: c.displayName }, 'comment', { targetId: c.id }),
-                        )
-                }
-              />
-            ))}
-          </View>
-        </Card>
-      ) : !comments.isLoading && !comments.error ? (
-        <Text variant="caption" color="textMuted">
-          Aún no hay mensajes. Usa esto para quedar en el sitio exacto o avisar si llegas tarde.
-        </Text>
+        <View style={styles.list}>
+          {list.map((c) => (
+            <CommentRow
+              key={c.id}
+              comment={c}
+              isMe={c.userId === myId}
+              now={now}
+              onMore={
+                c.userId === myId
+                  ? undefined
+                  : () =>
+                      showActionMenu(
+                        c.displayName,
+                        moderation.actions({ userId: c.userId, displayName: c.displayName }, 'comment', { targetId: c.id }),
+                      )
+              }
+            />
+          ))}
+        </View>
       ) : null}
       {canWrite ? (
         <View style={styles.composer}>
-          <TextField
-            label="Escribe un mensaje"
-            value={draft}
-            onChangeText={(value) => {
-              setError(null);
-              setDraft(value);
-            }}
-            maxLength={COMMENT_MAX}
-            placeholder="¿Llevo geles?"
-            multiline
-          />
-          <Button label="Enviar" icon="send" size="sm" onPress={() => void send()} loading={add.isPending} disabled={text.length === 0} />
+          <View style={styles.flex}>
+            <TextField
+              value={draft}
+              onChangeText={(value) => {
+                setError(null);
+                setDraft(value);
+              }}
+              maxLength={COMMENT_MAX}
+              placeholder="Mensaje"
+              accessibilityLabel="Escribe un mensaje"
+              returnKeyType="send"
+              onSubmitEditing={() => void send()}
+            />
+          </View>
+          <IconButton icon="send" accessibilityLabel="Enviar" variant="accent" onPress={() => void send()} disabled={text.length === 0 || add.isPending} />
         </View>
       ) : null}
       {error ? <ErrorNotice message={error} /> : null}
-    </View>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space.sm },
-  list: { gap: space.md },
-  comment: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  flex: { flex: 1, gap: 2 },
-  composer: { gap: space.sm, alignItems: 'flex-end' },
+  list: { gap: space.sm },
+  bubbleRow: { flexDirection: 'row', justifyContent: 'flex-start' },
+  mine: { justifyContent: 'flex-end' },
+  bubble: { maxWidth: '82%', borderRadius: radius.lg, borderCurve: 'continuous', paddingHorizontal: space.md, paddingVertical: space.sm, gap: 2 },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  flex: { flex: 1 },
 });

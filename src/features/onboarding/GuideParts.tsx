@@ -3,66 +3,49 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Icon, Text, iconSize, radius, readableTextOn, space, useTheme, type IconName } from '@/ui';
 
-import { Appear } from './Appear';
-
 export interface GuideItem {
-  icon: IconName;
+  /** Ignored: guides are numbered text, no glyphs (§3). */
+  icon?: IconName;
   text: string;
   detail?: string;
 }
 
-/** Illustrated numbered guide ("1 · Inicia sesión", "2 · Crea la clave"…) joined by a rail. */
-export function NumberedSteps({ items, startIndex = 1 }: { items: readonly GuideItem[]; startIndex?: number }) {
-  const { colors } = useTheme();
+/** Numbered steps: the number, one short line, and the value to copy or press under it when there is one. */
+export function NumberedSteps({ items }: { items: readonly GuideItem[]; startIndex?: number }) {
   return (
-    <View accessibilityRole="list">
-      {items.map((item, i) => {
-        const last = i === items.length - 1;
-        return (
-          <Appear key={item.text} index={i + startIndex} style={styles.item}>
-            <View style={styles.railCol}>
-              <View style={[styles.numberTile, { backgroundColor: colors.accentSoft }]}>
-                <Text variant="bodyStrong" color="onAccentSoft" style={styles.tabular} allowFontScaling={false}>
-                  {i + 1}
-                </Text>
-              </View>
-              {!last ? <View style={[styles.rail, { backgroundColor: colors.border }]} /> : null}
-            </View>
-            <View style={[styles.itemBody, !last && styles.itemGap]} accessible accessibilityLabel={`Paso ${i + 1}: ${item.text}. ${item.detail ?? ''}`}>
-              <View style={styles.itemTitle}>
-                <Icon name={item.icon} size={iconSize.sm} color={colors.textMuted} />
-                <Text variant="bodyStrong" style={styles.flex}>
-                  {item.text}
-                </Text>
-              </View>
-              {item.detail ? (
-                <Text variant="callout" color="textMuted">
-                  {item.detail}
-                </Text>
-              ) : null}
-            </View>
-          </Appear>
-        );
-      })}
+    <View accessibilityRole="list" style={styles.steps}>
+      {items.map((item, i) => (
+        <View
+          key={item.text}
+          style={styles.item}
+          accessible
+          accessibilityLabel={`Paso ${i + 1}: ${item.text}. ${item.detail ?? ''}`}>
+          <Text variant="metricSmall" color="textMuted" style={styles.number} allowFontScaling={false}>
+            {i + 1}
+          </Text>
+          <View style={styles.itemBody}>
+            <Text variant="body">{item.text}</Text>
+            {item.detail ? (
+              <Text variant="callout" color="textMuted">
+                {item.detail}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
 
-/** Icon + title + one line, for the "what it does" lists. */
-export function ValueLine({ icon, title, text, index = 0 }: { icon: IconName; title: string; text: string; index?: number }) {
-  const { colors } = useTheme();
+/** Title and one line of data, for the "what it does" lists. */
+export function ValueLine({ title, text }: { icon?: IconName; title: string; text: string; index?: number }) {
   return (
-    <Appear index={index} style={styles.value}>
-      <View style={[styles.valueIcon, { backgroundColor: colors.accentSoft }]}>
-        <Icon name={icon} size={iconSize.md} color={colors.onAccentSoft} />
-      </View>
-      <View style={styles.flex}>
-        <Text variant="heading">{title}</Text>
-        <Text variant="callout" color="textMuted">
-          {text}
-        </Text>
-      </View>
-    </Appear>
+    <View style={styles.value}>
+      <Text variant="heading">{title}</Text>
+      <Text variant="callout" color="textMuted">
+        {text}
+      </Text>
+    </View>
   );
 }
 
@@ -70,22 +53,22 @@ export function ValueLine({ icon, title, text, index = 0 }: { icon: IconName; ti
 export function SuccessHero({ title, message, children }: { title: string; message?: string; children?: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <Appear>
-      <Card padding="xl" style={styles.success}>
-        <View accessible accessibilityRole="summary" accessibilityLiveRegion="polite" style={styles.successHead}>
-          <View testID="success-check" style={[styles.check, { backgroundColor: colors.success }]}>
-            <Icon name="check" size={iconSize.lg} color={readableTextOn(colors.success)} weight="bold" />
-          </View>
-          <Text variant="title">{title}</Text>
+    <Card padding="lg" style={styles.success}>
+      <View accessible accessibilityRole="summary" accessibilityLiveRegion="polite" style={styles.successHead}>
+        <View testID="success-check" style={[styles.check, { backgroundColor: colors.success }]}>
+          <Icon name="check" size={iconSize.sm} color={readableTextOn(colors.success)} weight="bold" />
+        </View>
+        <View style={styles.flex}>
+          <Text variant="heading">{title}</Text>
           {message ? (
             <Text variant="callout" color="textMuted">
               {message}
             </Text>
           ) : null}
         </View>
-        {children}
-      </Card>
-    </Appear>
+      </View>
+      {children}
+    </Card>
   );
 }
 
@@ -93,7 +76,7 @@ export function SuccessHero({ title, message, children }: { title: string; messa
 export function WorkingState({ title, message }: { title: string; message?: string }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.working, { borderColor: colors.border, backgroundColor: colors.surface }]} accessibilityLiveRegion="polite">
+    <View style={[styles.working, { backgroundColor: colors.surface }]} accessibilityLiveRegion="polite">
       <ActivityIndicator size="large" color={colors.accentInk} />
       <Text variant="heading" align="center">
         {title}
@@ -136,19 +119,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   skip: { minHeight: 44, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: space.md },
   underline: { textDecorationLine: 'underline' },
-  item: { flexDirection: 'row', gap: space.md },
-  railCol: { alignItems: 'center', width: 32 },
-  numberTile: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  tabular: { fontVariant: ['tabular-nums'] },
-  rail: { width: 2, flex: 1, marginVertical: space.xs, borderRadius: 1 },
-  itemBody: { flex: 1, gap: 2, paddingTop: 5 },
-  itemGap: { paddingBottom: space.lg },
-  itemTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  value: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  valueIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  success: { gap: space.lg },
-  successHead: { gap: space.sm },
-  check: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
-  working: { alignItems: 'center', gap: space.md, padding: space.xl, borderRadius: radius.lg, borderWidth: 1 },
+  steps: { gap: space.lg },
+  item: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  number: { width: 24, textAlign: 'center' },
+  itemBody: { flex: 1, gap: 2, paddingTop: 2 },
+  value: { gap: 2 },
+  success: { gap: space.md },
+  successHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  check: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  working: { alignItems: 'center', gap: space.md, padding: space.xl, borderRadius: radius.lg },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 24 },
 });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { StepLine } from '@/domain/prescription';
-import { Icon, Text, fonts, haptics, intensityColor, radius, space, useTheme } from '@/ui';
+import { Text, fonts, haptics, intensityColor, space, useTheme } from '@/ui';
 
 function stepsCount(n: number): string {
   return n === 1 ? '1 paso' : `${n} pasos`;
@@ -54,7 +54,6 @@ export interface SessionStepsProps {
 
 /** "Ver estructura · 4 pasos": one line per step with zone, targets and sensations. */
 export function SessionSteps({ lines, initiallyOpen = false }: SessionStepsProps) {
-  const { colors } = useTheme();
   const [open, setOpen] = useState(initiallyOpen);
   if (lines.length === 0) return null;
   const count = stepsCount(lines.length);
@@ -74,10 +73,9 @@ export function SessionSteps({ lines, initiallyOpen = false }: SessionStepsProps
         <Text variant="callout" color="accentInk" style={styles.semibold}>
           {open ? 'Ocultar estructura' : `Ver estructura · ${count}`}
         </Text>
-        <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} color={colors.accentInk} />
       </Pressable>
       {open ? (
-        <View style={[styles.list, { backgroundColor: colors.surfaceAlt }]}>
+        <View style={styles.list}>
           {lines.map((line, i) => (
             <StepRow key={`${i}-${line.kind}`} line={line} divider={i < lines.length - 1} />
           ))}
@@ -90,7 +88,7 @@ export function SessionSteps({ lines, initiallyOpen = false }: SessionStepsProps
 const styles = StyleSheet.create({
   root: { gap: space.xs },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 32, alignSelf: 'flex-start' },
-  list: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.xs },
+  list: { paddingVertical: space.xs },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingVertical: space.sm },
   amount: { width: 52, fontFamily: fonts.bodySemibold, fontVariant: ['tabular-nums'] },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

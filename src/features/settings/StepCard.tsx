@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import { Card, Icon, Text, radius, space, useTheme } from '@/ui';
 
 export interface StepCardProps {
-  number: number;
+  /** Omit when the sections are not a sequence (their inner steps carry the numbers). */
+  number?: number;
   title: string;
   children: ReactNode;
   /** Marks the step as done (the number becomes a check on the accent). */
@@ -19,8 +20,9 @@ export function StepCard({ number, title, children, done = false }: StepCardProp
   return (
     <Card padding="lg">
       <View style={styles.head}>
+        {number != null || done ? (
         <View
-          accessibilityLabel={done ? `Paso ${number}, hecho` : `Paso ${number}`}
+          accessibilityLabel={number == null ? 'Hecho' : done ? `Paso ${number}, hecho` : `Paso ${number}`}
           style={[styles.badge, { backgroundColor: done ? colors.accent : colors.accentSoft }]}>
           {done ? (
             <Icon name="check" size={16} color={colors.onAccent} weight="bold" />
@@ -30,6 +32,7 @@ export function StepCard({ number, title, children, done = false }: StepCardProp
             </Text>
           )}
         </View>
+        ) : null}
         <Text variant="heading" style={styles.flex} accessibilityRole="header">
           {title}
         </Text>

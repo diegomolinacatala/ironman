@@ -39,8 +39,3 @@ export function sessionWeatherView(forecast: WeatherForecast | null | undefined,
   return { weather, line, rainy, onCard: rainy || windy, icon: rainy ? 'rain' : windy ? 'wind' : 'cloudSun', source: forecast.source };
 }
 
-/** Plan: one quiet hint without a city, only when the week has outdoor sessions still to do. */
-export function needsPlaceHint(profile: Pick<Profile, 'weatherPlace'> | null | undefined, workouts: readonly Workout[], today: string): boolean {
-  if (!profile || profile.weatherPlace) return false;
-  return workouts.some((w) => w.status === 'planned' && w.date >= today && isOutdoorSession(w));
-}

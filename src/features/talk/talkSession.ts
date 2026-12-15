@@ -263,22 +263,6 @@ export function newTurnId(now: number = Date.now()): string {
   return `t-${now.toString(36)}-${sequence.toString(36)}`;
 }
 
-/** Rotating progress copy while the coach works (the AI can take ~2 min). */
-export const THINKING_LINES: readonly string[] = [
-  'Entendiendo…',
-  'Mirando tu semana…',
-  'Revisando tu carga…',
-  'Ajustando tu plan…',
-  'Casi lo tengo…',
-];
-
-export const THINKING_ROTATE_MS = 2800;
-
-export function thinkingLine(elapsedMs: number, lines: readonly string[] = THINKING_LINES): string {
-  if (lines.length === 0) return 'Pensando…';
-  return lines[Math.floor(Math.max(0, elapsedMs) / THINKING_ROTATE_MS) % lines.length] ?? 'Pensando…';
-}
-
 /** Plan changes the coach (AI or rules engine) turns into a proposal. */
 /**
  * Examples built from the athlete's real days, so a tap can send them as they are:

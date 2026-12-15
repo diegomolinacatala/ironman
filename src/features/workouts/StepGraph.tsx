@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { INTENSITIES, type Intensity, type Sport, type WorkoutStep } from '@/domain/types';
 import { intensityColor, radius } from '@/ui';
 
-import { stepSegments } from './steps';
+import { stepBlocks, stepSegments } from './steps';
 
 export type StepGraphTone = 'onDeep' | 'zones';
 
@@ -39,15 +39,15 @@ export function blockOpacity(intensity: Intensity): number {
 }
 
 /**
- * Workout structure as blocks: width = time, height = intensity. Read by VoiceOver as one
+ * Workout structure as blocks: one per repetition, width = time, height = intensity. Read by VoiceOver as one
  * sentence listing the steps.
  */
 export function StepGraph({ steps, intensity, sport, tone = 'zones', height = 48, testID }: StepGraphProps) {
-  const segments =
-    steps.length > 0
-      ? stepSegments(steps, intensity, sport)
-      : [{ key: 'whole', intensity, weight: 1, label: '' }];
-  const spoken = segments.map((segment) => segment.label).filter(Boolean).join('; ');
+  const blocks = steps.length > 0 ? stepBlocks(steps, intensity, sport) : [{ key: 'whole', intensity, weight: 1 }];
+  const spoken = stepSegments(steps, intensity, sport)
+    .map((segment) => segment.label)
+    .filter(Boolean)
+    .join('; ');
   return (
     <View
       testID={testID}
@@ -55,7 +55,7 @@ export function StepGraph({ steps, intensity, sport, tone = 'zones', height = 48
       accessibilityRole="image"
       accessibilityLabel={spoken ? `Estructura: ${spoken}` : 'Estructura: un solo bloque'}
       style={[styles.row, { height }]}>
-      {segments.map((segment) => (
+      {blocks.map((segment) => (
         <View
           key={segment.key}
           style={[
@@ -75,5 +75,5 @@ export function StepGraph({ steps, intensity, sport, tone = 'zones', height = 48
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
-  block: { flexBasis: 0, minWidth: 4, borderRadius: radius.sm / 2 },
+  block: { flexBasis: 0, minWidth: 3, borderRadius: radius.sm / 2 },
 });

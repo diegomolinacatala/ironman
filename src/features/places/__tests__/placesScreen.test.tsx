@@ -39,11 +39,13 @@ const mockState: { profile: Profile } = { profile: mockProfile };
 const mockUpdateProfile = jest.fn(async (patch: Partial<Profile>) => ({ ...mockState.profile, ...patch }));
 
 jest.mock('expo-router', () => ({
+  Stack: { Screen: () => null },
   get router() {
     return mockRouter;
   },
 }));
 jest.mock('expo-router/react-navigation', () => ({ HeaderHeightContext: jest.requireActual<typeof import('react')>('react').createContext(0) }));
+jest.mock('@/features/weather/WeatherPlaceSettings', () => ({ WeatherPlaceSettings: () => null }));
 jest.mock(
   'react-native-safe-area-context',
   () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
@@ -79,7 +81,7 @@ describe('Mis sitios (screen)', () => {
     await fireEvent.press(screen.getAllByRole('button', { name: 'Piscina' })[0]!);
     await fireEvent.changeText(screen.getByLabelText('Ciudad (opcional)'), 'Castellón');
     await fireEvent.press(screen.getAllByRole('button', { name: 'Bici de carretera' })[1]!);
-    await fireEvent(screen.getByRole('switch', { name: 'Domingo y miércoles' }), 'valueChange', true);
+    await fireEvent(screen.getByRole('switch', { name: /Preguntas de la semana/ }), 'valueChange', true);
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledTimes(1));
     expect(mockUpdateProfile.mock.calls[0]?.[0]).toEqual({

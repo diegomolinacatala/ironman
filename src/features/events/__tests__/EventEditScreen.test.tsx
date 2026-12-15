@@ -43,11 +43,11 @@ beforeEach(() => {
 describe('Ha surgido algo', () => {
   test('saves a padel match and offers to re-plan', async () => {
     await render(<EventEditScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar imprevisto' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ kind: 'padel', startDate: '2026-10-28', endDate: '2026-10-28', durationMin: 90 });
-    expect(await screen.findByText('¿Reorganizamos tu semana?')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Reorganizar mi semana' }));
+    expect(await screen.findByRole('button', { name: 'Reorganizar semana' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reorganizar semana' }));
     expect(mockRun).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Hablarlo con el coach' }));
     expect(mockRouter.replace).toHaveBeenCalledWith('/coach?mode=replan&lifeEventId=new-1');
@@ -59,7 +59,7 @@ describe('Ha surgido algo', () => {
       makeEvent({ id: 'last', kind: 'football', startDate: '2026-10-05', endDate: '2026-10-05', createdAt: '2026-10-20T10:00:00Z' }),
     ];
     await render(<EventEditScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar imprevisto' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ kind: 'football' });
   });
@@ -67,7 +67,7 @@ describe('Ha surgido algo', () => {
   test('injury requires a body area', async () => {
     await render(<EventEditScreen />);
     await fireEvent.press(screen.getAllByLabelText(/Lesi/)[0]!);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar imprevisto' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     // Shown next to the pinned button, not at the top of a long form.
     expect(await within(screen.getByTestId('form-footer')).findByText('Indica la zona del cuerpo')).toBeTruthy();
     expect(mockCreate).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe('Ha surgido algo', () => {
   test('editing an unknown id shows the empty state', async () => {
     mockParams = { id: 'missing' };
     await render(<EventEditScreen />);
-    expect(screen.getByText('No encontramos este imprevisto')).toBeTruthy();
+    expect(screen.getByText('Imprevisto no encontrado')).toBeTruthy();
   });
 
   test('editing loads the existing event', async () => {
@@ -84,6 +84,6 @@ describe('Ha surgido algo', () => {
     mockEvents = [makeEvent({ title: 'Final de pádel' })];
     await render(<EventEditScreen />);
     expect(screen.getByDisplayValue('Final de pádel')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Borrar imprevisto' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Borrar' })).toBeTruthy();
   });
 });

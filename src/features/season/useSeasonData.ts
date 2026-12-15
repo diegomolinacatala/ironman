@@ -4,19 +4,17 @@ import { todayISO } from '@/domain/dates';
 import { buildSeason, manualWeeklyHours, type SeasonOverview, type SeasonWeek } from '@/domain/season';
 import { seasonWeekDetail } from '@/domain/seasonSessions';
 import type { ISODate, Profile, Race } from '@/domain/types';
-import { useProfile, useRaces, useWeekPlans, useWorkouts } from '@/data/queries';
+import { useProfile, useRaces, useWeekPlans } from '@/data/queries';
 import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
 import { logger } from '@/lib/logger';
 
 import type { AdjustContext } from './adjustModel';
-import { seasonRange, sessionsByWeek } from './seasonModel';
+import { seasonRange } from './seasonModel';
 
 export interface SeasonData {
   today: ISODate;
   /** Null until races and profile are loaded (or when there is no profile). */
   season: SeasonOverview | null;
-  /** Planned sessions per week (Monday → count): "Detallada · 6 sesiones". */
-  sessions: Readonly<Record<ISODate, number>>;
   /** Key sessions per week (Monday → coach names). */
   keySessions: Readonly<Record<ISODate, readonly string[]>>;
   /** What "Ajustar semana" needs to price each option. */
@@ -53,7 +51,6 @@ export function useSeasonData(): SeasonData {
   const raceList = races.data;
   const range = useMemo(() => seasonRange(today, raceList ?? []), [today, raceList]);
   const weekPlans = useWeekPlans(range);
-  const workouts = useWorkouts(range);
   const fitness = useFitnessMinutes(today);
   const athlete = profile.data ?? null;
 
@@ -74,7 +71,6 @@ export function useSeasonData(): SeasonData {
     return Object.fromEntries(season.weeks.map((w) => [w.weekStart, keySessionsOf(w, athlete, raceList, fitness)]));
   }, [season, athlete, raceList, fitness]);
 
-  const sessions = useMemo(() => sessionsByWeek(workouts.data ?? []), [workouts.data]);
   const adjustContext = useMemo<AdjustContext | null>(
     () =>
       athlete && raceList
@@ -83,11 +79,10 @@ export function useSeasonData(): SeasonData {
     [athlete, raceList, fitness],
   );
 
-  const all = [races, profile, weekPlans, workouts];
+  const all = [races, profile, weekPlans];
   return {
     today,
     season,
-    sessions,
     keySessions,
     adjustContext,
     missingProfile: !profile.isLoading && !profile.error && athlete === null,

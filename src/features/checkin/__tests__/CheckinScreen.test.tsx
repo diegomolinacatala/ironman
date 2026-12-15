@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { LEGS_WORDS, SLEEP_WORDS } from '../CheckinBody';
 
 import CheckinScreen from '@/app/checkin';
+import { MISSING_ILLNESS_ERROR } from '@/features/checkin/CheckinEditor';
 import { addDays } from '@/domain/dates';
 import type { Readiness } from '@/domain/readiness';
 import type { CheckinDraft, DailyCheckin, DailyMetrics, Workout } from '@/domain/types';
-import { DEFAULT_HABITS } from '@/domain/habitCatalog';
 import { makeWorkout } from '@/features/coach/__tests__/fixtures';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
@@ -34,6 +35,10 @@ jest.mock('@/data/queries', () => ({
   useWorkouts: () => ({ data: mockWorkouts, isLoading: false }),
   useProfile: () => ({ data: { thresholds: { lthr: 170 } } }),
   useRaces: () => ({ data: [] }),
+}));
+// The written report has its own tests (briefing); here it only has to stay out of the way.
+jest.mock('@/features/briefing/useBriefingController', () => ({
+  useBriefingController: () => ({ state: 'ready', briefing: null, generate: async () => null }),
 }));
 jest.mock('../useAdjustToday', () => ({ useAdjustToday: () => ({ run: mockAdjust, busy: false, message: null }) }));
 
@@ -65,98 +70,75 @@ function metricsToday(overrides: Partial<DailyMetrics>): DailyMetrics {
   };
 }
 
-/** Answers the five default journal questions: "Sí" for the ones in `yes`, "No" for the rest. */
-async function answerJournal(yes: readonly string[] = []) {
-  for (const id of DEFAULT_HABITS) {
-    await fireEvent.press(within(screen.getByTestId(`journal-${id}`)).getByLabelText(yes.includes(id) ? 'Sí' : 'No'));
-  }
+const SLEEP = SLEEP_WORDS;
+const LEGS = LEGS_WORDS;
+
+/** Answers the sleep and legs scales; the habit chips default to "no". */
+async function answerScales(sleep: number, legs: number) {
+  await fireEvent.press(screen.getByRole('radio', { name: SLEEP[sleep - 1] }));
+  await fireEvent.press(screen.getByRole('radio', { name: LEGS[legs - 1] }));
 }
 
 async function answerAll(values: { sleep: number; fatigue: number; soreness: number; stress: number; motivation: number }) {
-  await answerJournal();
-  await fireEvent.press(screen.getByText('Sueño y sensaciones'));
-  await fireEvent.press(screen.getByLabelText(`Calidad del sueño: ${values.sleep} de 5`));
-  await fireEvent.press(screen.getByLabelText(`Fatiga: ${values.fatigue} de 5`));
-  await fireEvent.press(screen.getByLabelText(`Agujetas / dolor muscular: ${values.soreness} de 5`));
-  await fireEvent.press(screen.getByLabelText(`Estrés: ${values.stress} de 5`));
-  await fireEvent.press(screen.getByLabelText(`Motivación: ${values.motivation} de 5`));
+  const { sleep, fatigue, soreness, stress, motivation } = values;
+  await answerScales(sleep, fatigue);
+  await fireEvent.press(screen.getByText('Más detalle'));
+  await fireEvent.press(screen.getByLabelText(`Agujetas: ${soreness} de 5`));
+  await fireEvent.press(screen.getByLabelText(`Estrés: ${stress} de 5`));
+  await fireEvent.press(screen.getByLabelText(`Motivación: ${motivation} de 5`));
 }
 
-describe('check-in', () => {
-  test('asks every yes/no question before saving, right above the button', async () => {
-    await render(<CheckinScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
-    // In the pinned footer, so it is visible even when the form is scrolled to the bottom.
-    expect(within(screen.getByTestId('form-footer')).getByText(/Responde sí o no a cada pregunta/)).toBeTruthy();
-    expect(mockUpsert).not.toHaveBeenCalled();
-  });
 
-  test('the five yes/no answers are enough: the 1–5 scales stay optional', async () => {
+describe('check-in', () => {
+  test('saves with unanswered habits counted as no, and the scales stay optional', async () => {
     await render(<CheckinScreen />);
-    expect(screen.queryByLabelText('Fatiga: 3 de 5')).toBeNull();
-    await answerJournal(['alcohol']);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpsert).toHaveBeenCalledTimes(1));
     expect(mockUpsert.mock.calls[0]?.[0]).toMatchObject({
-      habits: { alcohol: true, late_meal: false, screens_in_bed: false, hydration: false, niggle: false },
+      habits: { alcohol: false, late_meal: false, screens_in_bed: false, hydration: false, niggle: false },
       fatigue: null,
       sleepQuality: null,
     });
-    expect(await screen.findByText('Disposición de hoy')).toBeTruthy();
+    expect(await screen.findByTestId('checkin-result')).toBeTruthy();
   });
 
-  test('"Cambiar preguntas" opens the journal settings', async () => {
+  test('a chosen habit is saved as yes', async () => {
     await render(<CheckinScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Cambiar preguntas' }));
+    await fireEvent.press(screen.getByText('Alcohol'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mockUpsert).toHaveBeenCalledTimes(1));
+    expect(mockUpsert.mock.calls[0]?.[0]).toMatchObject({ habits: expect.objectContaining({ alcohol: true }) });
+  });
+
+  test('"Cambiar hábitos" opens the journal settings', async () => {
+    await render(<CheckinScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cambiar hábitos' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/settings/journal');
   });
 
   test('waits for the watch metrics before showing the form', async () => {
     mockMetricsLoading = true;
     await render(<CheckinScreen />);
-    expect(screen.queryByRole('button', { name: 'Guardar check-in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
     expect(screen.getByLabelText('Cargando')).toBeTruthy();
   });
 
   test('saves and shows the resulting readiness', async () => {
     await render(<CheckinScreen />);
     await answerAll({ sleep: 4, fatigue: 2, soreness: 2, stress: 2, motivation: 4 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpsert).toHaveBeenCalledTimes(1));
     expect(mockUpsert.mock.calls[0]?.[0]).toMatchObject({ date: '2026-10-25', sleepQuality: 4, fatigue: 2, sleepHours: 7.5 });
-    expect(await screen.findByText('Disposición de hoy')).toBeTruthy();
+    expect(await screen.findByTestId('checkin-result')).toBeTruthy();
   });
 
   test('a very bad day suggests adjusting today', async () => {
     await render(<CheckinScreen />);
     await answerAll({ sleep: 1, fatigue: 5, soreness: 5, stress: 5, motivation: 1 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     const adjust = await screen.findByRole('button', { name: 'Ajustar hoy' });
     await fireEvent.press(adjust);
     expect(mockAdjust).toHaveBeenCalledTimes(1);
-  });
-
-  test('shows Garmin metrics with attribution', async () => {
-    mockMetrics = [
-      {
-        userId: 'me',
-        date: '2026-10-25',
-        source: 'garmin',
-        hrvMs: 62,
-        restingHr: 48,
-        sleepHours: 7.2,
-        sleepScore: 81,
-        bodyBattery: 70,
-        trainingReadiness: null,
-        vo2max: null,
-        steps: null,
-        stressAvg: null,
-        trainingStatus: null,
-      },
-    ];
-    await render(<CheckinScreen />);
-    expect(screen.getByText('Datos de hoy · Garmin')).toBeTruthy();
-    expect(screen.getByLabelText('VFC: 62 ms')).toBeTruthy();
   });
 });
 
@@ -176,19 +158,18 @@ describe('illness question', () => {
     mockMetrics = highNight();
     await render(<CheckinScreen />);
     expect(screen.getByText('Tu respiración y tu pulso de esta noche están más altos de lo normal. ¿Cómo te encuentras?')).toBeTruthy();
-    expect(screen.getByLabelText('Respiración: 16 resp/min')).toBeTruthy();
     await answerAll({ sleep: 4, fatigue: 2, soreness: 2, stress: 2, motivation: 4 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
-    expect(within(screen.getByTestId('form-footer')).getByText('Dinos cómo te encuentras (la primera pregunta).')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText(MISSING_ILLNESS_ERROR)).toBeTruthy();
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
   test('symptoms: saved with the check-in, the day turns red and offers to adjust the hard session', async () => {
     mockMetrics = highNight();
     await render(<CheckinScreen />);
-    await fireEvent.press(screen.getByRole('radio', { name: 'Noto algo: garganta, mocos o cansancio raro' }));
+    await fireEvent.press(screen.getByText('Noto algo: garganta, mocos o cansancio raro'));
     await answerAll({ sleep: 4, fatigue: 2, soreness: 2, stress: 2, motivation: 4 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpsert).toHaveBeenCalledTimes(1));
     expect(mockUpsert.mock.calls[0]?.[0]).toMatchObject({ illnessAnswer: 'symptoms' });
     expect(await screen.findByText('Puede que estés empezando a ponerte malo: hoy mejor suave y vigila cómo evoluciona.')).toBeTruthy();
@@ -199,45 +180,42 @@ describe('illness question', () => {
   test('alcohol or a late dinner explains it: no alarm, the plan stays', async () => {
     mockMetrics = highNight();
     await render(<CheckinScreen />);
-    await fireEvent.press(screen.getByRole('radio', { name: 'Bebí alcohol o cené tarde' }));
+    await fireEvent.press(screen.getByText('Bebí alcohol o cené tarde'));
     await answerAll({ sleep: 4, fatigue: 2, soreness: 2, stress: 2, motivation: 4 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
-    expect(await screen.findByText('· Respiración y pulso de esta noche altos, seguramente por el alcohol o la cena tardía')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByTestId('checkin-result')).toBeTruthy();
     expect(screen.queryByText(/ponerte malo/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ajustar hoy' })).toBeNull();
   });
 });
 
 describe('check-in result: today', () => {
-  test("a red day names today's session, its easier version and offers \"Ajustar hoy\"", async () => {
+  test("a red day names today's session and offers \"Ajustar hoy\"", async () => {
     await render(<CheckinScreen />);
     await answerAll({ sleep: 1, fatigue: 5, soreness: 5, stress: 5, motivation: 1 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
-    expect(await screen.findByLabelText("Tu sesión de hoy: Series 3×8'. Carrera · 55' · Z4 · 162–168 ppm")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText("Series 3×8'")).toBeTruthy();
     expect(screen.getByText('Hoy no toca hacerla así: tu cuerpo pide recuperar.')).toBeTruthy();
-    expect(screen.getByText("Como mucho: 45' muy suaves en Z1 · 128–143 ppm, o descansa.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ajustar hoy' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Seguir con el plan' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Empezar el día' })).toBeTruthy();
   });
 
   test('an amber day also offers "Ajustar hoy" with the easier version', async () => {
     mockMetrics = [metricsToday({ sleepHours: 5.5 })];
     await render(<CheckinScreen />);
     await answerAll({ sleep: 3, fatigue: 4, soreness: 2, stress: 2, motivation: 3 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
-    expect(await screen.findByText('Con precaución')).toBeTruthy();
-    expect(screen.getByText("Versión suave: 40' en Z2 · 145–151 ppm.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Ajustar hoy' }));
     expect(mockAdjust).toHaveBeenCalledWith(expect.objectContaining({ level: 'amber' }));
   });
 
-  test('a green day says go ahead and closes with "Listo"', async () => {
+  test('a green day says go ahead and closes with "Empezar el día"', async () => {
     await render(<CheckinScreen />);
     await answerAll({ sleep: 4, fatigue: 2, soreness: 2, stress: 2, motivation: 4 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('Adelante: hazla tal como está planteada.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ajustar hoy' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Empezar el día' }));
     expect(mockRouter.back).toHaveBeenCalled();
   });
 
@@ -245,9 +223,9 @@ describe('check-in result: today', () => {
     mockWorkouts = [{ ...SERIES, status: 'completed' }];
     await render(<CheckinScreen />);
     await answerAll({ sleep: 1, fatigue: 5, soreness: 5, stress: 5, motivation: 1 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar check-in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('Hoy no tienes ningún entreno pendiente: aprovecha para recuperar.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ajustar hoy' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Listo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Empezar el día' })).toBeTruthy();
   });
 });

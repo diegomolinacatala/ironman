@@ -3,7 +3,7 @@
  *
  * - One curve, `easeOut`, with `withTiming`. No springs, no bounce.
  * - No layout animations (`layout=`, `LinearTransition`) and no directional presets (`FadeInDown`…).
- *   Only `FadeIn` / `FadeOut`. Neighbours of a `Disclosure` move because its height is real layout.
+ *   Neighbours of a `Disclosure` move because its height is real layout.
  * - Mounting a screen does not animate. Content that replaces a skeleton cross-fades in place.
  * - Reduce Motion turns everything into an instant change.
  *
@@ -11,10 +11,8 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { View } from 'react-native';
 import Animated, {
   Easing,
-  FadeIn,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -92,31 +90,38 @@ export function useGlidingFraction(value: number): MotionStyle {
   return useAnimatedStyle(() => ({ transform: [{ scaleX: fraction.value }] }));
 }
 
-/** Cross-fade in (content that replaces a skeleton or a spinner in the same space): `FadeIn` 160 ms. */
-export function FadeInView({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
-  const reduced = useReducedMotion();
-  return (
-    <Animated.View testID={testID} entering={reduced ? undefined : FadeIn.duration(MS.fade)} style={style}>
-      {children}
-    </Animated.View>
-  );
-}
-
-export interface AppearProps {
+export interface FadeInViewProps {
   children: ReactNode;
-  /** Ignored: nothing staggers any more. */
-  index?: number;
-  /** Ignored. */
-  delay?: number;
+  /** Identity of the content: when it changes, the new content fades in (160 ms) in the same space. */
+  swapKey?: string | number;
+  /** Also fade on mount, for content that replaces something the athlete just acted on (saving → result). */
+  onMount?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-/** Retired entrance: renders its children in a plain `View` so old screens keep compiling. */
-export function Appear({ children, style, testID }: AppearProps) {
+/**
+ * Cross-fade for content replaced in place. Opening a screen never animates (§4): the first render
+ * is solid unless `onMount` is set. New content mounts at opacity 0, so it never flashes before fading.
+ */
+export function FadeInView({ swapKey, onMount = false, ...rest }: FadeInViewProps) {
+  const [initialKey] = useState(swapKey);
+  const [swapped, setSwapped] = useState(false);
+  if (!swapped && swapKey !== initialKey) setSwapped(true);
+  return <FadeBody key={swapKey} fade={onMount || swapped} {...rest} />;
+}
+
+function FadeBody({ fade, children, style, testID }: { fade: boolean } & Pick<FadeInViewProps, 'children' | 'style' | 'testID'>) {
+  const reduced = useReducedMotion();
+  const animate = fade && !reduced;
+  const opacity = useSharedValue(animate ? 0 : 1);
+  useEffect(() => {
+    opacity.value = withTiming(1, timing.fade);
+  }, [opacity]);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
-    <View testID={testID} style={style}>
+    <Animated.View testID={testID} style={[style, animatedStyle]}>
       {children}
-    </View>
+    </Animated.View>
   );
 }

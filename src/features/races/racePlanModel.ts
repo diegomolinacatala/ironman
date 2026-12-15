@@ -5,7 +5,7 @@
  */
 import { addDays, diffDays } from '@/domain/dates';
 import { buildRacePlan, type RacePlan } from '@/domain/racePlan';
-import { centralLegMinutes, predictRace, type PredictionOutcome, type RidePoint } from '@/domain/racePrediction';
+import { centralLegMinutes, formatFinishRange, predictRace, type PredictionOutcome, type RidePoint } from '@/domain/racePrediction';
 import type { AthleteLevel, DateRange, ISODate, Race, Thresholds, Workout } from '@/domain/types';
 
 /** From this many days before the race, the plan is highlighted and opens by default. */
@@ -70,4 +70,19 @@ export function racePlanView(input: RacePlanViewInput): RacePlanView | null {
   const daysToRace = diffDays(race.date, input.today);
   const highlighted = daysToRace <= RACE_PLAN_HIGHLIGHT_DAYS;
   return { race, plan, prediction, daysToRace, highlighted, badge: highlighted ? badgeFor(daysToRace) : null };
+}
+
+/** Predicted finish of a race («5:01–5:29»), null without thresholds or known legs. */
+export function predictedFinish(
+  race: Race,
+  profile: { thresholds?: Thresholds | null; level?: AthleteLevel | null } | null | undefined,
+  workouts: readonly Workout[] | undefined,
+): string | null {
+  const outcome = predictRace({
+    distance: race.distance,
+    thresholds: profile?.thresholds,
+    level: profile?.level,
+    recentRides: ridePoints(workouts),
+  });
+  return outcome?.ok ? formatFinishRange(outcome.prediction.total) : null;
 }

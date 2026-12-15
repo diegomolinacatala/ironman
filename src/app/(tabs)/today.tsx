@@ -1,136 +1,110 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Workout } from '@/domain/types';
+import type { ISODate, Workout } from '@/domain/types';
+import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
-import { CoachAccessory } from '@/features/accessory/CoachAccessory';
-import { AdaptNudgeCard } from '@/features/today/AdaptNudgeCard';
-import { ContextPromptCard } from '@/features/context/ContextPromptCard';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
-import { MorningCard } from '@/features/morning/MorningCard';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
-import { Banners } from '@/features/today/Banners';
+import { BellButton } from '@/features/today/BellButton';
 import { GarminSyncNotice } from '@/features/today/GarminSyncNotice';
-import { MealsStrip } from '@/features/today/MealsStrip';
 import { moreSheetConfig } from '@/features/today/moreSheet';
-import { TodayHeader } from '@/features/today/TodayHeader';
+import { moreLabel } from '@/features/today/pending';
+import { PendingBlock } from '@/features/today/PendingBlock';
+import { ReadinessLine } from '@/features/today/ReadinessLine';
+import { dayTitle, raceCountdownLine } from '@/features/today/todayModel';
 import { TodaySessionSection } from '@/features/today/TodaySessionSection';
-import { TodaySocialCard, todayQuedadas } from '@/features/today/TodaySocialCard';
-import { dateLine, greeting, mealsSummary, raceCountdownLine, tomorrowSummary } from '@/features/today/todayModel';
-import { TomorrowStrip } from '@/features/today/TomorrowStrip';
-import { WeekGlanceCard } from '@/features/today/WeekGlanceCard';
+import { usePending } from '@/features/today/usePending';
 import { useTodayData } from '@/features/today/useTodayData';
+import { WeekStrip } from '@/features/today/WeekStrip';
 import { useActionSheet } from '@/features/workouts/actionSheet';
 import { easierPatch } from '@/features/workouts/coachAdapters';
 import { CompleteSheet } from '@/features/workouts/CompleteSheet';
 import { MoveSheet } from '@/features/workouts/MoveSheet';
 import { useWorkoutActions } from '@/features/workouts/useWorkoutActions';
-import { TodayQuestions } from '@/features/weekQuestions/TodayQuestions';
-import { WeekReliefFor } from '@/features/week/WeekReliefCard';
-import { formatDayShort, startOfWeek } from '@/domain/dates';
-import { Disclosure, GroupedList, Screen, space } from '@/ui';
+import { Screen, Text, space, useSheetTarget } from '@/ui';
 
 /**
- * Hoy (2026-12 redesign), informative but calm, in reading order:
- * 1. greeting + race countdown;
- * 2. "Tu mañana": the morning ritual's way in, or readiness + report headline + last night;
- * 3. today's session (details folded) and one bar to talk to the coach about anything;
- * 4. what needs an answer (invites, proposals, nudges);
- * 5. "Tu semana" at a glance; folded: tomorrow, meals, today's quedadas.
- * The first visit of the morning opens the ritual (`useMorningRitual`).
+ * Hoy: what do I do today? Week strip, readiness line, the chosen day's sessions, the first
+ * pending thing (the rest in Avisos) and the coach bar. The first visit of the morning opens the
+ * check-in (`useMorningRitual`).
  */
 export default function TodayScreen() {
   const data = useTodayData();
+  const pending = usePending(data);
   const actions = useWorkoutActions();
   const sheet = useActionSheet();
   const bottomPadding = useTabBottomPadding();
-  const [completing, setCompleting] = useState<Workout | null>(null);
-  const [moving, setMoving] = useState<Workout | null>(null);
+  const completing = useSheetTarget<Workout>();
+  const moving = useSheetTarget<Workout>();
   const { today } = data;
-  const quedadas = todayQuedadas(data.myId ?? null, today, data.jointSessions, new Date());
+  // The chosen day only counts on the day it was chosen: after midnight Hoy is today again.
+  const [pick, setPick] = useState<{ date: ISODate; on: ISODate } | null>(null);
+  const selected = pick?.on === today ? pick.date : today;
   const countdown = data.racesReady ? raceCountdownLine(data.race, today) : null;
+  const first = pending.items[0];
+  const more = moreLabel(pending.items.length);
   useMorningRitual({ today, ready: data.checkinsReady, checkinDone: data.checkinDone });
 
   const openMore = (workout: Workout) =>
     sheet.open(
       moreSheetConfig(workout, easierPatch(workout, data.thresholds), {
-        onComplete: () => setCompleting(workout),
+        onComplete: () => completing.open(workout),
         onEasier: (patch) => void actions.easier(workout, patch),
-        onMove: () => setMoving(workout),
+        onMove: () => moving.open(workout),
         onSkip: () => void actions.skip(workout),
       }),
     );
 
   return (
     <Screen
+      title={dayTitle(today)}
+      headerRight={<BellButton unread={data.unread} />}
       onRefresh={() => void data.refresh()}
       refreshing={data.isRefreshing}
       contentStyle={[styles.content, bottomPadding != null ? { paddingBottom: bottomPadding } : null]}>
-      <TodayHeader
-        greeting={greeting(data.displayName)}
-        dateLine={dateLine(today)}
-        countdown={countdown}
-        unread={data.unread}
-      />
+      {countdown || data.garminNotice ? (
+        <View style={styles.notices}>
+          {countdown ? (
+            <Pressable accessibilityRole="link" hitSlop={8} onPress={() => router.push('/races')} style={({ pressed }) => pressed && styles.pressed}>
+              <Text variant="callout" color="textMuted">
+                {countdown}
+              </Text>
+            </Pressable>
+          ) : null}
+          <GarminSyncNotice notice={data.garminNotice} syncing={data.garminSyncing} onSync={data.syncGarminNow} />
+        </View>
+      ) : null}
       <OfflineNotice />
-      <GarminSyncNotice notice={data.garminNotice} syncing={data.garminSyncing} onSync={data.syncGarminNow} />
-      <MorningCard today={today} />
-      <View style={styles.group}>
-        <TodaySessionSection data={data} busy={actions.busy} onMore={openMore} />
-        <CoachAccessory placement="regular" surface="card" />
-      </View>
-      <Banners invites={data.invites} proposals={data.proposals} today={today} />
-      {data.isLoading ? null : <AdaptNudgeCard today={today} checkinDone={data.checkinDone} />}
-      {data.isLoading ? null : <ContextPromptCard />}
-      {data.isLoading ? null : <TodayQuestions today={today} />}
-      {/* «¿Bajo la carga?»: exams, stress or a heavy load this week never lower the plan without asking. */}
-      {data.isLoading ? null : <WeekReliefFor weekStart={startOfWeek(today)} testID="today-week-relief" />}
-      <WeekGlanceCard today={today} />
-      <GroupedList>
-        {!data.isLoading && !data.error ? (
-          <Disclosure
-            variant="plain" style={styles.listRow}
-            title={`Mañana · ${formatDayShort(data.tomorrow)}`}
-            summary={tomorrowSummary(data.tomorrowWorkouts)}
-            icon="week"
-            storageKey="today.tomorrow">
-            <TomorrowStrip date={data.tomorrow} workouts={data.tomorrowWorkouts} embedded />
-          </Disclosure>
-        ) : null}
-        <Disclosure variant="plain" style={styles.listRow} title="Comidas de hoy" summary={mealsSummary(data.meals)} icon="food" storageKey="today.meals">
-          <MealsStrip date={today} meals={data.meals} embedded />
-        </Disclosure>
-        {quedadas.length > 0 ? (
-          <Disclosure
-            variant="plain" style={styles.listRow}
-            title="Juntos hoy"
-            summary={quedadas.length === 1 ? 'Hoy entrenas con amigos' : `${quedadas.length} quedadas hoy`}
-            icon="together"
-            storageKey="today.together">
-            <TodaySocialCard myId={data.myId ?? null} today={today} jointSessions={data.jointSessions} embedded />
-          </Disclosure>
-        ) : null}
-      </GroupedList>
+      <WeekStrip workouts={data.weekWorkouts} weekStart={data.weekStart} today={today} selected={selected} onSelect={(date) => setPick({ date, on: today })} />
+      {selected === today ? <ReadinessLine today={today} /> : null}
+      <TodaySessionSection data={data} date={selected} onMore={openMore} />
+      {first ? (
+        <PendingBlock key={first.key} item={first} state={pending} today={today} more={more ? { label: more, onPress: () => router.push('/notifications') } : null} />
+      ) : null}
+      <CoachBar />
 
-      {completing ? (
+      {completing.value ? (
         <CompleteSheet
-          key={completing.id}
-          workout={completing}
+          key={completing.key}
+          workout={completing.value}
           raceDistance={data.raceDistance}
-          visible
-          onClose={() => setCompleting(null)}
+          visible={completing.visible}
+          onClose={completing.close}
         />
       ) : null}
-      {moving ? (
+      {moving.value ? (
         <MoveSheet
-          visible
-          onClose={() => setMoving(null)}
-          fromDate={moving.date}
+          visible={moving.visible}
+          onClose={moving.close}
+          fromDate={moving.value.date}
           today={today}
           busy={actions.busy}
           onSelect={(date) => {
-            void actions.moveTo(moving, date).then((ok) => {
-              if (ok) setMoving(null);
+            if (!moving.value) return;
+            void actions.moveTo(moving.value, date).then((ok) => {
+              if (ok) moving.close();
             });
           }}
         />
@@ -141,7 +115,7 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space.xl },
-  group: { gap: space.md },
-  listRow: { paddingHorizontal: space.lg, paddingVertical: space.xs },
+  content: { gap: space.lg },
+  notices: { gap: space.sm },
+  pressed: { opacity: 0.6 },
 });

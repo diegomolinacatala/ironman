@@ -1,17 +1,15 @@
 import { describe, expect, test } from '@jest/globals';
 
-import type { IntegrationStatus, PersonalToken, Race } from '@/domain/types';
+import type { Availability, PersonalToken, Race } from '@/domain/types';
 
-import { addNote, editNote, joinNoteLines, noteError, noteLines, notesSummary, removeNote } from '../coachNotesModel';
+import { addNote, editNote, joinNoteLines, noteError, noteLines, removeNote } from '../coachNotesModel';
 import {
   calendarConnectionView,
   calendarFeedConnectionView,
   claudeConnectionView,
-  corosConnectionView,
-  garminConnectionView,
   raceCountdown,
 } from '../connectionsModel';
-import { availabilitySubtitle, raceRow, sportsProfileSubtitle } from '../hubModel';
+import { appearanceValue, availabilityValue, contextValue, morningValue, placesValue, profileValue, raceValue, trainingPrefsValue } from '../hubModel';
 
 const TODAY = '2026-10-27';
 const NOW = new Date('2026-10-27T12:00:00');
@@ -47,47 +45,6 @@ describe('coach notes', () => {
 });
 
 describe('connections', () => {
-  const garmin = (patch: Partial<IntegrationStatus>): IntegrationStatus => ({
-    provider: 'garmin_personal',
-    state: 'connected',
-    expiresAt: '2027-10-27',
-    lastSyncAt: '2026-10-27T10:00:00',
-    lastError: null,
-    ...patch,
-  });
-
-  test('Garmin: connected → sync, expiring/expired → renew, error → retry, none → connect', () => {
-    expect(garminConnectionView(garmin({}), TODAY, NOW)).toEqual({
-      tone: 'success',
-      status: 'Conectado',
-      detail: 'Sincronizado hace 2 h',
-      action: { kind: 'sync', label: 'Sincronizar' },
-    });
-    expect(garminConnectionView(garmin({ expiresAt: '2026-10-30' }), TODAY, NOW)).toMatchObject({ tone: 'warning', action: { label: 'Renovar' } });
-    expect(garminConnectionView(garmin({ state: 'expired' }), TODAY, NOW)).toMatchObject({ tone: 'danger', status: 'Clave caducada' });
-    expect(garminConnectionView(garmin({ state: 'error', lastError: 'Boom' }), TODAY, NOW)).toMatchObject({ tone: 'warning', detail: 'Boom', action: { kind: 'sync', label: 'Reintentar' } });
-    expect(garminConnectionView(undefined, TODAY, NOW)).toMatchObject({ status: 'Sin conectar', action: { kind: 'open', label: 'Conectar' } });
-    expect(garminConnectionView(garmin({ lastSyncAt: null }), TODAY, NOW).detail).toBe('Aún sin sincronizar');
-  });
-
-  test('COROS (Apple Salud here): off → connect, waiting → check, connected → sync, iPhone only on the web', () => {
-    const health = { available: true, loaded: true, enabled: true, lastSync: '2026-10-27T10:00:00', sources: ['COROS'] };
-    expect(corosConnectionView(health, NOW)).toEqual({
-      tone: 'success',
-      status: 'Conectado',
-      detail: 'Sincronizado hace 2 h',
-      action: { kind: 'sync', label: 'Sincronizar' },
-    });
-    expect(corosConnectionView({ ...health, sources: ['Salud'] }, NOW)).toMatchObject({
-      tone: 'warning',
-      status: 'Esperando datos',
-      action: { kind: 'sync', label: 'Comprobar' },
-    });
-    expect(corosConnectionView({ ...health, enabled: false }, NOW)).toMatchObject({ status: 'Sin conectar', action: { kind: 'open', label: 'Conectar' } });
-    expect(corosConnectionView({ ...health, available: false }, NOW)).toMatchObject({ status: 'Solo en iPhone', action: null });
-    expect(corosConnectionView({ ...health, loaded: false }, NOW)).toMatchObject({ status: 'Comprobando…', detail: null, action: null });
-  });
-
   test('Claude: connected when an active connector token was used', () => {
     const token: PersonalToken = { id: 't', scope: 'mcp', label: 'Claude', prefix: 'rb', createdAt: '', lastUsedAt: '2026-10-27T11:30:00', revokedAt: null };
     expect(claudeConnectionView([token], NOW)).toMatchObject({ status: 'Conectado', detail: 'Último uso hace 30 min', action: null });
@@ -114,14 +71,6 @@ describe('connections', () => {
   });
 });
 
-describe('coach notes summary', () => {
-  test('count + first fact, or the nudge when empty', () => {
-    expect(notesSummary([])).toMatch(/^Aún nada/);
-    expect(notesSummary(['Vegetariano'])).toBe('1 cosa · Vegetariano');
-    expect(notesSummary(['Vegetariano', 'No nado los lunes'])).toBe('2 cosas · Vegetariano');
-  });
-});
-
 describe('calendar feed', () => {
   const token = (patch: Partial<PersonalToken>): PersonalToken => ({
     id: 'x',
@@ -142,23 +91,31 @@ describe('calendar feed', () => {
   });
 });
 
-describe('Tú hub rows', () => {
+describe('Tú hub values', () => {
   const race = (patch: Partial<Race>): Race =>
     ({ id: 'r', name: 'Valencia', date: '2027-04-18', distance: 'olympic', priority: 'A', ...patch }) as Race;
 
-  test('race row: name, distance and countdown, or the nudge', () => {
-    expect(raceRow([], TODAY)).toEqual({ title: 'Añade tu carrera', subtitle: 'El plan se construye hacia ella' });
-    expect(raceRow([race({})], TODAY)).toMatchObject({ title: 'Tu carrera', subtitle: expect.stringMatching(/^Valencia · .+ · faltan 173 días$/) });
-    expect(raceRow([race({ date: TODAY })], TODAY).subtitle).toMatch(/· es hoy$/);
+  test('race: days to the next race, empty without one', () => {
+    expect(raceValue([], TODAY)).toBe('');
+    expect(raceValue([race({})], TODAY)).toBe('173 días');
+    expect(raceValue([race({ date: TODAY })], TODAY)).toBe('Hoy');
   });
 
-  test('availability and sport profile subtitles', () => {
-    const availability = { mode: 'manual', weeklyHoursTarget: 9.5, restDay: 6, longSessionDays: [], windows: [], poolDays: [] } as const;
-    expect(availabilitySubtitle({ ...availability, mode: 'auto', longSessionDays: [], windows: [], poolDays: [] })).toBe('Automático · según tu calendario');
-    expect(availabilitySubtitle({ weeklyHoursTarget: 8, restDay: null, longSessionDays: [], windows: [], poolDays: [] })).toBe('Automático · según tu calendario');
-    expect(availabilitySubtitle({ ...availability, longSessionDays: [], windows: [], poolDays: [] })).toBe('9,5 h/semana · descanso el domingo');
-    expect(availabilitySubtitle({ ...availability, restDay: null, longSessionDays: [], windows: [], poolDays: [] })).toBe('9,5 h/semana · sin día fijo de descanso');
-    expect(sportsProfileSubtitle({ sports: ['swim', 'run'], level: 'beginner' })).toMatch(/^Natación, Carrera · /);
-    expect(sportsProfileSubtitle({ sports: [], level: 'advanced' })).not.toContain('·');
+  test('availability and training preferences', () => {
+    const manual: Availability = { weeklyHoursTarget: 9.5, restDay: 6, longSessionDays: [], windows: [], poolDays: [] };
+    expect(availabilityValue({ ...manual, mode: 'auto' })).toBe('Automático');
+    expect(availabilityValue({ ...manual, mode: 'manual' })).toBe('9,5 h/sem');
+    expect(trainingPrefsValue(null)).toBe('Automático');
+  });
+
+  test('profile level, context state, places, appearance and morning', () => {
+    expect(profileValue({ level: 'beginner' })).toMatch(/\S/);
+    expect(contextValue(null)).toBe('Empezar');
+    expect(placesValue({ places: null, weatherPlace: { name: 'Valencia', lat: 0, lon: 0 } })).toBe('Valencia');
+    expect(placesValue({ places: null, weatherPlace: null })).toBe('');
+    expect(appearanceValue('system')).toBe('Automático');
+    expect(morningValue({ morningSummary: false, morningTime: '07:30' })).toBe('No');
+    expect(morningValue({ morningSummary: true, morningTime: '07:30' })).toBe('07:30');
+    expect(morningValue({ morningSummary: true, morningTime: '07:30', morningMode: 'wake' })).toBe('Al despertar');
   });
 });

@@ -8,10 +8,10 @@ import { useFriends } from '@/data/queries';
 import { AiConsentSheet } from '@/features/coach/AiConsentSheet';
 import { PreparedRequestCard } from '@/features/coach/PreparedRequestCard';
 import type { CoachRouteParams, PreparedRequest } from '@/features/coach/requests';
-import { ListeningCard, ThinkingCard } from '@/features/talk/LiveCards';
+import { ThinkingCard } from '@/features/talk/LiveCards';
 import { friendPhrases } from '@/features/talk/friendMentions';
 import { TalkDock } from '@/features/talk/TalkDock';
-import { TalkGreeting } from '@/features/talk/TalkGreeting';
+import { openClaudeChat } from '@/features/talk/claudeLink';
 import { examplePrompts, openProposal } from '@/features/talk/talkSession';
 import { addDays, todayISO } from '@/domain/dates';
 import { useWorkouts } from '@/data/queries';
@@ -23,7 +23,7 @@ import { isLive } from '@/features/talk/voiceModel';
 import { confirmAsync } from '@/features/workouts/confirm';
 import { useSpeaker } from '@/integrations/speech/useSpeaker';
 import { useVoiceInput } from '@/integrations/speech/useVoiceInput';
-import { ErrorNotice, IconButton, Text, haptics, space, useTheme } from '@/ui';
+import { Button, ErrorNotice, IconButton, Text, haptics, space, useTheme } from '@/ui';
 
 const NOT_HEARD = 'No te he oído. Toca el micro y vuelve a probar.';
 
@@ -56,6 +56,9 @@ export default function TalkScreen() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const live = isLive(voice.state);
   const sending = state.pending !== null;
+  // Only an answer asked for on this visit fades in; the restored conversation is simply there.
+  const [hasAsked, setHasAsked] = useState(false);
+  if (sending && !hasAsked) setHasAsked(true);
   const today = todayISO();
   const days = useWorkouts({ from: today, to: addDays(today, 1) });
   const examples = examplePrompts(days.data ?? [], today);
@@ -108,15 +111,20 @@ export default function TalkScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + space.xs }]}>
       <View style={styles.header}>
-        <IconButton icon="close" variant="filled" size={44} accessibilityLabel="Cerrar" onPress={close} />
+        <IconButton icon="close" size={44} accessibilityLabel="Cerrar" onPress={close} />
         <Text variant="heading" style={styles.title} accessibilityRole="header">
           Tu coach
         </Text>
+        <Button
+          label="Claude"
+          variant="ghost"
+          size="sm"
+          accessibilityHint="Abre un chat nuevo en Claude con tu plan de Road to Ironman"
+          onPress={() => void openClaudeChat()}
+        />
         {hasConversation ? (
           <IconButton icon="edit" size={44} accessibilityLabel="Nueva conversación" disabled={sending} onPress={() => void reset()} />
-        ) : (
-          <View style={styles.headerSpacer} />
-        )}
+        ) : null}
       </View>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -133,7 +141,6 @@ export default function TalkScreen() {
               scrollRef.current?.scrollToEnd({ animated: sending && !reducedMotion });
             }
           }}>
-          {!hasConversation && !prepared ? <TalkGreeting showExamples={!live && !state.draft.trim()} examples={examples} onPick={session.prefill} /> : null}
           {prepared ? (
             <PreparedRequestCard
               prepared={prepared}
@@ -146,6 +153,7 @@ export default function TalkScreen() {
             <TurnView
               key={turn.id}
               turn={turn}
+              restored={!hasAsked}
               latest={index === state.turns.length - 1 && !sending}
               open={open?.turn.id === turn.id}
               decision={decision}
@@ -161,14 +169,14 @@ export default function TalkScreen() {
           {state.pending ? <ThinkingCard key={state.pending.id} /> : null}
           {state.failed ? <UserBubble text={state.failed.text} channel={state.failed.channel} /> : null}
           {state.error ? <ErrorNotice message={state.error} onRetry={state.failed ? session.retry : undefined} /> : null}
-          {live ? <ListeningCard transcript={voice.transcript} /> : null}
         </ScrollView>
         <View style={[styles.dock, { paddingBottom: insets.bottom + space.md }]}>
           <TalkDock
             mode={state.inputMode}
             voice={voice}
             sending={sending}
-            quiet={open !== null}
+            examples={!hasConversation && !prepared && !live && !state.draft.trim() ? examples : null}
+            onExample={session.prefill}
             draft={state.draft}
             hint={hint}
             notice={state.notice}
@@ -194,15 +202,14 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.lg,
+    gap: space.xs,
+    paddingHorizontal: space.sm,
     paddingBottom: space.xs,
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',
   },
   title: { flex: 1, textAlign: 'center' },
-  headerSpacer: { width: 44 },
-  content: { gap: space.xl, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.lg, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: { gap: space.xl, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, width: '100%', maxWidth: 720, alignSelf: 'center' },
   dock: { paddingHorizontal: space.lg, width: '100%', maxWidth: 720, alignSelf: 'center' },
 });

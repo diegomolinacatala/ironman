@@ -6,7 +6,9 @@ import type { DailyMetrics, Workout } from '@/domain/types';
 import { makeWorkout } from '../../coach/__tests__/fixtures';
 import { areaPath, extent, linePath, linearScale, niceAxis, niceMax, segments, ticks } from '../chartScale';
 import { formatDayMonth, formatDecimal, formatHours, formatInt, formatPct, formatSigned, monthShort, spokenInt } from '../format';
-import { DISPLAY_WEEKS, PROJECTION_DAYS, buildPmcSeries, interpretFreshness, pmcRanges, pmcSummary, rampText } from '../pmcModel';
+import { DISPLAY_WEEKS, PROJECTION_DAYS, buildPmcSeries, formWord, interpretFreshness, pmcRanges, pmcSummary, rampText } from '../pmcModel';
+import { nutritionFigure } from '../progressFigures';
+import { indexAt } from '../useScrub';
 import { attributionText, buildRecoverySeries, deltaText, formatRecoveryValue, recoverySummary, sourceLabel } from '../recoveryModel';
 import { buildVolumeWeeks, complianceBand, complianceBandLabel, maxWeekMinutes, sportsInWeeks, volumeSummary } from '../volumeModel';
 
@@ -238,5 +240,45 @@ describe('recoveryModel', () => {
     const [empty] = buildRecoverySeries([], TODAY);
     expect(empty && recoverySummary(empty)).toContain('sin datos');
     expect(attributionText(buildRecoverySeries([], TODAY))).toBeNull();
+  });
+});
+
+describe('formWord', () => {
+  test('names today\'s freshness as one word', () => {
+    expect(formWord(12)).toBe('Fresco');
+    expect(formWord(5)).toBe('Equilibrado');
+    expect(formWord(-10)).toBe('Equilibrado');
+    expect(formWord(-11)).toBe('Cargado');
+  });
+});
+
+describe('indexAt', () => {
+  test('columns: one slot per equal share of the width, clamped', () => {
+    expect(indexAt(0, 400, 8, 'column')).toBe(0);
+    expect(indexAt(199, 400, 8, 'column')).toBe(3);
+    expect(indexAt(200, 400, 8, 'column')).toBe(4);
+    expect(indexAt(999, 400, 8, 'column')).toBe(7);
+    expect(indexAt(-20, 400, 8, 'column')).toBe(0);
+  });
+
+  test('points: the nearest one, first at 0 and last at the full width', () => {
+    expect(indexAt(0, 300, 31, 'point')).toBe(0);
+    expect(indexAt(150, 300, 31, 'point')).toBe(15);
+    expect(indexAt(300, 300, 31, 'point')).toBe(30);
+  });
+
+  test('nothing to read without width or points', () => {
+    expect(indexAt(10, 0, 8, 'column')).toBe(-1);
+    expect(indexAt(10, 300, 0, 'point')).toBe(-1);
+  });
+});
+
+describe('progressFigures', () => {
+  test('nutritionFigure: kcal when macros exist, meals otherwise, null when nothing is logged', () => {
+    const totals = { kcal: 1850, carbsG: 230, proteinG: 90, fatG: 60, hasMacros: true };
+    expect(nutritionFigure({ totals, entries: 3 })).toMatch(/^1\.?850 kcal$/);
+    expect(nutritionFigure({ totals: { ...totals, kcal: 0, hasMacros: false }, entries: 2 })).toBe('2 comidas');
+    expect(nutritionFigure({ totals, entries: 0 })).toBeNull();
+    expect(nutritionFigure(null)).toBeNull();
   });
 });

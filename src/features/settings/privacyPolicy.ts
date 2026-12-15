@@ -99,7 +99,7 @@ const OPERATORS_POINT: PrivacyPoint = {
 
 /** Only listed when the in-app AI coach is switched on. */
 const AI_COACH_POINT: PrivacyPoint = {
-  icon: 'sparkles',
+  icon: 'coach',
   title: 'Cloudflare (Coach IA)',
   text: 'Solo si das tu permiso, que puedes retirar abajo cuando quieras. Workers AI no guarda lo que enviamos ni entrena con ello.',
 };

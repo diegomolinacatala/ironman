@@ -1,11 +1,10 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Profile } from '@/domain/types';
 import { useWatchBrand, type WatchBrandChoice } from '@/features/settings/useWatchBrand';
 import { WATCH_BRAND_OPTIONS } from '@/features/settings/watchBrand';
 import { ErrorNotice, Segmented, space } from '@/ui';
 
-import { Appear } from '../Appear';
 import { watchStepTitle } from '../onboardingModel';
 import type { StepNav } from '../StepLayout';
 import { CorosStep } from './CorosStep';
@@ -37,10 +36,10 @@ export function WatchStep({ nav, profile, isDemo, skipped, onSkip }: WatchStepPr
 
 function WatchPicker({ choice }: { choice: WatchBrandChoice }) {
   return (
-    <Appear index={1} style={styles.picker}>
+    <View style={styles.picker}>
       <Segmented accessibilityLabel="Tu reloj" options={WATCH_BRAND_OPTIONS} value={choice.brand} onChange={(brand) => void choice.choose(brand)} />
       {choice.error ? <ErrorNotice message={choice.error} /> : null}
-    </Appear>
+    </View>
   );
 }
 

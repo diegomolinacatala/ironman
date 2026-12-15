@@ -32,9 +32,9 @@ export function SundayCard({ weekStart, onSave, onAnswered }: { weekStart: strin
   return (
     <QuestionCard
       testID="week-question-sunday"
-      icon="week"
+     
       title="Tu semana"
-      detail={priority ? '¿Cómo de liada viene?' : `¿Cómo la ves? Empieza el ${formatDayMedium(weekStart)}.`}
+      detail={priority ? '¿Cómo de liada viene?' : `Semana del ${formatDayMedium(weekStart)}`}
       onDismiss={() => void onSave({ sundayDone: true })}>
       {priority ? (
         <>
@@ -61,7 +61,7 @@ export function SundayFollowUp({ weekStart, onClose }: { weekStart: string; onCl
   const data = useWeekData(weekStart);
   const { plan, busy } = usePlanWeek();
   return (
-    <QuestionCard testID="week-question-sunday-done" icon="checkCircle" title="Apuntado" detail="Lo tendré en cuenta al planificar tu semana." onDismiss={onClose} dismissLabel="Cerrar">
+    <QuestionCard testID="week-question-sunday-done" title="Apuntado" onDismiss={onClose} dismissLabel="Cerrar">
       <AnswerChips>
         <Button
           label="Planificar semana"

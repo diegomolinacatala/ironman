@@ -30,7 +30,7 @@ export function RideCompanionCard({ ride, today, friends }: { ride: Workout; tod
   return (
     <QuestionCard
       testID="ride-companion"
-      icon="bike"
+     
       title="¿Sales con alguien?"
       detail={`${ride.title} · ${formatDayLabel(ride.date, today)} · ${formatDuration(ride.durationMin)}`}
       onDismiss={done}

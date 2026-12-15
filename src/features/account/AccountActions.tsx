@@ -6,10 +6,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/data/context';
 import { errorMessage, logger } from '@/lib/logger';
-import { Disclosure, ErrorNotice, ListRow, Text, haptics, space } from '@/ui';
+import { ErrorNotice, List, ListRow, Section, Text, haptics, space } from '@/ui';
 
 import { confirmAction } from '../settings/confirm';
-import { GroupDivider } from './SettingsGroup';
 
 /** App Store guideline 1.4.1: training guidance, not medical advice. */
 export const HEALTH_DISCLAIMER =
@@ -21,7 +20,7 @@ function appVersion(): string {
   return build ? `${version} (${build})` : version;
 }
 
-/** Cuenta: sign out (confirmed) and delete account (double confirmation, App Store requirement). */
+/** Cuenta: sign out (confirmed) and delete account (double confirmation, App Store 5.1.1). */
 export function AccountActions({ isDemo }: { isDemo: boolean }) {
   const { auth } = useAuth();
   const [busy, setBusy] = useState<'signout' | 'delete' | null>(null);
@@ -78,39 +77,34 @@ export function AccountActions({ isDemo }: { isDemo: boolean }) {
   };
 
   return (
-    <View style={styles.wrap}>
-      <Disclosure title="Cuenta" summary="Cerrar sesión o eliminar tu cuenta" icon="key">
-        <View>
-        <ListRow
-          icon="logout"
-          title={busy === 'signout' ? 'Cerrando sesión…' : 'Cerrar sesión'}
-          onPress={busy ? undefined : () => void signOut()}
-          showChevron={false}
-        />
-        <GroupDivider />
-        <ListRow
-          icon="trash"
-          title={busy === 'delete' ? 'Borrando cuenta…' : 'Borrar cuenta'}
-          subtitle="Elimina tu cuenta y todos tus datos"
-          destructive
-          onPress={busy ? undefined : () => void deleteAccount()}
-          showChevron={false}
-        />
-        </View>
+    <>
+      <Section title="Cuenta">
+        <List inset={54}>
+          <ListRow
+            icon="logout"
+            title={busy === 'signout' ? 'Cerrando sesión…' : 'Cerrar sesión'}
+            onPress={busy ? undefined : () => void signOut()}
+            showChevron={false}
+          />
+          <ListRow
+            icon="trash"
+            title={busy === 'delete' ? 'Eliminando cuenta…' : 'Eliminar cuenta'}
+            destructive
+            onPress={busy ? undefined : () => void deleteAccount()}
+            showChevron={false}
+          />
+        </List>
         {error ? <ErrorNotice message={error} /> : null}
-      </Disclosure>
-      <Text variant="caption" color="textMuted" align="center">
-        {HEALTH_DISCLAIMER}
-      </Text>
-      <Text variant="caption" color="textMuted" align="center">
-        Road to Ironman {appVersion()}
-        {isDemo ? ' · modo demo' : ''}
-      </Text>
-    </View>
+      </Section>
+      <View style={styles.footnote}>
+        <Text variant="caption" color="textMuted">
+          {`Road to Ironman ${appVersion()}${isDemo ? ' · demo' : ''}. ${HEALTH_DISCLAIMER}`}
+        </Text>
+      </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  // Account actions sit apart from the settings above them.
-  wrap: { gap: space.md },
+  footnote: { marginTop: -space.sm },
 });

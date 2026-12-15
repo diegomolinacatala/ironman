@@ -81,8 +81,7 @@ jest.mock('@/features/talk/motion', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     FadeIn: ({ children }: { children: ReactNode }) => <View>{children}</View>,
-    PulseRing: () => null,
-    Shimmer: () => <View />,
+    ThinkingDots: () => <View />,
   };
 });
 jest.mock('@/lib/env', () => {
@@ -146,12 +145,13 @@ async function sendTyped(text: string) {
 }
 
 describe('Talk — idle', () => {
-  test('greets with examples and one composer: mic, text and send', async () => {
+  test('empty chat: three prompts and one composer; send only appears with text', async () => {
     await render(<TalkScreen />);
-    expect(screen.getByText('¿Qué necesitas hoy?')).toBeTruthy();
     expect(screen.getByRole('button', { name: EXAMPLE_PROMPTS[0] ?? '' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hablar con tu coach' })).toBeTruthy();
     expect(screen.getByLabelText('Mensaje para tu coach')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Enviar a tu coach' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Mensaje para tu coach'), 'Hola');
     expect(screen.getByRole('button', { name: 'Enviar a tu coach' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Nueva conversación' })).toBeNull();
@@ -160,7 +160,7 @@ describe('Talk — idle', () => {
   test('offers to continue in the athlete’s own Claude', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await render(<TalkScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Abrir en Claude' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Claude' }));
     expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/claude\.ai\/new\?q=/));
     open.mockRestore();
   });
@@ -200,7 +200,10 @@ describe('Talk — idle', () => {
 
     Object.assign(mockVoice, { state: 'listening', transcript: 'me duele el tobillo' });
     await screen.rerender(<TalkScreen />);
+    // The field itself becomes the live transcript.
     expect(screen.getByText('me duele el tobillo')).toBeTruthy();
+    expect(screen.queryByLabelText('Mensaje para tu coach')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enviar a tu coach' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Terminar de hablar' })).toBeTruthy();
 
     Object.assign(mockVoice, { state: 'idle' });
@@ -238,9 +241,9 @@ describe('Talk — idle', () => {
 
     mockState.params = { mode: 'replan', lifeEventId: 'e1' };
     await render(<TalkScreen />);
-    expect(screen.getByText('¿Se lo enviamos al coach?')).toBeTruthy();
+    expect(screen.getByLabelText(/^Petición preparada:/)).toBeTruthy();
     expect(mockCoach).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Enviar al coach' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar' }));
     await waitFor(() => expect(mockCoach).toHaveBeenCalledTimes(1));
     expect(mockCoach.mock.calls[0]?.[0]).toMatchObject({ mode: 'replan', lifeEventId: 'e1' });
   });
@@ -265,35 +268,34 @@ describe('Talk — result', () => {
     await sendTyped('Me he torcido el tobillo');
     expect(await screen.findByText(/Quito el rodaje de hoy/)).toBeTruthy();
     expect(mockCoach.mock.calls[0]?.[0]).toMatchObject({ message: 'Me he torcido el tobillo', channel: 'text' });
-    expect(screen.getByLabelText('Lo recordaré: Prefiere nadar por la mañana')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Apuntado: Esguince de tobillo' })).toBeTruthy();
+    expect(screen.getByText('Anotado: Prefiere nadar por la mañana')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Imprevisto: Esguince de tobillo/ })).toBeTruthy();
     expect(screen.getByText('Modo sin IA')).toBeTruthy();
-    expect(screen.getByText('Cambios en tu plan · 2 cambios')).toBeTruthy();
-    expect(screen.getByText('Rodaje suave')).toBeTruthy();
+    expect(screen.getByText('2 cambios')).toBeTruthy();
+    expect(screen.getByText(/Rodaje suave/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Nueva conversación' })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Escuchar' }));
     expect(mockSpeak).toHaveBeenCalledWith(expect.stringContaining('Quito el rodaje'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Apuntado: Esguince de tobillo' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Imprevisto: Esguince de tobillo/ }));
     expect(mockRouter.push).toHaveBeenCalledWith('/event/edit?id=e1');
   });
 
   test('"Aplicar cambios" applies the whole proposal and confirms', async () => {
     await render(<TalkScreen />);
     await sendTyped('Me he torcido el tobillo');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Aplicar cambios' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Aplicar' }));
     await waitFor(() => expect(mockApply).toHaveBeenCalledWith({ changes: PROPOSAL.changes, proposalId: 'p9' }));
     expect(await screen.findAllByText('Hecho: 2 cambios aplicados a tu plan.')).not.toHaveLength(0);
-    expect(screen.queryByRole('button', { name: 'Aplicar cambios' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull();
     expect(mockSetStatus).not.toHaveBeenCalled();
   });
 
-  test('"Ahora no" discards the proposal', async () => {
+  test('«Ver» opens the full review, where it can be discarded', async () => {
     await render(<TalkScreen />);
     await sendTyped('Me he torcido el tobillo');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Ahora no' }));
-    await waitFor(() => expect(mockSetStatus).toHaveBeenCalledWith({ id: 'p9', status: 'discarded' }));
-    expect(await screen.findAllByText('Vale, dejo tu plan como estaba.')).not.toHaveLength(0);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Ver' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/proposal/p9');
     expect(mockApply).not.toHaveBeenCalled();
   });
 
@@ -341,7 +343,7 @@ describe('Talk — quedada suggested by the coach', () => {
     expect(screen.getByText('Los dos tenéis libre el sábado temprano.')).toBeTruthy();
     expect(mockRouter.push).not.toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Preparar la invitación' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Invitar' }));
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/joint/new',
       params: {
@@ -363,7 +365,7 @@ describe('Talk — quedada suggested by the coach', () => {
     await sendTyped('Me duele la rodilla');
     await screen.findByText('Descansa hoy.');
     expect(mockCoach.mock.calls[0]?.[0]).not.toHaveProperty('friendIds');
-    expect(screen.queryByRole('button', { name: 'Preparar la invitación' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Invitar' })).toBeNull();
   });
 });
 
@@ -376,9 +378,9 @@ describe('Talk — waiting and consent', () => {
     mockCoach.mockImplementationOnce(() => new Promise<CoachResponse>(() => undefined));
     await render(<TalkScreen />);
     await sendTyped('Mañana no puedo entrenar por la tarde');
-    expect(await screen.findByText('Entendiendo…')).toBeTruthy();
+    expect(await screen.findByLabelText('Tu coach está preparando la respuesta')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(screen.queryByText('Entendiendo…')).toBeNull();
+    expect(screen.queryByLabelText('Tu coach está preparando la respuesta')).toBeNull();
     expect(screen.getByLabelText('Mensaje para tu coach').props.value).toBe('Mañana no puedo entrenar por la tarde');
   });
 
@@ -442,27 +444,13 @@ describe('Talk — a new session in the proposal', () => {
     mockCoach.mockImplementation(async () => makeCoachResponse({ reply: 'Te añado unas series el jueves.', proposal: SERIES }));
   });
 
-  test("the change is one calm line; what the session asks and its steps wait under \"Ver detalles\"", async () => {
+  test('the change is one line in the chat; what the session asks waits in the full review', async () => {
     mockState.thresholds = { lthr: 170 };
     await render(<TalkScreen />);
     await sendTyped('Quiero series esta semana');
-    const details = await screen.findByRole('button', { name: "Ver detalles de «Series 3×8'»" });
+    expect(await screen.findByText("jue 29: Series 3×8'")).toBeTruthy();
     expect(screen.queryByText('Subir tu umbral sin pasarte.')).toBeNull();
-    expect(screen.queryByText('Mismo ritmo en las tres.')).toBeNull();
-
-    await fireEvent.press(details);
-    expect(screen.getByText('Subir tu umbral sin pasarte.')).toBeTruthy();
-    expect(screen.getByText("3×8' Z4 · 162–168 ppm · RPE 7–8")).toBeTruthy();
-    expect(screen.getByText('Mismo ritmo en las tres.')).toBeTruthy();
-    expect(screen.getByText('162–168 ppm · RPE 7–8')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Ocultar detalles' })).toBeTruthy();
-  });
-
-  test('without thresholds the zone and RPE still show', async () => {
-    await render(<TalkScreen />);
-    await sendTyped('Quiero series esta semana');
-    await fireEvent.press(await screen.findByRole('button', { name: "Ver detalles de «Series 3×8'»" }));
-    expect(screen.getByText("3×8' Z4 · RPE 7–8")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Ver detalles/ })).toBeNull();
   });
 });
 
@@ -487,21 +475,21 @@ describe('Talk — plan general suggested by the coach', () => {
     expect(screen.getByText('Semana suave antes de subir.')).toBeTruthy();
     expect(mockSaveWeekPlans).not.toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar en tu plan general' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledWith('/week?view=general'));
     expect(mockSaveWeekPlans).toHaveBeenCalledWith([
       { weekStart: addDays(monday, 7), kind: 'recovery', targetMinutes: 300, note: 'Semana suave antes de subir.', source: 'ai_coach' },
       { weekStart: addDays(monday, 14), kind: 'push', targetMinutes: 540, note: null, source: 'ai_coach' },
     ]);
-    expect(await screen.findByText('Guardado en tu plan general.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Guardar en tu plan general' })).toBeNull();
+    expect(await screen.findByText('Guardado en el plan general.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
   });
 
   test('weeks from the rules engine are saved as your own', async () => {
     mockCoach.mockImplementation(async () => makeCoachResponse({ reply: 'Plan de semanas.', engine: 'rules', weekPlans }));
     await render(<TalkScreen />);
     await sendTyped('Plan de semanas');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Guardar en tu plan general' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockSaveWeekPlans).toHaveBeenCalledTimes(1));
     expect(mockSaveWeekPlans.mock.calls[0]?.[0].map((d) => d.source)).toEqual(['manual', 'manual']);
   });
@@ -509,8 +497,8 @@ describe('Talk — plan general suggested by the coach', () => {
   test('"Ahora no" leaves the general plan as it was', async () => {
     await render(<TalkScreen />);
     await sendTyped('¿Cómo planteo el próximo mes?');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Ahora no' }));
-    expect(await screen.findByText('Vale, dejo tu plan general como estaba.')).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Descartar' }));
+    expect(await screen.findByText('Plan general sin cambios.')).toBeTruthy();
     expect(screen.queryByText('Plan general · 2 semanas')).toBeNull();
     expect(mockSaveWeekPlans).not.toHaveBeenCalled();
     expect(mockRouter.navigate).not.toHaveBeenCalled();
@@ -520,7 +508,7 @@ describe('Talk — plan general suggested by the coach', () => {
     mockState.saveError = new Error('Sin conexión');
     await render(<TalkScreen />);
     await sendTyped('¿Cómo planteo el próximo mes?');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Guardar en tu plan general' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('Sin conexión')).toBeTruthy();
     expect(screen.getByText('Plan general · 2 semanas')).toBeTruthy();
     expect(mockRouter.navigate).not.toHaveBeenCalled();
@@ -531,6 +519,6 @@ describe('Talk — plan general suggested by the coach', () => {
     await render(<TalkScreen />);
     await sendTyped('Me duele la rodilla');
     await screen.findByText('Descansa hoy.');
-    expect(screen.queryByRole('button', { name: 'Guardar en tu plan general' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
   });
 });

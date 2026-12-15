@@ -48,16 +48,12 @@ export function AvailabilityEditor({ value, onChange }: AvailabilityEditorProps)
           format={formatHours}
           onChange={(weeklyHoursTarget) => onChange({ ...value, weeklyHoursTarget })}
         />
-        <Text variant="caption" color="textMuted">
-          Es tu presupuesto en una semana normal. En semanas de descarga y de afinado el plan lo baja solo.
-        </Text>
       </View>
 
       <RestDayPicker value={value.restDay} onChange={(day) => onChange(setRestDay(value, day))} />
 
       <DayPicker
         label="Días de sesión larga"
-        hint="Donde caben la tirada y la salida en bici largas (normalmente el finde)."
         selected={value.longSessionDays}
         disabledDays={value.restDay === null ? [] : [value.restDay]}
         onToggle={(day) => onChange({ ...value, longSessionDays: toggleWeekday(value.longSessionDays, day) })}
@@ -65,7 +61,6 @@ export function AvailabilityEditor({ value, onChange }: AvailabilityEditorProps)
 
       <DayPicker
         label="Días con piscina"
-        hint={value.poolDays.length === 0 ? 'Sin marcar = cualquier día.' : 'Solo pondremos natación estos días.'}
         selected={value.poolDays}
         color={sport('swim').base}
         onToggle={(day) => onChange({ ...value, poolDays: toggleWeekday(value.poolDays, day) })}
@@ -78,11 +73,11 @@ export function AvailabilityEditor({ value, onChange }: AvailabilityEditorProps)
           restDay={value.restDay}
           onChange={(windows) => onChange({ ...value, windows })}
         />
-        <Text variant="caption" color="textMuted">
-          {value.windows.length === 0
-            ? 'Sin franjas, el plan propone horas a partir de tus huecos libres del calendario.'
-            : `Tus franjas suman ${formatHours(capacityH)} a la semana.`}
-        </Text>
+        {value.windows.length > 0 ? (
+          <Text variant="caption" color="textMuted">
+            {`Tus franjas suman ${formatHours(capacityH)} a la semana.`}
+          </Text>
+        ) : null}
         <CustomWindowsList
           windows={custom}
           onRemove={(w) => onChange({ ...value, windows: removeWindow(value.windows, w) })}

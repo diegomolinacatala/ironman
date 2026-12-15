@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Stack } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { GEAR_KEYS, GEAR_LABELS } from '@/domain/places';
@@ -8,7 +9,8 @@ import { KeyboardAvoider } from '@/features/settings/KeyboardAvoider';
 import { ProfileGate } from '@/features/settings/ProfileGate';
 import { SwitchRow } from '@/features/settings/SwitchRow';
 import { useProfileSave } from '@/features/settings/useProfileSave';
-import { Button, Chip, ErrorNotice, Screen, SectionHeader, Text, TextField, space } from '@/ui';
+import { WeatherPlaceSettings } from '@/features/weather/WeatherPlaceSettings';
+import { Button, Chip, ErrorNotice, List, Screen, Section, TextField, space } from '@/ui';
 
 export default function PlacesScreen() {
   return <ProfileGate>{(profile) => <PlacesEditor profile={profile} />}</ProfileGate>;
@@ -26,11 +28,7 @@ function GearChips({ gear, onToggle, place }: { gear: PlaceGear; onToggle: (key:
   );
 }
 
-/**
- * Tú › Mis sitios: the main city and the city of the weekends away, with what the athlete has
- * in each (bici de carretera, rodillo, piscina, gimnasio), and the Sunday/Wednesday questions
- * (off by default). The planner honours the gear of the place of each day.
- */
+/** Tú › Sitios y tiempo: your cities with what you have in each, and the city for the forecast. */
 function PlacesEditor({ profile }: { profile: Profile }) {
   const [form, setForm] = useState<PlacesForm>(() => placesForm(profile));
   const [problem, setProblem] = useState<string | null>(null);
@@ -55,38 +53,26 @@ function PlacesEditor({ profile }: { profile: Profile }) {
         footer={
           <View style={styles.footer}>
             {shown ? <ErrorNotice message={shown} /> : null}
-            <Button label="Guardar" size="lg" icon="check" fullWidth loading={saving} onPress={onSave} />
+            <Button label="Guardar" size="lg" fullWidth loading={saving} onPress={onSave} />
           </View>
         }>
-        <Text variant="callout" color="textMuted">
-          Dónde entrenas y qué tienes en cada sitio. Si un sitio no tiene rodillo ni bici, esos días van sin bici; si solo tiene rodillo, la
-          bici va en rodillo; sin piscina, sin natación.
-        </Text>
-        <View style={styles.section}>
-          <SectionHeader title="Tu ciudad principal" />
+        <Stack.Screen options={{ title: 'Sitios y tiempo' }} />
+        <Section title="Ciudad principal">
           <TextField label="Ciudad" placeholder="Valencia" value={form.homeName} onChangeText={(homeName) => set({ homeName })} maxLength={60} />
           <GearChips gear={form.homeGear} place={form.homeName || 'tu ciudad'} onToggle={(k) => set({ homeGear: toggleGear(form.homeGear, k) })} />
-        </View>
-        <View style={styles.section}>
-          <SectionHeader title="Tu otra ciudad" />
-          <Text variant="caption" color="textMuted">
-            Opcional: donde vuelves algunos fines de semana. El miércoles te preguntamos si vas.
-          </Text>
+        </Section>
+        <Section title="Otra ciudad">
           <TextField label="Ciudad (opcional)" placeholder="Castellón" value={form.awayName} onChangeText={(awayName) => set({ awayName })} maxLength={60} />
           {form.awayName.trim() ? (
             <GearChips gear={form.awayGear} place={form.awayName} onToggle={(k) => set({ awayGear: toggleGear(form.awayGear, k) })} />
           ) : null}
-        </View>
-        <View style={styles.section}>
-          <SectionHeader title="Preguntas de la semana" />
-          <SwitchRow
-            icon="checkin"
-            title="Domingo y miércoles"
-            subtitle="El domingo, cómo ves tu semana; el miércoles, si vuelves el finde. Ajustan el plan."
-            value={form.questions}
-            onChange={(questions) => set({ questions })}
-          />
-        </View>
+        </Section>
+        <List>
+          <SwitchRow title="Preguntas de la semana" subtitle="Domingo y miércoles" value={form.questions} onChange={(questions) => set({ questions })} />
+        </List>
+        <Section title="Tiempo">
+          <WeatherPlaceSettings />
+        </Section>
       </Screen>
     </KeyboardAvoider>
   );
@@ -94,6 +80,5 @@ function PlacesEditor({ profile }: { profile: Profile }) {
 
 const styles = StyleSheet.create({
   footer: { gap: space.sm },
-  section: { gap: space.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

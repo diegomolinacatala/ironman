@@ -27,10 +27,6 @@ const CLAUDE_COROS_LOOKBACK_DAYS = 14;
 export function CorosGuide() {
   return (
     <View style={styles.wrap}>
-      <Text variant="callout" color="textMuted">
-        COROS no da una clave personal como Garmin, así que usamos dos caminos gratis que se complementan: Apple Salud, que va
-        solo, y tu Claude con el conector oficial de COROS.
-      </Text>
       <HealthSection />
       <ClaudeSection />
       <CorosGuideMore />
@@ -42,11 +38,10 @@ function HealthSection() {
   const health = useHealthIntegration();
   const view = corosStatusView(health);
   return (
-    <StepCard number={1} title="Apple Salud (automático)" done={view.state === 'connected'}>
+    <StepCard title="Apple Salud" done={view.state === 'connected'}>
       <NumberedSteps items={COROS_HEALTH_STEPS} />
-      <Text variant="callout" color="textMuted">
-        Llegan tus entrenos, tu sueño, tu pulso en reposo y tus pasos. No llegan la VFC ni lo anterior a activarlo, y los datos
-        pasan cuando la app COROS sincroniza el reloj: ábrela después de entrenar y por la mañana.
+      <Text variant="caption" color="textMuted">
+        Llegan entrenos, sueño, pulso en reposo y pasos. La VFC llega por tu Claude.
       </Text>
       <StatusLine icon={view.state === 'connected' ? 'checkCircle' : 'info'} tone={view.state === 'connected' ? 'success' : 'muted'} text={`${view.label}: ${view.detail}`} />
       <View style={styles.actions}>
@@ -63,11 +58,7 @@ function ClaudeSection() {
   const metrics = useMetrics(range);
   const seen = (metrics.data ?? []).some((m) => m.source === 'coros');
   return (
-    <StepCard number={2} title="Tu Claude con COROS (recomendado)" done={seen}>
-      <Text variant="callout" color="textMuted">
-        Tu Claude lee de COROS tu VFC, tu sueño, tu recuperación y tu carga, y los guarda aquí. También pasa tus entrenos de
-        carrera y bici a tu reloj. Conecta antes Road to Ironman a tu Claude.
-      </Text>
+    <StepCard title="Tu Claude" done={seen}>
       <NumberedSteps items={COROS_CLAUDE_STEPS} />
       <CustomConnector />
       <ConnectorPermissions />
@@ -79,11 +70,11 @@ function ClaudeSection() {
         <PromptList prompts={[COROS_BACKFILL_PROMPT]} />
       </View>
       <View style={styles.block}>
-        <Text variant="bodyStrong">Cada mañana (30 s)</Text>
+        <Text variant="bodyStrong">Cada mañana</Text>
         <PromptList prompts={[COROS_DAILY_PROMPT]} />
       </View>
       {seen ? <StatusLine icon="checkCircle" tone="success" text="Tu Claude ya ha guardado datos de COROS." /> : null}
-      <Button label="Conecta tu Claude" variant="ghost" size="sm" icon="sparkles" onPress={() => router.push('/settings/claude')} />
+      <Button label="Conecta tu Claude" variant="ghost" size="sm" icon="coach" onPress={() => router.push('/settings/claude')} />
     </StepCard>
   );
 }

@@ -36,12 +36,9 @@ export function JournalHabitsPicker({ profile }: { profile: Profile }) {
 
   return (
     <View style={styles.root}>
-      <Text variant="callout" color="textMuted">
-        {`Elige ${JOURNAL_SIZE} hábitos. Cada mañana te preguntamos por ellos y, con 5 «sí» y 5 «no», vemos si se notan en tu recuperación.`}
-      </Text>
       {habitSections().map((section) => (
         <View key={section.group} style={styles.section}>
-          <Text variant="bodyStrong">{section.title}</Text>
+          <Text variant="heading">{section.title}</Text>
           <View style={styles.chips}>
             {section.habits.map((id) => (
               <Chip
@@ -60,8 +57,7 @@ export function JournalHabitsPicker({ profile }: { profile: Profile }) {
         {selectionLabel(selected.length)}
       </Text>
       <Button
-        label="Guardar preguntas"
-        icon="check"
+        label="Guardar"
         size="lg"
         fullWidth
         disabled={!complete}

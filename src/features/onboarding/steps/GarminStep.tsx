@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { todayISO } from '@/domain/dates';
 import { ErrorNotice, Loading, space } from '@/ui';
 
-import { Appear } from '../Appear';
 import { GarminGuide, GarminImported, GarminPasteControl, GarminPastePanel } from '../garmin/GarminParts';
 import { useGarminConnect, type GarminConnect } from '../garmin/useGarminConnect';
 import { DEMO_GARMIN_KEY } from '../connectModel';
@@ -47,9 +46,9 @@ export function GarminStep({ nav, isDemo, onSkip, picker, title }: GarminStepPro
     <StepLayout nav={nav} busy={busy} title={title} primary={primaryFor(garmin, nav)} secondary={secondaryFor(garmin, isDemo)}>
       {picker}
       {canSkip ? <SkipLink label={SKIP_WATCH_LABEL} hint={SKIP_WATCH_HINT} onPress={() => void skip()} /> : null}
-      <Appear index={1}>
+      <View>
         <GarminBody garmin={garmin} today={today} />
-      </Appear>
+      </View>
     </StepLayout>
   );
 }

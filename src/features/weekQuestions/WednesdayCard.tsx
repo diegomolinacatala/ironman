@@ -66,7 +66,7 @@ export function WednesdayCard({
       if (saved) onAway(saved);
     };
     return (
-      <QuestionCard testID="week-question-wednesday" icon="location" title="Tu fin de semana" detail={`¿Este fin de semana vuelves a ${away}?`} onDismiss={dismiss}>
+      <QuestionCard testID="week-question-wednesday" title="Tu fin de semana" detail={`¿Este fin de semana vuelves a ${away}?`} onDismiss={dismiss}>
         <AnswerChips>
           <Chip label={`Sí, a ${away}`} disabled={busy} onPress={() => void yes()} />
           <Chip label="No, me quedo" disabled={busy} onPress={() => void save({ awayWeekend: false, wednesdayDone: true })} />
@@ -77,7 +77,7 @@ export function WednesdayCard({
 
   if (step === 'ride') {
     return (
-      <QuestionCard testID="week-question-wednesday" icon="bike" title={`Finde en ${away}`} detail={`Allí tienes la bici. ¿Quieres salir en bici?`} onDismiss={dismiss}>
+      <QuestionCard testID="week-question-wednesday" title={`Finde en ${away}`} detail="¿Sales en bici?" onDismiss={dismiss}>
         <AnswerChips>
           <Chip label="Sí, salgo" disabled={busy} onPress={() => void save({ awayRide: true })} />
           <Chip label="Esta vez no" disabled={busy} onPress={() => void save({ awayRide: false, wednesdayDone: true })} />
@@ -98,7 +98,7 @@ export function WednesdayCard({
     void save({ wednesdayDone: true });
   };
   return (
-    <QuestionCard testID="week-question-wednesday" icon="together" title="¿Con quién?" detail={`Tu salida en bici en ${away}${ride ? ` · ${ride.title}` : ''}.`} onDismiss={dismiss}>
+    <QuestionCard testID="week-question-wednesday" title="¿Con quién?" detail={ride ? ride.title : `Bici en ${away}`} onDismiss={dismiss}>
       {friends.length === 0 ? (
         <Text variant="callout" color="textMuted">
           Aún no tienes amigos en la app.

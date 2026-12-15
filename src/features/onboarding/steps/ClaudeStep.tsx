@@ -9,7 +9,6 @@ import { errorMessage, logger } from '@/lib/logger';
 import { ErrorNotice, haptics } from '@/ui';
 
 import { confirmAction } from '../../settings/confirm';
-import { Appear } from '../Appear';
 import { ClaudeConnected, ClaudeConnectPanel, ClaudeConsentCard } from '../claude/ClaudeParts';
 import { reusableClaudeTokenForOnboarding } from '../connectModel';
 import { useAutoCreateLink, useClaudeConnect, type ClaudeConnect } from '../claude/useClaudeConnect';
@@ -55,9 +54,7 @@ export function ClaudeStep({ nav, profile, isDemo, token, onToken, storedTokenId
         busy={consent.saving}
         primary={{ label: 'Acepto', icon: 'check', onPress: () => void consent.accept(), loading: consent.saving }}
         secondary={{ label: 'Ahora no', onPress: () => void consent.decline(), disabled: consent.saving }}>
-        <Appear index={1}>
-          <ClaudeConsentCard />
-        </Appear>
+        <ClaudeConsentCard />
         {consent.error ? <ErrorNotice message={consent.error} /> : null}
       </StepLayout>
     );
@@ -66,13 +63,9 @@ export function ClaudeStep({ nav, profile, isDemo, token, onToken, storedTokenId
   const connected = claude.link === 'connected';
   return (
     <StepLayout nav={nav} busy={claude.creating} primary={primaryFor(claude, onDone)} secondary={secondaryFor(claude, onDone)}>
-      <Appear index={1}>
-        {connected ? <ClaudeConnected lastUsedAt={claude.lastUsedAt} /> : <ClaudeConnectPanel claude={claude} isDemo={isDemo} />}
-      </Appear>
+      {connected ? <ClaudeConnected lastUsedAt={claude.lastUsedAt} /> : <ClaudeConnectPanel claude={claude} isDemo={isDemo} />}
       {watchBrandOf(profile) === 'coros' ? (
-        <Appear index={2}>
-          <CorosClaudeCard showPrompts={connected} />
-        </Appear>
+        <CorosClaudeCard showPrompts={connected} />
       ) : null}
     </StepLayout>
   );

@@ -1,16 +1,16 @@
 /**
- * "Ese día": what overlaps with the proposed quedada for me and each invitee,
- * plus the common free slots of that day (tap one to use its start time).
+ * What overlaps with the proposed quedada: one line for me and one per invitee, plus the
+ * common free slots of that day (tap one to use its start time).
  */
 import { StyleSheet, View } from 'react-native';
 
-import { formatDayLabel, startOfWeek, weekRange } from '@/domain/dates';
+import { startOfWeek, weekRange } from '@/domain/dates';
 import { commonSlots, friendBusyIntervals } from '@/domain/together';
 import type { DateRange, Friend, ISODate, ISOTime, Sport, UUID, Workout } from '@/domain/types';
 import { useBusyBlocks, useFriendWeek, useProfile, useWorkouts } from '@/data/queries';
 import { firstName } from '@/features/social/friendModel';
 import { errorMessage, logger } from '@/lib/logger';
-import { Card, Icon, Loading, Text, space, useTheme, type IconName } from '@/ui';
+import { Icon, Loading, Text, space, useTheme, type IconName } from '@/ui';
 
 import { futureSlots } from './compareModel';
 import {
@@ -20,7 +20,6 @@ import {
   isSameSportMatch,
   matchMessage,
   myDayEntries,
-  sameDayMessage,
   type ConflictReport,
 } from './conflicts';
 import { busySegments, DEFAULT_FRIEND_WINDOWS, myBusyIntervals, windowsOrDefault } from './intervals';
@@ -72,23 +71,18 @@ interface ReportLinesProps {
   sport: Sport;
 }
 
-function ReportLines({ report, who, timed, sport }: ReportLinesProps) {
-  const free = who.isMe ? 'Estás libre a esa hora' : `${who.name} está libre a esa hora`;
-  return (
-    <>
-      {report.overlaps.map((entry, i) =>
-        !who.isMe && isSameSportMatch(entry, sport) ? (
-          <Line key={`o${i}`} tone="match" text={matchMessage(entry, who.name)} />
-        ) : (
-          <Line key={`o${i}`} tone="warning" text={conflictMessage(entry, who)} />
-        ),
-      )}
-      {report.sameDay.map((entry, i) => (
-        <Line key={`s${i}`} tone="info" text={sameDayMessage(entry, who)} />
-      ))}
-      {timed && report.overlaps.length === 0 ? <Line tone="success" text={free} /> : null}
-    </>
-  );
+/** One line: the first overlap (a same-sport one is offered as a match), or «libre». */
+function ReportLine({ report, who, timed, sport }: ReportLinesProps) {
+  const overlap = report.overlaps[0];
+  if (overlap) {
+    return !who.isMe && isSameSportMatch(overlap, sport) ? (
+      <Line tone="match" text={matchMessage(overlap, who.name)} />
+    ) : (
+      <Line tone="warning" text={conflictMessage(overlap, who)} />
+    );
+  }
+  if (!timed) return null;
+  return <Line tone="success" text={who.isMe ? 'Estás libre a esa hora' : `${who.name} está libre a esa hora`} />;
 }
 
 interface MineContext {
@@ -124,21 +118,15 @@ function FriendDay({ friend, props, mine }: { friend: Friend; props: ConflictPre
   const slots = daySlots(props.date, mine, items, Math.max(MIN_FIT_MINUTES, props.durationMin));
   return (
     <View style={styles.person}>
-      <Text variant="bodyStrong">{name}</Text>
-      <ReportLines report={report} who={{ isMe: false, name }} timed={Boolean(props.startTime)} sport={props.sport} />
+      <ReportLine report={report} who={{ isMe: false, name }} timed={Boolean(props.startTime)} sport={props.sport} />
       {slots.length > 0 ? (
-        <View style={styles.slots}>
-          <Text variant="caption" color="textMuted">
-            Libres los dos:
-          </Text>
-          <View style={styles.pills}>
-            {slots.map((slot) => (
-              <SlotPill key={slot.start} slot={slot} dense onPress={() => props.onPickTime(slot.start)} />
-            ))}
-          </View>
+        <View style={styles.pills}>
+          {slots.map((slot) => (
+            <SlotPill key={slot.start} slot={slot} dense onPress={() => props.onPickTime(slot.start)} />
+          ))}
         </View>
-      ) : (
-        <Line tone="info" text={`Ese día no coincidís en un hueco de ${props.durationMin}' o más.`} />
+      ) : props.startTime && report.overlaps.length === 0 ? null : (
+        <Line tone="info" text={`No coincidís ${props.durationMin} min ese día`} />
       )}
     </View>
   );
@@ -168,35 +156,19 @@ export function ConflictPreview(props: ConflictPreviewProps) {
   );
 
   return (
-    <Card padding="lg" variant="flat">
-      <Text variant="heading" accessibilityRole="header">
-        {formatDayLabel(props.date, props.today)} · así estáis
-      </Text>
-      {loading ? (
-        <Loading />
-      ) : (
-        <View style={styles.person}>
-          <Text variant="bodyStrong">Tú</Text>
-          <ReportLines report={report} who={{ isMe: true, name: 'Tú' }} timed={Boolean(props.startTime)} sport={props.sport} />
-        </View>
-      )}
+    <View style={styles.root}>
+      {loading ? <Loading /> : <ReportLine report={report} who={{ isMe: true, name: 'Tú' }} timed={Boolean(props.startTime)} sport={props.sport} />}
       {props.invitees.map((friend) => (
         <FriendDay key={friend.friendshipId} friend={friend} props={props} mine={mine} />
       ))}
-      {!props.startTime ? (
-        <Text variant="caption" color="textMuted" style={styles.hint}>
-          Sin hora: elige un hueco común o escribe una hora para ver solapes.
-        </Text>
-      ) : null}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  person: { gap: space.xs, marginTop: space.md },
+  root: { gap: space.sm },
+  person: { gap: space.xs },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   flex: { flex: 1 },
-  slots: { gap: space.xs, marginTop: space.xs },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  hint: { marginTop: space.md },
 });

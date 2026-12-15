@@ -3,7 +3,7 @@ import { journalHabitsOf } from '@/domain/habitCatalog';
 import { illnessSignal } from '@/domain/illness';
 import { useCheckins, useMetrics, useProfile } from '@/data/queries';
 import { checkinToForm } from '@/features/checkin/checkinForm';
-import { MorningFlow } from '@/features/morning/MorningFlow';
+import { MorningSheet } from '@/features/morning/MorningSheet';
 import { greeting } from '@/features/today/todayModel';
 import { closeModal } from '@/features/workouts/ModalClose';
 import { errorMessage } from '@/lib/logger';
@@ -13,9 +13,9 @@ import { ErrorNotice, Loading, Screen } from '@/ui';
 const WELLNESS_DAYS = 29;
 
 /**
- * /morning — the daily morning ritual (full-screen): the check-in as one question per card, then
- * the day prepared in front of the athlete. Opens by itself the first time the app is opened in
- * the morning (`useMorningRitual` on Hoy) and from Hoy's "Empieza tu mañana" card.
+ * /morning: the daily check-in as one sheet (illness question, Sueño, Piernas, habits), then
+ * the result. Opens by itself the first time the app is opened in
+ * the morning (`useMorningRitual` on Hoy) and from Hoy's «Responder».
  */
 export default function MorningScreen() {
   const today = todayISO();
@@ -43,7 +43,7 @@ export default function MorningScreen() {
   const illness = illnessSignal(allMetrics, today);
   const initial = checkinToForm(today, existing, todayMetrics?.sleepHours ?? null, journalHabitsOf(profile.data), illness.level !== 'none');
   return (
-    <MorningFlow
+    <MorningSheet
       key={today}
       initial={initial}
       date={today}

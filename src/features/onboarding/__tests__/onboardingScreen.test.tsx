@@ -277,19 +277,19 @@ describe('v2 onboarding', () => {
     await render(<OnboardingScreen />);
 
     // 1 · Bienvenida (prefilled name)
-    expect(await screen.findByText('Prepara tu primer plan')).toBeTruthy();
+    expect(await screen.findByText('¿Cómo te llamas?')).toBeTruthy();
     expect(screen.getByDisplayValue('Diego')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: /^Paso 1 de \d+$/ })).toBeTruthy();
-    await press('Empezar');
+    await press('Continuar');
 
     // 2 · Objetivo, then the guided walkthrough of the connections
-    expect(await screen.findByText('¿Qué estás preparando?')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Aún no tengo carrera' }));
-    await press('Configurar conexiones primero');
+    expect(await screen.findByText('¿Qué preparas?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Sin carrera' }));
+    await press('Conectar primero');
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith(expect.objectContaining({ sports: ['swim', 'bike', 'run'] })));
 
     // 3 · Garmin: no "Continuar" until connected
-    expect(await screen.findByText('Conecta tu Garmin')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
     await press('Abrir Garmin Connect');
     expect(mockOpenBrowser).toHaveBeenCalledWith('https://connect.garmin.com/app/settings/personalApiToken', { presentationStyle: 'pageSheet' });
@@ -302,7 +302,7 @@ describe('v2 onboarding', () => {
     await press('Continuar');
 
     // 4 · Claude: consent, then the link is created and copied, then live verification
-    expect(await screen.findByText('Antes, tu permiso')).toBeTruthy();
+    expect(await screen.findByText('Tu permiso')).toBeTruthy();
     expect(screen.getAllByText(/Cloudflare/).length).toBeGreaterThan(0);
     await press('Acepto');
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ aiConsentAt: expect.any(String) }));
@@ -312,17 +312,17 @@ describe('v2 onboarding', () => {
     await press('Abrir Claude');
     expect(mockOpenBrowser).toHaveBeenLastCalledWith('https://claude.ai/settings/connectors', { presentationStyle: 'pageSheet' });
     await act(async () => mockTokenStore.set([{ ...NEW_TOKEN, lastUsedAt: new Date().toISOString() }]));
-    expect(await screen.findByText('Claude ya ve tu plan')).toBeTruthy();
+    expect(await screen.findByText('Claude conectado')).toBeTruthy();
     await press('Continuar');
 
     // 5 · Calendario and 6 · Informe (optional)
-    expect(await screen.findByText('Tu plan, en tu calendario')).toBeTruthy();
+    expect(await screen.findByText('Calendario')).toBeTruthy();
     // App Review 5.1.1(iv): no «Permitir» / «Ahora no» before the iOS prompt, «Continuar» always shows it.
     expect(screen.queryByRole('button', { name: 'Ahora no' })).toBeNull();
     await press('Continuar');
     await waitFor(() => expect(mockCalendarRequest).toHaveBeenCalledTimes(1));
     await press('Continuar sin calendario');
-    expect(await screen.findByText('Tu informe de cada mañana')).toBeTruthy();
+    expect(await screen.findByText('Informe de la mañana')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ahora no' })).toBeNull();
     await press('Continuar');
     await waitFor(() =>
@@ -332,13 +332,10 @@ describe('v2 onboarding', () => {
     );
 
     // 7 · Plan: generated with the coach, applied automatically, summary, then Hoy
-    expect(await screen.findByText('Tu plan está listo')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
     expect(mockCoach).toHaveBeenCalledWith(expect.objectContaining({ mode: 'plan_week' }));
     expect(mockApply).toHaveBeenCalledWith({ changes: expect.any(Array), proposalId: 'p1' });
-    // Friday–Sunday the first plan also covers next week (weeksToPlan): one session per planned week.
-    const sessions = weeksToPlan(todayISO()).length;
-    expect(screen.getByText(sessions === 1 ? /1 sesión en los próximos días/ : new RegExp(`${sessions} sesiones en los próximos días`))).toBeTruthy();
-    await press('Ir a Hoy');
+    await press('Empezar');
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/today'));
     expect(mockUpdateProfile).toHaveBeenLastCalledWith({ onboardedAt: expect.any(String) });
     expect(mockState.stored['rti.onboarding.v2.u1']).toBeUndefined();
@@ -346,15 +343,15 @@ describe('v2 onboarding', () => {
 
   test('"Crear mi plan" skips the connections: name, goal and plan in three steps', async () => {
     await render(<OnboardingScreen />);
-    expect(await screen.findByText('Prepara tu primer plan')).toBeTruthy();
+    expect(await screen.findByText('¿Cómo te llamas?')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: 'Paso 1 de 3' })).toBeTruthy();
-    await press('Empezar');
-    expect(await screen.findByText('¿Qué estás preparando?')).toBeTruthy();
-    await press('Crear mi plan');
-    expect(await screen.findByText('Tu plan está listo')).toBeTruthy();
-    expect(screen.queryByText('Conecta tu Garmin')).toBeNull();
+    await press('Continuar');
+    expect(await screen.findByText('¿Qué preparas?')).toBeTruthy();
+    await press('Crear plan');
+    expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: 'Garmin' })).toBeNull();
     expect(mockCoach).toHaveBeenCalledWith(expect.objectContaining({ mode: 'plan_week' }));
-    await press('Ir a Hoy');
+    await press('Empezar');
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/today'));
   });
 
@@ -362,7 +359,7 @@ describe('v2 onboarding', () => {
     mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'morning', claudeDone: true };
     await render(<OnboardingScreen />);
     // Garmin is not connected (anymore): back to the Garmin step.
-    expect(await screen.findByText('Conecta tu Garmin')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
     expect(screen.getByLabelText('Paso 3 de 7')).toBeTruthy();
   });
 
@@ -370,9 +367,9 @@ describe('v2 onboarding', () => {
     mockState.integrations = [{ provider: 'garmin_personal', state: 'connected', expiresAt: null, lastSyncAt: null, lastError: null }];
     mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'calendar', claudeDone: true };
     await render(<OnboardingScreen />);
-    expect(await screen.findByText('Tu plan, en tu calendario')).toBeTruthy();
+    expect(await screen.findByText('Calendario')).toBeTruthy();
     await press('Atrás');
-    expect(await screen.findByText('Conecta tu Claude')).toBeTruthy();
+    expect(await screen.findByText('Claude')).toBeTruthy();
     await waitFor(() => expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ step: 'claude' }));
   });
 
@@ -390,7 +387,7 @@ describe('v2 onboarding', () => {
     // A failed attempt opens the discreet way out.
     confirmEverything();
     await press('Seguir sin reloj');
-    expect(await screen.findByText('Conecta tu Claude')).toBeTruthy();
+    expect(await screen.findByText('Claude')).toBeTruthy();
     expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ step: 'claude', garminSkipped: true });
     warn.mockRestore();
   });
@@ -398,16 +395,16 @@ describe('v2 onboarding', () => {
   test('"Seguir sin reloj" is offered right away (App Review: no watch must never get stuck)', async () => {
     mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'garmin', claudeDone: false };
     await render(<OnboardingScreen />);
-    expect(await screen.findByText('Conecta tu Garmin')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
     confirmEverything();
     await press('Seguir sin reloj');
-    expect(await screen.findByText('Conecta tu Claude')).toBeTruthy();
+    expect(await screen.findByText('Claude')).toBeTruthy();
   });
 
   test('a skipped Garmin does not send the athlete back on resume', async () => {
     mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'calendar', claudeDone: true, garminSkipped: true };
     await render(<OnboardingScreen />);
-    expect(await screen.findByText('Tu plan, en tu calendario')).toBeTruthy();
+    expect(await screen.findByText('Calendario')).toBeTruthy();
   });
 
   test('after a restart the recent unused Claude link is reused, not minted again', async () => {
@@ -416,19 +413,19 @@ describe('v2 onboarding', () => {
     mockTokenStore.tokens = [{ ...NEW_TOKEN, id: 'tRecent', createdAt: new Date(Date.now() - 2 * 60_000).toISOString() }];
     mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'claude', claudeDone: false, claudeTokenId: 'tRecent' };
     await render(<OnboardingScreen />);
-    expect(await screen.findByText(/Ya tienes un enlace sin estrenar/)).toBeTruthy();
-    expect(screen.getByText(/Esperando a que Claude se conecte/)).toBeTruthy();
+    expect(await screen.findByText(/Enlace sin estrenar/)).toBeTruthy();
+    expect(screen.getByText(/Esperando a Claude/)).toBeTruthy();
     expect(mockCreateToken).not.toHaveBeenCalled();
     expect(mockSetString).not.toHaveBeenCalled();
     await act(async () => mockTokenStore.set([{ ...mockTokenStore.tokens[0]!, lastUsedAt: new Date().toISOString() }]));
-    expect(await screen.findByText('Claude ya ve tu plan')).toBeTruthy();
+    expect(await screen.findByText('Claude conectado')).toBeTruthy();
   });
 
   test('weeks already planned are never generated or applied again (restart on the plan step)', async () => {
     mockState.integrations = [{ provider: 'garmin_personal', state: 'connected', expiresAt: null, lastSyncAt: null, lastError: null }];
     mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'plan', claudeDone: true, plannedWeeks: weeksToPlan(todayISO()) };
     await render(<OnboardingScreen />);
-    expect(await screen.findByText('Tu plan está listo')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
     expect(mockCoach).not.toHaveBeenCalled();
     expect(mockApply).not.toHaveBeenCalled();
   });
@@ -442,7 +439,7 @@ describe('v2 onboarding', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await render(<OnboardingScreen />);
     await press('Reintentar');
-    expect(await screen.findByText('Tu plan está listo')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
     expect(mockCoach.mock.calls.map((c) => c[0]?.weekStart)).toEqual(['2026-10-26', '2026-11-02', '2026-11-02']);
     expect(mockApply).toHaveBeenCalledTimes(2);
     expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ plannedWeeks: ['2026-10-26', '2026-11-02'] });
@@ -455,10 +452,10 @@ describe('v2 onboarding', () => {
     mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'claude', claudeDone: false };
     await render(<OnboardingScreen />);
     await waitFor(() => expect(mockCreateToken).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(/Esperando a que Claude se conecte/)).toBeTruthy();
+    expect(await screen.findByText(/Esperando a Claude/)).toBeTruthy();
     expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ claudeTokenId: 'tNew' });
     await press('Saltar por ahora');
-    expect(await screen.findByText('Tu plan, en tu calendario')).toBeTruthy();
+    expect(await screen.findByText('Calendario')).toBeTruthy();
     expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ step: 'calendar', claudeDone: true });
   });
 
@@ -477,12 +474,12 @@ describe('Tu reloj › COROS', () => {
     mockState.profile = baseProfile({ aiConsentAt: '2026-10-27T08:00:00Z' });
     mockState.stored[KEY] = { version: 2, step: 'garmin', claudeDone: false };
     await render(<OnboardingScreen />);
-    expect(await screen.findByText('Conecta tu Garmin')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'COROS' }));
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ watchBrand: 'coros' }));
-    expect(await screen.findByText('Conecta tu COROS')).toBeTruthy();
-    expect(screen.getByText(/Perfil › Ajustes › Apps de terceros › Sincronización de datos › Apple Health/)).toBeTruthy();
-    expect(screen.getByText(/La VFC, la recuperación y la carga de COROS llegan a través de tu Claude/)).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'COROS' })).toBeTruthy();
+    expect(screen.getByText(/Perfil › Ajustes › Apps de terceros › Apple Health/)).toBeTruthy();
+    expect(screen.getByText(/La VFC, la recuperación y la carga de COROS llegan por tu Claude/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
     // App Review 5.1.1(iv): the Apple Salud primer never lets you put off its iOS prompt.
     expect(screen.queryByText('Seguir sin reloj')).toBeNull();
@@ -528,14 +525,14 @@ describe('Tu reloj › COROS', () => {
     mockHealth.loaded = true;
     mockHealth.enabled = true;
     await view.rerender(<OnboardingScreen />);
-    expect(await screen.findByText('Tu plan, en tu calendario')).toBeTruthy();
+    expect(await screen.findByText('Calendario')).toBeTruthy();
   });
 
   test('resume with Apple Salud off goes back to "Conecta tu COROS"', async () => {
     mockState.profile = baseProfile({ watchBrand: 'coros' });
     mockState.stored[KEY] = { version: 2, step: 'calendar', claudeDone: true };
     await render(<OnboardingScreen />);
-    expect(await screen.findByText('Conecta tu COROS')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'COROS' })).toBeTruthy();
   });
 
   test('a failed COROS connection still offers «Seguir sin reloj»', async () => {
@@ -548,7 +545,7 @@ describe('Tu reloj › COROS', () => {
     expect(await screen.findByText(/No se pudo pedir acceso a Apple Salud/)).toBeTruthy();
     confirmEverything();
     await press('Seguir sin reloj');
-    expect(await screen.findByText('Conecta tu Claude')).toBeTruthy();
+    expect(await screen.findByText('Claude')).toBeTruthy();
     expect(mockState.stored[KEY]).toMatchObject({ step: 'claude', garminSkipped: true });
     warn.mockRestore();
   });
@@ -562,7 +559,7 @@ describe('Tu reloj › COROS', () => {
     expect(screen.queryByRole('button', { name: 'Conectar Apple Salud' })).toBeNull();
     confirmEverything();
     await press('Seguir sin reloj');
-    expect(await screen.findByText('Conecta tu Claude')).toBeTruthy();
+    expect(await screen.findByText('Claude')).toBeTruthy();
   });
 
   test('the web demo simulates COROS like the other steps, and resume keeps it', async () => {
@@ -575,7 +572,7 @@ describe('Tu reloj › COROS', () => {
     expect(await screen.findByText(/Modo demo: simulamos que COROS ha traído/)).toBeTruthy();
     expect(mockHealth.connect).not.toHaveBeenCalled();
     await press('Continuar');
-    expect(await screen.findByText('Conecta tu Claude')).toBeTruthy();
+    expect(await screen.findByText('Claude')).toBeTruthy();
     expect(mockState.stored[KEY]).toMatchObject({ step: 'claude', garminSkipped: true });
   });
 });

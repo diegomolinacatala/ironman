@@ -4,15 +4,12 @@ import { BreathingSession } from '@/features/stress/BreathingSession';
 import { ModalCancel, closeModal } from '@/features/workouts/ModalClose';
 import { Screen } from '@/ui';
 
-/**
- * /breathing — "Respira" (modal): three minutes of slow breathing. Opened from the bedtime
- * reminder, the stress card on Hoy and Tú › Tu coach.
- */
+/** /breathing: three minutes of slow breathing (modal). Opened from the bedtime reminder and Tú › Respiración. */
 export default function BreathingScreen() {
   return (
     <>
-      <Stack.Screen options={{ headerLeft: () => <ModalCancel label="Cerrar" /> }} />
-      <Screen inSheet accessibilityLabel="Respiración guiada">
+      <Stack.Screen options={{ title: '', headerLeft: () => <ModalCancel label="Cerrar" /> }} />
+      <Screen inSheet scroll={false} accessibilityLabel="Respiración guiada" contentStyle={{ flex: 1 }}>
         <BreathingSession onClose={closeModal} />
       </Screen>
     </>

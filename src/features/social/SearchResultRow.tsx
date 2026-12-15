@@ -43,7 +43,7 @@ function RelationAction({ profile, relation }: SearchResultRowProps) {
     <View style={styles.actionCol}>
       <Button
         label={isIncoming ? 'Aceptar' : 'Añadir'}
-        icon={isIncoming ? 'check' : 'add'}
+        size="sm"
         variant={isIncoming ? 'primary' : 'secondary'}
         loading={pending}
         onPress={() =>
@@ -67,7 +67,7 @@ function RelationAction({ profile, relation }: SearchResultRowProps) {
 export function SearchResultRow({ profile, relation }: SearchResultRowProps) {
   return (
     <View style={styles.row}>
-      <Avatar name={profile.displayName || profile.username} size={44} />
+      <Avatar name={profile.displayName || profile.username} size={40} />
       <View style={styles.text}>
         <Text variant="bodyStrong" numberOfLines={1}>
           {profile.displayName}
@@ -82,7 +82,7 @@ export function SearchResultRow({ profile, relation }: SearchResultRowProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.lg },
   text: { flex: 1, gap: 2 },
   actionCol: { alignItems: 'flex-end', gap: space.xs, maxWidth: 180 },
   error: { textAlign: 'right' },

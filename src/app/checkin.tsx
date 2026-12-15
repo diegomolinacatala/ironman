@@ -21,7 +21,7 @@ export default function CheckinScreen() {
   const metrics = useMetrics({ from: addDays(date, -(WELLNESS_DAYS - 1)), to: date });
   const profile = useProfile();
 
-  // Wait for metrics and the profile too: the form seeds "Horas de sueño" and the questions only once, on mount.
+ 
   if (checkins.isLoading || metrics.isLoading || profile.isLoading) {
     return (
       <Screen inSheet>
@@ -39,10 +39,10 @@ export default function CheckinScreen() {
   }
   const existing = (checkins.data ?? []).find((c) => c.date === date) ?? null;
   const allMetrics = metrics.data ?? [];
-  const todayMetrics = allMetrics.find((m) => m.date === date) ?? null;
   // Breathing or pulse above the athlete's baseline last night: one extra question at the top.
   const illness = illnessSignal(allMetrics, date);
-  const initial = checkinToForm(date, existing, todayMetrics?.sleepHours ?? null, journalHabitsOf(profile.data), illness.level !== 'none');
+  const sleepHint = allMetrics.find((m) => m.date === date)?.sleepHours ?? null;
+  const initial = checkinToForm(date, existing, sleepHint, journalHabitsOf(profile.data), illness.level !== 'none');
   // Keyed by date only: saving refetches the day and `existing` appears, which must not remount the editor.
   return (
     <CheckinEditor
@@ -51,7 +51,6 @@ export default function CheckinScreen() {
       date={date}
       today={today}
       metrics={allMetrics}
-      todayMetrics={todayMetrics}
       illness={illness}
     />
   );

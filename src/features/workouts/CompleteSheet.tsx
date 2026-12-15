@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatDuration } from '@/domain/dates';
 import type { CompletedData, RaceDistance, Score5, Workout } from '@/domain/types';
 import { formatRpe, sessionRpe } from '@/domain/zones';
 import { useCompleteWorkout } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Chip, ErrorNotice, Stepper, Text, TextField, haptics, space } from '@/ui';
+import { Button, Chip, Disclosure, ErrorNotice, Stepper, Text, TextField, fonts, haptics, radius, space, useTheme } from '@/ui';
 
 import { distanceUnit, formatDistanceInput, parseDistanceInput } from './draft';
 import { FEEL_OPTIONS, feelLabel } from './feel';
@@ -22,17 +22,18 @@ export interface CompleteSheetProps {
   onDone?: (workout: Workout) => void;
   /** Target race distance: decides the planned RPE of race-pace sessions. */
   raceDistance?: RaceDistance | null;
-  /** "Analizar sesión" after saving; default: open the workout and start the analysis there. */
+  /** «Analizar» after saving; default: open the workout and start the analysis there. */
   onAnalyze?: (workout: Workout) => void;
 }
 
 const MAX_DURATION_MIN = 12 * 60;
+const PILL_HEIGHT = 44;
 
 function hasDistance(workout: Workout): boolean {
   return workout.sport !== 'strength' && workout.sport !== 'mobility' && workout.sport !== 'rest';
 }
 
-/** Quick "Hecho" form: real duration, distance, RPE vs the planned one, sensaciones and notes. */
+/** «Hecho» in two taps: how it felt from 1 to 10, then save. Time, distance, sensations and a note are optional. */
 export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance = null, onAnalyze }: CompleteSheetProps) {
   const complete = useCompleteWorkout();
   const [durationMin, setDurationMin] = useState(workout.completed?.durationMin ?? workout.durationMin);
@@ -45,13 +46,6 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
   const unit = distanceUnit(workout.sport);
   const plannedRange = workout.sport === 'rest' ? null : sessionRpe(workout, { raceDistance });
   const plannedRpe = plannedRange ? formatRpe(plannedRange) : null;
-
-  /** "Tal como estaba previsto": planned duration and distance and the middle of the planned RPE, in one tap. */
-  const fillAsPlanned = () => {
-    setDurationMin(workout.durationMin);
-    setDistance(formatDistanceInput(workout.distanceM, workout.sport));
-    if (plannedRange) setRpe(asPlannedRpe(plannedRange.min, plannedRange.max));
-  };
 
   const submit = async () => {
     const distanceM = parseDistanceInput(distance, workout.sport);
@@ -86,41 +80,40 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
       footer={
         <View style={styles.footer}>
           {complete.error ? <ErrorNotice message={errorMessage(complete.error)} /> : null}
-          <Button label="Guardar como hecho" icon="check" onPress={() => void submit()} loading={complete.isPending} fullWidth size="lg" />
+          <Button label="Guardar" onPress={() => void submit()} loading={complete.isPending} fullWidth size="lg" />
         </View>
       }>
-      {workout.sport !== 'rest' ? (
-        <View style={styles.quick}>
-          <Chip label="Tal como estaba previsto" icon="check" onPress={fillAsPlanned} />
-        </View>
-      ) : null}
-      <Stepper
-        label={`Duración real · plan ${formatDuration(workout.durationMin)}`}
-        value={durationMin}
-        onChange={setDurationMin}
-        step={5}
-        min={0}
-        max={MAX_DURATION_MIN}
-        format={formatDuration}
-      />
-      {hasDistance(workout) ? (
-        <TextField
-          label={`Distancia (${unit})`}
-          value={distance}
-          onChangeText={setDistance}
-          keyboardType="decimal-pad"
-          placeholder={unit === 'm' ? '2500' : '10,5'}
-          accessibilityLabel={`Distancia en ${unit === 'm' ? 'metros' : 'kilómetros'}`}
-        />
-      ) : null}
       <RpePicker value={rpe} onChange={setRpe} planned={plannedRpe} />
-      <FeelPicker value={feel} onChange={setFeel} />
-      <TextField label="Notas" value={notes} onChangeText={setNotes} multiline placeholder="Molestias, clima, cómo has comido…" />
+      <Disclosure variant="plain" title="Más datos">
+        <View style={styles.more}>
+          <Stepper
+            label={`Duración · plan ${formatDuration(workout.durationMin)}`}
+            value={durationMin}
+            onChange={setDurationMin}
+            step={5}
+            min={0}
+            max={MAX_DURATION_MIN}
+            format={formatDuration}
+          />
+          {hasDistance(workout) ? (
+            <TextField
+              label={`Distancia (${unit})`}
+              value={distance}
+              onChangeText={setDistance}
+              keyboardType="decimal-pad"
+              placeholder={unit === 'm' ? '2500' : '10,5'}
+              accessibilityLabel={`Distancia en ${unit === 'm' ? 'metros' : 'kilómetros'}`}
+            />
+          ) : null}
+          <FeelPicker value={feel} onChange={setFeel} />
+          <TextField label="Nota" value={notes} onChangeText={setNotes} multiline />
+        </View>
+      </Disclosure>
     </SheetModal>
   );
 }
 
-/** After "Guardar como hecho": the option to analyse the session right away. */
+/** After saving: the option to analyse the session right away. */
 function openAnalysis(workout: Workout): void {
   router.push(`/workout/${workout.id}?analyze=1`);
 }
@@ -142,16 +135,14 @@ function AnalyzeOffer({ workout, visible, onClose, onAnalyze }: AnalyzeOfferProp
       visible={visible}
       onClose={onClose}
       overline={workout.title}
-      title="¡Sesión hecha!"
+      title="Hecho"
       footer={
-        <View style={styles.block}>
-          <Button label="Analizar sesión" icon="sparkles" onPress={analyze} fullWidth size="lg" />
-          <Button label="Ahora no" variant="ghost" onPress={onClose} fullWidth />
+        <View style={styles.footer}>
+          <Button label="Analizar" onPress={analyze} fullWidth size="lg" />
+          <Button label="Cerrar" variant="ghost" onPress={onClose} fullWidth />
         </View>
       }>
-      <Text variant="body">
-        Tu coach compara lo que has hecho con el plan, tu check-in de hoy y la carga de la semana, y te dice qué ajustar y qué toca mañana.
-      </Text>
+      <View />
     </SheetModal>
   );
 }
@@ -163,30 +154,48 @@ export interface RpePickerProps {
   planned?: string | null;
 }
 
+/** 1 to 10 in one row; the chosen word under it. */
 export function RpePicker({ value, onChange, planned }: RpePickerProps) {
+  const { colors } = useTheme();
   return (
     <View style={styles.block}>
       <View style={styles.labelRow}>
-        <FormLabel>Esfuerzo percibido (RPE)</FormLabel>
+        <FormLabel>Esfuerzo</FormLabel>
         {planned ? (
           <Text variant="caption" color="textMuted" style={styles.tabular}>
             {`Previsto: ${planned}`}
           </Text>
         ) : null}
       </View>
-      <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel="Esfuerzo percibido del 1 al 10">
-        {RPE_VALUES.map((n) => (
-          <Chip key={n} label={String(n)} selected={value === n} onPress={() => onChange(n)} />
-        ))}
+      <View style={styles.scale} accessibilityRole="radiogroup" accessibilityLabel="Esfuerzo percibido del 1 al 10">
+        {RPE_VALUES.map((n) => {
+          const selected = value === n;
+          return (
+            <Pressable
+              key={n}
+              accessibilityRole="button"
+              accessibilityLabel={String(n)}
+              accessibilityState={{ selected }}
+              onPress={() => {
+                haptics.tap();
+                onChange(n);
+              }}
+              style={[styles.pill, { backgroundColor: selected ? colors.accent : colors.surfaceAlt }]}>
+              <Text variant="callout" style={[styles.pillText, { color: selected ? colors.onAccent : colors.text }]}>
+                {n}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
       <Text variant="caption" color="textMuted">
-        {value != null ? `${value}/10 · ${rpeLabel(value)}` : '1 = paseo · 10 = al límite'}
+        {value != null ? `${value}/10 · ${rpeLabel(value)}` : '1 paseo · 10 al límite'}
       </Text>
     </View>
   );
 }
 
-/** "Sensaciones" 1–5 (Muy mal … Genial), saved as `completed.feel`. */
+/** «Sensaciones» 1-5 (Muy mal … Genial), saved as `completed.feel`. */
 export function FeelPicker({ value, onChange }: { value: Score5 | null; onChange: (feel: Score5) => void }) {
   return (
     <View style={styles.block}>
@@ -196,24 +205,23 @@ export function FeelPicker({ value, onChange }: { value: Score5 | null; onChange
           <Chip key={option.value} label={option.label} selected={value === option.value} onPress={() => onChange(option.value)} />
         ))}
       </View>
-      <Text variant="caption" color="textMuted">
-        {value != null ? `Te has sentido: ${feelLabel(value).toLowerCase()}` : 'Cómo te has notado, más allá del esfuerzo.'}
-      </Text>
+      {value != null ? (
+        <Text variant="caption" color="textMuted">
+          {`Te has sentido: ${feelLabel(value).toLowerCase()}`}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
-/** Middle of the planned RPE range, rounded down (an honest "as planned"), as a 1-10 pick. */
-export function asPlannedRpe(min: number, max: number): Rpe {
-  const mid = Math.floor((min + max) / 2);
-  return Math.min(10, Math.max(1, mid)) as Rpe;
-}
-
 const styles = StyleSheet.create({
   footer: { gap: space.sm },
-  quick: { flexDirection: 'row' },
+  more: { gap: space.lg, paddingTop: space.sm },
   block: { gap: space.sm },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
+  scale: { flexDirection: 'row', gap: 4 },
+  pill: { flex: 1, height: PILL_HEIGHT, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  pillText: { fontFamily: fonts.bodySemibold, fontVariant: ['tabular-nums'] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tabular: { fontVariant: ['tabular-nums'] },
 });

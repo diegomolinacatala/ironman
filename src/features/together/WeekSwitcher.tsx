@@ -26,7 +26,7 @@ export function WeekSwitcher({ weekStart, today, onChange }: WeekSwitcherProps) 
         size={44}
       />
       <View style={styles.center} accessible accessibilityLiveRegion="polite" accessibilityLabel={`${label}, ${formatWeekRange(weekStart)}`}>
-        <Text variant="overline" color="textMuted">
+        <Text variant="caption" color="textMuted">
           {label}
         </Text>
         <Text variant="heading">{formatWeekRange(weekStart)}</Text>

@@ -19,25 +19,13 @@ export const COROS_MCP_EU_URL = 'https://mcpeu.coros.com/mcp';
 
 /** COROS → Apple Salud → Road to Ironman, as the onboarding and Conexiones guide it. */
 export const COROS_HEALTH_STEPS: readonly GuideItem[] = [
-  {
-    icon: 'settings',
-    text: 'En la app COROS: Perfil › Ajustes › Apps de terceros › Sincronización de datos › Apple Health',
-    detail: 'Actívalo y, cuando Salud lo pida, pulsa «Activar todo» y «Permitir».',
-  },
-  {
-    icon: 'watch',
-    text: 'Sincroniza tu reloj',
-    detail: 'Abre COROS con el reloj cerca. Pasan a Salud los entrenos nuevos, no los antiguos.',
-  },
-  {
-    icon: 'health',
-    text: 'Vuelve y pulsa «Conectar Apple Salud»',
-    detail: 'Leemos tus entrenos, tu sueño, tu pulso en reposo y tus pasos.',
-  },
+  { text: 'En COROS: Perfil › Ajustes › Apps de terceros › Apple Health', detail: 'Pulsa «Activar todo» y «Permitir».' },
+  { text: 'Sincroniza tu reloj con la app COROS' },
+  { text: 'Vuelve y pulsa «Conectar Apple Salud»' },
 ];
 
 /** What COROS does not send to Apple Salud, and who brings it. */
-export const COROS_CLAUDE_NOTE = 'La VFC, la recuperación y la carga de COROS llegan a través de tu Claude, en el siguiente paso.';
+export const COROS_CLAUDE_NOTE = 'La VFC, la recuperación y la carga de COROS llegan por tu Claude.';
 
 /** Where to look when nothing from COROS arrives (iOS Salud app). */
 export const COROS_PERMISSION_CHECKS: readonly string[] = [
@@ -47,9 +35,9 @@ export const COROS_PERMISSION_CHECKS: readonly string[] = [
 
 /** The official COROS connector in claude.ai. */
 export const COROS_CLAUDE_STEPS: readonly GuideItem[] = [
-  { icon: 'plug', text: 'En Claude: Personalizar › Conectores › Explorar conectores', detail: 'Donde añadiste Road to Ironman.' },
-  { icon: 'search', text: 'Busca COROS y pulsa «Conectar»', detail: 'Inicia sesión con tu cuenta COROS.' },
-  { icon: 'sparkles', text: 'En un chat, activa COROS y Road to Ironman', detail: 'Pulsa «+» y enciende los dos conectores.' },
+  { text: 'En Claude: Personalizar › Conectores › Explorar conectores' },
+  { text: 'Busca COROS, pulsa «Conectar» e inicia sesión' },
+  { text: 'En un chat, pulsa «+» y activa COROS y Road to Ironman' },
 ];
 
 export interface ConnectorPermission {

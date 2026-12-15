@@ -5,15 +5,12 @@ import { getCalendarPermission } from '@/integrations/calendar';
 import { useTrainingCalendar } from '@/integrations/calendar/trainingCalendar';
 import { useCalendarIntegration } from '@/integrations/hooks';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Card, ErrorNotice, Text, space } from '@/ui';
+import { Button, ErrorNotice, List, Text, space } from '@/ui';
 
 import { CalendarList } from '../../settings/CalendarCard';
 import { toPermissionState } from '../../settings/PermissionRow';
 import { SwitchRow } from '../../settings/SwitchRow';
-import { Appear } from '../Appear';
 import { defaultReadCalendarIds } from '../calendarModel';
-import { StatusLine } from '../GuideParts';
-import { EventPreview } from '../PreviewCards';
 import { StepLayout, type StepAction, type StepNav } from '../StepLayout';
 
 /**
@@ -68,25 +65,16 @@ export function CalendarStep({ nav }: { nav: StepNav }) {
         : { label: 'Continuar', iconRight: 'arrowRight', onPress: () => void finish(), loading: busy };
   return (
     <StepLayout nav={nav} busy={busy} primary={primary}>
-      <Appear index={1} style={styles.block}>
-        <EventPreview alarmMinutes={training.alarmMinutes} />
-        <StatusLine icon="eye" text="Leemos cuándo estás ocupado, nunca los títulos de tus eventos." />
-      </Appear>
-      <Appear index={2}>
-        <Card padding="md">
-          <SwitchRow
-            icon="calendarPlus"
-            title="Añadir mis entrenos al calendario"
-            subtitle="En un calendario «Road to Ironman», con aviso antes de cada sesión."
-            value={addWorkouts}
-            onChange={setAddWorkouts}
-          />
-        </Card>
-      </Appear>
+      <List>
+        <SwitchRow title="Añadir mis entrenos" value={addWorkouts} onChange={setAddWorkouts} />
+      </List>
+      <Text variant="caption" color="textMuted">
+        Leemos cuándo estás ocupado, nunca los títulos de tus eventos.
+      </Text>
       {permission === 'granted' ? (
-        <Appear index={3} style={styles.block}>
+        <View style={styles.block}>
           <Text variant="heading" accessibilityRole="header">
-            Calendarios que miro para no pisarte planes
+            Calendarios que leemos
           </Text>
           <CalendarList
             calendars={calendar.calendars}
@@ -96,7 +84,7 @@ export function CalendarStep({ nav }: { nav: StepNav }) {
               void calendar.setSelected(next).catch((err: unknown) => setError(errorMessage(err)));
             }}
           />
-        </Appear>
+        </View>
       ) : null}
       {permission === 'denied' ? <DeniedCard /> : null}
       {training.error ? <ErrorNotice message={training.error} /> : null}
@@ -107,15 +95,12 @@ export function CalendarStep({ nav }: { nav: StepNav }) {
 
 function DeniedCard() {
   return (
-    <Card variant="tinted" padding="lg">
-      <View style={styles.block}>
-        <Text variant="heading">Sin acceso al calendario</Text>
-        <Text variant="callout" color="textMuted">
-          Puedes darlo en Ajustes › Road to Ironman › Calendarios. Mientras, el plan no sabe cuándo estás ocupado: mueve tú los entrenos que no te cuadren.
-        </Text>
-        <Button label="Abrir Ajustes" icon="settings" variant="secondary" onPress={() => void Linking.openSettings()} />
-      </View>
-    </Card>
+    <View style={styles.block}>
+      <Text variant="callout" color="textMuted">
+        Sin acceso al calendario. Puedes darlo en Ajustes › Road to Ironman › Calendarios.
+      </Text>
+      <Button label="Abrir Ajustes" variant="secondary" onPress={() => void Linking.openSettings()} />
+    </View>
   );
 }
 

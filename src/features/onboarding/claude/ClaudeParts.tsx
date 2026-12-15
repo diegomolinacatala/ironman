@@ -11,10 +11,10 @@ import type { ClaudeConnect } from './useClaudeConnect';
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, monospace' });
 
 export const CLAUDE_GUIDE: readonly GuideItem[] = [
-  { icon: 'externalLink', text: 'Pulsa «Abrir Claude» e inicia sesión', detail: 'Con tu cuenta de Claude de siempre.' },
-  { icon: 'plug', text: 'Conectores › «Añadir conector personalizado»' },
-  { icon: 'clipboard', text: 'Nombre: Road to Ironman · URL: pégala', detail: 'Ya la tienes copiada. Luego pulsa «Añadir».' },
-  { icon: 'sparkles', text: 'En un chat, pulsa «+» y activa Road to Ironman' },
+  { text: 'Abre Claude e inicia sesión' },
+  { text: 'Conectores, «Añadir conector personalizado»' },
+  { text: 'Nombre «Road to Ironman» y pega la URL', detail: 'Ya está copiada.' },
+  { text: 'En un chat, pulsa «+» y activa Road to Ironman' },
 ];
 
 /** (a) Consent before anything reaches the AI provider (names it, the data and how to withdraw it). */
@@ -22,7 +22,7 @@ export function ClaudeConsentCard() {
   return (
     <Card padding="lg">
       <View style={styles.wrap}>
-        <Text variant="heading">Antes, tu permiso</Text>
+        <Text variant="heading">Tu permiso</Text>
         <Text variant="callout">
           {`Tu coach entiende lo que le cuentas con la IA gratuita de ${AI_PROVIDER_DETAIL}. Para ayudarte le enviamos un resumen de:`}
         </Text>
@@ -54,14 +54,14 @@ export function ClaudeConnectPanel({ claude, isDemo, showOpenButton = false }: {
       <StatusLine
         icon="clock"
         busy
-        text={isDemo ? 'Modo demo: simulamos que Claude se conecta en unos segundos.' : 'Esperando a que Claude se conecte… te avisamos al momento.'}
+        text={isDemo ? 'Demo: simulamos la conexión en unos segundos.' : 'Esperando a Claude'}
       />
       {claude.error ? <ErrorNotice message={claude.error} /> : null}
       {claude.created ? (
         <Pressable accessibilityRole="button" onPress={() => void claude.share()} hitSlop={8} style={styles.link}>
           <Icon name="share" size={16} color={colors.accentInk} />
           <Text variant="callout" color="accentInk">
-            ¿Lo haces en el ordenador? Envíate el enlace
+            Enviarme el enlace
           </Text>
         </Pressable>
       ) : null}
@@ -82,7 +82,7 @@ function LinkBox({ claude }: { claude: ClaudeConnect }) {
           color={claude.copied ? colors.success : colors.onAccentSoft}
         />
         <Text variant="bodyStrong" color="onAccentSoft" style={styles.flex} accessibilityLiveRegion="polite">
-          {claude.copied ? 'Copiado. Tu enlace ya está listo para pegar' : 'Tu enlace personal'}
+          {claude.copied ? 'Enlace copiado' : 'Tu enlace'}
         </Text>
       </View>
       <Text selectable numberOfLines={2} style={[styles.mono, { color: colors.accentInk, fontFamily: MONO }]} accessibilityLabel={`Tu enlace: ${url}`}>
@@ -92,7 +92,7 @@ function LinkBox({ claude }: { claude: ClaudeConnect }) {
         <Button label={claude.copied ? 'Copiado' : 'Copiar otra vez'} icon={claude.copied ? 'check' : 'copy'} size="sm" variant="secondary" onPress={() => void claude.copy()} />
       </View>
       <Text variant="caption" color="textMuted">
-        Es como una contraseña: no la compartas con nadie.
+        Es como una contraseña: no la compartas.
       </Text>
     </View>
   );
@@ -107,11 +107,11 @@ function PendingLinkBox({ claude }: { claude: ClaudeConnect }) {
       <View style={styles.linkHead}>
         <Icon name="link" size={iconSize.md} color={colors.onAccentSoft} />
         <Text variant="bodyStrong" color="onAccentSoft" style={styles.flex}>
-          {`Ya tienes un enlace sin estrenar${createdAt ? ` (creado ${formatRelativeTime(createdAt)})` : ''}`}
+          {`Enlace sin estrenar${createdAt ? `, creado ${formatRelativeTime(createdAt)}` : ''}`}
         </Text>
       </View>
       <Text variant="callout" color="textMuted">
-        Por seguridad solo se enseña una vez. Si ya lo pegaste en Claude, termina allí; si no, crea uno nuevo.
+        Solo se enseña una vez. Si no lo pegaste, crea uno nuevo.
       </Text>
       <View style={styles.linkActions}>
         <Button label="Crear enlace nuevo" icon="link" size="sm" variant="secondary" loading={claude.creating} onPress={() => void claude.create()} />
@@ -124,8 +124,8 @@ function PendingLinkBox({ claude }: { claude: ClaudeConnect }) {
 export function ClaudeConnected({ lastUsedAt }: { lastUsedAt: string | null }) {
   return (
     <SuccessHero
-      title="Claude ya ve tu plan"
-      message={`Pruébalo: abre Claude y pregúntale «¿Qué toca hoy?».${lastUsedAt ? ` Última conexión ${formatRelativeTime(lastUsedAt)}.` : ''}`}
+      title="Claude conectado"
+      message={lastUsedAt ? `Último uso ${formatRelativeTime(lastUsedAt)}` : undefined}
     />
   );
 }

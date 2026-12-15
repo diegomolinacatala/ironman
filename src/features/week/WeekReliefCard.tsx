@@ -3,24 +3,17 @@ import { useMemo, useState } from 'react';
 
 import type { ISODate, Profile, WeekRelief } from '@/domain/types';
 import { withAnswers } from '@/domain/weekQuestions';
-import type { ReliefReason } from '@/domain/weekRelief';
+
 import { useCreateProposal, useUpdateProfile } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
 import { AnswerChips, QuestionCard } from '@/features/weekQuestions/QuestionCard';
 import { notify } from '@/features/workouts/confirm';
-import { Button, type IconName } from '@/ui';
+import { Button } from '@/ui';
 
 import { minutesNow, usePlanWeek } from './usePlanWeek';
 import { useWeekData, type WeekData } from './useWeekData';
 import { hasSessionsToEase, reliefReplan, weekReliefQuestion } from './weekReliefModel';
 
-const ICONS: Readonly<Record<ReliefReason, IconName>> = {
-  exams: 'book',
-  stress_sleep: 'moon',
-  life_load: 'briefcase',
-  checkin_stress: 'stress',
-  stress_event: 'stress',
-};
 
 export interface WeekReliefCardProps {
   weekStart: ISODate;
@@ -91,7 +84,7 @@ export function WeekReliefCard({ weekStart, data, onReduced, testID = 'week-reli
   };
 
   return (
-    <QuestionCard testID={testID} icon={ICONS[question.reasons[0] ?? 'stress_event']} title={question.context} detail={question.question}>
+    <QuestionCard testID={testID} title={question.context} detail={question.question}>
       <AnswerChips>
         <Button label="Sí, bájala" size="sm" loading={saving === 'reduce' || planner.busy} disabled={saving !== null} onPress={() => void answer('reduce')} />
         <Button label="No, puedo con todo" size="sm" variant="ghost" loading={saving === 'keep'} disabled={saving !== null} onPress={() => void answer('keep')} />

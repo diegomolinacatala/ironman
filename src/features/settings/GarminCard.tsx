@@ -26,11 +26,7 @@ export function GarminCard() {
   const view = garminStatusView(garmin.status, today);
 
   return (
-    <IntegrationCard icon="watch" title="Garmin" badge="API oficial" status={view}>
-      <Text variant="callout" color="textMuted">
-        Con la “Personal API” oficial de Garmin traemos tus actividades, sueño, VFC y Body Battery. Solo tus datos, con tu
-        propia clave, guardada cifrada en el servidor.
-      </Text>
+    <IntegrationCard title="Garmin" status={view}>
       {garmin.checking ? (
         <Loading label="Comprobando conexión" />
       ) : integrations.isError ? (
@@ -130,7 +126,7 @@ function ConnectedPanel({ lastSyncAt, onRenew }: { lastSyncAt: string | null; on
   return (
     <View style={styles.panel}>
       <Text variant="caption" color="textMuted">
-        Última sincronización: {formatRelativeTime(lastSyncAt)} · se sincroniza sola cada mañana.
+        {`Sincronizado ${formatRelativeTime(lastSyncAt)}`}
       </Text>
       {message ? (
         <Text variant="callout" color="success" accessibilityLiveRegion="polite">
@@ -139,7 +135,7 @@ function ConnectedPanel({ lastSyncAt, onRenew }: { lastSyncAt: string | null; on
       ) : null}
       {error ? <ErrorNotice message={error} /> : null}
       <View style={styles.actions}>
-        <Button label="Sincronizar ahora" icon="refresh" loading={sync.isPending} onPress={() => void onSync()} />
+        <Button label="Sincronizar" icon="refresh" loading={sync.isPending} onPress={() => void onSync()} />
         <Button label="Usar otra clave" variant="secondary" icon="key" onPress={onRenew} />
         <Button label="Desconectar" variant="danger" loading={disconnect.isPending} onPress={() => void onDisconnect()} />
       </View>

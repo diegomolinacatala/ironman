@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useUpdateProfile } from '@/data/queries';
 import type { ISOTime, Profile } from '@/domain/types';
@@ -8,10 +8,8 @@ import { useNotificationPermission } from '@/integrations/hooks';
 import { errorMessage, logger } from '@/lib/logger';
 import { ErrorNotice, Text, haptics, space } from '@/ui';
 
-import { Appear } from '../Appear';
 import { NumberedSteps, StatusLine, type GuideItem } from '../GuideParts';
 import { DEFAULT_MORNING_TIME } from '../onboardingModel';
-import { NotificationPreview } from '../PreviewCards';
 import { StepLayout, type StepNav } from '../StepLayout';
 
 const WIDGET_GUIDE: readonly GuideItem[] = [
@@ -61,10 +59,9 @@ export function MorningStep({ nav, profile }: { nav: StepNav; profile: Profile }
       // App Review 5.1.1(iv): «Continuar» always leads to the notification prompt; no «Ahora no» before it.
       // The report can be turned off later in Tú.
       primary={{ label: 'Continuar', iconRight: 'arrowRight', onPress: () => void activate(), loading: saving }}>
-      <Appear index={1} style={styles.block}>
+      <View style={styles.block}>
         <TimeField label="¿A qué hora te despiertas?" value={time} optional={false} onChange={(next) => setTime(next ?? DEFAULT_MORNING_TIME)} />
-        <NotificationPreview time={time} />
-      </Appear>
+      </View>
       {notifications.status === 'denied' ? (
         <StatusLine
           icon="warning"
@@ -72,12 +69,12 @@ export function MorningStep({ nav, profile }: { nav: StepNav; profile: Profile }
           text="Tienes los avisos desactivados en Ajustes › Road to Ironman. El widget funcionará igualmente."
         />
       ) : null}
-      <Appear index={2} style={styles.block}>
+      <View style={styles.block}>
         <Text variant="heading" accessibilityRole="header">
-          Ponlo en tu pantalla de bloqueo
+          Widget en la pantalla de bloqueo
         </Text>
-        <NumberedSteps items={WIDGET_GUIDE} startIndex={3} />
-      </Appear>
+        <NumberedSteps items={WIDGET_GUIDE} startIndex={1} />
+      </View>
       {error ? <ErrorNotice message={error} /> : null}
     </StepLayout>
   );

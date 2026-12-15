@@ -1,48 +1,41 @@
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
 
 import type { ISODate, UUID } from '@/domain/types';
 import { useFeed, useProfile } from '@/data/queries';
 import { errorMessage } from '@/lib/logger';
-import { Card, Divider, ErrorNotice, Loading, SectionHeader, Text, space } from '@/ui';
+import { ErrorNotice, List, Loading, Section, Text } from '@/ui';
 
 import { FeedItemRow } from './FeedItemRow';
 
 const FEED_LIMIT = 30;
-/** Divider starts under the text, past the 40-pt avatar + gap. */
-const ROW_INSET = 40 + space.md;
+const VISIBLE = 5;
 
-/** "Actividad": light feed of my circle, newest first, with kudos. */
-export function FeedSection({ myId, today, hideHeader = false }: { myId: UUID | null; today: ISODate; hideHeader?: boolean }) {
+/** «Actividad»: the latest five entries of my circle, «Ver más» expands in place. Kudos on each. */
+export function FeedSection({ myId, today }: { myId: UUID | null; today: ISODate }) {
   const feed = useFeed(FEED_LIMIT);
   const myName = useProfile().data?.displayName ?? null;
+  const [expanded, setExpanded] = useState(false);
   const items = feed.data ?? [];
+  const shown = expanded ? items : items.slice(0, VISIBLE);
+  const more = !expanded && items.length > VISIBLE ? { label: 'Ver más', onPress: () => setExpanded(true) } : undefined;
   return (
-    <View style={styles.section}>
-      {hideHeader ? null : <SectionHeader title="Actividad" />}
+    <Section title="Actividad" action={more}>
       {feed.isLoading ? <Loading label="Cargando actividad" /> : null}
       {feed.error ? (
         <ErrorNotice message={errorMessage(feed.error, 'No se ha podido cargar la actividad.')} onRetry={() => void feed.refetch()} />
       ) : null}
       {!feed.isLoading && !feed.error && items.length === 0 ? (
         <Text variant="callout" color="textMuted">
-          Aquí verás los entrenos completados de tus amigos. Dales un aplauso para animarles.
+          Aún no hay entrenos
         </Text>
       ) : null}
-      {items.length > 0 ? (
-        <Card padding="md" style={styles.list}>
-          {items.map((item, index) => (
-            <View key={item.id}>
-              {index > 0 ? <Divider inset={ROW_INSET} /> : null}
-              <FeedItemRow item={item} myId={myId} today={today} myName={myName} />
-            </View>
+      {shown.length > 0 ? (
+        <List inset={68}>
+          {shown.map((item) => (
+            <FeedItemRow key={item.id} item={item} myId={myId} today={today} myName={myName} />
           ))}
-        </Card>
+        </List>
       ) : null}
-    </View>
+    </Section>
   );
 }
-
-const styles = StyleSheet.create({
-  section: { gap: space.sm },
-  list: { paddingVertical: space.xs },
-});

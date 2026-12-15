@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { Button, Chip, Text, haptics, space, useTheme } from '@/ui';
+import { Button, Text, haptics, space, useTheme } from '@/ui';
 
-import { BREATH, PHASE_HINT, PHASE_LABEL, breathAt, clockText, remainingLabel, type BreathPhase } from './breathingModel';
+import { BREATH, PHASE_LABEL, breathAt, clockText, remainingLabel, type BreathPhase } from './breathingModel';
 
 type Status = 'idle' | 'running' | 'paused' | 'done';
 
-const CIRCLE = 220;
-const SMALL = 0.55;
+const CIRCLE = 240;
+const SMALL = 0.5;
 const TICK_MS = 1000;
 
-/** The breathing circle: grows while inhaling, shrinks while exhaling; still with reduced motion. */
+/** The one place with continuous motion: grows while inhaling, shrinks while exhaling. */
 function BreathCircle({ phase, active }: { phase: BreathPhase; active: boolean }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
@@ -24,26 +24,23 @@ function BreathCircle({ phase, active }: { phase: BreathPhase; active: boolean }
       return undefined;
     }
     const inhale = phase === 'inhale';
-    scale.set(withTiming(inhale ? 1 : SMALL, { duration: (inhale ? BREATH.inhaleSec : BREATH.exhaleSec) * 1000, easing: Easing.inOut(Easing.quad) }));
+    scale.set(withTiming(inhale ? 1 : SMALL, { duration: (inhale ? BREATH.inhaleSec : BREATH.exhaleSec) * 1000, easing: Easing.inOut(Easing.sin) }));
     return () => cancelAnimation(scale);
   }, [phase, active, reduced, scale]);
 
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
-  // Reduced motion: a fixed middle size; the words and the count do the guiding.
-  const still = { transform: [{ scale: 0.8 }] };
+  // Reduce Motion: a fixed middle size; the word and the clock do the guiding.
+  const still = { transform: [{ scale: 0.75 }] };
   return (
     <View style={styles.circleBox} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Animated.View
-        style={[styles.circle, { backgroundColor: colors.accentSoft, borderColor: colors.accent }, reduced ? still : animated]}
-        testID="breath-circle"
-      />
+      <Animated.View style={[styles.circle, { backgroundColor: colors.accent }, reduced ? still : animated]} testID="breath-circle" />
     </View>
   );
 }
 
 /**
- * About three minutes of slow breathing (inhale 4 s, exhale 6 s). Calm by design: one primary
- * action, no sound, optional soft haptic at each change of phase.
+ * About three minutes of slow breathing (inhale 4 s, exhale 6 s): a circle, the word, the time
+ * left and «Terminar». Tapping the circle pauses.
  */
 export function BreathingSession({ onClose }: { onClose: () => void }) {
   const [status, setStatus] = useState<Status>('idle');
@@ -83,69 +80,60 @@ export function BreathingSession({ onClose }: { onClose: () => void }) {
   if (status === 'done') {
     return (
       <View style={styles.wrap}>
-        <View style={styles.text}>
-          <Text variant="title">Tres minutos para ti</Text>
-          <Text variant="body" color="textMuted">
-            Bien hecho. Si ya es de noche, pantalla fuera y a la cama: dormir es la mejor recuperación cuando vas cargado.
-          </Text>
+        <View style={styles.center}>
+          <Text variant="display">Tres minutos</Text>
         </View>
-        <Button label="Cerrar" size="lg" fullWidth onPress={onClose} />
-        <Button label="Otra vez" variant="ghost" fullWidth onPress={start} />
+        <View style={styles.actions}>
+          <Button label="Cerrar" size="lg" fullWidth onPress={onClose} />
+          <Button label="Otra vez" variant="ghost" fullWidth onPress={start} />
+        </View>
       </View>
     );
   }
 
   const running = status === 'running';
+  const word = status === 'paused' ? 'Pausa' : status === 'idle' ? 'Respira' : PHASE_LABEL[state.phase];
   return (
     <View style={styles.wrap}>
-      <View style={styles.text}>
-        <Text variant="title">Respira despacio</Text>
-        <Text variant="body" color="textMuted">
-          {`Inspira ${BREATH.inhaleSec} segundos y suelta el aire en ${BREATH.exhaleSec}. Tres minutos bastan para bajar revoluciones.`}
-        </Text>
-      </View>
-
-      <BreathCircle phase={state.phase} active={running} />
-
-      <View style={styles.center} accessibilityLiveRegion="polite">
-        {status === 'idle' ? (
-          <Text variant="heading" color="textMuted">
-            Ponte cómodo y suelta los hombros
+      <Pressable
+        accessible={false}
+        importantForAccessibility="no"
+        onPress={() => (running ? setStatus('paused') : status === 'paused' ? setStatus('running') : start())}
+        style={styles.center}>
+        <BreathCircle phase={state.phase} active={running} />
+        <View style={styles.words} accessibilityLiveRegion="polite">
+          <Text variant="display" accessibilityRole="header">
+            {word}
           </Text>
-        ) : (
-          <>
-            <Text variant="title" accessibilityRole="header">
-              {PHASE_LABEL[state.phase]}
-            </Text>
-            <Text variant="callout" color="textMuted">
-              {PHASE_HINT[state.phase]}
-            </Text>
-            <Text variant="metricSmall" accessibilityLabel={`Quedan ${remainingLabel(state.remainingSec)}`}>
+          {status !== 'idle' ? (
+            <Text variant="metricSmall" color="textMuted" accessibilityLabel={`Quedan ${remainingLabel(state.remainingSec)}`}>
               {clockText(state.remainingSec)}
             </Text>
-          </>
-        )}
-      </View>
-
-      <View style={styles.actions}>
-        {status === 'idle' ? <Button label="Empezar" size="lg" icon="play" fullWidth onPress={start} /> : null}
-        {running ? <Button label="Pausa" size="lg" variant="secondary" icon="pause" fullWidth onPress={() => setStatus('paused')} /> : null}
-        {status === 'paused' ? <Button label="Seguir" size="lg" icon="play" fullWidth onPress={() => setStatus('running')} /> : null}
-        {status !== 'idle' ? <Button label="Terminar" variant="ghost" fullWidth onPress={onClose} /> : null}
-        <View style={styles.chips}>
-          <Chip label="Vibración suave" selected={vibrate} onPress={() => setVibrate((v) => !v)} />
+          ) : null}
         </View>
+      </Pressable>
+      <View style={styles.actions}>
+        {status === 'idle' ? <Button label="Empezar" size="lg" fullWidth onPress={start} /> : null}
+        {status === 'paused' ? <Button label="Seguir" size="lg" fullWidth onPress={() => setStatus('running')} /> : null}
+        {status !== 'idle' ? <Button label="Terminar" variant="secondary" size="lg" fullWidth onPress={onClose} /> : null}
+        {running ? <Button label="Pausa" variant="ghost" size="sm" onPress={() => setStatus('paused')} /> : null}
+        <Button
+          label={vibrate ? 'Vibración activada' : 'Vibración'}
+          variant="ghost"
+          size="sm"
+          accessibilityHint="Un toque suave en cada cambio de fase"
+          onPress={() => setVibrate((v) => !v)}
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: space.xl },
-  text: { gap: space.sm },
-  circleBox: { height: CIRCLE, alignItems: 'center', justifyContent: 'center' },
-  circle: { width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, borderWidth: 2 },
-  center: { alignItems: 'center', gap: space.xs, minHeight: 96 },
+  wrap: { flex: 1, justifyContent: 'space-between', gap: space.xl },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl },
+  circleBox: { width: CIRCLE, height: CIRCLE, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2 },
+  words: { alignItems: 'center', gap: space.xs, minHeight: 80 },
   actions: { gap: space.sm },
-  chips: { flexDirection: 'row', justifyContent: 'center' },
 });

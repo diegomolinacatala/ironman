@@ -95,3 +95,9 @@ export function complianceBandLabel(band: ComplianceBand): string {
       return 'Muy desviada';
   }
 }
+
+/** Drops the weeks before the athlete started (no plan and nothing done); the current week always stays. */
+export function trimLeadingEmpty(weeks: readonly VolumeWeek[]): VolumeWeek[] {
+  const first = weeks.findIndex((w) => w.isCurrent || w.plannedMin > 0 || w.completedMin > 0);
+  return first <= 0 ? [...weeks] : weeks.slice(first);
+}

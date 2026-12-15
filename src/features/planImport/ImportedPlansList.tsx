@@ -1,12 +1,10 @@
-import { Fragment } from 'react';
-
 import { useDeletePlanImport, usePlanImports } from '@/data/queries';
 import { formatDayMedium } from '@/domain/dates';
 import { planImportSourceLabel } from '@/domain/planImport';
 import type { PlanImport } from '@/domain/planImport';
 import { confirmAsync, notify } from '@/features/workouts/confirm';
 import { errorMessage } from '@/lib/logger';
-import { Card, Disclosure, Divider, IconButton, ListRow, haptics } from '@/ui';
+import { Disclosure, IconButton, List, ListRow, haptics } from '@/ui';
 
 function subtitle(p: PlanImport): string {
   return `${planImportSourceLabel(p.source)} · ${p.sessionCount} sesiones · ${formatDayMedium(p.startDate)} – ${formatDayMedium(p.endDate)}`;
@@ -22,7 +20,7 @@ export function ImportedPlansList() {
   const onDelete = async (p: PlanImport) => {
     const ok = await confirmAsync({
       title: `¿Quitar «${p.title}»?`,
-      message: 'Borro sus sesiones pendientes. Las que ya hiciste se quedan en tu historial. Después puedes planificar esas semanas con la app.',
+      message: 'Se borran sus sesiones pendientes. Las que ya hiciste se quedan en tu historial.',
       confirmLabel: 'Quitar plan',
       destructive: true,
     });
@@ -40,23 +38,19 @@ export function ImportedPlansList() {
     <Disclosure
       variant="plain"
       title="Planes importados"
-      summary={list.length === 1 ? '1 plan: quítalo para volver a planificar con la app' : `${list.length} planes`}
-      icon="clipboard"
+      summary={list.length === 1 ? '1 plan' : `${list.length} planes`}
       storageKey="planImport.saved"
       defaultOpen>
-      <Card padding="xs">
-        {list.map((p, index) => (
-          <Fragment key={p.id}>
-            {index > 0 ? <Divider inset={48} /> : null}
-            <ListRow
-              icon="clipboard"
-              title={p.title}
-              subtitle={subtitle(p)}
-              right={<IconButton icon="trash" accessibilityLabel={`Quitar ${p.title}`} disabled={remove.isPending} onPress={() => void onDelete(p)} />}
-            />
-          </Fragment>
+      <List>
+        {list.map((p) => (
+          <ListRow
+            key={p.id}
+            title={p.title}
+            subtitle={subtitle(p)}
+            right={<IconButton icon="trash" accessibilityLabel={`Quitar ${p.title}`} disabled={remove.isPending} onPress={() => void onDelete(p)} />}
+          />
         ))}
-      </Card>
+      </List>
     </Disclosure>
   );
 }

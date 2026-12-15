@@ -97,7 +97,7 @@ export function Button({
           minHeight: HEIGHT[size],
           paddingHorizontal: PADDING_X[size],
           backgroundColor: pressed ? palette.pressed : palette.bg,
-          // Press feedback never shifts layout: colour + a spring scale (transform only).
+          // Press feedback never shifts layout: colour + a timed scale (transform only).
           opacity: isDisabled ? 0.45 : pressed && (variant === 'inverse' || variant === 'ghost') ? PRESS_OPACITY : 1,
         },
         press.animatedStyle,

@@ -21,19 +21,19 @@ function close(): void {
 
 function Footer({ flow, onApply }: { flow: PlanImportFlow; onApply: () => void }) {
   const { state, dispatch } = flow;
-  const back = <Button label="Elegir otra fuente" variant="ghost" size="sm" onPress={() => dispatch({ type: 'choose' })} />;
+  const back = <Button label="Otra fuente" variant="ghost" size="sm" onPress={() => dispatch({ type: 'choose' })} />;
   switch (state.step) {
     case 'text':
       return (
         <View style={styles.footer}>
-          <Button label="Leer el plan" icon="sparkles" size="lg" fullWidth disabled={state.text.trim().length === 0} onPress={() => void flow.readText()} />
+          <Button label="Leer plan" size="lg" fullWidth disabled={state.text.trim().length === 0} onPress={() => void flow.readText()} />
           {back}
         </View>
       );
     case 'feed':
       return (
         <View style={styles.footer}>
-          <Button label="Importar calendario" icon="refresh" size="lg" fullWidth disabled={state.url.trim().length === 0} onPress={() => void flow.readFeed()} />
+          <Button label="Importar" size="lg" fullWidth disabled={state.url.trim().length === 0} onPress={() => void flow.readFeed()} />
           {back}
         </View>
       );
@@ -49,7 +49,7 @@ function Footer({ flow, onApply }: { flow: PlanImportFlow; onApply: () => void }
     case 'review':
       return (
         <View style={styles.footer}>
-          <Button label="Guardar en mi plan" icon="check" size="lg" fullWidth loading={flow.applying} disabled={state.plan.sessions.length === 0} onPress={onApply} />
+          <Button label="Guardar" size="lg" fullWidth loading={flow.applying} disabled={state.plan.sessions.length === 0} onPress={onApply} />
           <Button label="Empezar de nuevo" variant="ghost" size="sm" disabled={flow.applying} onPress={() => dispatch({ type: 'choose' })} />
         </View>
       );
@@ -112,7 +112,7 @@ export default function PlanImportScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ headerLeft: () => <HeaderCloseButton onPress={close} /> }} />
+      <Stack.Screen options={{ headerTitleAlign: 'center', headerLeft: () => <HeaderCloseButton onPress={close} /> }} />
       <FormScreen inSheet footer={hasFooter ? <Footer flow={flow} onApply={() => void onApply()} /> : undefined} contentStyle={styles.content}>
         <Body flow={flow} today={today} isDemo={mode === 'demo'} />
       </FormScreen>

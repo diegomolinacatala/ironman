@@ -95,9 +95,6 @@ export default function SignInScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl }}>
         <BrandHero topInset={insets.top} />
         <View style={styles.form}>
-          <Text variant="title" accessibilityRole="header">
-            Entra o crea tu cuenta
-          </Text>
           {appleAvailable ? <AppleSignInButton onPress={() => void signInApple()} /> : null}
           {showEmail ? (
           <View style={styles.block}>
@@ -122,19 +119,18 @@ export default function SignInScreen() {
             <Button
               label="Recibir código"
               size="lg"
-              iconRight="send"
               fullWidth
               loading={busy === 'email'}
               disabled={!isPlausibleEmail(trimmed) || busy !== null}
               onPress={() => void sendCode()}
             />
           </View>
-          ) : <Button label="Continuar con email" icon="mail" variant="secondary" disabled={busy !== null} onPress={() => setChoseEmail(true)} />}
+          ) : <Button label="Continuar con email" variant="secondary" disabled={busy !== null} onPress={() => setChoseEmail(true)} />}
           {error ? <ErrorNotice message={error} /> : null}
           {mode === 'demo' ? <DemoBanner onEnter={() => void enterDemo()} loading={busy === 'demo'} /> : null}
-          <Text variant="caption" color="textMuted" align="center">
-            Al entrar aceptas las normas de uso: tolerancia cero con el acoso y el contenido ofensivo. Tus datos
-            son tuyos: puedes borrar la cuenta y todo su contenido cuando quieras desde Tú.
+          <Text variant="caption" color="textMuted">
+            Al entrar aceptas las normas de uso: tolerancia cero con el acoso y el contenido ofensivo. Puedes borrar tu cuenta
+            y todo su contenido cuando quieras desde Tú.
           </Text>
           <View style={styles.links}>
             <Button label="Política de privacidad" variant="ghost" size="sm" onPress={() => router.push('/privacy')} />
@@ -152,5 +148,5 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   form: { paddingHorizontal: space.lg, paddingTop: space.xl, gap: space.xl, width: '100%', maxWidth: 560, alignSelf: 'center' },
   block: { gap: space.md },
-  links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: -space.md },
 });

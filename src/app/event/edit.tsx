@@ -58,12 +58,7 @@ export default function EventEditScreen() {
     return (
       <Screen inSheet>
         <Stack.Screen options={{ headerLeft: () => <ModalCancel label="Cerrar" /> }} />
-        <EmptyState
-          icon="info"
-          title="No encontramos este imprevisto"
-          message="Puede que se haya borrado."
-          action={<Button label="Cerrar" variant="secondary" onPress={closeModal} />}
-        />
+        <EmptyState title="Imprevisto no encontrado" action={<Button label="Cerrar" variant="secondary" onPress={closeModal} />} />
       </Screen>
     );
   }
@@ -93,8 +88,7 @@ function EventEditor({ initial, existing }: { initial: EventFormState; existing:
   const footer = (
     <FormFooter errors={[editor.error]}>
       <Button
-        label={existing ? 'Guardar cambios' : 'Guardar imprevisto'}
-        icon="check"
+        label="Guardar"
         size="lg"
         fullWidth
         onPress={() => void editor.save(state)}
@@ -105,14 +99,14 @@ function EventEditor({ initial, existing }: { initial: EventFormState; existing:
 
   return (
     <FormScreen inSheet footer={footer}>
-      <Stack.Screen options={{ title: existing ? 'Editar imprevisto' : 'Ha surgido algo', headerLeft: () => <ModalCancel /> }} />
+      <Stack.Screen options={{ title: 'Imprevisto', headerTitleAlign: 'center', headerLeft: () => <ModalCancel /> }} />
       <UIStack gap="sm">
-        <SectionHeader title="¿Qué ha pasado?" />
+        <SectionHeader title="Qué ha pasado" />
         <KindGrid value={state.kind} onChange={(k) => change(changeKind(state, k))} />
       </UIStack>
       <EventFields state={state} onChange={change} />
       {existing ? (
-        <Button label="Borrar imprevisto" icon="trash" variant="danger" fullWidth onPress={() => void editor.remove()} loading={editor.deleting} />
+        <Button label="Borrar" variant="danger" fullWidth onPress={() => void editor.remove()} loading={editor.deleting} />
       ) : null}
     </FormScreen>
   );

@@ -2,7 +2,7 @@
  * Field groups of the quedada form (friends, sport, time, intensity).
  * Presentational: values in, changes out.
  */
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { intensityLabel, sportLabel } from '@/domain/labels';
 import { INTENSITIES, type Friend, type Intensity, type Sport, type UUID } from '@/domain/types';
@@ -45,7 +45,7 @@ export function FriendChips({
 export function SportChips({ value, onChange }: { value: Sport; onChange: (sport: Sport) => void }) {
   const theme = useTheme();
   return (
-    <View style={styles.wrap}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.line} style={styles.bleed}>
       {JOINT_SPORTS.map((sport) => (
         <Chip
           key={sport}
@@ -56,7 +56,7 @@ export function SportChips({ value, onChange }: { value: Sport; onChange: (sport
           onPress={() => onChange(sport)}
         />
       ))}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -82,20 +82,19 @@ export function TimeInput({ value, onChange }: { value: string; onChange: (time:
         onBlur={() => {
           if (parsed && parsed !== 'invalid') onChange(parsed);
         }}
-        placeholder="18:30 (opcional)"
+        placeholder="18:30"
         keyboardType="numbers-and-punctuation"
         autoCorrect={false}
         maxLength={5}
         accessibilityLabel="Hora de inicio"
         error={parsed === 'invalid' ? 'Usa el formato 18:30' : null}
-        hint={parsed === null ? 'Sin hora: quedáis ese día y la concretáis luego.' : undefined}
       />
-      <View style={styles.wrap}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.line} style={styles.bleed}>
         <Chip label="Sin hora" selected={parsed === null} onPress={() => onChange('')} />
         {QUICK_TIMES.map((time) => (
           <Chip key={time} label={time} selected={parsed === time} onPress={() => onChange(time)} />
         ))}
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -103,5 +102,7 @@ export function TimeInput({ value, onChange }: { value: string; onChange: (time:
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   group: { gap: space.sm },
+  line: { gap: space.sm, paddingHorizontal: 20 },
+  bleed: { marginHorizontal: -20 },
   label: { fontFamily: fonts.bodySemibold },
 });

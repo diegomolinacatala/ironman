@@ -76,6 +76,7 @@ jest.mock('@/data/queries', () => ({
   }),
   useGenerateBriefing: () => mockGenerate,
   useMetrics: () => ({ data: mockMetrics }),
+  useCheckins: () => ({ data: [], isLoading: false }),
   useWorkouts: () => ({ data: mockFetched ? [] : undefined, isLoading: false, isFetched: mockFetched, error: null }),
 }));
 
@@ -137,19 +138,18 @@ describe('/briefing', () => {
     expect(mockSpeaker.stop).toHaveBeenCalled();
   });
 
-  test('sleep card, plan, focus, script and Garmin attribution', async () => {
+  test('headline, night in numbers, first sentence, focus and Garmin attribution', async () => {
     mockBriefingData = BRIEFING;
     mockMetrics = [{ date: DATE, source: 'garmin' }];
     await render(<BriefingDetail date={DATE} autoplay={false} />);
     expect(screen.getByText(BRIEFING.headline)).toBeTruthy();
-    expect(screen.getByLabelText('Puntuación de sueño: 82 de 100')).toBeTruthy();
-    expect(screen.getByText('8 % por encima de tu media de 7 noches (48 ms)')).toBeTruthy();
-    expect(screen.getByText('Hoy toca descanso. Recargar también es entrenar.')).toBeTruthy();
+    expect(screen.getByLabelText('82 Puntuación')).toBeTruthy();
     expect(screen.getByText(BRIEFING.focus)).toBeTruthy();
     expect(screen.getByText('Datos de Garmin')).toBeTruthy();
-    expect(screen.queryByText(BRIEFING.script)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Leer el informe' }));
-    expect(screen.getByText(BRIEFING.script)).toBeTruthy();
+    // The greeting is dropped: the first line shown carries news.
+    expect(screen.queryByText('Buenos días Diego.')).toBeNull();
+    expect(screen.getByText('Has dormido bien y hoy toca un rodaje suave de cincuenta minutos en zona dos.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Leer más' })).toBeNull();
   });
 
   test('COROS data is credited to COROS, never to Garmin', async () => {
@@ -160,9 +160,7 @@ describe('/briefing', () => {
     await render(<BriefingDetail date={DATE} autoplay={false} />);
     expect(screen.getByText('Datos de COROS')).toBeTruthy();
     expect(screen.queryByText('Datos de Garmin')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Actualizar informe' }).props.accessibilityHint).toBe(
-      'Vuelve a leer tu COROS y reescribe el informe',
-    );
+    expect(screen.getByRole('button', { name: 'Actualizar' }).props.accessibilityHint).toBe('Vuelve a leer tu COROS y reescribe el informe');
   });
 
   test('COROS without sleep and without Apple Salud: says how to connect COROS', async () => {
@@ -172,13 +170,13 @@ describe('/briefing', () => {
     expect(screen.getByText('Conecta tu COROS en Tú → Conexiones y aquí verás cómo has dormido.')).toBeTruthy();
   });
 
-  test('player bar plays and refresh regenerates', async () => {
+  test('one play button reads the script and refresh regenerates', async () => {
     mockBriefingData = BRIEFING;
     await render(<BriefingDetail date={DATE} autoplay={false} />);
     expect(mockSpeaker.speak).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Escuchar el informe' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Escuchar' }));
     expect(mockSpeaker.speak).toHaveBeenCalledWith(BRIEFING.script);
-    await fireEvent.press(screen.getByRole('button', { name: 'Actualizar informe' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Actualizar' }));
     expect(mockGenerate.mutateAsync).toHaveBeenCalledWith({ date: DATE, refresh: true });
   });
 });

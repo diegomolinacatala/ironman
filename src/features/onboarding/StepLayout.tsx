@@ -3,9 +3,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/features/account/BrandMark';
-import { Button, Icon, IconButton, Text, radius, space, useTheme, type IconName } from '@/ui';
+import { Button, IconButton, Text, space, useTheme, type IconName } from '@/ui';
 
-import { Appear } from './Appear';
 import type { OnboardingStep } from './onboardingModel';
 
 export interface StepAction {
@@ -47,7 +46,7 @@ function isAction(value: StepAction | ReactElement): value is StepAction {
 
 /**
  * Shell of an onboarding step: back + progress at the top, a clear heading
- * (icon tile → step label → title → one-line why), the step body (scrolls,
+ * (the title; no subtitle unless it carries data), the step body (scrolls,
  * keyboard-aware) and ONE primary action pinned above the bottom safe area,
  * with at most one quiet secondary action under it.
  */
@@ -105,38 +104,23 @@ function Progress({ index, total }: { index: number; total: number }) {
           />
         ))}
       </View>
-      <Text variant="caption" color="textMuted" importantForAccessibility="no" accessibilityElementsHidden>
-        {index + 1} de {total}
-      </Text>
     </View>
   );
 }
 
 function StepHeading({ step, title }: { step: OnboardingStep; title?: string }) {
-  const { colors } = useTheme();
   return (
-    <Appear style={styles.heading}>
-      {/* The welcome step introduces the brand: the mark instead of a generic icon. */}
-      {step.id === 'welcome' ? (
-        <View style={styles.markSlot}>
-          <BrandMark size={ICON_TILE} />
-        </View>
-      ) : (
-        <View style={[styles.iconTile, { backgroundColor: colors.accentSoft }]}>
-          <Icon name={step.icon} size={28} color={colors.onAccentSoft} />
-        </View>
-      )}
+    <View style={styles.heading}>
+      {/* The first step introduces the brand: the mark above the title. */}
+      {step.id === 'welcome' ? <BrandMark size={MARK_SIZE} /> : null}
       <Text variant="display" accessibilityRole="header">
         {title ?? step.title}
       </Text>
-      <Text variant="body" color="textMuted">
-        {step.subtitle}
-      </Text>
-    </Appear>
+    </View>
   );
 }
 
-const ICON_TILE = 56;
+const MARK_SIZE = 56;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -152,7 +136,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   backSlot: { width: 44, height: 44, justifyContent: 'center' },
-  progressWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  progressWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   progress: { flex: 1, flexDirection: 'row', gap: 4 },
   segment: { flex: 1, height: 4, borderRadius: 2 },
   scroll: {
@@ -164,16 +148,7 @@ const styles = StyleSheet.create({
     maxWidth: 720,
     alignSelf: 'center',
   },
-  heading: { gap: space.xs },
-  markSlot: { marginBottom: space.md },
-  iconTile: {
-    width: ICON_TILE,
-    height: ICON_TILE,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.md,
-  },
+  heading: { gap: space.lg },
   footer: {
     paddingHorizontal: space.lg,
     paddingTop: space.md,

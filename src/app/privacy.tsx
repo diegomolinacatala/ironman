@@ -3,13 +3,11 @@
  * the in-app AI coach is switched on) and a link to the full policy (EXPO_PUBLIC_PRIVACY_URL).
  */
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-
 import { isAiCoachEnabled } from '@/features/coach/aiCoachFlag';
 import { AiConsentCard } from '@/features/settings/AiConsentCard';
 import { PRIVACY_POLICY_URL, openPrivacyPolicy, privacySummary } from '@/features/settings/privacyPolicy';
 import { PrivacySummarySection } from '@/features/settings/PrivacySummary';
-import { Button, ErrorNotice, Screen, SectionHeader, Text, space } from '@/ui';
+import { Button, ErrorNotice, Screen, Section, Text } from '@/ui';
 
 export default function PrivacyScreen() {
   const [error, setError] = useState<string | null>(null);
@@ -31,18 +29,17 @@ export default function PrivacyScreen() {
       {uses ? <PrivacySummarySection section={uses} /> : null}
       {sharing ? <PrivacySummarySection section={sharing} /> : null}
       {aiEnabled ? (
-        <View>
-          <SectionHeader title="Coach IA" />
+        <Section title="Coach IA">
           <AiConsentCard />
-        </View>
+        </Section>
       ) : null}
       {rest.map((section) => (
         <PrivacySummarySection key={section.title} section={section} />
       ))}
       {PRIVACY_POLICY_URL ? (
-        <Button label="Ver política completa" icon="link" variant="secondary" fullWidth onPress={() => void openPolicy()} />
+        <Button label="Política completa" variant="secondary" fullWidth onPress={() => void openPolicy()} />
       ) : (
-        <Text variant="caption" color="textMuted" style={styles.note}>
+        <Text variant="caption" color="textMuted">
           La política completa se publicará junto a la app en la App Store.
         </Text>
       )}
@@ -50,7 +47,3 @@ export default function PrivacyScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  note: { paddingHorizontal: space.xs },
-});

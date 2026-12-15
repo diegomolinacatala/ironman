@@ -45,12 +45,7 @@ export default function WorkoutEditScreen() {
     return (
       <Screen inSheet>
         <Stack.Screen options={{ headerLeft: () => <ModalCancel label="Cerrar" /> }} />
-        <EmptyState
-          icon="info"
-          title="No encontramos este entreno"
-          message="Puede que se haya borrado."
-          action={<Button label="Cerrar" variant="secondary" onPress={closeModal} />}
-        />
+        <EmptyState title="Entreno no encontrado" action={<Button label="Cerrar" variant="secondary" onPress={closeModal} />} />
       </Screen>
     );
   }
@@ -105,13 +100,13 @@ function Editor({ initial, existing }: { initial: WorkoutFormState; existing: Wo
 
   const footer = (
     <FormFooter errors={[error]}>
-      <Button label={existing ? 'Guardar cambios' : 'Añadir entreno'} icon="check" onPress={() => void save()} loading={saving} fullWidth size="lg" />
+      <Button label={existing ? 'Guardar' : 'Añadir'} onPress={() => void save()} loading={saving} fullWidth size="lg" />
     </FormFooter>
   );
 
   return (
     <FormScreen inSheet footer={footer}>
-      <Stack.Screen options={{ title: existing ? 'Editar entreno' : 'Nuevo entreno', headerLeft: () => <ModalCancel /> }} />
+      <Stack.Screen options={{ title: existing ? 'Editar entreno' : 'Nuevo entreno', headerTitleAlign: 'center', headerLeft: () => <ModalCancel /> }} />
       <WorkoutForm state={state} onChange={change} titleError={null} thresholds={athlete.thresholds} raceDistance={athlete.raceDistance} />
     </FormScreen>
   );

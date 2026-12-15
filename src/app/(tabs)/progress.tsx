@@ -1,92 +1,113 @@
 /**
- * Progreso — this week's activity, a threshold suggestion when there is one, and folded sections:
- * form, volume & compliance, recovery, nutrition, races. Each fold shows its figure and is remembered
- * on the device. Only when easy sessions keep coming out harder than planned, a quiet suggestion to
- * review the zones.
+ * Progreso: am I getting better? Three full-width charts (week, form, recovery) each with one
+ * big number, the race on top, then Nutrición, Hábitos and Carreras as a list. Each chart opens
+ * `/stats/[section]` with its detail. No folds.
  */
 import { router } from 'expo-router';
 
-import { formatWeekRange, startOfWeek, todayISO } from '@/domain/dates';
+import { todayISO } from '@/domain/dates';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
-import { NutritionSummaryCard } from '@/features/nutrition/NutritionSummaryCard';
-import { ComplianceCard } from '@/features/progress/ComplianceCard';
-import { formFoldSummary, nutritionFoldSummary, recoveryFoldSummary, volumeFoldSummary } from '@/features/progress/foldSummaries';
-import { HabitImpactsCard } from '@/features/progress/HabitImpactsCard';
+import { nutritionFigure, weekFigure, weekPlannedText } from '@/features/progress/progressFigures';
+import { ChartBlock } from '@/features/progress/ChartBlock';
+import { ChartEmpty } from '@/features/progress/ChartEmpty';
+import { FormChart } from '@/features/progress/FormChart';
+import { formWord, pmcSummary } from '@/features/progress/pmcModel';
+import { formatInt } from '@/features/progress/format';
+import { RaceLine } from '@/features/progress/RaceLine';
+import { RecoveryLines } from '@/features/progress/RecoveryLines';
+import { TuneLine } from '@/features/progress/TuneLine';
 import { useHabitImpacts } from '@/features/progress/useHabitImpacts';
-import { PmcCard } from '@/features/progress/PmcCard';
-import { RecoveryCard } from '@/features/progress/RecoveryCard';
 import { useProgressData } from '@/features/progress/useProgressData';
-import { VolumeCard } from '@/features/progress/VolumeCard';
-import { WeekActivity } from '@/features/progress/WeekActivity';
-import { ZoneReviewCard } from '@/features/progress/ZoneReviewCard';
+import { trimLeadingEmpty, volumeSummary } from '@/features/progress/volumeModel';
+import { WeekChart } from '@/features/progress/WeekChart';
 import { useZoneReviewSnooze } from '@/features/progress/zoneReviewSnooze';
-import { RaceCountdownCard } from '@/features/races/RaceCountdownCard';
-import { phaseName } from '@/features/races/raceModel';
+import { recoverySummary } from '@/features/progress/recoveryModel';
 import { ThresholdSuggestions } from '@/features/thresholds/ThresholdSuggestions';
-import { Disclosure, ErrorNotice, GroupedList, Loading, Screen } from '@/ui';
+import { ErrorNotice, List, ListRow, Loading, Screen } from '@/ui';
+
+const open = (section: 'week' | 'form' | 'recovery' | 'habits') => () => router.push(`/stats/${section}`);
 
 export default function ProgressScreen() {
   const today = todayISO();
   const data = useProgressData(today);
-  const range = formatWeekRange(startOfWeek(today));
-  const overline = data.phase ? `${range} · ${phaseName(data.phase.phase)}` : range;
-  const week = data.volume.find((item) => item.isCurrent);
   const bottomPadding = useTabBottomPadding();
   const zoneSnooze = useZoneReviewSnooze(today);
   const zoneTrend = zoneSnooze.loaded && !zoneSnooze.snoozed ? data.zoneTrend : null;
   const habits = useHabitImpacts(today);
+  const week = weekFigure(data.volume);
+  const latest = data.pmc?.hasData ? data.pmc.latest : null;
+  const recovery = data.recovery ?? [];
+  const hasRecovery = recovery.some((s) => s.latest != null);
+  const habitsCount = habits.impacts?.filter((i) => i.direction === 'better' || i.direction === 'worse').length ?? 0;
+  const zoneLine = zoneTrend ? (
+    <TuneLine
+      text={zoneTrend.message}
+      detail={`${zoneTrend.detail} ${zoneTrend.advice}`}
+      primary={{ label: 'Revisar', onPress: () => router.push('/settings/profile') }}
+      dismiss={{ label: 'Ahora no', onPress: zoneSnooze.snooze }}
+    />
+  ) : null;
 
   return (
     <Screen
       title="Progreso"
-      overline={overline}
       onRefresh={data.refetch}
       refreshing={data.isRefetching}
       contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
       {data.error ? <ErrorNotice message={data.error} onRetry={data.refetch} /> : null}
       {data.isLoading ? <Loading label="Cargando tu actividad…" /> : null}
-      {week ? <WeekActivity week={week} /> : null}
-      {/* "¿Actualizo tu umbral?" when the last 8 weeks say it moved (never applied without «Actualizar»). */}
-      <ThresholdSuggestions today={today} />
-      {zoneTrend ? (
-        <ZoneReviewCard trend={zoneTrend} onReview={() => router.push('/settings/profile')} onDismiss={zoneSnooze.snooze} />
-      ) : null}
-
-      <GroupedList>
-      {data.pmc ? (
-        <Disclosure variant="plain" title="Tu forma" icon="progress" summary={formFoldSummary(data.pmc)} storageKey="progress.form">
-          <PmcCard series={data.pmc} />
-        </Disclosure>
-      ) : null}
+      {data.racesLoaded ? <RaceLine race={data.race} today={today} predicted={data.predicted} /> : null}
+      <ThresholdSuggestions today={today} fallback={zoneLine} />
 
       {data.volume.length > 0 ? (
-        <Disclosure variant="plain" title="Volumen y cumplimiento" icon="week" summary={volumeFoldSummary(data.volume)} storageKey="progress.volume">
-          <VolumeCard weeks={data.volume} />
-          <ComplianceCard weeks={data.volume.slice(-5)} />
-        </Disclosure>
+        <ChartBlock
+          title="Esta semana"
+          value={week.value}
+          unit={week.unit}
+          caption={weekPlannedText(data.volume) ?? undefined}
+          accessibilityLabel={`Esta semana. ${volumeSummary(data.volume)} Ver detalle.`}
+          onPress={open('week')}>
+          <WeekChart weeks={trimLeadingEmpty(data.volume)} />
+        </ChartBlock>
       ) : null}
 
-      {data.recovery && <Disclosure variant="plain" title="Recuperación" icon="heartOutline" summary={recoveryFoldSummary(data.recovery)} storageKey="progress.recovery">
-        <RecoveryCard series={data.recovery} />
-      </Disclosure>}
-
-      {habits.impacts ? (
-        <Disclosure variant="plain" title="Qué te afecta" icon="lightbulb" summary="Tus hábitos frente a tu recuperación" storageKey="progress.habits">
-          <HabitImpactsCard impacts={habits.impacts} noWatchData={habits.noWatchData} />
-        </Disclosure>
+      {data.pmc && latest ? (
+        <ChartBlock
+          title="Forma"
+          value={formatInt(latest.ctl)}
+          caption={formWord(latest.tsb)}
+          accessibilityLabel={`Forma. ${formWord(latest.tsb)}. ${pmcSummary(data.pmc)} Ver detalle.`}
+          onPress={open('form')}>
+          <FormChart series={data.pmc} race={data.race} />
+        </ChartBlock>
+      ) : data.pmc ? (
+        <ChartEmpty title="Forma" message="Sin carga registrada todavía." />
       ) : null}
 
-      {data.nutrition && <Disclosure variant="plain" title="Nutrición" icon="food" summary={nutritionFoldSummary(data.nutrition)} storageKey="progress.nutrition">
-        <NutritionSummaryCard totals={data.nutrition.totals} entries={data.nutrition.entries} />
-      </Disclosure>}
-
-      {data.racesLoaded ? (
-        <Disclosure variant="plain" title="Carreras" icon="flag" summary={data.race ? data.race.name : 'Añade tu próxima carrera'} storageKey="progress.races">
-          <RaceCountdownCard race={data.race} phase={data.phase} today={today} />
-        </Disclosure>
+      {data.recovery && hasRecovery ? (
+        <ChartBlock
+          title="Recuperación"
+          accessibilityLabel={`Recuperación. ${recovery.map(recoverySummary).join(' ')} Ver detalle.`}
+          onPress={open('recovery')}>
+          <RecoveryLines series={recovery} />
+        </ChartBlock>
+      ) : data.recovery ? (
+        <ChartEmpty title="Recuperación" message="Conecta tu reloj para ver VFC, pulso y sueño." />
       ) : null}
-      </GroupedList>
+
+      <List>
+        <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
+        <ListRow
+          title="Hábitos"
+          value={habitsCount > 0 ? String(habitsCount) : undefined}
+          onPress={open('habits')}
+        />
+        <ListRow
+          title="Carreras"
+          value={data.racesLoaded && data.upcomingRaces > 0 ? String(data.upcomingRaces) : undefined}
+          onPress={() => router.push('/races')}
+        />
+      </List>
     </Screen>
   );
 }
-

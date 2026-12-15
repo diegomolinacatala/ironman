@@ -16,7 +16,7 @@ import {
   staleWeatherProposals,
   weatherModel,
 } from '../weatherChecks';
-import { needsPlaceHint, placeRowSubtitle, sessionWeatherView } from '../weatherModel';
+import { placeRowSubtitle, sessionWeatherView } from '../weatherModel';
 
 const MON = '2026-10-26';
 const TUE = addDays(MON, 1);
@@ -206,14 +206,6 @@ describe('weatherModel', () => {
   it('Tú row subtitle', () => {
     expect(placeRowSubtitle(PLACE)).toBe('Valencia · la lluvia y el viento cuentan al planificar');
     expect(placeRowSubtitle(null)).toBe('Para tener en cuenta la lluvia y el viento');
-  });
-
-  it('Plan hint: only without a city and with outdoor sessions still to do', () => {
-    const week = [eveningRun];
-    expect(needsPlaceHint(makeProfile(), week, MON)).toBe(true);
-    expect(needsPlaceHint(athlete, week, MON)).toBe(false);
-    expect(needsPlaceHint(makeProfile(), [{ ...eveningRun, sport: 'swim' }], MON)).toBe(false);
-    expect(needsPlaceHint(makeProfile(), week, addDays(TUE, 1))).toBe(false);
   });
 
   it('session line: rain at its time with the dry gap; nothing indoors', () => {

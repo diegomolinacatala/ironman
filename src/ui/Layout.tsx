@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Children, isValidElement, useEffect, useState, Fragment } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
-import { MS, PRESS_OPACITY, useGlidingFraction } from './motion';
+import { PRESS_OPACITY, useGlidingFraction } from './motion';
 import { Text } from './Text';
 import { readableTextOn } from './color';
 import { continuous, fonts, gutter, iconSize, radius, space, titleGap, useTheme } from './theme';
@@ -97,10 +97,9 @@ export function EmptyState({ title, message, action }: EmptyStateProps) {
   );
 }
 
-/** Spinner that only appears after 300 ms (§4), cross-fading in; fast loads never flash. */
+/** Spinner that only appears after 300 ms (§4); fast loads never flash. */
 export function Loading({ label }: { label?: string }) {
   const { colors } = useTheme();
-  const reduced = useReducedMotion();
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setVisible(true), LOADING_DELAY_MS);
@@ -109,14 +108,14 @@ export function Loading({ label }: { label?: string }) {
   return (
     <View style={styles.loading} accessibilityLabel={label ?? 'Cargando'} accessibilityRole="progressbar">
       {visible ? (
-        <Animated.View entering={reduced ? undefined : FadeIn.duration(MS.fade)} style={styles.loadingInner}>
+        <View style={styles.loadingInner}>
           <ActivityIndicator color={colors.textMuted} />
           {label ? (
             <Text variant="caption" color="textMuted">
               {label}
             </Text>
           ) : null}
-        </Animated.View>
+        </View>
       ) : null}
     </View>
   );

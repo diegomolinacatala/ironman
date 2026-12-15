@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { PlanProposal } from '@/domain/types';
-import { Button, Icon, Text, radius, space, useTheme, type IconName } from '@/ui';
+import { Button, Text, radius, space, useTheme } from '@/ui';
 
 import { FadeIn } from './motion';
 import { NoteChips } from './NoteChips';
@@ -15,14 +15,16 @@ import type { ProposalDecision } from './useProposalDecision';
 import { useWeekPlansDecision } from './useWeekPlansDecision';
 import { WeekPlansCard, WeekPlansStatus } from './WeekPlansCard';
 
-/** What you said: right-aligned soft brand bubble (accentSoft + onAccentSoft). */
+/** What you said: ink bubble at the right. */
 export function UserBubble({ text, channel }: { text: string; channel: TalkChannel }) {
   const { colors } = useTheme();
   return (
     <View style={styles.userRow}>
-      <View accessible accessibilityLabel={`Tú: ${text}`} style={[styles.userBubble, { backgroundColor: colors.accentSoft }]}>
-        <Icon name={channel === 'voice' ? 'mic' : 'keyboard'} size={12} color={colors.onAccentSoft} style={styles.channel} />
-        <Text variant="body" color="onAccentSoft" style={styles.flexShrink}>
+      <View
+        accessible
+        accessibilityLabel={`Tú${channel === 'voice' ? ' (voz)' : ''}: ${text}`}
+        style={[styles.userBubble, { backgroundColor: colors.accent }]}>
+        <Text variant="body" color="onAccent">
           {text}
         </Text>
       </View>
@@ -30,34 +32,17 @@ export function UserBubble({ text, channel }: { text: string; channel: TalkChann
   );
 }
 
-/** Left-aligned coach bubble: surface + hairline, with a small "Tu coach" byline. */
+/** What the coach says: plain text at the left, no box. */
 export function CoachBubble({ children }: { children: ReactNode }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.coachBubble, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View style={styles.byline}>
-        <View style={[styles.avatar, { backgroundColor: colors.accentSoft }]}>
-          <Icon name="coach" size={14} color={colors.onAccentSoft} />
-        </View>
-        <Text variant="caption" color="textMuted">
-          Tu coach
-        </Text>
-      </View>
-      {children}
-    </View>
-  );
+  return <View style={styles.coach}>{children}</View>;
 }
 
 function ProposalStatus({ proposal, resolution }: { proposal: PlanProposal; resolution: ProposalResolution | null }) {
-  if (resolution) {
-    const icon: IconName = resolution.kind === 'discarded' ? 'close' : 'checkCircle';
-    return <StatusLine icon={icon} text={resolutionNotice(resolution)} />;
-  }
+  if (resolution) return <StatusLine text={resolutionNotice(resolution)} />;
   if (proposal.changes.length === 0) return null;
-  if (proposal.status !== 'pending') return <StatusLine icon="checkCircle" text="Propuesta ya revisada." />;
+  if (proposal.status !== 'pending') return <StatusLine text="Propuesta ya revisada." />;
   return (
     <StatusLine
-      icon="week"
       text="Propuesta sin aplicar."
       action={{ label: 'Revisar', onPress: () => router.push(`/proposal/${encodeURIComponent(proposal.id)}`) }}
     />
@@ -66,6 +51,8 @@ function ProposalStatus({ proposal, resolution }: { proposal: PlanProposal; reso
 
 export interface TurnViewProps {
   turn: TalkTurn;
+  /** It was in the conversation when the screen opened (nothing fades on opening). */
+  restored?: boolean;
   /** The latest answer is the hero of the screen (and the only one that shows its quedada card). */
   latest: boolean;
   /** Its proposal is waiting for "Aplicar cambios" / "Ahora no". */
@@ -80,7 +67,7 @@ export interface TurnViewProps {
  * One exchange: what you said and what your coach answered, with its plan changes, the weeks it
  * suggests for Plan › General and a quedada. One primary action: proposal > general plan > quedada.
  */
-export function TurnView({ turn, latest, open, decision, speaking, onListen, onStopSpeaking }: TurnViewProps) {
+export function TurnView({ turn, restored = false, latest, open, decision, speaking, onListen, onStopSpeaking }: TurnViewProps) {
   const { response } = turn;
   const proposal = response.proposal;
   const weekPlans = useWeekPlansDecision(response);
@@ -89,7 +76,7 @@ export function TurnView({ turn, latest, open, decision, speaking, onListen, onS
   return (
     <View style={styles.turn}>
       <UserBubble text={turn.text} channel={turn.channel} />
-      <FadeIn style={styles.reply}>
+      <FadeIn style={styles.reply} still={restored}>
         <CoachBubble>
           <Text variant="body" selectable accessibilityLabel={`Tu coach: ${response.reply}`}>
             {response.reply}
@@ -97,7 +84,6 @@ export function TurnView({ turn, latest, open, decision, speaking, onListen, onS
           <View style={styles.row}>
             <Button
               label={speaking ? 'Parar' : 'Escuchar'}
-              icon={speaking ? 'stop' : 'speaker'}
               variant="ghost"
               size="sm"
               accessibilityHint={speaking ? 'Deja de leer la respuesta' : 'Lee la respuesta en voz alta'}
@@ -125,27 +111,14 @@ const styles = StyleSheet.create({
   turn: { gap: space.md },
   userRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingLeft: space.xxxl },
   userBubble: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space.sm,
-    paddingHorizontal: space.md + 2,
+    paddingHorizontal: space.lg,
     paddingVertical: space.sm + 2,
-    borderRadius: radius.lg,
-    borderBottomRightRadius: radius.sm / 2,
+    borderRadius: radius.xl,
+    borderBottomRightRadius: radius.sm,
     maxWidth: '100%',
   },
-  channel: { marginTop: 5, opacity: 0.8 },
-  flexShrink: { flexShrink: 1 },
   reply: { gap: space.md },
-  coachBubble: {
-    gap: space.sm,
-    padding: space.md + 2,
-    borderRadius: radius.lg,
-    borderTopLeftRadius: radius.sm / 2,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  byline: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  avatar: { width: 24, height: 24, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
+  coach: { gap: space.xs, paddingRight: space.lg },
+  row: { marginLeft: -space.md, flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
   flex: { flex: 1 },
 });

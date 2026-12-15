@@ -6,8 +6,6 @@ import { MAX_MESSAGE_LENGTH } from '@/features/coach/requests';
 
 import {
   EXAMPLE_PROMPTS,
-  THINKING_LINES,
-  THINKING_ROTATE_MS,
   MAX_PROPOSAL_NOTE,
   coachHistory,
   initialTalkState,
@@ -17,7 +15,6 @@ import {
   routePrefill,
   talkReducer,
   talkRequest,
-  thinkingLine,
   type PendingTurn,
   type TalkState,
   type TalkTurn,
@@ -195,12 +192,7 @@ describe('open proposal', () => {
 });
 
 describe('copy', () => {
-  test('thinking lines rotate and wrap', () => {
-    expect(thinkingLine(0)).toBe('Entendiendo…');
-    expect(thinkingLine(THINKING_ROTATE_MS)).toBe(THINKING_LINES[1]);
-    expect(thinkingLine(THINKING_ROTATE_MS * THINKING_LINES.length)).toBe('Entendiendo…');
-    expect(thinkingLine(-5)).toBe('Entendiendo…');
-    expect(thinkingLine(0, [])).toBe('Pensando…');
+  test('three example prompts', () => {
     expect(EXAMPLE_PROMPTS).toHaveLength(3);
   });
 });

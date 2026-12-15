@@ -6,7 +6,7 @@ import { Avatar, Icon, Text, radius, space, useTheme } from '@/ui';
 
 import { dayHourRange, HOUR_HEIGHT, placeBlocks, slotBand, untimed, type HourRange, type PlacedBlock } from './dualDayModel';
 import { Hatch } from './Hatch';
-import { busyHatch, slotEdge, slotInk, slotTint } from './palette';
+import { busyHatch, slotInk, slotTint } from './palette';
 import type { CompareDay, LaneEntry, Slot } from './types';
 
 const GUTTER = 36;
@@ -98,7 +98,7 @@ export function DualDayTimeline({ day, myName, friendName, onFriendEntry, onMyEn
 function ColumnHead({ name, label }: { name: string; label: string }) {
   return (
     <View style={styles.head}>
-      <Avatar name={name} size={24} />
+      <Avatar name={name} size={20} />
       <Text variant="bodyStrong" numberOfLines={1} style={styles.flexShrink}>
         {label}
       </Text>
@@ -109,7 +109,7 @@ function ColumnHead({ name, label }: { name: string; label: string }) {
 function SlotBand({ slot, range, friendName, onPress }: { slot: Slot; range: HourRange; friendName: string; onPress: () => void }) {
   const { colors } = useTheme();
   const band = slotBand(slot, range);
-  const label = `Libres los dos de ${slot.start} a ${slot.end}. Proponer quedada a ${friendName}`;
+  const label = `Libres de ${slot.start} a ${slot.end}. Proponer quedada a ${friendName}`;
   return (
     <Pressable
       accessibilityRole="button"
@@ -122,15 +122,13 @@ function SlotBand({ slot, range, friendName, onPress }: { slot: Slot; range: Hou
           height: band.height,
           left: GUTTER,
           backgroundColor: slotTint(colors),
-          borderColor: slotEdge(colors),
-          opacity: pressed ? 0.8 : 1,
+          opacity: pressed ? 0.6 : 1,
         },
       ]}>
       {band.height >= 22 ? (
         <View style={styles.bandLabel}>
-          <Icon name="together" size={12} color={slotInk(colors)} />
           <Text variant="caption" style={{ color: slotInk(colors) }} numberOfLines={1}>
-            {`Libres los dos · ${formatDuration(slot.minutes)}`}
+            {`Libres ${slot.start}-${slot.end}`}
           </Text>
         </View>
       ) : null}
@@ -180,7 +178,7 @@ function Block({ block, onPress, owner }: { block: PlacedBlock; onPress?: () => 
         accessibilityLabel={entryA11y(entry, owner)}
         onPress={onPress}
         disabled={!onPress}
-        style={[styles.block, { top: block.top, height: block.height, left, width, borderColor: colors.border }]}>
+        style={[styles.block, { top: block.top, height: block.height, left, width }]}>
         <Hatch color={hatch.color} background={hatch.background} />
         {block.height >= 30 ? (
           <Text variant="caption" color="textMuted" numberOfLines={1} style={styles.busyText}>
@@ -208,17 +206,13 @@ function Block({ block, onPress, owner }: { block: PlacedBlock; onPress?: () => 
           height: block.height,
           left,
           width,
-          backgroundColor: `${sport.base}${theme.isDark ? '59' : '3D'}`,
-          borderColor: entry.isJoint ? slotEdge(colors) : sport.base,
-          borderWidth: entry.isJoint ? 2 : 1,
-          opacity: entry.status === 'skipped' ? 0.4 : pressed ? 0.75 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
+          backgroundColor: sport.tint,
+          opacity: entry.status === 'skipped' ? 0.4 : pressed ? 0.6 : 1,
         },
       ]}>
-      <View style={[styles.rail, { backgroundColor: sport.base }]} />
       <View style={styles.blockHead}>
-        <Icon name={entry.sport} size={13} color={theme.isDark ? colors.text : sport.base} />
-        {entry.isJoint ? <Icon name="together" size={12} color={slotEdge(colors)} /> : null}
+        <Icon name={entry.sport} size={13} color={sport.base} />
+        {entry.isJoint ? <Icon name="together" size={12} color={colors.textMuted} /> : null}
         {done ? <Icon name="checkCircle" size={12} color={colors.success} /> : null}
         {entry.startTime && block.height < 44 ? (
           <Text variant="caption" numberOfLines={1} style={styles.flexShrink}>
@@ -251,7 +245,7 @@ function UntimedChip({ entry, onPress }: { entry: LaneEntry; onPress?: () => voi
       disabled={!onPress}
       style={({ pressed }) => [
         styles.chip,
-        { backgroundColor: tone ? tone.tint : theme.colors.surfaceAlt, borderColor: tone ? tone.base : theme.colors.border, opacity: pressed ? 0.75 : 1 },
+        { backgroundColor: tone ? tone.tint : theme.colors.surfaceAlt, opacity: pressed ? 0.6 : 1 },
       ]}>
       {entry.sport ? <Icon name={entry.sport} size={12} color={tone?.base ?? theme.colors.textMuted} /> : null}
       <Text variant="caption" numberOfLines={1} style={styles.flexShrink}>
@@ -274,18 +268,16 @@ const styles = StyleSheet.create({
   hourLabel: { position: 'absolute', left: 0, width: GUTTER - 6, textAlign: 'right' },
   columns: { position: 'absolute', top: 0, bottom: 0, right: 0, flexDirection: 'row', gap: COLUMN_GAP },
   columnGrid: { flex: 1, position: 'relative' },
-  band: { position: 'absolute', right: 0, borderRadius: radius.sm, borderWidth: 1, borderStyle: 'dashed', justifyContent: 'flex-end' },
+  band: { position: 'absolute', right: 0, borderRadius: radius.sm, justifyContent: 'flex-end' },
   bandLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xxs, alignSelf: 'center', paddingBottom: 2 },
   block: {
     position: 'absolute',
     borderRadius: radius.sm,
-    borderWidth: 1,
-    paddingLeft: 7,
+    paddingLeft: 6,
     paddingRight: 4,
     paddingVertical: 3,
     overflow: 'hidden',
   },
-  rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   busyText: { marginTop: 2 },
   now: { position: 'absolute', right: 0, height: 2, borderRadius: 1 },
@@ -295,7 +287,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.xxs,
     borderRadius: radius.sm,
-    borderWidth: 1,
     paddingHorizontal: space.xs,
     paddingVertical: 3,
     minHeight: 28,

@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import { todayISO } from '@/domain/dates';
-import { SeasonPreview } from '@/features/season/SeasonPreview';
-import { useSeasonPreview } from '@/features/season/useSeasonPreview';
+import { useWorkouts } from '@/data/queries';
+import { addDays, formatDayLabel, startOfWeek, todayISO } from '@/domain/dates';
+import { SessionRow } from '@/features/workouts/SessionRow';
 import { errorMessage, logger } from '@/lib/logger';
-import { Disclosure, ErrorNotice, Icon, Text, haptics, iconSize, space, useTheme } from '@/ui';
+import { ErrorNotice, List, Loading, Section, Text, haptics } from '@/ui';
 
-import { Appear } from '../Appear';
-import { SuccessHero, WorkingState } from '../GuideParts';
 import { StepLayout, type StepAction, type StepNav } from '../StepLayout';
 import { usePlanGeneration, type PlanGeneration } from '../usePlanGeneration';
+
+/** Sessions shown while the plan is made: this week and the next, as they are saved. */
+const WEEKS_SHOWN = 2;
 
 export interface PlanStepProps {
   nav: StepNav;
@@ -21,13 +21,10 @@ export interface PlanStepProps {
   onFinish: () => Promise<void>;
 }
 
-/**
- * Step 7: generates and applies the first plan, shows a 3-line summary and how
- * the next weeks lead to the race ("Así llegarás a tu carrera"), then Hoy.
- */
+/** Last step: generates and applies the first plan; the week fills in as `SessionRow`s, then «Empezar». */
 export function PlanStep({ nav, plannedWeeks, onWeekPlanned, onFinish }: PlanStepProps) {
-  const plan = usePlanGeneration(todayISO(), { plannedWeeks, onWeekPlanned });
-  const season = useSeasonPreview();
+  const today = todayISO();
+  const plan = usePlanGeneration(today, { plannedWeeks, onWeekPlanned });
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
 
@@ -48,59 +45,46 @@ export function PlanStep({ nav, plannedWeeks, onWeekPlanned, onFinish }: PlanSte
     <StepLayout
       nav={nav}
       busy
-      title={plan.phase === 'done' ? 'Todo listo' : undefined}
       primary={primaryFor(plan, finishing, finish)}
-      secondary={secondaryFor(plan, finishing, finish)}>
-      <Appear index={1}>
-        {plan.phase === 'working' ? <WorkingState title="Organizando tus sesiones…" /> : null}
-        {plan.phase === 'done' ? <PlanReady summary={plan.summary} /> : null}
-        {plan.phase === 'error' ? (
-          <ErrorNotice message={`${plan.error ?? 'No hemos podido preparar tu plan.'} Reinténtalo o empieza y lo preparas desde Plan.`} />
-        ) : null}
-      </Appear>
-      {plan.phase === 'done' && season ? (
-        <Appear index={2}>
-          <Disclosure variant="plain" icon="week" title="Ver las próximas semanas">
-            <SeasonPreview season={season} />
-          </Disclosure>
-        </Appear>
-      ) : null}
+      secondary={plan.phase === 'error' ? { label: 'Empezar sin plan', onPress: () => void finish(), disabled: finishing } : null}>
+      <PlannedWeek today={today} phase={plan.phase} summary={plan.summary} />
+      {plan.phase === 'error' ? <ErrorNotice message={plan.error ?? 'No hemos podido preparar tu plan.'} /> : null}
       {finishError ? <ErrorNotice message={finishError} /> : null}
     </StepLayout>
   );
 }
 
-function PlanReady({ summary }: { summary: readonly string[] }) {
-  const { colors } = useTheme();
+function PlannedWeek({ today, phase, summary }: { today: string; phase: PlanGeneration['phase']; summary: readonly string[] }) {
+  const from = startOfWeek(today);
+  const week = useWorkouts({ from, to: addDays(from, 7 * WEEKS_SHOWN - 1) });
+  const sessions = (week.data ?? []).filter((w) => w.sport !== 'rest' && w.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const days = [...new Set(sessions.map((w) => w.date))];
   return (
-    <SuccessHero title="Tu plan está listo" message="Abre Hoy para ver tu próxima sesión.">
-      <View style={styles.bullets} accessibilityRole="list">
-        {summary.map((line) => (
-          <View key={line} style={styles.bullet}>
-            <Icon name="checkCircle" size={iconSize.md} color={colors.success} />
-            <Text variant="bodyStrong" style={styles.flex}>
-              {line}
-            </Text>
-          </View>
-        ))}
-      </View>
-    </SuccessHero>
+    <>
+      {days.map((day) => (
+        <Section key={day} title={formatDayLabel(day, today)}>
+          <List inset={54}>
+            {sessions
+              .filter((w) => w.date === day)
+              .map((workout) => (
+                <SessionRow key={workout.id} workout={workout} />
+              ))}
+          </List>
+        </Section>
+      ))}
+      {phase === 'working' ? <Loading label="Organizando tus sesiones" /> : null}
+      {phase === 'done' && sessions.length === 0 ? (
+        <Text variant="callout" color="textMuted">
+          {summary[0] ?? 'Tu semana está lista.'}
+        </Text>
+      ) : null}
+    </>
   );
 }
 
 function primaryFor(plan: PlanGeneration, finishing: boolean, finish: () => Promise<void>): StepAction {
   if (plan.phase === 'working') return { label: 'Preparando…', onPress: () => undefined, loading: true };
-  if (plan.phase === 'error') return { label: 'Reintentar', icon: 'refresh', onPress: plan.retry, disabled: finishing };
-  return { label: 'Ir a Hoy', iconRight: 'arrowRight', onPress: () => void finish(), loading: finishing };
+  if (plan.phase === 'error') return { label: 'Reintentar', onPress: plan.retry, disabled: finishing };
+  return { label: 'Empezar', onPress: () => void finish(), loading: finishing };
 }
 
-function secondaryFor(plan: PlanGeneration, finishing: boolean, finish: () => Promise<void>): StepAction | null {
-  if (plan.phase !== 'error') return null;
-  return { label: 'Empezar sin plan', onPress: () => void finish(), disabled: finishing };
-}
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  bullets: { gap: space.md },
-  bullet: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-});

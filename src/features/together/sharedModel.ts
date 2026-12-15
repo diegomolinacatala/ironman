@@ -99,11 +99,11 @@ export function sharedRaces(myRaces: readonly Race[], friendRaces: readonly Frie
     .sort((a, b) => a.daysLeft - b.daysLeft);
 }
 
-/** "Faltan 120 días", "Es mañana", "Es hoy". */
+/** "120 días", "Es mañana", "Es hoy". */
 export function countdownLabel(daysLeft: number): string {
   if (daysLeft <= 0) return 'Es hoy';
   if (daysLeft === 1) return 'Es mañana';
-  return `Faltan ${daysLeft} días`;
+  return `${daysLeft} días`;
 }
 
 // ---------------------------------------------------------------------------

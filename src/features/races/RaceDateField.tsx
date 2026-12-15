@@ -23,7 +23,7 @@ export function RaceDateField({ value, onChange }: RaceDateFieldProps) {
         <Text variant="caption" color="textMuted" style={styles.label}>
           Fecha
         </Text>
-        <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}>
+        <View style={[styles.box, { backgroundColor: colors.surface }]}>
           <Text variant="body" style={styles.flex} numberOfLines={1}>
             {valid ? formatDayLong(value) : 'Elige fecha'}
           </Text>
@@ -65,7 +65,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     minHeight: 48,
-    borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
   },

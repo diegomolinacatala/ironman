@@ -115,3 +115,12 @@ export function recoverySummary(series: RecoverySeries): string {
   const delta = deltaText(series.deltaPct);
   return `${series.label}: último valor ${value}${delta ? `, ${delta}` : ''}.`;
 }
+
+/** The athlete's usual range: mean ± one standard deviation, null with fewer than 5 values. */
+export function usualRange(values: readonly (number | null)[]): [number, number] | null {
+  const present = values.filter((v): v is number => v != null);
+  if (present.length < 5) return null;
+  const avg = present.reduce((a, b) => a + b, 0) / present.length;
+  const sd = Math.sqrt(present.reduce((a, b) => a + (b - avg) ** 2, 0) / present.length);
+  return [avg - sd, avg + sd];
+}

@@ -43,7 +43,8 @@ jest.mock('expo-router', () => ({
     return mockRouter;
   },
   Redirect: ({ href }: { href: string }) => mockRedirect(href),
-  Stack: { Screen: () => null },
+  // The header «…» lives in the native header: render it so the menu can be tested.
+  Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
   useLocalSearchParams: () => ({ id: 'w1' }),
 }));
 jest.mock(
@@ -66,6 +67,7 @@ jest.mock('@/data/queries', () => ({
   useAnalyzeWorkout: () => ({ mutateAsync: mockAnalyze, isPending: false }),
   useCheckins: () => ({ data: [] }),
   useWorkouts: () => ({ data: mockHistory }),
+  useWeather: () => ({ data: null }),
 }));
 jest.mock('@/features/workouts/useWorkoutActions', () => ({ useWorkoutActions: () => mockActions }));
 // The coach's rules (domain/planB, domain/review) are unit-tested on their own: the screen only wires them.
@@ -112,7 +114,7 @@ async function chooseOption(label: string) {
     select(options.options.indexOf(label));
   });
   try {
-    await openSection('Opciones');
+    await fireEvent.press(screen.getByRole('button', { name: 'Más opciones' }));
   } finally {
     sheet.mockRestore();
   }
@@ -171,88 +173,66 @@ describe('workout detail', () => {
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
-});
 
-describe('workout detail · the coach’s prescription', () => {
-  test('objective, keys, main target, one row per step, success and plan B', async () => {
-    mockWorkout = { data: series(), isLoading: false };
-    await render(<WorkoutDetailScreen />);
-    expect(screen.getByRole('button', { name: 'Registrar entreno' })).toBeTruthy();
-    expect(screen.queryByText('Carga')).toBeNull();
-    expect(screen.queryByText('Recupera trotando')).toBeNull();
-    await openSection('Guía del entreno');
-    await openSection('Objetivos y zonas');
-    expect(screen.getByText('Objetivo')).toBeTruthy();
-    expect(screen.getAllByText('Subir tu umbral sin pasarte').length).toBeGreaterThan(0);
-    expect(screen.getByText('Claves')).toBeTruthy();
-    expect(screen.getByText('Recupera trotando')).toBeTruthy();
-    expect(screen.getByLabelText("Zona objetivo: 162–168 ppm, 3×8' Z4 · 4:27–4:44 /km · RPE 7–8")).toBeTruthy();
-    expect(screen.getByText('Carga')).toBeTruthy();
-    expect(screen.queryByText(/TSS/)).toBeNull();
-    expect(screen.getByText('Estructura')).toBeTruthy();
-    expect(screen.getByLabelText("3×8' Series. Zona Z4. 162–168 ppm, 4:27–4:44 /km, RPE 7–8. Fuerte pero controlado.")).toBeTruthy();
-    expect(screen.getByLabelText(/^15' Calentamiento\. Zona Z1\. 128–143 ppm/)).toBeTruthy();
-    expect(screen.getByText('Si no es tu día')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: /^Si no es tu día/ }));
-    expect(screen.getByText('Lo has hecho bien si…')).toBeTruthy();
-    expect(screen.getByText('Terminas la última serie con una más en las piernas')).toBeTruthy();
-    expect(screen.getByText("Rodaje suave de 40'")).toBeTruthy();
-    expect(screen.queryByLabelText(HR_HINT_TEXT)).toBeNull();
-  });
-
-  test('"Hacer la versión suave" applies the easier version through the confirm flow', async () => {
+  test('the header menu skips, moves and offers the easier version only while ahead', async () => {
     const workout = series();
     mockWorkout = { data: workout, isLoading: false };
     mockEasierPatch.mockReturnValue(EASIER);
     await render(<WorkoutDetailScreen />);
-    expect(mockEasierPatch).toHaveBeenCalledWith(workout, mockThresholds);
-    await fireEvent.press(screen.getByRole('button', { name: /^Si no es tu día/ }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Hacer la versión suave' }));
+    await chooseOption('Saltar');
+    expect(mockActions.skip).toHaveBeenCalledWith(workout);
+    await chooseOption('Más suave');
     expect(mockActions.easier).toHaveBeenCalledWith(workout, EASIER);
   });
+});
 
-  test('a missed session from a past day offers no plan B', async () => {
+describe('workout detail · the coach’s prescription', () => {
+  test('objective, one row per step with its targets, keys and plan B', async () => {
+    mockWorkout = { data: series(), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.getByRole('button', { name: 'Hecho' })).toBeTruthy();
+    expect(screen.getByText('Subir tu umbral sin pasarte')).toBeTruthy();
+    expect(screen.getByText('Pasos')).toBeTruthy();
+    expect(screen.getByText("3 × 8'")).toBeTruthy();
+    expect(screen.getByLabelText("3×8' Series. Zona Z4. 162–168 ppm, 4:27–4:44 /km, RPE 7–8. Fuerte pero controlado.")).toBeTruthy();
+    expect(screen.getByLabelText(/^15' Calentamiento\. Zona Z1\. 128–143 ppm/)).toBeTruthy();
+    expect(screen.getByText('Claves')).toBeTruthy();
+    expect(screen.getByText('Recupera trotando')).toBeTruthy();
+    expect(screen.getByText('Bien hecho si terminas la última serie con una más en las piernas')).toBeTruthy();
+    expect(screen.queryByText("Rodaje suave de 40'")).toBeNull();
+    await openSection('Plan B');
+    expect(screen.getByText("Rodaje suave de 40'")).toBeTruthy();
+    expect(screen.queryByLabelText(HR_HINT_TEXT)).toBeNull();
+  });
+
+  test('a missed session from a past day offers no plan B and no easier version', async () => {
     mockEasierPatch.mockReturnValue(EASIER);
     mockWorkout = { data: series({ date: addDays(todayISO(), -2) }), isLoading: false };
     await render(<WorkoutDetailScreen />);
-    expect(screen.queryByText('Si no es tu día')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Hacer la versión suave' })).toBeNull();
+    expect(screen.queryByText('Plan B')).toBeNull();
     expect(mockEasierPatch).not.toHaveBeenCalled();
   });
 
-  test('without heart-rate thresholds a discreet hint links to Tú › Perfil', async () => {
+  test('without heart-rate thresholds a quiet link goes to Tú › Perfil', async () => {
     mockThresholds = { runThresholdPaceSecPerKm: 270 };
     mockWorkout = { data: series(), isLoading: false };
     await render(<WorkoutDetailScreen />);
-    await openSection('Objetivos y zonas');
-    expect(screen.getByLabelText(/^Zona objetivo: 4:27–4:44 \/km/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: HR_HINT_TEXT }));
     expect(mockRouter.push).toHaveBeenCalledWith('/settings/profile');
   });
 
-  test('a manual session without coaching still shows its target from the intensity', async () => {
+  test('a manual session without steps says how it should feel', async () => {
     mockThresholds = { lthr: 170 };
     mockWorkout = { data: makeWorkout({ id: 'w1', intensity: 'endurance' }), isLoading: false };
     await render(<WorkoutDetailScreen />);
-    await openSection('Guía del entreno');
-    await openSection('Objetivos y zonas');
-    expect(screen.getByLabelText(/^Zona objetivo: 145–151 ppm, Z2/)).toBeTruthy();
-    expect(screen.getAllByText('Cómo debe sentirse').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Objetivo')).toBeNull();
-    expect(screen.queryByText('Si no es tu día')).toBeNull();
-  });
-
-  test('with no thresholds at all the target is the effort (RPE)', async () => {
-    mockThresholds = null;
-    mockWorkout = { data: series({ coaching: undefined }), isLoading: false };
-    await render(<WorkoutDetailScreen />);
-    await openSection('Objetivos y zonas');
-    expect(screen.getByLabelText("Esfuerzo objetivo: RPE 7–8, 3×8' Z4")).toBeTruthy();
+    expect(screen.queryByText('Pasos')).toBeNull();
+    expect(screen.queryByText('Claves')).toBeNull();
+    expect(screen.queryByText('Plan B')).toBeNull();
   });
 });
 
 describe('workout detail · completed', () => {
-  test('plan vs real, the data source and the coach verdict', async () => {
+  test('plan against done in numbers, the source and the coach’s first sentence', async () => {
     mockThresholds = { lthr: 170 };
     const done = series({
       status: 'completed',
@@ -261,7 +241,7 @@ describe('workout detail · completed', () => {
     });
     mockWorkout = { data: done, isLoading: false };
     mockVerdict.mockReturnValue({
-      title: 'Umbral bien llevado',
+      title: 'Umbral bien llevado.',
       detail: 'FC media dentro de lo previsto.',
       next: 'Mañana, rodaje suave para asimilarlo.',
     });
@@ -272,11 +252,12 @@ describe('workout detail · completed', () => {
     expect(screen.getByLabelText('RPE: 7 · Duro, plan 7–8')).toBeTruthy();
     expect(screen.getByLabelText('Sensaciones: Bien')).toBeTruthy();
     expect(mockVerdict).toHaveBeenCalledWith(done, mockThresholds, null);
-    expect(
-      screen.getByLabelText('Tu coach. Umbral bien llevado. FC media dentro de lo previsto. Mañana, rodaje suave para asimilarlo.'),
-    ).toBeTruthy();
-    expect(screen.queryByText('Si no es tu día')).toBeNull();
-    expect(screen.getByRole('button', { name: /^Lo has hecho bien si…/ })).toBeTruthy();
+    expect(screen.getByText('Umbral bien llevado.')).toBeTruthy();
+    expect(screen.queryByText('FC media dentro de lo previsto.')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Leer más' }));
+    expect(screen.getByText('FC media dentro de lo previsto.')).toBeTruthy();
+    expect(screen.getByText('Mañana, rodaje suave para asimilarlo.')).toBeTruthy();
+    expect(screen.queryByText('Plan B')).toBeNull();
   });
 
   test('what the watch file says: heart rate that rose in the second half', async () => {
@@ -322,8 +303,7 @@ describe('workout detail · MyWhoosh on the indoor trainer', () => {
   test('off by default: no MyWhoosh line', async () => {
     mockWorkout = { data: bikeSession(), isLoading: false };
     await render(<WorkoutDetailScreen />);
-    await openSection('Guía del entreno');
-    expect(screen.getByText('Estructura')).toBeTruthy();
+    expect(screen.getByText('Pasos')).toBeTruthy();
     expect(screen.queryByText(/^En rodillo/)).toBeNull();
   });
 
@@ -331,7 +311,6 @@ describe('workout detail · MyWhoosh on the indoor trainer', () => {
     await setMyWhooshEnabled(true);
     mockWorkout = { data: bikeSession(), isLoading: false };
     await render(<WorkoutDetailScreen />);
-    await openSection('Guía del entreno');
     expect(screen.getByText(LINE)).toBeTruthy();
     expect(screen.getByLabelText("En rodillo: MyWhoosh, carpeta Threshold, Threshold 20: 2×20' al 95 %, 61 minutos.")).toBeTruthy();
   });
@@ -340,7 +319,6 @@ describe('workout detail · MyWhoosh on the indoor trainer', () => {
     await AsyncStorage.setItem(MYWHOOSH_STORAGE_KEY, '1');
     mockWorkout = { data: bikeSession(), isLoading: false };
     await render(<WorkoutDetailScreen />);
-    await openSection('Guía del entreno');
     expect(await screen.findByText(LINE)).toBeTruthy();
   });
 
@@ -356,12 +334,14 @@ describe('workout detail · MyWhoosh on the indoor trainer', () => {
 });
 
 describe('workout detail · against similar sessions', () => {
-  test('a completed run says how it compares with the similar ones', async () => {
+  test('a completed run says how it compares with the similar ones, behind «Leer más»', async () => {
     const easy = (id: string, date: string, km: number, hr: number): Workout =>
       series({ id, date, intensity: 'endurance', title: 'Rodaje', status: 'completed', completed: { durationMin: 55, distanceM: km * 1000, avgHr: hr } });
     mockHistory = [easy('h1', '2026-10-10', 9, 150), easy('h2', '2026-10-14', 9, 151), easy('h3', '2026-10-18', 9.2, 150)];
     mockWorkout = { data: easy('today', '2026-10-25', 10, 148), isLoading: false };
+    mockVerdict.mockReturnValue({ title: 'Buen rodaje.', detail: 'Pulso estable.', next: null });
     await render(<WorkoutDetailScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Leer más' }));
     expect(screen.getByText(/^Eficiencia un \d+ % mejor que la media de tus 3 carreras parecidas/)).toBeTruthy();
     mockHistory = [];
   });
@@ -376,7 +356,7 @@ describe('workout detail · analysis', () => {
     mockAnalyze.mockClear();
   });
 
-  test('a completed session offers "Analizar sesión"; the AI answer is shown', async () => {
+  test('a completed session pins «Analizar»; the AI answer is requested', async () => {
     mockWorkout = { data: done(), isLoading: false };
     const ai: WorkoutAnalysis = {
       workoutId: 'w1',
@@ -389,15 +369,15 @@ describe('workout detail · analysis', () => {
     };
     mockAnalyze.mockResolvedValueOnce(ai);
     await render(<WorkoutDetailScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Analizar sesión' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Analizar' }));
     expect(mockAnalyze).toHaveBeenCalledWith({ workoutId: 'w1', date: done().date, refresh: false });
   });
 
-  test('a stored analysis is shown with "Volver a analizar"', async () => {
+  test('a stored analysis shows its first sentence, then the rest with «Volver a analizar»', async () => {
     mockWorkout = { data: done(), isLoading: false };
     mockStoredAnalysis = {
       workoutId: 'w1',
-      headline: 'Rodaje clavado',
+      headline: 'Rodaje clavado. Pulso estable de principio a fin.',
       wentWell: ['FC media 141 ppm'],
       improve: ['Cadencia más alta'],
       nextStep: 'Mañana, series.',
@@ -405,7 +385,10 @@ describe('workout detail · analysis', () => {
       createdAt: '2026-10-25T10:00:00.000Z',
     };
     await render(<WorkoutDetailScreen />);
-    expect(screen.getByText('Rodaje clavado')).toBeTruthy();
+    expect(screen.getByText('Rodaje clavado.')).toBeTruthy();
+    expect(screen.queryByText('Cadencia más alta')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Analizar' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Leer más' }));
     expect(screen.getByText('Cadencia más alta')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a analizar' }));
     expect(mockAnalyze).toHaveBeenCalledWith(expect.objectContaining({ refresh: true }));
@@ -414,13 +397,13 @@ describe('workout detail · analysis', () => {
   test('without AI the rules analysis is shown and labelled as such', async () => {
     mockWorkout = { data: done(), isLoading: false };
     await render(<WorkoutDetailScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Analizar sesión' }));
-    expect(await screen.findByText('Análisis rápido (sin IA ahora mismo)')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Analizar' }));
+    expect(await screen.findByText('Análisis rápido, sin IA')).toBeTruthy();
   });
 
   test('planned sessions have nothing to analyse', async () => {
     mockWorkout = { data: makeWorkout({ id: 'w1' }), isLoading: false };
     await render(<WorkoutDetailScreen />);
-    expect(screen.queryByRole('button', { name: 'Analizar sesión' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Analizar' })).toBeNull();
   });
 });

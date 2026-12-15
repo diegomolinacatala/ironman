@@ -67,11 +67,7 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
           ) : key ? (
             <Icon name="star" size={14} color={WHITE} />
           ) : null)}
-        {onMore ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Más opciones" hitSlop={12} onPress={onMore} style={({ pressed }) => pressed && styles.pressedMore}>
-            <Icon name="more" size={22} color={WHITE} />
-          </Pressable>
-        ) : null}
+        {onMore ? <View style={styles.moreSlot} /> : null}
       </View>
       <Text variant="display" numberOfLines={3} style={[styles.white, detail && styles.detailTitle, skipped && styles.struck]}>
         {workout.title}
@@ -94,7 +90,7 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
     </View>
   );
 
-  return (
+  const card = (
     <Card
       variant="tinted"
       tint={sport.deep}
@@ -104,6 +100,16 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
       style={[styles.hero, skipped && styles.skipped]}>
       {content}
     </Card>
+  );
+  if (!onMore) return card;
+  // A sibling laid over the card, not a child: a button inside a button is invalid and VoiceOver hides it.
+  return (
+    <View>
+      {card}
+      <Pressable accessibilityRole="button" accessibilityLabel="Más opciones" onPress={onMore} style={({ pressed }) => [styles.more, pressed && styles.pressedMore]}>
+        <Icon name="more" size={22} color={WHITE} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -119,5 +125,7 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
   metrics: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xl },
   note: { opacity: 0.85 },
+  moreSlot: { width: 22 },
+  more: { position: 'absolute', top: 9, right: 9, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pressedMore: { opacity: 0.6 },
 });

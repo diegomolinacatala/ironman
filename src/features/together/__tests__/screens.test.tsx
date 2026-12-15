@@ -13,7 +13,6 @@ import FriendWeekScreen from '@/app/friends/[id]';
 import AddFriendScreen from '@/app/friends/add';
 import JointSessionScreen from '@/app/joint/[id]';
 import JointNewScreen from '@/app/joint/new';
-import NotificationsScreen from '@/app/notifications';
 import { AuthContext, RepositoryContext } from '@/data/context';
 import type { Repository } from '@/data/repository';
 import { addDays, todayISO, weekdayOf } from '@/domain/dates';
@@ -146,39 +145,41 @@ beforeEach(() => {
 });
 
 describe('Juntos', () => {
-  test('shows friends, requests, quedada invites and the feed', async () => {
+  test('shows requests, invites, friends and the activity without folds', async () => {
     await render(<TogetherScreen />, { wrapper: Providers });
-    await fireEvent.press(await screen.findByRole('button', { name: /^Actividad/ }));
     expect(await screen.findByText('Álex completó Rodaje Z2')).toBeTruthy();
-    // v2: a stack screen; the title "Juntos" lives in the native header (root stack).
-    expect(screen.getByText('1 amigo')).toBeTruthy();
     expect(screen.getByText('Marta')).toBeTruthy();
-    expect(await screen.findByText('Te han invitado')).toBeTruthy();
+    expect(screen.getByText('Rodaje largo')).toBeTruthy();
     // Tapping a friend opens both agendas side by side.
-    await fireEvent.press(await screen.findByText('Álex García'));
+    await fireEvent.press(await screen.findByRole('button', { name: /^Álex García, ver agendas/ }));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/friends/[id]', params: { id: ALEX } });
   });
 
-  test('actionable blocks come first, each with a sentence-case header; the rest is folded', async () => {
+  test('sections are sentence case and ordered: friends, upcoming, activity', async () => {
     await render(<TogetherScreen />, { wrapper: Providers });
-    await fireEvent.press(await screen.findByRole('button', { name: /^Actividad/ }));
     await screen.findByText('Álex completó Rodaje Z2');
-    await screen.findByText('Álex García');
     const headers = screen.getAllByRole('header').map((h) => {
       const children = h.props.children as unknown;
       return Array.isArray(children) ? children.join('') : String(children);
     });
-    const order = ['Solicitud de amistad', 'Te han invitado', 'Tus amigos'].map((title) => headers.indexOf(title));
+    const order = ['Amigos', 'Próximas', 'Actividad'].map((title) => headers.indexOf(title));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(headers.filter((h) => h.length > 3 && h === h.toUpperCase())).toEqual([]);
   });
 
-  test('"Proponer quedada" is the primary action and prefills the selected friend', async () => {
+  test('«Ver más» expands the activity in place', async () => {
+    repo.listFeed.mockResolvedValue(Array.from({ length: 7 }, (_, i) => feedItem({ id: `f${i}` })) as never);
     await render(<TogetherScreen />, { wrapper: Providers });
-    // The quick action comes first; opportunity cards below repeat it as secondary buttons.
-    const [primary] = await screen.findAllByRole('button', { name: 'Proponer quedada' });
-    await fireEvent.press(primary as never);
+    await screen.findAllByText('Álex completó Rodaje Z2');
+    expect(screen.getAllByText('Álex completó Rodaje Z2')).toHaveLength(5);
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver más' }));
+    expect(screen.getAllByText('Álex completó Rodaje Z2')).toHaveLength(7);
+  });
+
+  test('«Proponer» prefills the selected friend and «Añadir» opens the search', async () => {
+    await render(<TogetherScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Proponer' }));
     expect(mockRouter.push).toHaveBeenCalledWith(
       expect.objectContaining({ pathname: '/joint/new', params: expect.objectContaining({ friendId: ALEX }) }),
     );
@@ -199,16 +200,16 @@ describe('friend week', () => {
   test('both agendas side by side: tapping a session of theirs proposes it and sends the invite', async () => {
     mockParams = { id: ALEX };
     await render(<FriendWeekScreen />, { wrapper: Providers });
-    expect(await screen.findByText('Álex García')).toBeTruthy();
     const tabs = await screen.findAllByRole('tab');
     expect(tabs).toHaveLength(7);
     const day = tabs.find((tab) => String(tab.props.accessibilityLabel).startsWith(`${weekdayLabel(weekdayOf(tomorrow))} ${Number(tomorrow.slice(8))}`));
     await fireEvent.press(day as never);
     await fireEvent.press(await screen.findByLabelText(/^Álex: Técnica, 18:15/));
-    expect(await screen.findByText('¿Lo hacéis juntos?')).toBeTruthy();
+    expect(await screen.findByText('Hacerlo juntos')).toBeTruthy();
     // You already have your run at that time: said before sending.
     expect(screen.getByText(/A esa hora tienes: Rodaje Z2/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Proponérselo a Álex' }));
+    const sheetButtons = screen.getAllByRole('button', { name: 'Proponer' });
+    await fireEvent.press(sheetButtons[sheetButtons.length - 1] as never);
     await waitFor(() =>
       expect(repo.proposeJointSession).toHaveBeenCalledWith(
         expect.objectContaining({ sport: 'run', date: tomorrow, startTime: '18:15', durationMin: 50, title: 'Técnica', inviteeIds: [ALEX] }),
@@ -220,9 +221,8 @@ describe('friend week', () => {
   test('the footer still proposes a quedada from scratch', async () => {
     mockParams = { id: ALEX };
     await render(<FriendWeekScreen />, { wrapper: Providers });
-    await screen.findByText('Álex García');
-    const propose = screen.getAllByRole('button', { name: 'Proponer quedada' });
-    await fireEvent.press(propose[propose.length - 1] as never);
+    const propose = await screen.findByRole('button', { name: 'Proponer quedada' });
+    await fireEvent.press(propose);
     expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/joint/new' }));
   });
 
@@ -239,7 +239,7 @@ describe('friend week', () => {
       jest.spyOn(confirm, 'showActionMenu').mockImplementationOnce((_title, options) => options.find((o) => o.label === label)?.onSelect());
     mockParams = { id: ALEX };
     await render(<FriendWeekScreen />, { wrapper: Providers });
-    await screen.findByText('Álex García');
+    await screen.findByRole('button', { name: 'Opciones de amistad' });
 
     pick('Denunciar');
     pick('Acoso o insultos');
@@ -264,7 +264,7 @@ describe('friend week', () => {
       .mockImplementation((_title, options) => options[0]?.onSelect());
     mockParams = { id: ALEX };
     await render(<FriendWeekScreen />, { wrapper: Providers });
-    await screen.findByText('Álex García');
+    await screen.findByRole('button', { name: 'Opciones de amistad' });
     await fireEvent.press(screen.getByRole('button', { name: 'Opciones de amistad' }));
     await waitFor(() => expect(repo.removeFriend).toHaveBeenCalled());
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/together'));
@@ -278,7 +278,7 @@ describe('joint/new', () => {
   test('submits a prefilled quedada and opens it', async () => {
     mockParams = { friendId: ALEX, date: tomorrow, sport: 'run', startTime: '18:00', durationMin: '60', title: 'Rodaje juntos' };
     await render(<JointNewScreen />, { wrapper: Providers });
-    await fireEvent.press(await screen.findByRole('button', { name: 'Enviar invitación' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Proponer' }));
     await waitFor(() => expect(repo.proposeJointSession).toHaveBeenCalled());
     const draft = repo.proposeJointSession.mock.calls[0]?.[0];
     expect(draft).toMatchObject({ inviteeIds: [ALEX], date: tomorrow, startTime: '18:00', sport: 'run', title: 'Rodaje juntos' });
@@ -298,8 +298,7 @@ describe('joint/new', () => {
       location: 'Puerta de Hierro',
     };
     await render(<JointNewScreen />, { wrapper: Providers });
-    const send = await screen.findByRole('button', { name: 'Enviar invitación' });
-    expect(screen.getByDisplayValue('Salida del sábado')).toBeTruthy();
+    const send = await screen.findByRole('button', { name: 'Proponer' });
     expect(screen.getByDisplayValue('Puerta de Hierro')).toBeTruthy();
     expect(screen.getByDisplayValue('08:30')).toBeTruthy();
     expect(repo.proposeJointSession).not.toHaveBeenCalled();
@@ -359,7 +358,11 @@ describe('joint/[id]', () => {
     repo.getJointSession.mockResolvedValue(ride);
     mockParams = { id: 'j-ride' };
     await render(<JointSessionScreen />, { wrapper: Providers });
-    await fireEvent.press(await screen.findByRole('button', { name: 'Repetir la semana que viene' }));
+    const menu = jest
+      .spyOn(confirm, 'showActionMenu')
+      .mockImplementation((_title, options) => options.find((o) => o.label === 'Repetir la semana que viene')?.onSelect());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Opciones de la quedada' }));
+    menu.mockRestore();
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/joint/new',
       params: {
@@ -380,7 +383,7 @@ describe('joint/[id]', () => {
     mockParams = { id: 'j-invite' };
     await render(<JointSessionScreen />, { wrapper: Providers });
     expect(await screen.findByText('Rodaje largo')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Repetir la semana que viene' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Opciones de la quedada' })).toBeNull();
   });
 
   test('a missing quedada goes back to the Juntos tab', async () => {
@@ -389,16 +392,6 @@ describe('joint/[id]', () => {
     await render(<JointSessionScreen />, { wrapper: Providers });
     await fireEvent.press(await screen.findByRole('button', { name: 'Volver a Juntos' }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/together');
-  });
-});
-
-describe('notifications', () => {
-  test('tapping marks as read and opens the link', async () => {
-    await render(<NotificationsScreen />, { wrapper: Providers });
-    expect(await screen.findByText('Hoy')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: /Álex te invita/ }));
-    await waitFor(() => expect(repo.markNotificationsRead).toHaveBeenCalledWith(['n1']));
-    expect(mockRouter.push).toHaveBeenCalledWith('/joint/j-invite');
   });
 });
 

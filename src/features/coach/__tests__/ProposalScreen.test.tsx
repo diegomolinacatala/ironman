@@ -105,7 +105,7 @@ describe('Propuesta', () => {
     expect(screen.getAllByText('No se han podido aplicar los cambios.')).toHaveLength(1);
     const footer = within(screen.getByTestId('proposal-footer'));
     expect(footer.getByText('No se han podido aplicar los cambios.')).toBeTruthy();
-    expect(footer.getByRole('button', { name: /Aplicar 1 cambio/ })).toBeTruthy();
+    expect(footer.getByRole('button', { name: 'Aplicar' })).toBeTruthy();
   });
 });
 
@@ -117,6 +117,8 @@ describe('Propuesta — what the coach proposes', () => {
     });
     await render(<ProposalScreen />);
     expect(screen.getByRole('header', { name: 'Hoy: ámbar (52/100).' })).toBeTruthy();
+    expect(screen.queryByText('Fatiga alta y VFC baja: paso las series al viernes.')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Leer más' }));
     expect(screen.getByText('Fatiga alta y VFC baja: paso las series al viernes.')).toBeTruthy();
     expect(screen.queryByText(/Modelo/)).toBeNull();
     expect(screen.queryByText(/llama/)).toBeNull();
@@ -128,7 +130,7 @@ describe('Propuesta — what the coach proposes', () => {
     mockReview = review({ rows });
     await render(<ProposalScreen />);
     expect(screen.getByText("Series 3×8'")).toBeTruthy();
-    expect(screen.getByText(rows[0]?.summary ?? '')).toBeTruthy();
+    expect(screen.getByText(rows[0]?.after ?? '')).toBeTruthy();
     expect(screen.queryByText('Subir tu umbral sin pasarte.')).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Añadir «Series 3×8'»\. .*La sesión clave de la semana/ })).toBeTruthy();
 
@@ -158,11 +160,12 @@ describe('Propuesta — what the coach proposes', () => {
     mockProposal.data = makeProposal({ changes: [change] });
     mockReview = review({ rows: buildDiffRows([change], [target]) });
     await render(<ProposalScreen />);
-    expect(screen.getByText("mar 27 · 1h 20' → 45' · Umbral Z4 → Fondo Z2")).toBeTruthy();
+    expect(screen.getByText("Series · 1h 20' · Umbral Z4")).toBeTruthy();
+    expect(screen.getByText("Rodaje suave · 45' · Fondo Z2")).toBeTruthy();
     expect(screen.queryByText(/112\.9|37\.8|Carga/)).toBeNull();
     expect(screen.queryByText('Series en pista')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Ver detalles de «Series»' }));
-    expect(screen.getByText('Series en pista')).toBeTruthy();
+    expect(screen.getByText(/Notas: .*Series en pista/)).toBeTruthy();
     expect(screen.queryByText(/112\.9|37\.8|Carga/)).toBeNull();
   });
 });

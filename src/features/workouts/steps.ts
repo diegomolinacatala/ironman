@@ -61,6 +61,33 @@ export function stepSegments(steps: readonly WorkoutStep[], fallback: Intensity,
   });
 }
 
+/** Above this many blocks the graph would be a comb: series stay as one block each. */
+const MAX_BLOCKS = 48;
+
+export type StepBlock = Omit<StepSegment, 'label'>;
+
+/**
+ * Blocks to draw, one per repetition: «3×10' + 3×4'» alternates work and recovery three times.
+ * Consecutive steps that share `repeat` are one series (same rule as the watch export).
+ */
+export function stepBlocks(steps: readonly WorkoutStep[], fallback: Intensity, sport: Sport): StepBlock[] {
+  const segments = stepSegments(steps, fallback, sport);
+  const repeatOf = (index: number) => Math.max(1, Math.round(steps[index]?.repeat ?? 1));
+  const blocks: StepBlock[] = [];
+  for (let start = 0; start < segments.length; ) {
+    const repeat = repeatOf(start);
+    let end = start + 1;
+    while (repeat > 1 && end < segments.length && repeatOf(end) === repeat) end += 1;
+    for (let round = 0; round < repeat; round += 1) {
+      for (const segment of segments.slice(start, end)) {
+        blocks.push({ key: `${segment.key}-${round}`, intensity: segment.intensity, weight: segment.weight / repeat });
+      }
+    }
+    start = end;
+  }
+  return blocks.length > MAX_BLOCKS ? segments : blocks;
+}
+
 /** Total planned minutes of the steps (null when any step lacks a duration). */
 export function stepsTotalMinutes(steps: readonly WorkoutStep[]): number | null {
   if (steps.length === 0) return null;

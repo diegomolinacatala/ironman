@@ -80,12 +80,9 @@ export function ContextChat({ ctx, aiReady, onNote, onDone, doneLabel }: Context
 
   return (
     <View style={styles.wrap} testID="context-chat">
-      <CoachBubble>
-        <Text variant="body">¿Algo más que deba saber?</Text>
-        <Text variant="caption" color="textMuted">
-          Lo que quieras: familia, turnos, cómo te sientes con cada deporte… Lo tendré en cuenta al planificar.
-        </Text>
-      </CoachBubble>
+      <Text variant="title" accessibilityRole="header">
+        ¿Algo más que deba saber?
+      </Text>
       {turns.map((t, i) =>
         t.role === 'user' ? (
           <UserBubble key={i} text={t.content} channel="text" />
@@ -120,8 +117,8 @@ export function ContextChat({ ctx, aiReady, onNote, onDone, doneLabel }: Context
         accessibilityLabel="Tu mensaje para el coach"
       />
       <View style={styles.actions}>
-        <Button label="Enviar" icon="send" loading={coach.isPending} disabled={draft.trim().length === 0} onPress={() => void send()} />
-        <Button label={doneLabel} variant="ghost" icon="check" disabled={coach.isPending} onPress={onDone} />
+        <Button label="Enviar" loading={coach.isPending} disabled={draft.trim().length === 0} onPress={() => void send()} />
+        <Button label={doneLabel} variant="ghost" disabled={coach.isPending} onPress={onDone} />
       </View>
     </View>
   );
