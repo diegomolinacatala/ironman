@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { useWorkouts } from '@/data/queries';
 import { addDays, formatDayLabel, startOfWeek, todayISO } from '@/domain/dates';
 import { SessionRow } from '@/features/workouts/SessionRow';
 import { errorMessage, logger } from '@/lib/logger';
-import { ErrorNotice, List, Loading, Section, Text, haptics } from '@/ui';
+import { ErrorNotice, List, Loading, Section, Text, haptics, space } from '@/ui';
 
 import { StepLayout, type StepAction, type StepNav } from '../StepLayout';
 import { usePlanGeneration, type PlanGeneration } from '../usePlanGeneration';
@@ -63,11 +64,13 @@ function PlannedWeek({ today, phase, summary }: { today: string; phase: PlanGene
     <>
       {days.map((day) => (
         <Section key={day} title={formatDayLabel(day, today)}>
-          <List inset={54}>
+          <List inset={50}>
             {sessions
               .filter((w) => w.date === day)
               .map((workout) => (
-                <SessionRow key={workout.id} workout={workout} />
+                <View key={workout.id} style={styles.row}>
+                  <SessionRow workout={workout} />
+                </View>
               ))}
           </List>
         </Section>
@@ -88,3 +91,6 @@ function primaryFor(plan: PlanGeneration, finishing: boolean, finish: () => Prom
   return { label: 'Empezar', onPress: () => void finish(), loading: finishing };
 }
 
+const styles = StyleSheet.create({
+  row: { paddingHorizontal: space.lg },
+});
