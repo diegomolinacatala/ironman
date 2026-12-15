@@ -6,7 +6,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { useAuth } from '@/data/context';
 import { useFeed, useFriends, useJointSessions, useNotifications, useOpenJointSessions, useProfile } from '@/data/queries';
-import { todayISO } from '@/domain/dates';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { FeedSection } from '@/features/social/FeedSection';
 import { FriendRequestRow } from '@/features/social/FriendRequestRow';
@@ -17,6 +16,7 @@ import { FriendsRow, InvitesList, RacesSection, UpcomingSection, openRange, upco
 import { splitSessions } from '@/features/together/jointModel';
 import { openJointNew } from '@/features/together/navigation';
 import { errorMessage } from '@/lib/logger';
+import { useToday } from '@/lib/useToday';
 import { ErrorNotice, List, Loading, Screen, Section } from '@/ui';
 
 const goAdd = () => router.push('/friends/add');
@@ -24,7 +24,7 @@ const goAdd = () => router.push('/friends/add');
 export default function TogetherScreen() {
   const { session } = useAuth();
   const myId = session?.userId ?? null;
-  const today = todayISO();
+  const today = useToday();
   const profile = useProfile();
   const friends = useFriends();
   const feed = useFeed();

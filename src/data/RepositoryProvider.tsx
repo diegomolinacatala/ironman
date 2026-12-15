@@ -38,17 +38,24 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let lastUserId: string | null = null;
     repository.auth
       .getSession()
       .then((session) => {
-        if (active) setAuth({ session, isLoading: false });
+        if (!active) return;
+        lastUserId ??= session?.userId ?? null;
+        setAuth({ session, isLoading: false });
       })
       .catch(() => {
         if (active) setAuth({ session: null, isLoading: false });
       });
     const unsubscribe = repository.auth.onAuthChange((session) => {
       setAuth({ session, isLoading: false });
-      if (!session) {
+      const userId = session?.userId ?? null;
+      // Signed out, or another account signed in straight over this one: nothing of the first one stays in the cache.
+      const switched = userId !== null && lastUserId !== null && userId !== lastUserId;
+      lastUserId = userId;
+      if (!session || switched) {
         queryClient.clear();
         // Per-device chat history must not leak to the next account on this phone.
         void removeKey(StorageKeys.coachHistory);
@@ -64,9 +71,9 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
     <RepositoryContext.Provider value={repository}>
       <AuthContext.Provider value={auth}>
         <QueryClientProvider client={queryClient}>
-          {auth.session ? <RealtimeBridge /> : null}
+          {auth.session ? <RealtimeBridge key={`realtime-${auth.session.userId}`} /> : null}
           {/* Check-ins and «Hecho» saved without connection are sent from here. */}
-          {auth.session ? <OfflineSyncBridge userId={auth.session.userId} /> : null}
+          {auth.session ? <OfflineSyncBridge key={`offline-${auth.session.userId}`} userId={auth.session.userId} /> : null}
           {children}
         </QueryClientProvider>
       </AuthContext.Provider>

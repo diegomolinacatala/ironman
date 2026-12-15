@@ -6,6 +6,7 @@
 import { garminStatusOf, isGarminLinked } from '@/domain/garminSync';
 import type { IntegrationStatus, PersonalToken, Profile, ProfilePatch, TrainableSport, WatchBrand } from '@/domain/types';
 import { usernameSchema } from '@/domain/validation';
+import { isCorosDirectConnected } from '@/features/settings/corosDirectModel';
 import { watchBrandOf, watchName } from '@/features/settings/watchBrand';
 
 import { suggestUsername } from '../settings/format';
@@ -134,7 +135,8 @@ export function onboardingFacts(
   healthEnabled = false,
 ): OnboardingFacts {
   const garminConnected = isGarminLinked(garminStatusOf(integrations));
-  const watchConnected = watchBrandOf(profile) === 'coros' ? healthEnabled : garminConnected;
+  // COROS: Apple Salud on this device, or the direct COROS connection (Tú › Reloj).
+  const watchConnected = watchBrandOf(profile) === 'coros' ? healthEnabled || isCorosDirectConnected(integrations) : garminConnected;
   return {
     displayName: profile.displayName ?? '',
     watchDone: local.garminSkipped || watchConnected,

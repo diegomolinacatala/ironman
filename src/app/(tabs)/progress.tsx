@@ -5,7 +5,6 @@
  */
 import { router } from 'expo-router';
 
-import { todayISO } from '@/domain/dates';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { nutritionFigure, weekFigure, weekPlannedText } from '@/features/progress/progressFigures';
 import { ChartBlock } from '@/features/progress/ChartBlock';
@@ -23,12 +22,13 @@ import { WeekChart } from '@/features/progress/WeekChart';
 import { useZoneReviewSnooze } from '@/features/progress/zoneReviewSnooze';
 import { recoverySummary } from '@/features/progress/recoveryModel';
 import { ThresholdSuggestions } from '@/features/thresholds/ThresholdSuggestions';
+import { useToday } from '@/lib/useToday';
 import { ErrorNotice, List, ListRow, Loading, Screen } from '@/ui';
 
 const open = (section: 'week' | 'form' | 'recovery' | 'habits') => () => router.push(`/stats/${section}`);
 
 export default function ProgressScreen() {
-  const today = todayISO();
+  const today = useToday();
   const data = useProgressData(today);
   const bottomPadding = useTabBottomPadding();
   const zoneSnooze = useZoneReviewSnooze(today);

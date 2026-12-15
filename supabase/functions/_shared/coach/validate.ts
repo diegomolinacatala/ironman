@@ -21,6 +21,7 @@ import type { CoachOutput, FlatChange } from './output.ts';
 import { resolveWorkoutId, shortenUuids } from './short-ids.ts';
 import { screenChanges } from './screen.ts';
 import { tidyChanges } from './tidy.ts';
+import { withResizedSessions } from '../planning/resize.ts';
 import type { ShortIds } from './short-ids.ts';
 
 /** The part of the preparation the validation needs. */
@@ -141,7 +142,7 @@ export function validateOutput(output: CoachOutput, scope: ValidationScope): Val
     ...checked.issues.map((i) => ({ text: describeChange(screened.kept[i.index], workouts, context.today, true), reason: friendlyReason(i.error), hint: dropHint(i.error), busy: busy(i.index, i.error) })),
     ...Array.from({ length: output.malformedChanges }, () => ({ text: 'preparar uno de los cambios', reason: 'no estaba bien formado' })),
   ];
-  const valid = withDefaultCoaching(fitSport(withSource(checked.valid, 'ai_coach'), workouts, context.athlete.zones), context.athlete.zones);
+  const valid = withDefaultCoaching(fitSport(withResizedSessions(withSource(checked.valid, 'ai_coach'), workouts), workouts, context.athlete.zones), context.athlete.zones);
   const extra = [...screened.issues, ...Array.from({ length: output.malformedChanges }, () => 'un cambio con formato inválido')];
   return { changes: valid, dropped, issues: [...issues, ...extra], loose: resolved.loose };
 }

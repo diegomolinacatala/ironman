@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 
 import WeekScreen from '@/app/(tabs)/week';
+import { makeJoint } from '@/domain/__tests__/fixtures';
 import { addDays, startOfWeek, todayISO } from '@/domain/dates';
 import type { WeekSummary } from '@/domain/load';
 import { resetDisclosureState } from '@/ui/disclosureState';
@@ -82,6 +83,21 @@ describe('Plan › Semana', () => {
     expect(screen.getByText('Nada planificado')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Planificar' }));
     expect(mockPlan).toHaveBeenCalledWith(startOfWeek(todayISO()), mockData);
+  });
+
+  test('a week with only an imprevisto and a declined quedada still offers «Planificar»', async () => {
+    const today = todayISO();
+    const e = makeEvent({ id: 'e-only', startDate: today, endDate: today, title: 'Pádel con el curro' });
+    const declined = makeJoint({
+      id: 'declined',
+      date: today,
+      participants: [{ userId: ME, displayName: 'Diego', avatarUrl: null, status: 'declined', workoutId: null }],
+    });
+    mockData = data({ lifeEvents: [e], jointSessions: [declined] });
+    await render(<WeekScreen />);
+    expect(screen.getByText('Nada planificado')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Planificar' })).toBeTruthy();
+    expect(screen.queryByText(/Quedada:/)).toBeNull();
   });
 
   test('the agenda lists sessions and imprevistos on their day', async () => {

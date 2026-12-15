@@ -46,7 +46,7 @@ function RootNavigator() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
-        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade', title: 'Inicio' }} />
         <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
         <Stack.Screen name="verify" options={{ ...header, title: '' }} />
         <Stack.Screen name="auth/callback" options={{ gestureEnabled: false }} />

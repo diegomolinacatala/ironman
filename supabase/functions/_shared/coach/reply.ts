@@ -10,6 +10,7 @@ import { busyOptions, busyText } from './busy-slots.ts';
 import { narrateChanges, narrateDropped, weekLine } from './narrate.ts';
 import type { CoachJobExtras } from '../types.ts';
 import { asksTheAthlete } from './attempt.ts';
+import { DONE_REPLY } from './mark-done.ts';
 import type { Attempt } from './attempt.ts';
 import type { Prepared } from './prepare.ts';
 
@@ -45,6 +46,7 @@ function writtenByCode(attempt: Attempt, prep: Prepared): string {
 
 /** Nothing could be prepared: say what was asked and why it is not possible (an hour that was busy gets the hours that do fit). */
 function nothingPrepared(attempt: Attempt, prep: Prepared): FinalReply {
+  if (prep.doneUnsynced) return { reply: DONE_REPLY, options: [] };
   const dropped = attempt.validated?.dropped ?? [];
   const busy = dropped.find((d) => d.busy)?.busy;
   if (busy) return { reply: busyText(busy, relativeDay(busy.date, prep.context.today)), options: busyOptions(busy) };

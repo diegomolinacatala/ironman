@@ -10,6 +10,7 @@ import type {
   Race,
   RaceDistance,
   RaceDraft,
+  RacePriority,
   TrainableSport,
   UUID,
 } from '@/domain/types';
@@ -29,6 +30,8 @@ export interface GoalInput {
   race: GoalRaceInput;
   /** The existing race being edited (prefilled), null for a new one. */
   raceId: UUID | null;
+  /** Priority of the race being edited (kept on save); A for a new one. */
+  priority: RacePriority;
   sports: TrainableSport[];
 }
 
@@ -50,6 +53,7 @@ export function initialGoal(profile: Profile | null | undefined, races: readonly
     hasRace: race != null,
     race: race ? { name: race.name, date: race.date, distance: race.distance } : EMPTY_RACE,
     raceId: race?.id ?? null,
+    priority: race?.priority ?? 'A',
     sports: profile?.sports?.length ? [...profile.sports] : [...DEFAULT_SPORTS],
   };
 }
@@ -69,7 +73,7 @@ export function goalError(goal: GoalInput, today: ISODate): string | null {
 /** The race to create/update, or null with "Aún no tengo carrera". */
 export function goalRaceDraft(goal: GoalInput): RaceDraft | null {
   if (!goal.hasRace || !goal.race.date) return null;
-  return { name: goal.race.name.trim(), date: goal.race.date, distance: goal.race.distance, priority: 'A' };
+  return { name: goal.race.name.trim(), date: goal.race.date, distance: goal.race.distance, priority: goal.priority };
 }
 
 /** True when the prefilled race was edited (or there is a new one to create). */

@@ -117,6 +117,9 @@ describe('socialPlan (Planificar semana · con gente)', () => {
     const slots = friendSlotsFor(data, weekStart, [friend]);
     expect(slots[0]?.name).toBe('Ana');
     expect(slots[0]?.slots.find((s) => s.date === '2026-12-02')?.start).toBe('17:15');
+    // Planned on that Wednesday at 20:00: only what is left of the day.
+    const later = friendSlotsFor({ ...data, today: '2026-12-02' }, weekStart, [friend], new Date(2026, 11, 2, 20, 0));
+    expect(later[0]?.slots.find((s) => s.date === '2026-12-02')?.start).toBe('20:00');
     const planned = {
       summary: 'Te propongo la semana.',
       changes: [

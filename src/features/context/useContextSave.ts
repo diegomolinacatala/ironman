@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useCreateLifeEvent, useDeleteLifeEvent, useUpdateProfile } from '@/data/queries';
+import { isRetryableError } from '@/data/offline/offlineSync';
 import type { AthleteContext, ContextPeriod } from '@/domain/types';
 import { athleteContextSchema, firstError } from '@/domain/validation';
 import { errorMessage, logger } from '@/lib/logger';
@@ -12,6 +13,11 @@ export interface ContextSave {
   save: (next: AthleteContext, previous: AthleteContext) => Promise<AthleteContext | null>;
   saving: boolean;
   error: string | null;
+}
+
+/** Identity of a period before it has an event id. */
+function periodKey(p: ContextPeriod): string {
+  return `${p.kind}|${p.from}|${p.to}|${p.label}`;
 }
 
 /**
@@ -26,32 +32,50 @@ export function useContextSave(): ContextSave {
   const deleteEvent = useDeleteLifeEvent();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Events this screen created, by period: a retry, or a save queued before the previous one answered (its
+  // periods still have no id), reuses them instead of creating twins.
+  const created = useRef(new Map<string, string>());
+  // Events of removed periods still to delete (a delete without connection waits for the next save).
+  const orphans = useRef(new Set<string>());
 
   const syncPeriods = async (next: AthleteContext, previous: AthleteContext): Promise<ContextPeriod[]> => {
     const kept = new Set(next.periods.map((p) => p.eventId).filter((id): id is string => id !== null));
+    const keys = new Set(next.periods.map(periodKey));
     for (const gone of previous.periods) {
-      if (gone.eventId && !kept.has(gone.eventId)) {
-        try {
-          await deleteEvent.mutateAsync(gone.eventId);
-        } catch (err) {
-          // Already deleted from Imprevistos: nothing to do.
-          logger.warn('context period event not deleted', err);
-        }
+      if (!gone.eventId || kept.has(gone.eventId)) continue;
+      if (keys.has(periodKey(gone))) created.current.set(periodKey(gone), gone.eventId);
+      else orphans.current.add(gone.eventId);
+    }
+    for (const [key, id] of created.current) {
+      if (keys.has(key)) continue;
+      created.current.delete(key);
+      if (!kept.has(id)) orphans.current.add(id);
+    }
+    for (const id of orphans.current) {
+      try {
+        await deleteEvent.mutateAsync(id);
+        orphans.current.delete(id);
+      } catch (err) {
+        // Already deleted from Imprevistos: nothing to do. Without connection, the next save tries again.
+        logger.warn('context period event not deleted', err);
+        if (!isRetryableError(err)) orphans.current.delete(id);
       }
     }
     const out: ContextPeriod[] = [];
     for (const p of next.periods) {
-      if (p.eventId) {
-        out.push(p);
+      const known = p.eventId ?? created.current.get(periodKey(p)) ?? null;
+      if (known) {
+        out.push({ ...p, eventId: known });
         continue;
       }
       const event = await createEvent.mutateAsync(periodEventDraft(p));
+      created.current.set(periodKey(p), event.id);
       out.push({ ...p, eventId: event.id });
     }
     return out;
   };
 
-  const save = async (next: AthleteContext, previous: AthleteContext): Promise<AthleteContext | null> => {
+  const persist = async (next: AthleteContext, previous: AthleteContext): Promise<AthleteContext | null> => {
     const parsed = athleteContextSchema.safeParse(next);
     if (!parsed.success) {
       setError(firstError(parsed) ?? 'Revisa los datos');
@@ -72,6 +96,14 @@ export function useContextSave(): ContextSave {
     } finally {
       setSaving(false);
     }
+  };
+
+  // Saves run one after another, so an older context can never land after a newer one.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const save = (next: AthleteContext, previous: AthleteContext): Promise<AthleteContext | null> => {
+    const run = queue.current.then(() => persist(next, previous));
+    queue.current = run.catch(() => null);
+    return run;
   };
 
   return { save, saving, error };

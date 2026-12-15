@@ -47,8 +47,8 @@ export async function openPrivacyPolicy(url: string | null = PRIVACY_POLICY_URL)
  */
 export function calendarPrivacyNote(aiEnabled: boolean = isAiCoachEnabled()): string {
   return aiEnabled
-    ? 'Los títulos de tus eventos son privados: tus amigos solo ven ‘ocupado’ y el Coach IA solo recibe las horas ocupadas, nunca los títulos. Solo tu propio Claude, si lo conectas, puede leerlos.'
-    : 'Los títulos de tus eventos son privados: tus amigos solo ven ‘ocupado’ y tu plan solo usa las horas ocupadas, nunca los títulos. Solo tu propio Claude, si lo conectas, puede leerlos.';
+    ? 'Los títulos de tus eventos son privados: tus amigos solo ven ‘ocupado’ y el Coach IA solo recibe las horas ocupadas, nunca los títulos.'
+    : 'Los títulos de tus eventos son privados: tus amigos solo ven ‘ocupado’ y tu plan solo usa las horas ocupadas, nunca los títulos.';
 }
 
 export interface PrivacyPoint {

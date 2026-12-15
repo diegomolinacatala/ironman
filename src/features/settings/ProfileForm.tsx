@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { AthleteLevel, Profile, TrainableSport } from '@/domain/types';
+import type { AthleteLevel, Profile, ProfilePatch, Thresholds, TrainableSport } from '@/domain/types';
+import { COACH_NOTES_MAX } from '@/features/account/coachNotesModel';
 import { Button, ErrorNotice, SectionHeader, Text, TextField, space } from '@/ui';
 
 import { SportsLevelPicker } from './SportsLevelPicker';
@@ -11,7 +12,24 @@ import { UsernameField } from './UsernameField';
 import { useProfileSave } from './useProfileSave';
 import { useUsernameCheck } from './useUsernameCheck';
 
-const COACH_NOTES_MAX = 4000;
+function sameThresholds(a: Thresholds, b: Thresholds): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Thresholds>;
+  return [...keys].every((key) => a[key] === b[key]);
+}
+
+type ProfileFields = Required<Pick<ProfilePatch, 'displayName' | 'username' | 'sports' | 'level' | 'thresholds' | 'coachNotes'>>;
+
+/** Only what the athlete changed: a stale copy of the rest must not overwrite newer data (the coach adds notes). */
+export function changedProfilePatch(profile: Profile, next: ProfileFields): ProfilePatch {
+  const patch: ProfilePatch = {};
+  if (next.displayName !== profile.displayName) patch.displayName = next.displayName;
+  if (next.username !== profile.username) patch.username = next.username;
+  if (next.sports.length !== profile.sports.length || next.sports.some((s) => !profile.sports.includes(s))) patch.sports = next.sports;
+  if (next.level !== profile.level) patch.level = next.level;
+  if (!sameThresholds(next.thresholds, profile.thresholds ?? {})) patch.thresholds = next.thresholds;
+  if (next.coachNotes !== (profile.coachNotes ?? null)) patch.coachNotes = next.coachNotes;
+  return patch;
+}
 
 /** Editable profile: identity, sports & level, thresholds and coach notes. */
 export function ProfileForm({ profile }: { profile: Profile }) {
@@ -30,14 +48,14 @@ export function ProfileForm({ profile }: { profile: Profile }) {
 
   const onSave = () =>
     save(
-      {
+      changedProfilePatch(profile, {
         displayName: displayName.trim(),
         username,
         sports,
         level,
         thresholds: parsed.thresholds,
         coachNotes: coachNotes.trim() ? coachNotes.trim() : null,
-      },
+      }),
       { goBack: true },
     );
 
@@ -65,7 +83,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         value={coachNotes}
         onChangeText={setCoachNotes}
         multiline
-        maxLength={COACH_NOTES_MAX}
+        maxLength={Math.max(COACH_NOTES_MAX, profile.coachNotes?.length ?? 0)}
         placeholder="Lo que tu coach debe saber: dieta, lesiones previas, preferencias…"
         hint={`El coach de la app y tu Claude lo leen siempre. ${coachNotes.length}/${COACH_NOTES_MAX}`}
       />

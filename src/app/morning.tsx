@@ -1,4 +1,4 @@
-import { addDays, todayISO } from '@/domain/dates';
+import { addDays } from '@/domain/dates';
 import { journalHabitsOf } from '@/domain/habitCatalog';
 import { illnessSignal } from '@/domain/illness';
 import { useCheckins, useMetrics, useProfile } from '@/data/queries';
@@ -7,6 +7,7 @@ import { MorningSheet } from '@/features/morning/MorningSheet';
 import { greeting } from '@/features/today/todayModel';
 import { closeModal } from '@/features/workouts/ModalClose';
 import { errorMessage } from '@/lib/logger';
+import { useToday } from '@/lib/useToday';
 import { ErrorNotice, Loading, Screen } from '@/ui';
 
 /** Last night plus the 28 nights of the illness baseline (same as /checkin). */
@@ -18,7 +19,7 @@ const WELLNESS_DAYS = 29;
  * the morning (`useMorningRitual` on Hoy) and from Hoy's «Responder».
  */
 export default function MorningScreen() {
-  const today = todayISO();
+  const today = useToday();
   const checkins = useCheckins({ from: today, to: today });
   const metrics = useMetrics({ from: addDays(today, -(WELLNESS_DAYS - 1)), to: today });
   const profile = useProfile();

@@ -133,6 +133,27 @@ describe('validateJointForm', () => {
   });
 });
 
+describe('a new quedada for today at a past hour', () => {
+  const now = new Date(2026, 9, 25, 21, 45);
+  test('is refused with a clear sentence, but a later hour or another day is fine', () => {
+    expect(validateJointForm(form({ date: TODAY, time: '07:00' }), TODAY, false, now)).toBe('Esa hora ya ha pasado.');
+    expect(validateJointForm(form({ date: TODAY, time: '22:00' }), TODAY, false, now)).toBeNull();
+    expect(validateJointForm(form({ date: TODAY, time: '' }), TODAY, false, now)).toBeNull();
+    expect(validateJointForm(form({ date: '2026-10-26', time: '07:00' }), TODAY, false, now)).toBeNull();
+  });
+
+  test('editing another field of an existing one is not blocked', () => {
+    expect(validateJointForm(form({ date: TODAY, time: '07:00', inviteeIds: [] }), TODAY, true, now)).toBeNull();
+  });
+});
+
+describe('validateJointForm when editing', () => {
+  test('does not ask for friends: the edit form cannot pick them and the server accepts it', () => {
+    expect(validateJointForm(form({ inviteeIds: [], isOpen: false }), TODAY, true)).toBeNull();
+    expect(validateJointForm(form({ inviteeIds: [], isOpen: false }), TODAY)).toBe('Elige al menos un amigo o ábrela a todos tus amigos.');
+  });
+});
+
 describe('toJointDraft', () => {
   test('normalises time, trims text and nulls empty optionals', () => {
     const draft = toJointDraft(form({ time: '930', title: ' Rodaje ', location: '  ', notes: ' traer geles ', fromWorkoutId: 'w1' }));

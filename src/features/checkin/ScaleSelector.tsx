@@ -41,7 +41,8 @@ export function ScaleSelector({ label, words, value, onChange, reversed = false 
                 onChange(score);
               }}
               style={({ pressed }) => [styles.button, { backgroundColor: selected ? colors.accent : colors.surfaceAlt }, pressed && styles.pressed]}>
-              <Text variant="caption" numberOfLines={1} style={{ color: selected ? colors.onAccent : colors.text }}>
+              {/* «Cargadas» fills the button: with large text it shrinks to fit instead of losing letters. */}
+              <Text variant="caption" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: selected ? colors.onAccent : colors.text }}>
                 {words[score - 1]}
               </Text>
             </Pressable>

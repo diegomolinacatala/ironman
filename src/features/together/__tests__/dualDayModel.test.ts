@@ -5,6 +5,7 @@ import {
   canInviteToMine,
   canProposeFriendEntry,
   dayHourRange,
+  dayStripLabel,
   defaultDay,
   draftFromFriendEntry,
   draftFromMyEntry,
@@ -89,5 +90,24 @@ describe('proposing from a tapped session', () => {
     const theirs = friendEntry(friendItem({ startTime: '18:30', durationMin: 45 }), 0);
     const meeting = busyEntry({ key: 'b', date: DAY, start: '20:00', end: '21:00', title: 'Cena' });
     expect(myClashes([mine, meeting], theirs)).toEqual(['Rodaje Z2']);
+  });
+});
+
+describe('past hours of today', () => {
+  test("today's session that already started cannot be proposed, a later one can", () => {
+    const early = friendEntry(friendItem({ startTime: '07:00' }), 0);
+    const late = friendEntry(friendItem({ startTime: '19:00' }), 0);
+    expect(canProposeFriendEntry(early, DAY, DAY, '12:00')).toBe(false);
+    expect(canProposeFriendEntry(late, DAY, DAY, '12:00')).toBe(true);
+    expect(canProposeFriendEntry(early, '2026-10-28', DAY, '12:00')).toBe(true);
+    expect(canInviteToMine(workoutEntry(workout({ startTime: '07:00' })), DAY, DAY, '12:00')).toBe(false);
+  });
+});
+
+describe('dayStripLabel', () => {
+  test('singular for one session and a labelled count for the friend', () => {
+    const one = [workoutEntry(workout())];
+    expect(dayStripLabel({ mine: one, theirs: one, slots: [] }, 'Álex')).toBe('tú 1 entreno, Álex 1 entreno');
+    expect(dayStripLabel({ mine: [], theirs: [], slots: [] }, 'Álex')).toBe('tú 0 entrenos, Álex 0 entrenos');
   });
 });

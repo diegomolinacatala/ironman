@@ -42,7 +42,7 @@ function Keys({ keys, success }: { keys: readonly string[]; success: string }) {
         ))}
         {success ? (
           <Text variant="callout" color="textMuted">
-            {`Bien hecho si ${lowerFirst(success.replace(/^lo has hecho bien si\s*/i, '').replace(/^…\s*/, ''))}`}
+            {`Bien hecho: ${lowerFirst(success.replace(/^lo has hecho bien\s*/i, '').replace(/^…\s*/, ''))}`}
           </Text>
         ) : null}
       </View>

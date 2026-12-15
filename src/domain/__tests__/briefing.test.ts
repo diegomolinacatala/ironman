@@ -139,7 +139,7 @@ describe('composeBriefing with full data', () => {
   const briefing = composeBriefing(input());
 
   it('writes a short headline for the widget', () => {
-    expect(briefing.headline).toBe("Dormiste 7 h 20' · Hoy rodaje suave 50'");
+    expect(briefing.headline).toBe("Dormiste 7 h 20' · Hoy rodaje suave, 50'");
     expect(briefing.headline.length).toBeLessThanOrEqual(90);
     expect(briefing).toMatchObject({ date: TODAY, engine: 'rules', sleepVerdict: 'good', createdAt: NOW.toISOString() });
   });
@@ -189,7 +189,7 @@ describe('composeBriefing without data or sessions', () => {
   it("asks to sync when last night's sleep has not arrived", () => {
     const b = composeBriefing(input({ metrics: [night(addDays(TODAY, -1))] }));
     expect(b.sleepSummary).toMatch(/sincroniza tu reloj/);
-    expect(b.headline).toBe("Hoy rodaje suave 50'");
+    expect(b.headline).toBe("Hoy rodaje suave, 50'");
   });
 
   it('congratulates a completed session and ignores skipped ones', () => {
@@ -258,7 +258,7 @@ describe('composeBriefing on special days', () => {
       steps: [{ kind: 'work', repeat: 6, distanceM: 1000, intensity: 'threshold' }],
     });
     const b = composeBriefing(input({ todayWorkouts: [run, swim] }));
-    expect(b.headline).toBe("Dormiste 7 h 20' · Hoy natación 45' y 1 más");
+    expect(b.headline).toBe("Dormiste 7 h 20' · Hoy natación, 45' y 1 más");
     expect(b.script).toContain('Hoy tocan dos sesiones: natación de cuarenta y cinco minutos en zona dos, a las siete de la mañana y series');
     expect(b.script).toContain('La parte principal son seis series de un kilómetro en zona cuatro.');
     expect(wordCount(b.script)).toBeLessThanOrEqual(200);

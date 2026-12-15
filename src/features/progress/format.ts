@@ -8,7 +8,9 @@ const MINUS = '−';
 /** 450 → "7,5 h"; 0 → "0 h". */
 export function formatHours(minutes: number, digits: 0 | 1 = 1): string {
   const hours = Math.max(0, minutes) / 60;
-  const fixed = digits === 0 || Number.isInteger(hours) ? Math.round(hours).toString() : hours.toFixed(digits);
+  // Round first: 479 min is "8 h", not "8,0 h".
+  const rounded = Number(hours.toFixed(digits));
+  const fixed = Number.isInteger(rounded) ? rounded.toString() : rounded.toFixed(digits);
   return `${fixed.replace('.', ',')} h`;
 }
 

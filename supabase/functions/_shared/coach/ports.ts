@@ -16,6 +16,8 @@ export interface CoachStore {
   failJob(userId: UUID, jobId: UUID, message: string): Promise<boolean>;
   recordUsage(userId: UUID, usage: { functionName: string; model: string; inputTokens: number; outputTokens: number }): Promise<void>;
   insertProposal(userId: UUID, draft: ProposalDraft): Promise<UUID>;
+  /** Marks a proposal discarded (a job that ends in error must not leave its proposal pending). */
+  discardProposal(userId: UUID, proposalId: UUID): Promise<void>;
   /** Logs an imprevisto the athlete mentioned; returns its id. */
   insertLifeEvent(userId: UUID, event: LifeEventInsert): Promise<UUID>;
   /** Replaces `profiles.coach_notes` (the caller merges the new memory lines). */

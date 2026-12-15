@@ -44,10 +44,10 @@ function RowBody({ session, second, right, label }: BodyProps) {
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         <Icon name={sportIcon(session.sport)} size={22} color={sport(session.sport).base} />
         <View style={styles.text}>
-          <Text variant="body" numberOfLines={1}>
+          <Text variant="body" numberOfLines={2}>
             {session.title}
           </Text>
-          <Text variant="caption" color="textMuted" numberOfLines={1}>
+          <Text variant="caption" color="textMuted" numberOfLines={2}>
             {second}
           </Text>
         </View>

@@ -54,7 +54,8 @@ const FOODS: readonly Food[] = [
   { re: /ensalada/, label: 'Ensalada con aliño', unit: 'portion', amount: 200, kcal: 120, carbsG: 8, proteinG: 3, fatG: 9 },
   { re: /verdura|br[oó]coli|calabac[ií]n|pimiento|espinaca|tomate|jud[ií]as verdes|menestra/, label: 'Verduras', unit: 'portion', amount: 200, kcal: 60, carbsG: 10, proteinG: 3, fatG: 1 },
   { re: /nuec|almendra|frutos secos|cacahuet|anacardo/, label: 'Frutos secos', unit: 'portion', amount: 30, kcal: 190, carbsG: 4, proteinG: 5, fatG: 18 },
-  { re: /croissant|cruas[aá]n|bollo|magdalena|donut|galletas?/, label: 'Bollería', unit: 'count', amount: 1, kcal: 250, carbsG: 28, proteinG: 5, fatG: 13 },
+  { re: /croissant|cruas[aá]n|bollo|magdalena|donut/, label: 'Bollería', unit: 'count', amount: 1, kcal: 250, carbsG: 28, proteinG: 5, fatG: 13 },
+  { re: /galletas?/, label: 'Galleta', unit: 'count', amount: 2, kcal: 50, carbsG: 8, proteinG: 1, fatG: 2 },
   { re: /cerveza|\bca[ñn]as?\b/, label: 'Cerveza', unit: 'count', amount: 1, kcal: 140, carbsG: 12, proteinG: 1, fatG: 0 },
   { re: /refresco|coca.?cola|zumo/, label: 'Refresco o zumo', unit: 'portion', amount: 330, kcal: 140, carbsG: 35, proteinG: 0, fatG: 0 },
 ];
@@ -65,6 +66,7 @@ const SMALL_RE = /peque[ñn]|poco|media raci[oó]n|medio plato|liger/;
 const BIG_FACTOR = 1.4;
 const SMALL_FACTOR = 0.6;
 const DESCRIPTION_MAX = 80;
+const MAX_TYPED_GRAMS = 2000;
 
 interface Matched {
   food: Food;
@@ -98,17 +100,34 @@ function countBefore(text: string, index: number): number | null {
   return /^\d+$/.test(raw) ? Math.min(Number(raw), 12) : (COUNT_WORDS[raw] ?? null);
 }
 
+function gramsBefore(text: string, index: number): number | null {
+  const match = /(\d{1,4})\s*(?:g|gr|grs|gramos)\.?\s+(?:de\s+)?$/.exec(text.slice(0, index));
+  return match?.[1] ? Math.min(Number(match[1]), MAX_TYPED_GRAMS) : null;
+}
+
+/** Blanks the matched text so it is not matched again ("tortilla de patata" is not also "patata"). */
+function consume(text: string, index: number, length: number): string {
+  return `${text.slice(0, index)}${' '.repeat(length)}${text.slice(index + length)}`;
+}
+
 function matchFoods(text: string): Matched[] {
   const portionFactor = BIG_RE.test(text) ? BIG_FACTOR : SMALL_RE.test(text) ? SMALL_FACTOR : 1;
   let rest = text;
   const found: Matched[] = [];
   FOODS.forEach((food) => {
-    const match = food.re.exec(rest);
-    if (!match) return;
-    const count = food.unit === 'count' ? (countBefore(rest, match.index) ?? food.amount) : portionFactor;
-    found.push({ food, quantity: count });
-    // Consume the match so "tortilla de patata" is not also counted as "patata".
-    rest = `${rest.slice(0, match.index)}${' '.repeat(match[0].length)}${rest.slice(match.index + match[0].length)}`;
+    let quantity = 0;
+    for (let match = food.re.exec(rest); match; match = food.re.exec(rest)) {
+      if (food.unit === 'count') {
+        // Every word of a countable food is its own unit ("una cerveza y una caña").
+        quantity += countBefore(rest, match.index) ?? food.amount;
+      } else {
+        const grams = gramsBefore(rest, match.index);
+        quantity = grams === null ? portionFactor : grams / food.amount;
+      }
+      rest = consume(rest, match.index, match[0].length);
+      if (food.unit === 'portion') break;
+    }
+    if (quantity > 0) found.push({ food, quantity });
   });
   return found;
 }

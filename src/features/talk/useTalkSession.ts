@@ -57,6 +57,8 @@ export function useTalkSession(voiceAvailable: boolean): TalkSession {
   const [state, dispatch] = useReducer(talkReducer, voiceAvailable, initialTalkState);
   const latest = useRef(state);
   latest.current = state;
+  /** Turn sent and not answered yet (set synchronously, unlike `state.pending`). */
+  const inFlight = useRef<string | null>(null);
 
   // The recogniser may turn out to be unavailable after mount (web, no permission API…).
   useEffect(() => {
@@ -94,16 +96,23 @@ export function useTalkSession(voiceAvailable: boolean): TalkSession {
   }, [userId, state.turns]);
 
   const start = (prepared: PreparedRequest): boolean => {
-    if (latest.current.pending) return false;
+    // `latest` only moves on render: the ref also stops a second send in the same tick.
+    if (latest.current.pending || inFlight.current) return false;
     const id = newTurnId();
+    inFlight.current = id;
+    const settle = () => {
+      if (inFlight.current === id) inFlight.current = null;
+    };
     const channel: TalkChannel = prepared.request.channel ?? 'text';
     dispatch({ type: 'sent', pending: { id, text: prepared.text, channel, request: prepared.request } });
     coach.mutateAsync(prepared.request).then(
       (response: CoachResponse) => {
+        settle();
         haptics.tap();
         dispatch({ type: 'answered', id, response });
       },
       (error: unknown) => {
+        settle();
         logger.warn('talk coach request failed', error);
         dispatch({ type: 'failed', id, error: errorMessage(error, FAILED_TEXT) });
       },
@@ -127,8 +136,14 @@ export function useTalkSession(voiceAvailable: boolean): TalkSession {
       const failed = latest.current.failed;
       if (failed) gate.submit({ request: failed.request, text: failed.text });
     },
-    cancel: () => dispatch({ type: 'cancel' }),
-    reset: () => dispatch({ type: 'reset' }),
+    cancel: () => {
+      inFlight.current = null;
+      dispatch({ type: 'cancel' });
+    },
+    reset: () => {
+      inFlight.current = null;
+      dispatch({ type: 'reset' });
+    },
     setMode: (mode) => dispatch({ type: 'mode', mode }),
     setDraft: (text) => dispatch({ type: 'draft', text }),
     prefill: (text) => dispatch({ type: 'prefill', text }),

@@ -338,3 +338,40 @@ describe('normalization, review and scheduling', () => {
     expect(isImportedWeek(ws, '2026-12-07')).toBe(false);
   });
 });
+
+describe('import audit regressions', () => {
+  test('structured sessions get the duration of their steps, not of the first number', () => {
+    const dur = (line: string) => parseSessionText(line)?.durationMin;
+    expect(dur("correr 5x1000 m Z4 rec 2'")).toBe(40);
+    expect(dur('correr 6x400 m Z5 rec 90"')).toBe(24);
+    expect(dur("correr calentamiento 15' + 4x8' Z4 rec 3' + vuelta a la calma 10'")).toBe(69);
+    expect(dur("bici 3x(10' Z4 + 3' rec)")).toBe(39);
+    expect(dur("Rodaje 45' Z2")).toBe(45);
+  });
+
+  test('iCal properties keep their value when it has an odd number of double quotes', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'DTSTART;VALUE=DATE:20261208',
+      'SUMMARY:Run',
+      'DESCRIPTION:Series 6x400m rec 90" Z5',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    expect(parseIcalEvents(ics)[0]?.description).toBe('Series 6x400m rec 90" Z5');
+  });
+
+  test('a time in the title is not cut at its colon', () => {
+    expect(parseSessionText('Tirada larga 1:30:00')?.title).toBe('Tirada larga 1:30:00');
+    expect(parseSessionText('Run: Rodaje aeróbico')?.title).toBe('Run');
+  });
+
+  test('a duration column in hours reads whole numbers as hours', () => {
+    expect(parseDurationCell('2', 'hours')).toBe(120);
+    expect(parseDurationCell('0,5', 'hours')).toBe(30);
+    expect(parseDurationCell('1:30', 'hours')).toBe(90);
+    const table = readTable(parseCsv('Fecha,Deporte,Horas\n07/12/2026,Bici,2\n08/12/2026,Carrera,1'));
+    expect(tableToPlan(table, 'csv').sessions.map((s) => s.durationMin)).toEqual([120, 60]);
+  });
+});

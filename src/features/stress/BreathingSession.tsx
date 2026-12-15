@@ -13,10 +13,15 @@ const SMALL = 0.5;
 const TICK_MS = 1000;
 
 /** The one place with continuous motion: grows while inhaling, shrinks while exhaling. */
-function BreathCircle({ phase, active }: { phase: BreathPhase; active: boolean }) {
+function BreathCircle({ phase, phaseLeft, active }: { phase: BreathPhase; phaseLeft: number; active: boolean }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const scale = useSharedValue(SMALL);
+  // Read when the animation (re)starts only: after a pause it continues over what is left of the phase, not over a whole one.
+  const left = useRef(phaseLeft);
+  useEffect(() => {
+    left.current = phaseLeft;
+  }, [phaseLeft]);
 
   useEffect(() => {
     if (reduced || !active) {
@@ -24,7 +29,7 @@ function BreathCircle({ phase, active }: { phase: BreathPhase; active: boolean }
       return undefined;
     }
     const inhale = phase === 'inhale';
-    scale.set(withTiming(inhale ? 1 : SMALL, { duration: (inhale ? BREATH.inhaleSec : BREATH.exhaleSec) * 1000, easing: Easing.inOut(Easing.sin) }));
+    scale.set(withTiming(inhale ? 1 : SMALL, { duration: left.current * 1000, easing: Easing.inOut(Easing.sin) }));
     return () => cancelAnimation(scale);
   }, [phase, active, reduced, scale]);
 
@@ -100,7 +105,7 @@ export function BreathingSession({ onClose }: { onClose: () => void }) {
         importantForAccessibility="no"
         onPress={() => (running ? setStatus('paused') : status === 'paused' ? setStatus('running') : start())}
         style={styles.center}>
-        <BreathCircle phase={state.phase} active={running} />
+        <BreathCircle phase={state.phase} phaseLeft={state.phaseLeft} active={running} />
         <View style={styles.words} accessibilityLiveRegion="polite">
           <Text variant="display" accessibilityRole="header">
             {word}

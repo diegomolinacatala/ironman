@@ -5,6 +5,7 @@
  */
 import { NOW_BUFFER_MIN, SLOT_MARGIN_MIN } from './constants';
 import { timeToMinutes, weekdayOf } from './dates';
+import { eventRangeOn } from './freeTime';
 import { lifeEventHardPoints, workoutHardPoints } from './hardness';
 import type { DayRestriction } from './restrictions';
 import { NO_RESTRICTION } from './restrictions';
@@ -127,11 +128,9 @@ function timedRange(item: FixedItem): MinuteRange | null {
   return { start, end: start + Math.max(0, item.durationMin) + (SLOT_MARGIN_MIN[item.sport] ?? 0) };
 }
 
-/** Event time blocks (work meeting, exam…) are busy too, whatever their kind. */
+/** Event time blocks (work meeting, exam…) are busy too, whatever their kind: every day of the event, default duration by kind (same rule as the re-planner). */
 function eventBusyRange(e: LifeEvent, date: ISODate): MinuteRange | null {
-  if (!e.startTime || !e.durationMin || e.startDate !== date) return null;
-  const start = timeToMinutes(e.startTime);
-  return Number.isFinite(start) ? { start, end: start + e.durationMin } : null;
+  return eventRangeOn(e, date);
 }
 
 export function buildWeekModel(input: WeekModelInput): DayState[] {

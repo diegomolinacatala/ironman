@@ -53,6 +53,19 @@ test('propose_plan_changes dry_run reports invalid changes instead of failing', 
   assert.equal(state.proposals.length, 0);
 });
 
+test('propose_plan_changes: a shorter session does not keep the old steps, distance or text', async () => {
+  const state = emptyState();
+  const steps = [{ kind: 'warmup' as const, durationMin: 15 }, { kind: 'work' as const, durationMin: 70 }];
+  state.workouts.push(workout({ id: PLANNED_ID, date: '2026-10-27', sport: 'run', title: 'Tirada larga', description: "1h 25' (unos 15 km) en Z2.", durationMin: 85, distanceM: 15000, steps }));
+  const r = await run(state, 'propose_plan_changes', { ...base, changes: [{ op: 'update', workoutId: PLANNED_ID, patch: { durationMin: 60 }, reason: 'Menos tiempo' }] });
+  assert.equal(r.isError, undefined, text(r));
+  const [change] = state.proposals[0].changes;
+  assert.ok(change.op === 'update');
+  assert.equal(change.patch.distanceM, 10600);
+  assert.equal(change.patch.description, '1h (unos 10,6 km) en Z2.');
+  assert.equal(change.patch.steps?.reduce((sum, s) => sum + (s.durationMin ?? 0), 0), 60);
+});
+
 test('propose_plan_changes rejects dry_run together with apply_now', async () => {
   const state = withWeek();
   const r = await run(state, 'propose_plan_changes', { ...base, dry_run: true, apply_now: true });

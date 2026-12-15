@@ -76,6 +76,7 @@ export function createCoachStore(db: Db): CoachStore {
     failJob: (userId, jobId, message) => closeJob(userId, jobId, { status: 'error', error: message.slice(0, 1000) }, 'fail coach job'),
     recordUsage: (userId, usage) => recordAiUsage(db, userId, usage),
     insertProposal: planning.insertProposal,
+    discardProposal: (userId, proposalId) => planning.setProposalStatus(userId, proposalId, 'discarded'),
     async insertLifeEvent(userId, event) {
       return (await planning.insertLifeEvent(userId, event)).id;
     },

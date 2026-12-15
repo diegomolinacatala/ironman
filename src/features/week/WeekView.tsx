@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { daysInRange, startOfWeek, todayISO, weekRange } from '@/domain/dates';
+import { daysInRange, startOfWeek, weekRange } from '@/domain/dates';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { errorMessage } from '@/lib/logger';
+import { useToday } from '@/lib/useToday';
 import { Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, space, useDisclosureOpen } from '@/ui';
 
 import { usePlanAddMenu } from './PlanAddMenu';
@@ -11,7 +12,7 @@ import { PlanViewSwitch } from './PlanViewSwitch';
 import { usePlanWeek } from './usePlanWeek';
 import { useWeekData } from './useWeekData';
 import { useWorkoutMenu } from './useWorkoutMenu';
-import { WeekAgenda } from './WeekAgenda';
+import { looseJointOn, WeekAgenda } from './WeekAgenda';
 import { WeekCalendarSection } from './WeekCalendarSection';
 import { WeekHeader } from './WeekHeader';
 import { WeekReliefCard } from './WeekReliefCard';
@@ -20,7 +21,7 @@ import { parseWeekParam } from './weekModel';
 export const GRID_STORAGE_KEY = 'plan.grid.v5';
 
 export function WeekView({ weekParam }: { weekParam: unknown }) {
-  const currentWeekStart = startOfWeek(todayISO());
+  const currentWeekStart = startOfWeek(useToday());
   const weekStart = startOfWeek(parseWeekParam(weekParam, currentWeekStart));
   const data = useWeekData(weekStart);
   const planner = usePlanWeek();
@@ -30,8 +31,12 @@ export function WeekView({ weekParam }: { weekParam: unknown }) {
   const range = weekRange(weekStart);
   const days = daysInRange(range);
   const ready = !data.isLoading && !data.error;
-  const empty = data.workouts.length === 0 && data.lifeEvents.length === 0 && data.jointSessions.length === 0;
   const canPlan = range.to >= data.today;
+  // A quedada I declined or that was cancelled draws nothing, so it does not make the week non-empty.
+  const hasJoint = data.jointSessions.some((s) => looseJointOn([s], data.workouts, s.date, data.myId ?? null).length > 0);
+  const empty = data.workouts.length === 0 && data.lifeEvents.length === 0 && !hasJoint;
+  // The current or a future week without sessions always offers «Planificar», even with an imprevisto on it.
+  const noSessions = data.workouts.length === 0;
   const plan = () => void planner.plan(weekStart, data);
   const add = usePlanAddMenu({ defaultDate: days.includes(data.today) ? data.today : weekStart, onPlanWeek: plan });
 
@@ -60,7 +65,7 @@ export function WeekView({ weekParam }: { weekParam: unknown }) {
       {data.error ? <ErrorNotice message={errorMessage(data.error)} onRetry={() => void data.refresh()} /> : null}
       {/* This week's question is the pending item on Hoy; here only for the weeks ahead. */}
       {ready && weekStart > currentWeekStart ? <WeekReliefCard weekStart={weekStart} data={data} /> : null}
-      {ready && empty ? (
+      {ready && (empty || (noSessions && canPlan)) ? (
         <EmptyState
           title={canPlan ? 'Nada planificado' : 'Sin entrenos'}
           action={canPlan ? <Button label="Planificar" onPress={plan} loading={planner.busy} /> : undefined}

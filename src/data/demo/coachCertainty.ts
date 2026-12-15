@@ -7,8 +7,7 @@
 import { diffDays } from '@/domain/dates';
 import type { CoachRequest, ISODate, JointSession, PlanChange, Workout } from '@/domain/types';
 
-import { dayRefs, plain } from './coachWords';
-import type { EditResult } from './coachWords';
+import { dayRefs, findSession, hasUnplacedDay, listedSports, plain, sportIn, type EditResult } from './coachWords';
 
 /** Long messages are never one clear request. */
 export const MAX_CONFIDENT_WORDS = 24;
@@ -26,13 +25,13 @@ const TRAPS: readonly [string, RegExp][] = [
   ['dos peticiones', /\b(?:y|e|ademas|tambien|luego|despues|ademas de)\s+(?:quita|quitame|mueve|mueveme|pasa|pasame|pon|ponme|cambia|cambiame|borra|elimina|cancela|anade|anademe|reajust|reorganiz|ajusta|ajustame|adapta)/],
   ['tiempo verbal', /\bayer\b|\banteayer\b|\bhe (?:hecho|entrenado|movido|quitado)\b|\bquite\b|\bmovi\b|\bhice\b|\bhabia\b|\btenia\b/],
   ['negación', /\bno (?:quit|mue|pas|borr|cambi|elimin|cancel|pong|toques|hagas)/],
-  ['día ambiguo', /\bsemana que viene\b|\bproxim[oa]\b|\bsiguiente\b|\bdentro de\b|\bultim[oa]\b|\botro dia\b|\bel \d{1,2}\b|\bdia \d{1,2}\b|\b\d{1,2}\/\d{1,2}\b|\bfin de semana\b|\bfinde\b/],
+  ['día ambiguo', /\bsemana que viene\b|\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo) que viene\b|\bproxim[oa]\b|\bsiguiente\b|\bdentro de\b|\bultim[oa]\b|\botro dia\b|\bel \d{1,2}\b|\bdia \d{1,2}\b|\b\d{1,2}\/\d{1,2}\b|\bfin de semana\b|\bfinde\b/],
   ['pregunta', /\?|^\s*(?:que|como|cuando|cuanto|cual|por que|donde|quien)\b/],
   ['compañía', /\bcon (?:mi|mis|el|la|los|las|un|una)\b/],
 ];
 
 /** A day word followed by "pasado" ("el jueves pasado") means the past, which the day table cannot place. */
-const PAST_DAY_RE = /\b(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)\s+pasad[oa]\b/;
+const PAST_DAY_RE = /\b(?:(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)\s+pasad[oa]|pasad[oa]\s+(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo))\b/;
 
 /** A capitalised word in the middle of a sentence: a person, a place or a brand. */
 function hasProperName(message: string): boolean {
@@ -111,8 +110,34 @@ export function isConfidentEdit(input: CertaintyInput): boolean {
   if (ambiguityOf(message) || namesTooManyDays(message, today)) return false;
   if (edit.changes.length === 0 && !edit.logEvent) return false;
   if (edit.changes.length > 0 && touchesQuedada(edit.changes, input.workouts, input.jointSessions)) return false;
-  if (asksForOneEdit(message) && !edit.logEvent) return edit.changes.length === 1 && datesInWindow(edit.changes, input.workouts, today);
+  if (hasUnplacedDay(message, today)) return false;
+  if (asksForOneEdit(message) && !edit.logEvent) return isOneEdit(input);
   return true;
+}
+
+const DELETE_VERB_RE = /\b(?:quita|quitame|quitala|quitalo|borra|borrame|elimina|cancela)\b/;
+
+/**
+ * One concrete edit of one session. "Quita el rodaje y la natación" is two deletes, one per sport;
+ * a move with no day saying which session ("pon la natación el jueves") needs the words to fit one.
+ */
+function isOneEdit(input: CertaintyInput): boolean {
+  const { message, edit, today, workouts } = input;
+  const text = plain(message);
+  const sports = listedSports(text);
+  const several = sports.length >= 2 && DELETE_VERB_RE.test(text);
+  const expected = several ? sports.length : 1;
+  if (edit.changes.length !== expected || (several && !edit.changes.every((c) => c.op === 'delete'))) return false;
+  if (!datesInWindow(edit.changes, workouts, today)) return false;
+  return edit.changes[0]?.op !== 'move' || namesOneSession(text, today, workouts);
+}
+
+/** A move says which session by its day ("del martes"), or its words fit exactly one. */
+function namesOneSession(text: string, today: ISODate, workouts: readonly Workout[]): boolean {
+  const refs = dayRefs(text, today);
+  if (refs.length >= 2 || refs.some((r) => r.source) || !sportIn(text)) return true;
+  const destination = refs[0];
+  return findSession({ today, workouts }, destination ? text.slice(0, destination.index) : text, null) !== null;
 }
 
 /** A change whose day is in the past or too far away is not what "el jueves" meant. */

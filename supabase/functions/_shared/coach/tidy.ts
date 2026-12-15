@@ -10,7 +10,7 @@
  * not add up to the session's length is left out: no steps beat false steps.
  * Pure.
  */
-import { scaleSteps } from '../planning/domain/stepScale.ts';
+import { resizedSteps, stepsTotal } from '../planning/domain/stepScale.ts';
 import type { Workout, WorkoutStep } from '../types.ts';
 import type { FlatChange } from './output.ts';
 
@@ -112,29 +112,12 @@ const toFlatStep = (s: WorkoutStep): FlatStep => ({
   leg: s.leg ?? null,
 });
 
-/** Minutes the steps add up to (repeats included), or null when some step goes by distance. */
-function stepsTotal(steps: readonly { durationMin?: number | null; repeat?: number | null }[]): number | null {
-  if (steps.some((s) => !s.durationMin)) return null;
-  return steps.reduce((sum, s) => sum + (s.durationMin ?? 0) * (s.repeat && s.repeat > 1 ? s.repeat : 1), 0);
-}
-
-/** The structure of a longer session: the extra minutes go to the longest continuous block. */
-function stretchSteps(steps: readonly WorkoutStep[], toMin: number): WorkoutStep[] {
-  const total = stepsTotal(steps);
-  if (total === null || total >= toMin) return [...steps];
-  const blocks = steps.map((s, i) => ({ i, m: (s.repeat ?? 1) === 1 ? (s.durationMin ?? 0) : 0 }));
-  const longest = blocks.reduce((a, b) => (b.m > a.m ? b : a), blocks[0]);
-  if (!longest || longest.m <= 0) return [...steps];
-  return steps.map((s, i) => (i === longest.i ? { ...s, durationMin: Math.round((longest.m + toMin - total) * 100) / 100 } : s));
-}
-
 const withoutPrescription = (change: FlatChange): FlatChange => ({ ...change, steps: null, objective: null, keys: null, success: null, planB: null });
 
 /** The same session, rescaled when only its length changes (a copy of its steps; null when it has none). */
 function rescaledSteps(target: Workout, toMin: number): FlatChange['steps'] {
   if (!target.steps || target.steps.length === 0) return null;
-  const steps = toMin < target.durationMin ? scaleSteps(target.steps, target.durationMin, toMin) : stretchSteps(target.steps, toMin);
-  return steps.map(toFlatStep);
+  return resizedSteps(target, toMin).map(toFlatStep);
 }
 
 /** An update reduced to what is different from the session today (what is already so is not a change). */

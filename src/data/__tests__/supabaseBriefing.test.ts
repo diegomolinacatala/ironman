@@ -212,7 +212,7 @@ describe('Supabase generateBriefing', () => {
     const briefing = await repo.generateBriefing(DATE);
     expect(invoke).not.toHaveBeenCalled();
     expect(briefing).toMatchObject({ engine: 'rules', date: DATE, sleepVerdict: 'good', createdAt: ISO });
-    expect(briefing.headline).toBe("Dormiste 7 h 20' · Hoy rodaje suave 50'");
+    expect(briefing.headline).toBe("Dormiste 7 h 20' · Hoy rodaje suave, 50'");
     expect(briefing.script).toMatch(/^Buenos días, Diego\./);
     const metricsCall = calls.find((c) => c.target === 'daily_metrics');
     // 30 nights before: the stress-and-sleep baseline (28 before its 3 nights) also covers the illness one (28).

@@ -2,7 +2,7 @@
  * Quedada form: route params parsing, validation and conversion to a draft.
  * Pure — the screen only wires state and mutations.
  */
-import { addDays } from '@/domain/dates';
+import { addDays, timeToMinutes } from '@/domain/dates';
 import {
   INTENSITIES,
   SPORTS,
@@ -174,13 +174,17 @@ export function normalizeTime(input: string): ISOTime | null | 'invalid' {
 }
 
 /** First problem with the form, in Spanish, or null when it can be sent. */
-export function validateJointForm(form: JointForm, today: ISODate): string | null {
-  if (form.inviteeIds.length === 0 && !form.isOpen) return 'Elige al menos un amigo o ábrela a todos tus amigos.';
+export function validateJointForm(form: JointForm, today: ISODate, editing = false, now: Date = new Date()): string | null {
+  // Editing never picks friends and the server accepts it: only a new quedada needs somebody to invite.
+  if (!editing && form.inviteeIds.length === 0 && !form.isOpen) return 'Elige al menos un amigo o ábrela a todos tus amigos.';
   if (form.title.trim().length === 0) return 'Ponle un título a la quedada.';
   if (form.title.trim().length > JOINT_LIMITS.titleMax) return 'El título es demasiado largo.';
   if (!DATE_RE.test(form.date)) return 'Elige un día.';
   if (form.date < today) return 'La quedada no puede ser en el pasado.';
-  if (normalizeTime(form.time) === 'invalid') return 'La hora debe tener el formato 18:30.';
+  const time = normalizeTime(form.time);
+  if (time === 'invalid') return 'La hora debe tener el formato 18:30.';
+  // A new quedada for today needs a start still to come (editing other fields of an old one is fine).
+  if (!editing && time && form.date === today && timeToMinutes(time) < now.getHours() * 60 + now.getMinutes()) return 'Esa hora ya ha pasado.';
   if (form.durationMin < JOINT_LIMITS.minDuration || form.durationMin > JOINT_LIMITS.maxDuration) {
     return 'La duración debe estar entre 15 minutos y 8 horas.';
   }

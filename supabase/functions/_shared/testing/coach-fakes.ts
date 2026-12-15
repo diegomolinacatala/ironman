@@ -21,6 +21,8 @@ export interface Recorder {
   store: CoachStore;
   jobs: JobRow[];
   proposals: ProposalDraft[];
+  /** Ids of the proposals discarded after a failed job. */
+  discarded: UUID[];
   usage: { model: string; inputTokens: number; outputTokens: number }[];
   reservations: { request: CoachRequest; limit: number }[];
   lifeEvents: LifeEventInsert[];
@@ -40,6 +42,7 @@ export function recorder(opts: RecorderOptions = {}): Recorder {
   const rec: Recorder = {
     jobs: [],
     proposals: [],
+    discarded: [],
     usage: [],
     reservations: [],
     lifeEvents: [],
@@ -70,6 +73,9 @@ export function recorder(opts: RecorderOptions = {}): Recorder {
     insertProposal: async (_u, draft) => {
       rec.proposals.push(draft);
       return 'proposal-1';
+    },
+    discardProposal: async (_u, proposalId) => {
+      rec.discarded.push(proposalId);
     },
     insertLifeEvent: async (_u, event) => {
       rec.lifeEvents.push(event);

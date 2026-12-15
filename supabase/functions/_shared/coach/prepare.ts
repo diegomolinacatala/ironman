@@ -21,6 +21,7 @@ import type { Ambiguity } from './ambiguity.ts';
 import { blockedDirective, blockedSlots } from './blocked.ts';
 import type { BlockedSlot } from './blocked.ts';
 import { illnessDirective, isSevereIllness, pastDateDirective, quedadasToKeep, sessionsToRest, UNDO_DIRECTIVE } from './directives.ts';
+import { DONE_DIRECTIVE, isDoneUnsynced } from './mark-done.ts';
 import { painDirective, painReport } from './pain.ts';
 import { jointDirective } from './quedada-guard.ts';
 import { sportOffDirective, sportsOff } from './sport-off.ts';
@@ -64,6 +65,8 @@ export interface Prepared {
   blocked: BlockedSlot[];
   /** Sports the athlete cannot do for a while (a broken bike, a closed pool). */
   sportsOff: SportOff[];
+  /** «Ya lo hice y no me sale»: nothing to change, the watch or «Hecho» mark it. */
+  doneUnsynced?: boolean;
 }
 
 function friendWeeks(deps: CoachJobDeps, job: CoachJob, context: PlanningContext): Promise<FriendWeek[]> {
@@ -124,6 +127,7 @@ export async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSi
   const quedada = chat && !contextOnly ? jointDirective(message ?? '', context) : null;
   const off = chat && !contextOnly ? sportsOff(message ?? '', context.today) : [];
   const pain = chat && !contextOnly ? painReport(message ?? '') : null;
+  const doneUnsynced = chat && !contextOnly && !wantsChange && isDoneUnsynced(message);
   const directives = [
     ...(ambiguity ? [ambiguityDirective(ambiguity)] : []),
     ...(toRest.length > 0 || quedadas.length > 0 ? [illnessDirective(toRest, quedadas)] : []),
@@ -132,6 +136,7 @@ export async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSi
     ...(off.length > 0 ? [sportOffDirective(off, context.agenda, ids)] : []),
     ...(pain ? [painDirective(pain, context.agenda, ids, context.today)] : []),
     ...(past ? [past] : []),
+    ...(doneUnsynced ? [DONE_DIRECTIVE] : []),
     ...(topics.has('undo') ? [UNDO_DIRECTIVE] : []),
   ];
   return {
@@ -159,5 +164,6 @@ export async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSi
     ambiguity,
     blocked,
     sportsOff: off, message,
+    doneUnsynced,
   };
 }

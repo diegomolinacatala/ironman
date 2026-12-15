@@ -6,7 +6,7 @@ import { complianceOf } from '@/domain/load';
 import type { Workout } from '@/domain/types';
 import { Card, Icon, Metric, Text, radius, space, sportIcon, useTheme } from '@/ui';
 
-import { displayDistanceM, displayDurationMin, workoutA11yLabel } from './format';
+import { displayDistanceM, displayDurationMin, showsIntensityZone, workoutA11yLabel } from './format';
 import { StepGraph } from './StepGraph';
 
 export interface SessionHeroProps {
@@ -78,7 +78,7 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
           <View style={styles.metrics}>
             <Metric tone="onDeep" size="small" value={formatDuration(displayDurationMin(workout))} />
             {distance != null && distance > 0 ? <Metric tone="onDeep" size="small" value={formatDistance(distance, workout.sport)} /> : null}
-            <Metric tone="onDeep" size="small" value={intensityLabel(workout.intensity)} />
+            {showsIntensityZone(workout.sport) ? <Metric tone="onDeep" size="small" value={intensityLabel(workout.intensity)} /> : null}
           </View>
         </>
       )}

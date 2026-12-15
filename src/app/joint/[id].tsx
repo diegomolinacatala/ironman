@@ -43,7 +43,7 @@ function AnswerBar({ session, myId, today, actions }: { session: JointSession; m
   const me = myParticipant(session, myId);
   const organizer = isOrganizer(session, myId);
   const active = session.status !== 'cancelled';
-  const invited = active && !organizer && me?.status === 'invited';
+  const invited = active && session.date >= today && !organizer && me?.status === 'invited';
   const canJoin = active && session.date >= today && session.isOpen === true && !organizer && (!me || me.status === 'declined');
   if (!invited && !canJoin && !actions.error) return null;
   return (

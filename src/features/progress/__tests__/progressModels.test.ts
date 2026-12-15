@@ -28,6 +28,8 @@ describe('format', () => {
   test('hours, ints and signs use Spanish typography', () => {
     expect(formatHours(450)).toBe('7,5 h');
     expect(formatHours(480)).toBe('8 h');
+    expect(formatHours(479)).toBe('8 h');
+    expect(formatHours(59.9)).toBe('1 h');
     expect(formatHours(-5)).toBe('0 h');
     expect(formatInt(-18.4)).toBe('−18');
     expect(formatInt(-0.2)).toBe('0');

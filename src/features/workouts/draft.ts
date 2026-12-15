@@ -26,13 +26,34 @@ export function distanceUnit(sport: Sport): 'm' | 'km' {
   return sport === 'swim' ? 'm' : 'km';
 }
 
-/** Text field value → metres (accepts "21,1" or "21.1"). Null when empty/invalid. */
+const NUMBER_TEXT = /^\d+(?:[.,]\d+)?$/;
+/** «2.500» / «2,500»: metres with a thousands separator. */
+const THOUSANDS_TEXT = /^\d{1,3}(?:[.,]\d{3})+$/;
+
+/**
+ * Text field value → metres (accepts "21,1" or "21.1"; in metres also "2.500"). Null when empty or
+ * not a distance: ask `distanceInputError` to tell the two apart.
+ */
 export function parseDistanceInput(text: string, sport: Sport): number | null {
-  const normalized = text.trim().replace(',', '.');
-  if (!normalized) return null;
-  const value = Number.parseFloat(normalized);
+  const unit = distanceUnit(sport);
+  let normalized = text.replace(/\s/g, '');
+  if (unit === 'm' && THOUSANDS_TEXT.test(normalized)) normalized = normalized.replace(/[.,]/g, '');
+  if (!NUMBER_TEXT.test(normalized)) return null;
+  const value = Number.parseFloat(normalized.replace(',', '.'));
   if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.round(distanceUnit(sport) === 'm' ? value : value * 1000);
+  return Math.round(unit === 'm' ? value : value * 1000);
+}
+
+/** Message for a non-empty distance text that is not a distance (empty is fine: no distance). */
+export function distanceInputError(text: string, sport: Sport): string | null {
+  if (!text.trim()) return null;
+  return parseDistanceInput(text, sport) === null ? 'La distancia no es un número válido.' : null;
+}
+
+/** Metres of the field; a field left as it was filled keeps the stored metres (the text is rounded to 100 m). */
+export function distanceFromField(text: string, sport: Sport, original: number | null | undefined): number | null {
+  if (original != null && text === formatDistanceInput(original, sport)) return original;
+  return parseDistanceInput(text, sport);
 }
 
 /** Metres → text field value in the sport's unit ("21,1" km or "2500" m). */

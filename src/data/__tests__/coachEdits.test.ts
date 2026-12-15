@@ -66,6 +66,14 @@ describe('rules coach chat edits', () => {
     expect(chatEdit('borra la tirada', ctx())?.summary).toMatch(/sesión clave/);
   });
 
+  test('a sport that is not there that day never falls on another sport', () => {
+    // Thursday has only the running series.
+    const swim = chatEdit('Quita la natación del jueves', ctx());
+    expect(swim?.changes).toEqual([]);
+    expect(swim?.summary).toBe('No sé a cuál te refieres: el jue 29 oct tienes «Series 5×4». Dime cuál.');
+    expect(chatEdit('Pasa la bici del jueves al viernes', ctx())?.changes).toEqual([]);
+  });
+
   test('"cambia las series del jueves por un rodaje suave" → easy session, no longer key', () => {
     const edit = chatEdit('Cambia las series del jueves por un rodaje suave de 40 min', ctx());
     const change = edit?.changes[0];
@@ -178,5 +186,109 @@ describe('contextual coach examples are understood by the rules coach', () => {
 
   test('nothing planned today or tomorrow: the generic examples', () => {
     expect(examplePrompts([], TODAY)).toEqual([...EXAMPLE_PROMPTS]);
+  });
+});
+
+describe('"no puedo" covers every day, sport and part of the day the athlete names', () => {
+  const week: Workout[] = [
+    makeWorkout({ id: 'tue-run', date: '2026-10-27', sport: 'run', title: 'Rodaje Z2', durationMin: 45, startTime: '07:00' }),
+    makeWorkout({ id: 'tue-swim', date: '2026-10-27', sport: 'swim', title: 'Natación técnica', intensity: 'recovery', durationMin: 40, startTime: '19:00' }),
+    makeWorkout({ id: 'wed-bike', date: '2026-10-28', sport: 'bike', title: 'Rodillo', durationMin: 60 }),
+    makeWorkout({ id: 'thu-series', date: '2026-10-29', sport: 'run', title: 'Series 5×4', intensity: 'vo2', durationMin: 60, isKey: true }),
+    makeWorkout({ id: 'fri-swim', date: '2026-10-30', sport: 'swim', title: 'Natación fondo', durationMin: 45, startTime: '08:00' }),
+    makeWorkout({ id: 'fri-run', date: '2026-10-30', sport: 'run', title: 'Rodaje corto', durationMin: 35, startTime: '18:00' }),
+    makeWorkout({ id: 'sat-bike', date: '2026-10-31', sport: 'bike', title: 'Bici larga', durationMin: 150, isKey: true }),
+  ];
+  const deleted = (m: string, w: Workout[] = week) => chatEdit(m, ctx(w))?.changes.filter((c) => c.op === 'delete').map((c) => (c.op === 'delete' ? c.workoutId : '')).sort();
+
+  test('"ni hoy ni mañana" loses both days, not only today', () => {
+    expect(deleted('No puedo entrenar ni hoy ni mañana')).toEqual(['tue-run', 'tue-swim', 'wed-bike']);
+    expect(chatEdit('No puedo entrenar ni hoy ni mañana', ctx(week))?.summary).toMatch(/hoy y mañana no entrenas/);
+  });
+
+  test('a list, a range and "hasta el viernes" act on all their days', () => {
+    expect(deleted('El miércoles y el viernes no puedo entrenar')).toEqual(['fri-run', 'fri-swim', 'wed-bike']);
+    expect(deleted('Del martes al miércoles no puedo entrenar')).toEqual(['tue-run', 'tue-swim', 'wed-bike']);
+    expect(deleted('No puedo entrenar hasta el miércoles')).toEqual(['tue-run', 'tue-swim', 'wed-bike']);
+    expect(deleted('Esta semana no puedo entrenar')).toContain('wed-bike');
+  });
+
+  test('"hasta el viernes" never reaches the day it names beyond what was lost', () => {
+    const edit = chatEdit('No puedo entrenar hasta el miércoles', ctx(week));
+    expect(edit?.changes.some((c) => c.op === 'delete' && c.workoutId === 'fri-run')).toBe(false);
+  });
+
+  test('a key session lost on one day is never placed on another lost day', () => {
+    const edit = chatEdit('No puedo entrenar ni hoy ni mañana ni el jueves', ctx(week));
+    const lost = ['2026-10-27', '2026-10-28', '2026-10-29'];
+    for (const c of edit?.changes ?? []) {
+      if (c.op === 'move') expect(lost).not.toContain(c.toDate);
+      if (c.op === 'update' && c.patch.date) expect(lost).not.toContain(c.patch.date);
+      if (c.op === 'add') expect(lost).not.toContain(c.workout.date);
+    }
+    expect(edit?.changes.some((c) => c.op !== 'add' && c.workoutId === 'thu-series')).toBe(true);
+  });
+
+  test('non-contiguous days are not turned into a range', () => {
+    expect(deleted('El martes y el viernes no puedo entrenar')).toEqual(['fri-run', 'fri-swim', 'tue-run', 'tue-swim']);
+  });
+
+  test('a named sport only touches that sport', () => {
+    expect(deleted('Hoy no puedo ir a nadar')).toEqual(['tue-swim']);
+    expect(deleted('Mañana no voy a poder correr')).toEqual([]);
+    expect(chatEdit('Mañana no voy a poder correr', ctx(week))?.summary).toMatch(/No tienes carrera mañana/);
+  });
+
+  test('a named part of the day only touches timed sessions of that part', () => {
+    expect(deleted('El viernes no puedo entrenar por la mañana')).toEqual(['fri-swim']);
+    expect(deleted('El viernes no puedo entrenar por la tarde')).toEqual(['fri-run']);
+    expect(deleted('Mañana no puedo entrenar por la mañana')).toEqual([]);
+  });
+});
+
+describe('a move never leaves the kept hour on top of something else', () => {
+  const bike = makeWorkout({ id: 'wed-bike', date: '2026-10-28', sport: 'bike', title: 'Rodillo', durationMin: 75, startTime: '19:00' });
+  const run = makeWorkout({ id: 'fri-run', date: '2026-10-30', sport: 'run', title: 'Rodaje suave', durationMin: 40, startTime: '19:30' });
+  const withBlocks = (workouts: Workout[], busyBlocks: EditContext['replanInput']['busyBlocks'] = []): EditContext => ({
+    today: TODAY,
+    workouts,
+    replanInput: { today: TODAY, weekWorkouts: workouts, profile, busyBlocks, lifeEvents: [], jointSessions: [], races: [] },
+  });
+  const moveOf = (edit: ReturnType<typeof chatEdit>) => edit?.changes.find((c) => c.op === 'move');
+
+  test('"mañana no puedo, pásalo al viernes": the 19:00 bike does not land on the 19:30 run', () => {
+    const edit = chatEdit('Mañana no puedo entrenar, pásalo al viernes', withBlocks([bike, run]));
+    const move = moveOf(edit);
+    expect(move).toMatchObject({ op: 'move', workoutId: 'wed-bike', toDate: '2026-10-30' });
+    const time = move?.op === 'move' ? move.toStartTime : undefined;
+    expect(typeof time).toBe('string');
+    const start = Number(time?.slice(0, 2)) * 60 + Number(time?.slice(3, 5));
+    // The 75' session ends before the run starts (19:30) or starts after it ends.
+    expect(start + 75 <= 19 * 60 + 30 || start >= 19 * 60 + 30 + 40).toBe(true);
+    expect(edit?.summary).toContain(`a las ${time}`);
+  });
+
+  test('an hour the athlete gave is kept, and the overlap is said', () => {
+    const edit = chatEdit('Pasa el rodillo de mañana al viernes a las 19', withBlocks([bike, run]));
+    expect(moveOf(edit)).toMatchObject({ toStartTime: '19:00' });
+    expect(edit?.summary).toMatch(/Se pisa con «Rodaje suave»/);
+  });
+
+  test('a calendar block in the way moves the hour too; a free day keeps the hour', () => {
+    const block = { id: 'b', userId: 'me', start: '2026-10-30T18:30:00', end: '2026-10-30T20:30:00', source: 'manual' as const, title: null, externalId: null };
+    const blocked = chatEdit('Pasa el rodillo de mañana al viernes', withBlocks([bike], [block]));
+    const time = moveOf(blocked)?.op === 'move' ? (moveOf(blocked) as { toStartTime?: string | null }).toStartTime : undefined;
+    expect(time).toEqual(expect.any(String));
+    expect(time).not.toBe('19:00');
+    const free = moveOf(chatEdit('Pasa el rodillo de mañana al viernes', withBlocks([bike])));
+    expect(free).toBeDefined();
+    expect(free && 'toStartTime' in free).toBe(false);
+  });
+
+  test('no free gap that day: moved without an hour, said in one sentence', () => {
+    const wholeDay = { id: 'b', userId: 'me', start: '2026-10-30T06:00:00', end: '2026-10-30T23:00:00', source: 'manual' as const, title: null, externalId: null };
+    const edit = chatEdit('Pasa el rodillo de mañana al viernes', withBlocks([bike], [wholeDay]));
+    expect(moveOf(edit)).toMatchObject({ toStartTime: null });
+    expect(edit?.summary).toMatch(/no queda hueco libre: la paso sin hora/);
   });
 });

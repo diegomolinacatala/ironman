@@ -125,7 +125,7 @@ function todayHeadline(plan: DayPlan, race: Race | null): string {
   const [main, ...rest] = plan.planned;
   if (!main) return 'Hoy descanso';
   const title = lowerFirst(main.title.trim()) || SPORT_SPOKEN[main.sport];
-  return `Hoy ${title} ${formatDuration(main.durationMin)}${rest.length > 0 ? ` y ${rest.length} más` : ''}`;
+  return `Hoy ${title}, ${formatDuration(main.durationMin)}${rest.length > 0 ? ` y ${rest.length} más` : ''}`;
 }
 
 function headlineOf(snapshot: SleepSnapshot | null, plan: DayPlan, race: Race | null): string {

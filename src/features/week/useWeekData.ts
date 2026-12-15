@@ -1,11 +1,13 @@
-import { addDays, startOfWeek, todayISO, weekRange } from '@/domain/dates';
+import { addDays, startOfWeek, weekRange } from '@/domain/dates';
 import { weekSummary, type WeekSummary } from '@/domain/load';
 import type { PhaseInfo } from '@/domain/periodization';
 import type { StressSleepSignal } from '@/domain/stressSleep';
 import type { BusyBlock, ISODate, JointSession, LifeEvent, Profile, Race, UUID, WeekPlan, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
 import { useBusyBlocks, useCheckins, useJointSessions, useLifeEvents, useProfile, useRaces, useWeekPlans, useWorkouts } from '@/data/queries';
+import { useToday } from '@/lib/useToday';
 
+import { LIFE_EVENT_LOOKBACK_DAYS } from '../events/lifeEventLookback';
 import { useStressSleep } from '../stress/useStressSleep';
 import { useFitnessMinutes } from './useFitnessMinutes';
 import { recentWeeklyMinutes, weekPhaseOf } from './weekModel';
@@ -45,13 +47,13 @@ export interface WeekData {
 
 /** Everything the Semana screen needs for one week. */
 export function useWeekData(weekStart: ISODate): WeekData {
-  const today = todayISO();
+  const today = useToday();
   const range = weekRange(weekStart);
   const { session } = useAuth();
   const workouts = useWorkouts(range);
   const history = useWorkouts({ from: addDays(weekStart, -7 * RECENT_WEEKS), to: addDays(weekStart, -1) });
-  // Events that ended up to 14 days before the week still restrict it (illness return, injuries, other sports).
-  const lifeEvents = useLifeEvents({ from: addDays(weekStart, -14), to: range.to });
+  // Events that ended up to LIFE_EVENT_LOOKBACK_DAYS before the week still restrict it (illness return, injuries, other sports).
+  const lifeEvents = useLifeEvents({ from: addDays(weekStart, -LIFE_EVENT_LOOKBACK_DAYS), to: range.to });
   const busy = useBusyBlocks(range);
   const joint = useJointSessions(range);
   const races = useRaces();

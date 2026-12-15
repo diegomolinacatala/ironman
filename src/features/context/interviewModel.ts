@@ -319,6 +319,29 @@ export function applyAnswer(ctx: AthleteContext, id: string, answer: Answer): At
   return markAnswered(next, id);
 }
 
+/**
+ * Sets the occupation and drops what no longer applies: without studies or work the load questions
+ * (and their answers) go, and periods of a kind that no longer applies are removed (the save drops
+ * their life events). Cleared questions are asked again if the occupation changes back.
+ */
+function withOccupation(ctx: AthleteContext, occupation: AthleteContext['occupation']): AthleteContext {
+  const next = { ...ctx, occupation };
+  const busy = busyLife(next);
+  const periods = ctx.periods.filter((p) => (p.kind === 'exams' ? studies(next) : busy));
+  const cleared = new Set<string>();
+  if (!busy) ['load', 'schedule'].forEach((id) => cleared.add(id));
+  if (periods.length < ctx.periods.length) {
+    for (const p of ctx.periods) if (!periods.includes(p)) cleared.add(p.kind === 'exams' ? 'exams' : 'busy');
+  }
+  return {
+    ...next,
+    load: busy ? ctx.load : null,
+    schedule: busy ? ctx.schedule : null,
+    periods,
+    answered: ctx.answered.filter((id) => !cleared.has(id)),
+  };
+}
+
 function applyValue(ctx: AthleteContext, id: string, a: Answer): AthleteContext {
   const sport = CONTEXT_SPORTS_OF.find((s) => id === `${s}_bg` || id === `${s}_goal`);
   if (sport) {
@@ -339,8 +362,7 @@ function applyValue(ctx: AthleteContext, id: string, a: Answer): AthleteContext 
     }
     case 'occupation': {
       const occupation = oneOf(a.choice, OCCUPATIONS);
-      // Without studies or work the load questions no longer apply.
-      return occupation === 'none' ? { ...ctx, occupation, load: null, schedule: null } : { ...ctx, occupation };
+      return withOccupation(ctx, occupation);
     }
     case 'load':
       return { ...ctx, load: oneOf(a.choice, LIFE_LOADS) };

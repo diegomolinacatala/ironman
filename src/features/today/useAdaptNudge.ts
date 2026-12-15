@@ -21,13 +21,15 @@ import {
 import { errorMessage, logger } from '@/lib/logger';
 import { readJson, writeJson } from '@/lib/storage';
 
+import { LIFE_EVENT_LOOKBACK_DAYS } from '../events/lifeEventLookback';
 import { stressSleepFrom, stressSleepRanges, STRESS_SLEEP_METRICS_DAYS } from '../stress/useStressSleep';
 import { adaptNudge, MISSED_LOOKBACK_DAYS, type AdaptNudge } from './adaptNudge';
 
 const DISMISSED_KEY = 'rti.adapt.dismissed.v1';
+/** How long the «nothing to change» sentence stays on Hoy. */
+const NOTE_MS = 4000;
 /** Readiness reads ~28 days; the stress-and-sleep signal its baseline + 3 nights. */
 const METRICS_DAYS = Math.max(30, STRESS_SLEEP_METRICS_DAYS);
-const EVENTS_BACK_DAYS = 14;
 
 interface Dismissed {
   date: ISODate;
@@ -53,7 +55,7 @@ export function useAdaptNudge(today: ISODate, checkinDone: boolean): {
   const checkins = useCheckins(stressSleepRanges(today).checkins);
   const profile = useProfile();
   const busyBlocks = useBusyBlocks(range);
-  const lifeEvents = useLifeEvents({ from: addDays(today, -EVENTS_BACK_DAYS), to: range.to });
+  const lifeEvents = useLifeEvents({ from: addDays(today, -LIFE_EVENT_LOOKBACK_DAYS), to: range.to });
   const joint = useJointSessions(range);
   const races = useRaces();
   const proposals = useProposals('pending');
@@ -78,6 +80,14 @@ export function useAdaptNudge(today: ISODate, checkinDone: boolean): {
   const nudge = loading
     ? null
     : adaptNudge({ today, readiness, checkinDone, workouts: workouts.data ?? [], pendingProposals: proposals.data?.length ?? 0, dismissed, stressSleep });
+
+  // «No hace falta cambiar nada» is said once and let go; an error keeps its button (the nudge is still there).
+  const hasNudge = nudge != null;
+  useEffect(() => {
+    if (!message || hasNudge) return;
+    const timer = setTimeout(() => setMessage(null), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [message, hasNudge]);
 
   const dismiss = () => {
     if (!nudge) return;

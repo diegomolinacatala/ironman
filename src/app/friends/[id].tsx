@@ -9,7 +9,7 @@ import { useState } from 'react';
 
 import { useFriends, useProfile, useRemoveFriend } from '@/data/queries';
 import { startOfWeek, todayISO } from '@/domain/dates';
-import type { Friend, ISODate, UUID } from '@/domain/types';
+import type { Friend, ISODate, ISOTime, UUID } from '@/domain/types';
 import { confirmAction, showActionMenu, showNotice } from '@/features/social/confirm';
 import { findAcceptedFriend, firstName } from '@/features/social/friendModel';
 import { useModeration } from '@/features/social/useModeration';
@@ -28,6 +28,12 @@ import { errorMessage, logger } from '@/lib/logger';
 import { Button, EmptyState, ErrorNotice, IconButton, List, Loading, Screen, Section, useSheetTarget } from '@/ui';
 
 const WEEK_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Current local time as HH:mm (today's sessions that already started cannot be proposed). */
+function nowTime(): ISOTime {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
 
 function resolveWeek(raw: string | undefined, today: ISODate): ISODate {
   const current = startOfWeek(today);
@@ -84,11 +90,11 @@ function WeekContent({ data, friendId, friendName, myName, today, weekStart }: W
           myName={me}
           friendName={friendName}
           isActionable={(entry, owner) =>
-            owner === 'friend' ? canProposeFriendEntry(entry, day.date, today) : entry.workout !== null
+            owner === 'friend' ? canProposeFriendEntry(entry, day.date, today, nowTime()) : entry.workout !== null
           }
           onFriendEntry={(entry) => proposing.open({ entry, date: day.date, owner: 'friend' })}
           onMyEntry={(entry) => {
-            if (canInviteToMine(entry, day.date, today)) proposing.open({ entry, date: day.date, owner: 'me' });
+            if (canInviteToMine(entry, day.date, today, nowTime())) proposing.open({ entry, date: day.date, owner: 'me' });
             else if (entry.workout) openWorkout(entry.workout.id);
           }}
           onSlot={(slot) => openJointNew(prefillFromSlot(slot, friendId))}

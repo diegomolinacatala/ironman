@@ -37,8 +37,19 @@ interface Prop {
   value: string;
 }
 
+/** Index of the `:` that ends the name and parameters; quotes only matter inside parameter values (RFC 5545). */
+function valueColon(line: string): number {
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (c === '"') inQuotes = !inQuotes;
+    else if (c === ':' && !inQuotes) return i;
+  }
+  return -1;
+}
+
 function parseProp(line: string): Prop | null {
-  const colon = line.search(/:(?=(?:[^"]*"[^"]*")*[^"]*$)/);
+  const colon = valueColon(line);
   if (colon <= 0) return null;
   const [name = '', ...rawParams] = line.slice(0, colon).split(';');
   const params: Record<string, string> = {};

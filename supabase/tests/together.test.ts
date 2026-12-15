@@ -155,6 +155,38 @@ describe('Juntos v3: open quedadas, edits, comments, joint completion, friend ra
     );
   });
 
+  test('an old quedada can still be edited without moving it; moving to the past is refused; clearing the time clears the workouts', async () => {
+    const id = await propose(diego, [david]);
+    await t.admin('update public.joint_sessions set date = $2 where id = $1', [id, isoDay(-5)]);
+    await t.admin('update public.workouts set date = $2 where joint_session_id = $1', [id, isoDay(-5)]);
+    const [edited] = await t.asUser<{ s: SessionJson }>(diego, 'select public.update_joint_session($1, $2::jsonb) as s', [
+      id,
+      JSON.stringify({ title: 'Rodaje corregido' }),
+    ]);
+    assert.equal(edited?.s.title, 'Rodaje corregido');
+    await assert.rejects(
+      t.asUser(diego, 'select public.update_joint_session($1, $2::jsonb)', [id, JSON.stringify({ date: isoDay(-3) })]),
+      pgError({ message: /pasado/ }),
+    );
+    await assert.rejects(
+      t.asUser(diego, 'select public.update_joint_session($1, $2::jsonb)', [id, JSON.stringify({ date: '2026-13-45' })]),
+      pgError({ message: 'Fecha inválida' }),
+    );
+    // Nobody can join it any more, so opening it tells no friend.
+    const before = (await notes(marta, 'joint_open')).length;
+    await t.asUser(diego, 'select public.update_joint_session($1, $2::jsonb)', [id, JSON.stringify({ isOpen: true })]);
+    assert.equal((await notes(marta, 'joint_open')).length, before);
+
+    const future = await propose(diego, [david]);
+    const [cleared] = await t.asUser<{ s: SessionJson }>(diego, 'select public.update_joint_session($1, $2::jsonb) as s', [
+      future,
+      JSON.stringify({ startTime: null }),
+    ]);
+    assert.equal(cleared?.s.startTime, null);
+    const rows = await t.admin<{ start_time: string | null }>('select start_time::text from public.workouts where joint_session_id = $1', [future]);
+    assert.ok(rows.length > 0 && rows.every((w) => w.start_time === null));
+  });
+
   test('participants comment on a quedada; others are notified; strangers cannot read or write', async () => {
     const id = await propose(diego, [david]);
     const [c] = await t.asUser<{ c: { body: string; displayName: string } }>(david, 'select public.add_joint_comment($1, $2) as c', [

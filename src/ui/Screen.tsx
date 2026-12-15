@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { RefreshControl, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -18,6 +18,8 @@ const COMPACT_BAR = 44;
 /** Scroll offsets (pt) where the large title fades out and the compact bar fades in. */
 const TITLE_FADE: [number, number] = [8, 44];
 const BAR_FADE: [number, number] = [30, 56];
+/** Room kept under the content for a pinned footer until its real height is measured. */
+const FOOTER_ROOM = 96;
 
 export interface ScreenProps {
   children: ReactNode;
@@ -36,6 +38,8 @@ export interface ScreenProps {
   /** Set when the screen is presented inside a native header/sheet (skips top inset). */
   inSheet?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  /** Ref of the scroll view, for screens that scroll to a block by themselves (`scrollTo`). */
+  scrollRef?: Ref<Animated.ScrollView>;
   /** Accessible label of the screen region. */
   accessibilityLabel?: string;
 }
@@ -56,6 +60,7 @@ export function Screen({
   refreshing = false,
   inSheet = false,
   contentStyle,
+  scrollRef,
   accessibilityLabel,
 }: ScreenProps) {
   const { colors } = useTheme();
@@ -65,6 +70,7 @@ export function Screen({
   const pull = usePullToRefresh(onRefresh, refreshing);
   // Large title → compact bar (Apple): only on top-level screens that own their title.
   const compactBar = scroll && !inSheet && Boolean(title);
+  const [footerHeight, setFooterHeight] = useState(0);
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;
@@ -97,12 +103,13 @@ export function Screen({
       </View>
     ) : null;
 
-  const padding = { paddingTop: top, paddingBottom: (footer ? 96 : insets.bottom + space.xxxl) };
+  const padding = { paddingTop: top, paddingBottom: footer ? Math.max(FOOTER_ROOM, footerHeight) : insets.bottom + space.xxxl };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} accessibilityLabel={accessibilityLabel}>
       {scroll ? (
         <Animated.ScrollView
+          ref={scrollRef}
           onScroll={compactBar ? onScroll : undefined}
           scrollEventThrottle={16}
           contentContainerStyle={[styles.content, padding, contentStyle]}
@@ -141,6 +148,8 @@ export function Screen({
       ) : null}
       {footer ? (
         <View
+          testID="screen-footer"
+          onLayout={(event) => setFooterHeight(Math.ceil(event.nativeEvent.layout.height))}
           style={[
             styles.footer,
             { paddingBottom: insets.bottom + space.md, backgroundColor: colors.bg },
@@ -158,7 +167,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: gutter, gap: sectionGap, width: '100%', maxWidth: 720, alignSelf: 'center' },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    // The buttons line up with the first line of a title that takes two.
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: space.md,
     marginBottom: -space.md,

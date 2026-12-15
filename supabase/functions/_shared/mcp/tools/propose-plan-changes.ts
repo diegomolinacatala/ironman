@@ -12,6 +12,7 @@ import {
   proposalKindFor,
   withSource,
 } from '../../planning/changes.ts';
+import { withResizedSessions } from '../../planning/resize.ts';
 import { boolean, object, optional, string } from '../../schema.ts';
 import type { ISODate, PlanChange, UUID, Workout } from '../../types.ts';
 import { defineTool, toolOk, ToolInputError } from '../tool.ts';
@@ -163,7 +164,10 @@ export const proposePlanChangesTool: RegisteredTool = defineTool({
     if (args.dry_run && args.apply_now) throw new ToolInputError('dry_run y apply_now no se pueden usar juntos: simula primero con dry_run y luego llama sin él.');
     if (!isIsoDate(args.week_start)) throw new ToolInputError(`week_start ${args.week_start} no es una fecha real.`);
     const win = await loadWindow(ctx, startOfWeek(args.week_start));
-    const { valid, issues } = checkChanges(args.changes, { weekStart: win.weekStart, today: win.now.date, workouts: win.workouts, busy: win.busy });
+    const checked = checkChanges(args.changes, { weekStart: win.weekStart, today: win.now.date, workouts: win.workouts, busy: win.busy });
+    const { issues } = checked;
+    // A new length without its steps, distance or text would leave the old ones: they follow it.
+    const valid = withResizedSessions(checked.valid, win.workouts);
     if (args.dry_run) return toolOk(await dryRun(ctx, win, valid, issues));
     if (issues.length > 0) {
       const problems = issues.map((i) => `cambio ${i.index}: ${i.error}`).join(' | ');

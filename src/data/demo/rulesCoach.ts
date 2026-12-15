@@ -392,7 +392,7 @@ async function editResponse(repo: RulesCoachRepo, ctx: CoachContext, edit: EditR
 // ---------------------------------------------------------------------------
 
 /** Better with the AI: pain or illness (advice and logging), friends (quedadas). */
-const AI_FIRST_RE = /dolor|duele|lesi[oó]n|molest|enferm|fiebre|gripe|resfriad|catarro|tos\b|covid|amig[oa]|quedada|entrenar con|coincidir|juntos/i;
+const AI_FIRST_RE = /dolor|duele|lesi[oó]n|molest|enferm|fiebre|gripe|resfriad|catarro|\btos\b|covid|amig[oa]|quedada|entrenar con|coincidir|juntos/i;
 
 /** Chat messages the rules coach can look at at all: a clear plan or season request goes elsewhere. */
 function isPlainChat(request: CoachRequest, today: ISODate): boolean {

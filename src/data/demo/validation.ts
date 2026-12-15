@@ -6,6 +6,7 @@ import { addDays, isISODate, startOfWeek, weekdayOf } from '@/domain/dates';
 import {
   WEEK_PLAN_KINDS,
   type BusyBlockDraft,
+  type CheckinDraft,
   type DateRange,
   type ISODate,
   type JointSessionDraft,
@@ -147,4 +148,22 @@ export function cleanWeekPlanDrafts(drafts: readonly WeekPlanDraft[], today: ISO
 /** Throws `validation` for anything that is not a calendar date (delete by week). */
 export function assertWeekStartDate(weekStart: string): void {
   if (!isISODate(weekStart)) throw new RepositoryError('validation', 'La semana no es válida.');
+}
+
+const CHECKIN_SCALES = ['sleepQuality', 'fatigue', 'soreness', 'stress', 'motivation'] as const;
+const CHECKIN_SLEEP_MAX_HOURS = 16;
+const CHECKIN_NOTES_MAX = 1000;
+
+/** Same limits as `daily_checkins` (1–5 scales, 0–16 h of sleep, notes up to 1000): a value the server refuses fails here. */
+export function assertCheckinDraft(draft: CheckinDraft): void {
+  if (!isISODate(draft.date)) throw new RepositoryError('validation', 'La fecha del check-in no es válida.');
+  for (const key of CHECKIN_SCALES) {
+    const value = draft[key];
+    if (value !== null && !(Number.isInteger(value) && value >= 1 && value <= 5)) throw new RepositoryError('validation', 'Las respuestas del check-in van de 1 a 5.');
+  }
+  const hours = draft.sleepHours;
+  if (hours !== null && !(Number.isFinite(hours) && hours >= 0 && hours <= CHECKIN_SLEEP_MAX_HOURS)) {
+    throw new RepositoryError('validation', `Las horas de sueño van de 0 a ${CHECKIN_SLEEP_MAX_HOURS}.`);
+  }
+  if (draft.notes !== null && draft.notes.length > CHECKIN_NOTES_MAX) throw new RepositoryError('validation', `La nota admite hasta ${CHECKIN_NOTES_MAX} caracteres.`);
 }

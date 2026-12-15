@@ -16,6 +16,8 @@ describe('demo races & life events', () => {
     const race = await repo.createRace({ name: ' Sprint de Getafe ', date: '2026-12-13', distance: 'sprint', priority: 'C' });
     expect(race).toMatchObject({ name: 'Sprint de Getafe', location: null, goal: null });
     expect((await repo.listFeed())[0]).toMatchObject({ type: 'race_added', payload: expect.objectContaining({ name: 'Sprint de Getafe', priority: 'C' }) });
+    // The name is trimmed on update too, like the database mapper does.
+    expect((await repo.updateRace(race.id, { name: '  Mi carrera  ' })).name).toBe('Mi carrera');
     const updated = await repo.updateRace(race.id, { goal: 'Disfrutar', location: undefined });
     expect(updated).toMatchObject({ goal: 'Disfrutar', location: null });
     await repo.deleteRace(race.id);

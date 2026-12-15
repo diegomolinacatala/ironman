@@ -1,5 +1,6 @@
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type Animated from 'react-native-reanimated';
 
 import { todayISO } from '@/domain/dates';
 import { complianceOf } from '@/domain/load';
@@ -96,14 +97,29 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
   const canComplete = workout.status === 'planned' && workout.sport !== 'rest';
   const canAnalyze = workout.status === 'completed' && workout.sport !== 'rest' && analysis.analysis === null;
 
+  // «Analizar» answers above the fold when the page is scrolled down: bring the answer into view.
+  const scrollRef = useRef<Animated.ScrollView>(null);
+  const analysisY = useRef(0);
+  const wantsView = useRef(false);
+  const ask = (saved?: Workout) => {
+    wantsView.current = true;
+    analysis.analyze(false, saved);
+  };
+  const shown = analysis.analysis !== null || analysis.error !== null;
+  useEffect(() => {
+    if (!wantsView.current || !shown) return;
+    wantsView.current = false;
+    scrollRef.current?.scrollTo({ y: Math.max(0, analysisY.current - 16), animated: true });
+  }, [shown]);
+
   const footer = canComplete ? (
     <Button label="Hecho" size="lg" fullWidth onPress={() => completing.open(workout)} disabled={actions.busy} />
   ) : canAnalyze ? (
-    <Button label="Analizar" size="lg" fullWidth onPress={() => analysis.analyze(false)} loading={analysis.analyzing} />
+    <Button label="Analizar" size="lg" fullWidth onPress={() => ask()} loading={analysis.analyzing} />
   ) : undefined;
 
   return (
-    <Screen inSheet onRefresh={onRefresh} refreshing={refreshing} footer={footer}>
+    <Screen inSheet scrollRef={scrollRef} onRefresh={onRefresh} refreshing={refreshing} footer={footer}>
       <Stack.Screen
         options={{
           title: '',
@@ -119,6 +135,9 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
         raceDistance={athlete.raceDistance}
         verdict={workoutVerdict(workout, athlete.thresholds, athlete.raceDistance)}
         flow={analysis}
+        onAnalysisLayout={(y) => {
+          analysisY.current = y;
+        }}
       />
       <PlanBlocks workout={workout} athlete={athlete} weather={weather} upcoming={upcoming} />
       {workout.jointSessionId ? <JointInfo sessionId={workout.jointSessionId} myId={myId} /> : null}
@@ -130,7 +149,7 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
           raceDistance={athlete.raceDistance}
           visible={completing.visible}
           onClose={completing.close}
-          onAnalyze={(saved) => analysis.analyze(false, saved)}
+          onAnalyze={(saved) => ask(saved)}
         />
       ) : null}
       <DetailMoveSheet workout={workout} today={today} actions={actions} visible={moving} onClose={() => setMoving(false)} />

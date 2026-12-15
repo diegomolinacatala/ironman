@@ -28,7 +28,7 @@ export function CalendarCard() {
   const status = isWeb
     ? { tone: 'muted' as const, label: 'Solo en iPhone' }
     : permission === 'granted'
-      ? { tone: 'success' as const, label: `${calendar.selectedIds.length} calendario(s)` }
+      ? { tone: 'success' as const, label: calendar.selectedIds.length === 1 ? '1 calendario' : `${calendar.selectedIds.length} calendarios` }
       : permission === 'denied'
         ? { tone: 'warning' as const, label: 'Sin permiso' }
         : { tone: 'muted' as const, label: 'Sin conectar' };

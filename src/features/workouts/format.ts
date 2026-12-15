@@ -42,13 +42,18 @@ export function workoutStatusLabel(w: Workout): string | null {
   return null;
 }
 
+/** Zones mean something for swim, bike, run and bricks; not for strength, mobility or a rest day. */
+export function showsIntensityZone(sport: Workout['sport']): boolean {
+  return sport !== 'rest' && sport !== 'strength' && sport !== 'mobility';
+}
+
 /** Screen-reader summary of a workout card. */
 export function workoutA11yLabel(
   w: Workout,
   extra: { partnerName?: string | null; compliance?: string; target?: string | null },
 ): string {
   const parts = [sportLabel(w.sport), w.title, workoutMetaLine(w)];
-  if (w.sport !== 'rest') parts.push(intensityLabel(w.intensity));
+  if (showsIntensityZone(w.sport)) parts.push(intensityLabel(w.intensity));
   if (extra.target) parts.push(`objetivo ${extra.target}`);
   if (w.isKey) parts.push('sesión clave');
   if (extra.partnerName) parts.push(`con ${extra.partnerName}`);

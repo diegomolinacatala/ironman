@@ -109,7 +109,8 @@ function raceMethods({ store }: DemoDeps): Pick<Repository, 'listRaces' | 'creat
       return store.update((db) => {
         const current = db.races.find((r) => r.id === id && r.userId === me);
         if (!current) throw notFound('Esa carrera ya no existe.');
-        const updated: Race = { ...current, ...definedOnly(patch) };
+        // The name is trimmed like in the database mapper (`racePatchToRow`).
+        const updated: Race = { ...current, ...definedOnly(patch), ...(patch.name !== undefined ? { name: patch.name.trim() } : {}) };
         return { db: { ...db, races: db.races.map((r) => (r.id === id ? updated : r)) }, result: updated };
       });
     },

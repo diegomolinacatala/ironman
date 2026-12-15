@@ -57,6 +57,17 @@ describe('buildDiffRows', () => {
     expect(row?.sport).toBe('swim');
     expect(row?.description).toContain('Técnica');
   });
+
+  test('strength has no zone: only the sports with zones name theirs', () => {
+    const add = (sport: 'strength' | 'bike'): PlanChange => ({
+      op: 'add',
+      workout: { date: '2026-11-01', sport, title: 'Sesión', durationMin: 40, intensity: 'endurance', isKey: false },
+      reason: 'Prueba',
+    });
+    const [strength, ride] = buildDiffRows([add('strength'), add('bike')], workouts);
+    expect(strength?.after).not.toContain('Z2');
+    expect(ride?.after).toContain('Z2');
+  });
 });
 
 describe('session previews (what a new or rewritten session asks)', () => {

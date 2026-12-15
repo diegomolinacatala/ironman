@@ -103,6 +103,8 @@ export interface FeedInput extends PrescriptionOptions {
   jointSessions: readonly JointSession[];
   now: Date;
   calendarName?: string;
+  /** Athlete's zone (profiles.timezone); default Europe/Madrid. */
+  timezone?: string;
 }
 
 export function buildIcsFeed(input: FeedInput): string {
@@ -117,5 +119,5 @@ export function buildIcsFeed(input: FeedInput): string {
     ...visible.map((w) => workoutEvent(w, input.jointSessions, input.userId, input.now, input)),
     ...extraJoint.map((s) => jointEvent(s, input.userId, input.now)),
   ].sort((a, b) => (a.date + (a.startTime ?? '')).localeCompare(b.date + (b.startTime ?? '')));
-  return buildCalendar(events, input.calendarName ?? 'Road to Ironman');
+  return buildCalendar(events, input.calendarName ?? 'Road to Ironman', input.timezone);
 }

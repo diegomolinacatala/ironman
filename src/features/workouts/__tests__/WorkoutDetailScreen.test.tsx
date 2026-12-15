@@ -198,7 +198,7 @@ describe('workout detail · the coach’s prescription', () => {
     expect(screen.getByLabelText(/^15' Calentamiento\. Zona Z1\. 128–143 ppm/)).toBeTruthy();
     expect(screen.getByText('Claves')).toBeTruthy();
     expect(screen.getByText('Recupera trotando')).toBeTruthy();
-    expect(screen.getByText('Bien hecho si terminas la última serie con una más en las piernas')).toBeTruthy();
+    expect(screen.getByText('Bien hecho: terminas la última serie con una más en las piernas')).toBeTruthy();
     expect(screen.queryByText("Rodaje suave de 40'")).toBeNull();
     await openSection('Plan B');
     expect(screen.getByText("Rodaje suave de 40'")).toBeTruthy();

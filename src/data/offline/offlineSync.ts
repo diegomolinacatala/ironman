@@ -18,6 +18,8 @@ import {
   enqueueOffline,
   getOfflineItems,
   loadOfflineQueue,
+  markOfflineFailure,
+  recordLostOffline,
   removeOfflineItem,
   removeOfflineKey,
   type OfflineItem,
@@ -44,6 +46,21 @@ export function isRetryableError(error: unknown): boolean {
   return error instanceof RepositoryError && RETRYABLE.has(error.code);
 }
 
+/** Codes where the server looked at the item and said no (the session is gone, the data is wrong): sending it again changes nothing. */
+const REFUSED: ReadonlySet<string> = new Set(['validation', 'forbidden', 'not_found', 'conflict']);
+/** An item that failed for an unknown reason is only given up on after this many failed flushes… */
+export const GIVE_UP_FAILURES = 5;
+/** …and this long since the first one (a server or proxy hiccup should have passed by then). */
+export const GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** True when the server refused the item for good, or an unknown failure has gone on long enough. */
+function isLostForGood(item: OfflineItem, error: unknown, now: number): boolean {
+  if (error instanceof RepositoryError && REFUSED.has(error.code)) return true;
+  const failures = (item.failures ?? 0) + 1;
+  const since = item.firstFailedAt ? Date.parse(item.firstFailedAt) : now;
+  return failures >= GIVE_UP_FAILURES && now - since >= GIVE_UP_AFTER_MS;
+}
+
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new SaveTimeoutError()), ms);
@@ -61,6 +78,8 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 export interface SaveOrQueueInput<T> {
+  /** Throws a validation error for a value the server would refuse: it must fail in the form, not vanish from the queue later. */
+  validate?: () => void;
   /** The signed-in account (nothing is queued without one). */
   userId: UUID | null;
   item: OfflineItemDraft;
@@ -79,7 +98,8 @@ export interface SaveOutcome<T> {
 }
 
 /** Saves now, or keeps the change on the phone when there is no connection. Other errors are thrown as usual. */
-export async function saveOrQueue<T>({ userId, item, send, optimistic, isOnline, timeoutMs = SAVE_TIMEOUT_MS }: SaveOrQueueInput<T>): Promise<SaveOutcome<T>> {
+export async function saveOrQueue<T>({ validate, userId, item, send, optimistic, isOnline, timeoutMs = SAVE_TIMEOUT_MS }: SaveOrQueueInput<T>): Promise<SaveOutcome<T>> {
+  validate?.();
   if (!userId) return { result: await send(), queued: false };
   if (isOnline && !isOnline()) {
     const result = optimistic();
@@ -159,6 +179,8 @@ export interface FlushDeps {
   /** Called after each item reached the server (or turned out to be there already), before it leaves the queue. */
   onSent?: (item: OfflineItem, value: SentValue) => void | Promise<void>;
   itemTimeoutMs?: number;
+  /** True once this sync is over (sign-out, another account): no more items are sent. */
+  stopped?: () => boolean;
 }
 
 export interface FlushResult {
@@ -177,13 +199,15 @@ async function sendItem(repo: FlushRepo, item: OfflineItem): Promise<SentValue> 
   return { kind: 'complete', workout: await repo.completeWorkout(item.workoutId, data) };
 }
 
-let inFlight: Promise<FlushResult> | null = null;
+const inFlight = new Map<UUID, Promise<FlushResult>>();
 
-async function runFlush({ repo, userId, onSent, itemTimeoutMs = FLUSH_ITEM_TIMEOUT_MS }: FlushDeps): Promise<FlushResult> {
+async function runFlush({ repo, userId, onSent, itemTimeoutMs = FLUSH_ITEM_TIMEOUT_MS, stopped }: FlushDeps): Promise<FlushResult> {
   await loadOfflineQueue(userId);
   let sent = 0;
   let dropped = 0;
   for (const item of getOfflineItems(userId)) {
+    // The account changed (or the sync was stopped): the repository would write under the new session.
+    if (stopped?.()) break;
     try {
       const value = await withTimeout(sendItem(repo, item), itemTimeoutMs);
       await onSent?.(item, value);
@@ -191,18 +215,28 @@ async function runFlush({ repo, userId, onSent, itemTimeoutMs = FLUSH_ITEM_TIMEO
     } catch (error) {
       // Still no connection: keep this and everything after it, in order.
       if (isRetryableError(error)) return { sent, dropped, remaining: getOfflineItems(userId).length };
+      if (!isLostForGood(item, error, Date.now())) {
+        // Unknown failure (a 500, a proxy page): keep it and go on with the next ones.
+        logger.warn(`offline: a queued ${item.kind} failed, keeping it`, error instanceof RepositoryError ? error.code : error);
+        markOfflineFailure(userId, item.id);
+        continue;
+      }
       logger.warn(`offline: the server refused a queued ${item.kind}, dropping it`, error instanceof RepositoryError ? error.code : error);
       dropped += 1;
+      recordLostOffline(item);
     }
     removeOfflineItem(userId, item.id);
   }
   return { sent, dropped, remaining: getOfflineItems(userId).length };
 }
 
-/** Sends everything waiting for `userId`, oldest first (one flush at a time). */
+/** Sends everything waiting for `userId`, oldest first (one flush at a time per account). */
 export function flushOfflineQueue(deps: FlushDeps): Promise<FlushResult> {
-  inFlight ??= runFlush(deps).finally(() => {
-    inFlight = null;
+  const running = inFlight.get(deps.userId);
+  if (running) return running;
+  const promise = runFlush(deps).finally(() => {
+    inFlight.delete(deps.userId);
   });
-  return inFlight;
+  inFlight.set(deps.userId, promise);
+  return promise;
 }

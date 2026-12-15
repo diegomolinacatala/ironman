@@ -4,6 +4,7 @@ import { workoutDraftSchema } from '@/domain/validation';
 
 import { weekComplianceState } from '../complianceMeta';
 import {
+  distanceInputError,
   formatDistanceInput,
   jointNewHref,
   parseDistanceInput,
@@ -26,7 +27,7 @@ import {
   withoutStaleCoaching,
   workoutToForm,
 } from '../form';
-import { timeRangeLabel, workoutMetaLine } from '../format';
+import { timeRangeLabel, workoutA11yLabel, workoutMetaLine } from '../format';
 import { isRpe, rpeLabel } from '../rpe';
 import {
   snapStepMinutes,
@@ -295,5 +296,95 @@ describe('rpe and compliance bands', () => {
     expect(weekComplianceState(0.9)).toBe('done');
     expect(weekComplianceState(0.6)).toBe('partial');
     expect(weekComplianceState(0.3)).toBe('off');
+  });
+});
+
+describe('distance field', () => {
+  test('metres accept a thousands separator', () => {
+    expect(parseDistanceInput('2.500', 'swim')).toBe(2500);
+    expect(parseDistanceInput('2,500', 'swim')).toBe(2500);
+    expect(parseDistanceInput('1.500', 'run')).toBe(1500);
+  });
+
+  test('text that is not a distance is an error, empty is not', () => {
+    expect(distanceInputError('abc', 'run')).toBe('La distancia no es un número válido.');
+    expect(distanceInputError('1,5,3', 'run')).not.toBeNull();
+    expect(distanceInputError('', 'run')).toBeNull();
+    expect(distanceInputError('10,5', 'run')).toBeNull();
+  });
+
+  test('an untouched field keeps the stored metres', () => {
+    const w = makeWorkout({ sport: 'run', distanceM: 10050 });
+    const state = workoutToForm(w);
+    expect(formToDraft({ ...state, title: 'Otro título' }, undefined, w).distanceM).toBe(10050);
+    expect(formToDraft({ ...state, distance: '12' }, undefined, w).distanceM).toBe(12000);
+  });
+});
+
+describe('editPatch follows a new duration', () => {
+  const steps = [
+    { kind: 'warmup' as const, durationMin: 15, intensity: 'recovery' as const },
+    { kind: 'work' as const, durationMin: 60, intensity: 'endurance' as const },
+    { kind: 'cooldown' as const, durationMin: 10, intensity: 'recovery' as const },
+  ];
+  const before = makeWorkout({
+    sport: 'bike',
+    durationMin: 85,
+    distanceM: 15000,
+    description: "1h 25' (unos 15 km) a ritmo cómodo",
+    steps,
+  });
+
+  test('untouched steps, distance and text are fitted to the new length', () => {
+    const state = { ...workoutToForm(before), durationMin: 45 };
+    const patch = editPatch(before, formToDraft(state, undefined, before));
+    expect(stepsTotalMinutes(patch.steps ?? [])).toBe(45);
+    expect(patch.distanceM).toBeLessThan(15000);
+    expect(patch.description).toMatch(/^45' \(unos /);
+  });
+
+  test('an interval session cut short names the repetitions left, unless the steps or the title were edited', () => {
+    const sets = makeWorkout({
+      sport: 'run',
+      title: "Series umbral 4×8'",
+      description: "4×8' en umbral con 2' de trote entre series.",
+      durationMin: 70,
+      steps: [
+        { kind: 'warmup', durationMin: 15 },
+        { kind: 'work', durationMin: 8, repeat: 4 },
+        { kind: 'recovery', durationMin: 2, repeat: 4 },
+        { kind: 'cooldown', durationMin: 15 },
+      ],
+    });
+    const state = { ...workoutToForm(sets), durationMin: 40 };
+    const patch = editPatch(sets, formToDraft(state, undefined, sets));
+    expect(patch.steps?.[1]?.repeat).toBe(2);
+    expect(patch).toMatchObject({ title: "Series umbral 2×8'", description: "2×8' en umbral con 2' de trote entre series." });
+
+    const named = editPatch(sets, formToDraft({ ...state, title: 'Mis series' }, undefined, sets));
+    expect(named.title).toBe('Mis series');
+    const ownSteps = editPatch(sets, formToDraft({ ...state, steps: state.steps.slice(0, 3) }, undefined, sets));
+    expect(ownSteps.title).toBe("Series umbral 4×8'");
+  });
+
+  test('what the athlete edited by hand wins', () => {
+    const state = { ...workoutToForm(before), durationMin: 45, distance: '20', description: 'Mi texto' };
+    const patch = editPatch(before, formToDraft(state, undefined, before));
+    expect(patch.distanceM).toBe(20000);
+    expect(patch.description).toBe('Mi texto');
+    expect(stepsTotalMinutes(patch.steps ?? [])).toBe(45);
+  });
+
+  test('a changed sport keeps the form as it is', () => {
+    const state = { ...workoutToForm(before), sport: 'run' as const, durationMin: 45 };
+    const patch = editPatch(before, formToDraft(state, undefined, before));
+    expect(patch.steps).toEqual(steps);
+  });
+});
+
+describe('intensity zone label', () => {
+  test('strength and mobility sessions do not say a zone', () => {
+    expect(workoutA11yLabel(makeWorkout({ sport: 'strength', intensity: 'tempo' }), {})).not.toMatch(/Tempo/);
+    expect(workoutA11yLabel(makeWorkout({ sport: 'run', intensity: 'tempo' }), {})).toMatch(/Tempo/);
   });
 });

@@ -6,7 +6,7 @@
  * by the demo and as the fallback when the AI is not available.
  */
 import type { Intensity, Sport, Weekday, WorkoutStep } from './types';
-import { buildPlan } from './planImport';
+import { buildPlan, minutesFromDistance, stepsMinutes } from './planImport';
 import type { ImportConfidence, ImportedPlan, PlanImportSource } from './planImport';
 
 /** Lower case, no accents: "Miércoles" → "miercoles". */
@@ -54,8 +54,11 @@ const INTERVAL_RE = /(\d+)\s*[x×]\s*\(?\s*(\d+(?:[.,]\d+)?)\s*(min\b|minutos|'|
 /** Recoveries between reps ("rec 3'", "/ 90\"", "descanso 2 min"): never the session's total. */
 const RECOVERY_RE = /(?:\brec\w*|\bdescanso|\brecuperaci\w*|\/)\s*(?:de\s*)?\d{1,3}(?:[.,]\d+)?\s*(?:'|′|min\w*|seg\w*|s\b|")/gi;
 
+/** "3' rec", "90\" descanso": the amount written before the word. */
+const TRAILING_RECOVERY_RE = /\d{1,3}(?:[.,]\d+)?\s*(?:'|′|min\w*|seg\w*|s\b|")\s*(?:de\s*)?(?:\brec\w*|\bdescanso)/gi;
+
 function withoutIntervals(text: string): string {
-  return text.replace(INTERVAL_RE, ' ').replace(RECOVERY_RE, ' ');
+  return text.replace(INTERVAL_RE, ' ').replace(RECOVERY_RE, ' ').replace(TRAILING_RECOVERY_RE, ' ');
 }
 
 /** Total minutes written in the text ("1h30", "1:30:00", "90'", "45 min", "1,5 h"), ignoring interval sets. */
@@ -162,7 +165,9 @@ export function parseSteps(text: string): WorkoutStep[] {
     const zone = zoneAfter(rest);
     if (zone) work.intensity = zone;
     steps.push(work);
-    const rec = /^[^x×]{0,30}?(?:\brec\w*|\bdescanso|\brest|\/)\s*(?:de\s*)?(\d{1,3}(?:[.,]\d+)?)\s*('|′|min\w*|seg\w*|s\b|")/.exec(rest);
+    const rec =
+      /^[^x×]{0,30}?(?:\brec\w*|\bdescanso|\brest|\/)\s*(?:de\s*)?(\d{1,3}(?:[.,]\d+)?)\s*('|′|min\w*|seg\w*|s\b|")/.exec(rest) ??
+      /^[^x×]{0,30}?(\d{1,3}(?:[.,]\d+)?)\s*('|′|min\w*|seg\w*|s\b|")\s*(?:de\s*)?(?:\brec\w*|\bdescanso|\brest)/.exec(rest);
     if (rec) {
       const isSeconds = /^(seg|s$|")/.test(rec[2]);
       const minutes = isSeconds ? Math.max(1, Math.round(num(rec[1]) / 60)) : num(rec[1]);
@@ -191,9 +196,16 @@ export interface LineSession {
 }
 
 function titleOf(text: string): string {
-  const first = text.split(/[.:;(\n]/)[0]?.trim() ?? '';
+  // A colon inside a time ("1:30:00") is not a separator.
+  const first = text.split(/[.;(\n]|:(?!\d)/)[0]?.trim() ?? '';
   const clean = first.replace(/\s+/g, ' ');
   return clean.length > 0 ? clean.charAt(0).toUpperCase() + clean.slice(1, 80) : '';
+}
+
+/** Minutes of all steps, distance-only steps estimated from the sport's pace. */
+function structuredMinutes(steps: readonly WorkoutStep[], sport: Sport): number {
+  const byDistance = steps.reduce((sum, s) => sum + (s.durationMin ? 0 : minutesFromDistance(sport, s.distanceM ?? 0) * (s.repeat ?? 1)), 0);
+  return stepsMinutes(steps) + byDistance;
 }
 
 /** Reads one session description. `fallbackSport` is used when the text names none. */
@@ -206,6 +218,7 @@ export function parseSessionText(text: string, fallbackSport: Sport | null = nul
   const distanceM = parseDistance(clean);
   const explicit = parseIntensity(clean);
   const steps = parseSteps(clean);
+  const totalMin = structuredMinutes(steps, sport ?? 'other');
   const known = sport !== null;
   const confidence: ImportConfidence = !known || (durationMin === null && distanceM === null && steps.length === 0)
     ? 'low'
@@ -216,7 +229,7 @@ export function parseSessionText(text: string, fallbackSport: Sport | null = nul
   const intensity = explicit ?? (finalSport === 'mobility' ? 'recovery' : 'endurance');
   return {
     sport: finalSport,
-    durationMin,
+    durationMin: totalMin > 0 ? Math.max(durationMin ?? 0, totalMin) : durationMin,
     distanceM,
     intensity,
     steps,

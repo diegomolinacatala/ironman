@@ -81,6 +81,10 @@ export async function handleMcpHttp(req: Request, deps: McpEndpointDeps): Promis
   try {
     const auth = await authorize(req, deps);
     if (auth instanceof Response) return auth;
+    // A declared size over the limit is refused before the body is read.
+    if (Number(req.headers.get('content-length')) > MAX_BODY_BYTES) {
+      return toResponse(rpcError(413, null, RPC.INVALID_REQUEST, 'Mensaje demasiado grande'));
+    }
     const text = await req.text();
     if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
       return toResponse(rpcError(413, null, RPC.INVALID_REQUEST, 'Mensaje demasiado grande'));

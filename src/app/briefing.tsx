@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 
-import { todayISO } from '@/domain/dates';
+import { useToday } from '@/lib/useToday';
 import { BriefingDetail } from '@/features/briefing/BriefingDetail';
 import { ModalCancel } from '@/features/workouts/ModalClose';
 
@@ -10,10 +10,11 @@ import { ModalCancel } from '@/features/workouts/ModalClose';
  */
 export default function BriefingScreen() {
   const params = useLocalSearchParams<{ play?: string }>();
+  const today = useToday();
   return (
     <>
       <Stack.Screen options={{ headerLeft: () => <ModalCancel label="Cerrar" /> }} />
-      <BriefingDetail date={todayISO()} autoplay={params.play === '1'} />
+      <BriefingDetail date={today} autoplay={params.play === '1'} />
     </>
   );
 }

@@ -276,6 +276,11 @@ test('get_friends_availability returns masked items, common slots and same-sport
   assert.equal(friends[0].name, 'Álex');
   assert.ok(friends[0].commonSlots.length > 0);
   assert.equal(friends[0].sameSportDays[0].myWorkoutId, PLANNED_ID);
+  // Asked on Saturday 24 at 12:00 in Madrid: the days and hours already gone are not common slots.
+  const thisWeek = await run(state, 'get_friends_availability', { week_start: '2026-10-19', min_minutes: 60 });
+  const slots = (thisWeek.structuredContent as { friends: { commonSlots: { date: string; start: string }[] }[] }).friends[0].commonSlots;
+  assert.deepEqual(slots.map((s) => s.date), ['2026-10-24', '2026-10-25']);
+  assert.equal(slots[0].start, '12:00');
   const unknown = await run(state, 'get_friends_availability', { friend_ids: ['cccccccc-cccc-4ccc-8ccc-cccccccccccc'] });
   assert.equal(unknown.isError, true);
 });

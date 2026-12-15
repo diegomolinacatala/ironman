@@ -301,6 +301,7 @@ function canPlace(s: State, ctx: PlacementContext, i: number, spec: SessionSpec,
   const sports = sportsOn(s, i);
   const clash = cls === 'RACE' ? sports.includes(sport) : sports.some((x) => sportClash(sport, x));
   if (sport !== 'strength' && sport !== 'mobility' && clash) return no;
+  if (sport === 'strength' && sports.includes('strength')) return no;
   const current = dayHard(s, i);
   if (hp >= 1 && current >= 1) return no;
   const after = current + hp;

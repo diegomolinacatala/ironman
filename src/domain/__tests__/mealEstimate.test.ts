@@ -50,6 +50,15 @@ describe('estimateMealLocally', () => {
     expect(small.items).toEqual(['Ensalada con aliño · 120 g']);
   });
 
+  it('uses typed grams, counts two words for one food as two units and prices a biscuit as a biscuit', () => {
+    expect(estimateMealLocally(meal({ text: '100 g de arroz con pollo' })).items).toEqual(['Arroz cocido · 100 g', 'Pollo · 150 g']);
+    const beers = estimateMealLocally(meal({ text: 'una cerveza y una caña' }));
+    expect(beers.items).toEqual(['Cerveza · 2 uds']);
+    expect(beers.kcal).toBe(280);
+    const cookies = estimateMealLocally(meal({ text: 'plátano y 2 galletas' }));
+    expect(cookies.kcal).toBe(105 + 2 * 50);
+  });
+
   it('does not count a dish twice ("tortilla de patata" is not also "patata")', () => {
     const result = estimateMealLocally(meal({ text: 'tortilla de patata y un plátano', time: '21:30' }));
     expect(result.meal).toBe('dinner');

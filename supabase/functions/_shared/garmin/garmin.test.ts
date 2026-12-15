@@ -287,6 +287,38 @@ test('syncGarminUser upserts metrics with attribution and imports activities', a
   assert.equal(again.workoutsCompleted, 0);
 });
 
+test('syncGarminUser: an insert the database rejects does not abort the rest of the sync', async () => {
+  const state = emptyState();
+  const base = fakeStore(state);
+  let calls = 0;
+  const store = {
+    ...base,
+    async insertCompletedWorkout(...args: Parameters<typeof base.insertCompletedWorkout>) {
+      calls += 1;
+      if (calls === 1) throw new Error('check constraint');
+      return base.insertCompletedWorkout(...args);
+    },
+  };
+  const result = await syncGarminUser(
+    { api: createGarminApi(fakeFetch(okGarmin), 'https://garmin.test'), store, now: fixedNow, logger: silentLogger },
+    { userId: USER, apiKey: KEY, timezone: 'Europe/Madrid' },
+  );
+  assert.equal(result.activitiesImported, calls - 1);
+  assert.equal(result.metricsDays, 2);
+});
+
+test('syncGarminUser: when the database rejects every row the sync fails instead of reporting success', async () => {
+  const base = fakeStore(emptyState());
+  const store = { ...base, async insertCompletedWorkout(): Promise<never> { throw new Error('check constraint'); } };
+  await assert.rejects(
+    syncGarminUser(
+      { api: createGarminApi(fakeFetch(okGarmin), 'https://garmin.test'), store, now: fixedNow, logger: silentLogger },
+      { userId: USER, apiKey: KEY, timezone: 'Europe/Madrid' },
+    ),
+    /check constraint/,
+  );
+});
+
 function credentialStore(initial: GarminCredential | null = null) {
   const rec = { current: initial, deleted: false };
   const store: CredentialStore = {

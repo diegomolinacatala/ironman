@@ -494,6 +494,18 @@ describe('Disponibilidad', () => {
     expect(mockUpdateProfile.mock.calls[0]?.[0]).toMatchObject({ availability: { mode: 'manual', weeklyHoursTarget: 9 } });
   });
 
+  test('switching Automático on and off again keeps the manual setup', async () => {
+    await render(<AvailabilitySettingsScreen />);
+    await fireEvent(screen.getByLabelText('Automático'), 'valueChange', false);
+    await fireEvent.press(screen.getByLabelText('Sumar: Horas por semana'));
+    expect(screen.getByText('9,5 h')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Lunes, Mañana'));
+    await fireEvent(screen.getByLabelText('Automático'), 'valueChange', true);
+    await fireEvent(screen.getByLabelText('Automático'), 'valueChange', false);
+    expect(screen.getByText('9,5 h')).toBeTruthy();
+    expect(screen.getByLabelText('Lunes, Mañana').props.accessibilityState.checked).toBe(true);
+  });
+
   test('a save error is shown next to the pinned button', async () => {
     mockUpdateProfile.mockRejectedValueOnce(new Error('Sin conexión'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -505,6 +517,14 @@ describe('Disponibilidad', () => {
 });
 
 describe('Perfil', () => {
+  test('sends only what changed', async () => {
+    await render(<ProfileSettingsScreen />);
+    await fireEvent.changeText(screen.getByPlaceholderText('4:30'), '4:20');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledTimes(1));
+    expect(Object.keys(mockUpdateProfile.mock.calls[0]?.[0] ?? {})).toEqual(['thresholds']);
+  });
+
   test('saves thresholds and coach notes, keeping unmanaged threshold fields', async () => {
     await render(<ProfileSettingsScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText('4:30'), '4:20');

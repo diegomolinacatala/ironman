@@ -2,6 +2,7 @@ import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
+import { makeJoint } from '@/domain/__tests__/fixtures';
 import { makeEvent, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
 import { layoutDay } from '../calendarModel';
@@ -61,5 +62,14 @@ describe('WeekCalendar', () => {
     expect(screen.getByRole('button', { name: /Técnica.*sin hora$/ })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Cena de empresa' }));
     expect(mockRouter.push).toHaveBeenCalledWith(`/event/edit?id=e1&date=${TUESDAY}`);
+  });
+});
+
+describe('WeekCalendar quedadas', () => {
+  test('a loose quedada is a pill in the top row that opens it', async () => {
+    const joint = makeJoint({ id: 'j1', date: MONDAY, title: 'Series en el Retiro', startTime: '19:00' });
+    await renderMeasured(days({ [MONDAY]: { joint: [joint] } }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Quedada: Series en el Retiro · 19:00' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/joint/j1');
   });
 });

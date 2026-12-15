@@ -5,6 +5,7 @@
  */
 import { applyPlanChanges } from './changes';
 import { SLOT_MARGIN_MIN, START_OFFSET_MIN } from './constants';
+import { planningAvailability } from './availability';
 import { addDays, daysInRange, formatDayMedium, maxDate, minDate, minutesToTime, timeToMinutes, weekdayOf } from './dates';
 import { eventRangesOn, fitsInFreeTime, largestGap, untimedEventMinutesOn } from './freeTime';
 import { isHardDay, lifeEventHardPoints, workoutHardPoints } from './hardness';
@@ -13,7 +14,7 @@ import { allowsSession, intensityRank, restrictionsForDates, type DayRestriction
 import { easyCodeFor } from './sessionEasier';
 import { withWeekContext } from './weekContext';
 import { buildSession, SESSION_CATALOG, type SessionContext } from './sessions';
-import { scaleSteps } from './stepScale';
+import { resizedCoaching, resizedText, scaleSteps, scaledDistanceM } from './stepScale';
 import { busyRangesOn, rangesLength, subtractRanges, windowRangesOn, type MinuteRange } from './timeRanges';
 import { estimateTss } from './load';
 import type {
@@ -100,7 +101,9 @@ export function makeCtx(input: ReplanInput, extraEvents: readonly LifeEvent[] = 
   const events = [...base, ...extraEvents.filter((e) => !base.some((x) => x.id === e.id))];
   const dates = daysInRange({ from: addDays(input.today, -7), to: addDays(weekEnd, 7) });
   // «Mis sitios» and «Tu semana» (weekContext.ts) restrict the days like the imprevistos.
-  return { input, today: input.today, weekEnd, events, restrictions: withWeekContext(restrictionsForDates(dates, events), input.profile), easyWeek: false };
+  // Same availability as the planner: automatic mode ignores any stored rest day and windows.
+  const planned = { ...input, profile: { ...input.profile, availability: planningAvailability(input.profile.availability) } };
+  return { input: planned, today: input.today, weekEnd, events, restrictions: withWeekContext(restrictionsForDates(dates, events), input.profile), easyWeek: false };
 }
 
 /** No pool restriction, or `date` is one of the athlete's pool days. */
@@ -432,7 +435,9 @@ export interface EasyPatchOptions {
 export function easyPatch(w: Workout, opts: EasyPatchOptions, sctx: SessionContext = {}): Partial<WorkoutDraft> {
   const sport = opts.sport ?? (w.sport === 'brick' ? 'bike' : w.sport);
   const intensity: Intensity = opts.intensity ?? 'endurance';
-  const durationMin = roundDuration(opts.durationMin);
+  // Rounding to 5' never makes an easier version longer than its session; a longer one is only what the caller asked for.
+  const rounded = roundDuration(opts.durationMin);
+  const durationMin = opts.durationMin > w.durationMin ? rounded : Math.min(rounded, Math.max(10, w.durationMin));
   const code = easyCodeFor(sport, intensity === 'recovery' ? 'recovery' : 'endurance');
   if (!code) return { sport, intensity, durationMin, distanceM: null, steps: [], coaching: null, tss: estimateTss({ sport, intensity, durationMin }) };
   // Easy strength is mobility: the easy session's own sport.
@@ -461,10 +466,23 @@ export function downgrade(plan: WorkingPlan, ctx: ReplanCtx, w: Workout, opts: E
   return record(plan, { op: 'update', workoutId: w.id, patch: easyPatch(w, opts, sessionCtxOf(ctx)), reason: withPartner(w, ctx, reason) });
 }
 
-/** Patch that shortens a session to `durationMin`, its steps scaled so they never exceed it. */
+/** Patch that shortens a session to `durationMin`: steps, distance and the leading duration of its texts follow. */
 export function shortenedPatch(w: Workout, durationMin: number): Partial<WorkoutDraft> {
-  const steps = w.steps.length > 0 ? { steps: scaleSteps(w.steps, w.durationMin, durationMin) } : {};
-  return { durationMin, tss: estimateTss({ ...w, durationMin }), ...steps };
+  const steps = w.steps.length > 0 ? scaleSteps(w.steps, w.durationMin, durationMin) : w.steps;
+  const distanceM = scaledDistanceM(w, durationMin);
+  const to = { durationMin, distanceM };
+  const description = w.description ? resizedText(w.description, w, to) : w.description;
+  const title = resizedText(w.title, w, to);
+  const coaching = resizedCoaching(w.coaching, w, durationMin);
+  return {
+    durationMin,
+    tss: estimateTss({ ...w, durationMin }),
+    ...(w.steps.length > 0 ? { steps } : {}),
+    ...(distanceM !== (w.distanceM ?? null) ? { distanceM } : {}),
+    ...(description !== w.description ? { description } : {}),
+    ...(title !== w.title ? { title } : {}),
+    ...(coaching && coaching !== w.coaching ? { coaching } : {}),
+  };
 }
 
 export function shorten(plan: WorkingPlan, ctx: ReplanCtx, w: Workout, factor: number, reason: string): WorkingPlan {

@@ -10,6 +10,7 @@ import {
   applyAnswer,
   contextSubtitle,
   finish,
+  followUps,
   nextQuestion,
   periodEventDraft,
   progress,
@@ -123,6 +124,22 @@ describe('interviewModel', () => {
     expect(ids(applyAnswer(base, 'weekend', { choice: 'same' }))).not.toContain('weekend_sleep');
   });
 
+  test('changing the occupation drops what no longer applies and asks it again when it comes back', () => {
+    const period = { kind: 'exams' as const, from: '2027-01-12', to: '2027-01-30', label: 'Exámenes', eventId: 'ev-1' };
+    let ctx = applyAnswer(EMPTY_ATHLETE_CONTEXT, 'occupation', { choice: 'study' });
+    ctx = applyAnswer(ctx, 'load', { choice: 'high' });
+    ctx = applyAnswer(ctx, 'schedule', { choice: 'mornings' });
+    ctx = applyAnswer(ctx, 'exams', { periods: [period] });
+    const none = applyAnswer(ctx, 'occupation', { choice: 'none' });
+    expect(none.load).toBeNull();
+    expect(none.periods).toEqual([]);
+    expect(none.answered).toEqual(['occupation']);
+    const back = applyAnswer(none, 'occupation', { choice: 'work' });
+    expect(followUps('occupation', back, SPORTS)).toBe('load');
+    expect(applyAnswer(ctx, 'occupation', { choice: 'work' }).periods).toEqual([]);
+    expect(applyAnswer(ctx, 'occupation', { choice: 'both' }).periods).toEqual([period]);
+  });
+
   test('resumable: answered and skipped ids decide the next question; finish closes it', () => {
     let ctx = applyAnswer(EMPTY_ATHLETE_CONTEXT, 'swim_bg', { choice: 'lifelong' });
     ctx = applyAnswer(ctx, 'swim_goal', { choice: 'maintain' });
@@ -193,6 +210,25 @@ describe('Tu contexto screen', () => {
     await fireEvent.press(screen.getByText('Seguir'));
     await waitFor(() => expect(mockCreateEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'exam', startDate: '2027-01-12', endDate: '2027-01-30' })));
     await waitFor(() => expect(savedContext().periods).toEqual([{ kind: 'exams', from: '2027-01-12', to: '2027-01-30', label: 'Exámenes', eventId: 'ev-2027-01-12' }]));
+  });
+
+  test('a failed save keeps the ids of the events it created, so the retry does not duplicate them', async () => {
+    const answered = ['swim_bg', 'swim_goal', 'bike_bg', 'bike_goal', 'run_bg', 'run_goal', 'limitations', 'races', 'occupation', 'load', 'schedule'];
+    mockState.profile = { ...mockProfile, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, occupation: 'study', answered } };
+    mockUpdateProfile.mockRejectedValueOnce(new Error('offline'));
+    await render(<AthleteContextScreen />);
+    await fireEvent.press(screen.getAllByText('Elegir fecha')[0]!);
+    await fireEvent.press(screen.getAllByText('Elegir fecha')[0]!);
+    await fireEvent.changeText(screen.getAllByTestId('date-picker')[0]!, '2027-01-12');
+    await fireEvent.changeText(screen.getAllByTestId('date-picker')[1]!, '2027-01-30');
+    await fireEvent.press(screen.getByText('Añadir'));
+    await fireEvent.press(screen.getByText('Seguir'));
+    await waitFor(() => expect(mockCreateEvent).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText('offline')).toBeTruthy());
+    await fireEvent.press(screen.getByText('Saltar'));
+    await waitFor(() => expect(savedContext().answered).toContain('exams'));
+    expect(mockCreateEvent).toHaveBeenCalledTimes(1);
+    expect(savedContext().periods[0]?.eventId).toBe('ev-2027-01-12');
   });
 
   test('«¿Algo más?» without the AI keeps the text as a note; finishing shows the summary', async () => {

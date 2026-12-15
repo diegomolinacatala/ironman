@@ -52,7 +52,7 @@ export function StatsWeek({ weeks: all }: { weeks: readonly VolumeWeek[] }) {
             ))}
           </List>
           <Text variant="caption" color="textMuted">
-            Cumplida: entre el 80 y el 120 % de lo previsto.
+            Cumplida: el 80 % o más de lo previsto.
           </Text>
         </Section>
       ) : null}

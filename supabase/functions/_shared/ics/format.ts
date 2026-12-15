@@ -2,7 +2,7 @@
  * Minimal RFC 5545 writer: TEXT escaping, 75-octet line folding (UTF-8 safe),
  * CRLF line endings, Europe/Madrid VTIMEZONE, timed and all-day VEVENTs.
  */
-import { addDays, timeToMinutes } from '../dates.ts';
+import { addDays, timeToMinutes, zonedToUtc } from '../dates.ts';
 import type { ISODate, ISOTime } from '../types.ts';
 
 export const ICS_TZID = 'Europe/Madrid';
@@ -93,14 +93,22 @@ export interface IcsEvent {
   status?: 'CONFIRMED' | 'TENTATIVE' | 'CANCELLED';
 }
 
-function eventLines(e: IcsEvent): string[] {
+/** Wall clock of `tz` as a floating-free UTC instant (used when the athlete is not on the Madrid VTIMEZONE). */
+function utcLine(name: 'DTSTART' | 'DTEND', date: ISODate, time: ISOTime, tz: string): string {
+  return `${name}:${formatUtcStamp(new Date(zonedToUtc(date, time, tz)))}`;
+}
+
+function eventLines(e: IcsEvent, tz: string): string[] {
+  const madrid = tz === ICS_TZID;
   const timing = e.startTime
     ? (() => {
         const end = localEnd(e.date, e.startTime, e.durationMin);
-        return [
-          `DTSTART;TZID=${ICS_TZID}:${formatLocalDateTime(e.date, e.startTime)}`,
-          `DTEND;TZID=${ICS_TZID}:${formatLocalDateTime(end.date, end.time)}`,
-        ];
+        return madrid
+          ? [
+              `DTSTART;TZID=${ICS_TZID}:${formatLocalDateTime(e.date, e.startTime)}`,
+              `DTEND;TZID=${ICS_TZID}:${formatLocalDateTime(end.date, end.time)}`,
+            ]
+          : [utcLine('DTSTART', e.date, e.startTime, tz), utcLine('DTEND', end.date, end.time, tz)];
       })()
     : [`DTSTART;VALUE=DATE:${compactDate(e.date)}`, `DTEND;VALUE=DATE:${compactDate(addDays(e.date, 1))}`];
   return [
@@ -118,7 +126,8 @@ function eventLines(e: IcsEvent): string[] {
   ];
 }
 
-export function buildCalendar(events: readonly IcsEvent[], name: string): string {
+/** `tz` is the athlete's zone: Europe/Madrid keeps local times with the VTIMEZONE, any other zone gets UTC instants. */
+export function buildCalendar(events: readonly IcsEvent[], name: string, tz: string = ICS_TZID): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -127,11 +136,11 @@ export function buildCalendar(events: readonly IcsEvent[], name: string): string
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeText(name)}`,
     `X-WR-CALDESC:${escapeText('Tus entrenos y quedadas planificados en Road to Ironman')}`,
-    `X-WR-TIMEZONE:${ICS_TZID}`,
+    `X-WR-TIMEZONE:${tz}`,
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
     'X-PUBLISHED-TTL:PT1H',
-    ...VTIMEZONE_MADRID,
-    ...events.flatMap(eventLines),
+    ...(tz === ICS_TZID ? VTIMEZONE_MADRID : []),
+    ...events.flatMap((e) => eventLines(e, tz)),
     'END:VCALENDAR',
   ];
   return lines.map(foldLine).join(CRLF) + CRLF;

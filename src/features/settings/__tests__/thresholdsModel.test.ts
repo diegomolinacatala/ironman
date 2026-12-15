@@ -21,6 +21,23 @@ describe('thresholdsModel', () => {
     expect(parsePace('5')).toBe(300);
   });
 
+  test('parsePace reads one digit after a comma or dot as a decimal minute', () => {
+    expect(parsePace('4,5')).toBe(270);
+    expect(parsePace('4.5')).toBe(270);
+    expect(parsePace('1,5')).toBe(90);
+    expect(parsePace('4,30')).toBe(270);
+    expect(parseThresholdInputs({ ...EMPTY_THRESHOLD_INPUTS, swimCss: '1,5' }).thresholds.swimCssSecPer100m).toBe(90);
+  });
+
+  test('parsePace rejects a single digit of seconds after a colon', () => {
+    expect(parsePace('4:5')).toBeNull();
+    expect(parsePace("4'5")).toBeNull();
+  });
+
+  test('heart-rate limits match the validation schema', () => {
+    expect(parseThresholdInputs({ ...EMPTY_THRESHOLD_INPUTS, maxHr: '110', lthr: '85' }).isValid).toBe(true);
+  });
+
   test('parsePace rejects invalid input', () => {
     expect(parsePace('')).toBeNull();
     expect(parsePace('4:75')).toBeNull();

@@ -88,10 +88,12 @@ export function inboxApi(ctx: SupabaseCtx): InboxMethods {
   }
 
   async function setProposalStatus(id: UUID, status: ProposalStatus): Promise<void> {
-    await runVoid(
+    // RLS answers "0 rows" for a proposal that is not mine (or gone): that is an error, like in the demo.
+    const rows = await run<{ id: UUID }[] | null>(
       'setProposalStatus',
-      client.from('plan_proposals').update({ status, updated_at: ctx.now() }).eq('id', id),
+      client.from('plan_proposals').update({ status, updated_at: ctx.now() }).eq('id', id).select('id'),
     );
+    if (!rows || rows.length === 0) throw new RepositoryError('not_found', 'Esa propuesta ya no existe.');
   }
 
   return {

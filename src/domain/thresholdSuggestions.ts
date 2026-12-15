@@ -147,11 +147,12 @@ function maxHrSuggestion(workouts: readonly Workout[], t: Thresholds): Threshold
   };
 }
 
-const TEST_RE = /\b(test|ftp)\b/i;
+/** A real test says so in its title; "FTP" alone (sweet spot at 90 % of FTP) does not. */
+const TEST_RE = /\b(test|prueba)\b/i;
 
 function ftpSuggestion(workouts: readonly Workout[], t: Thresholds): ThresholdSuggestion | null {
   const test = workouts
-    .filter((w) => w.sport === 'bike' && isNum(w.completed?.bestPower20MinW) && TEST_RE.test(`${w.title} ${w.description ?? ''}`))
+    .filter((w) => w.sport === 'bike' && isNum(w.completed?.bestPower20MinW) && TEST_RE.test(w.title))
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   const best20 = test?.completed?.bestPower20MinW;
   if (!test || !isNum(best20) || best20 < 60 || best20 > 750) return null;

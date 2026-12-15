@@ -11,8 +11,6 @@ export interface IntegrationCardProps {
   icon?: IconName;
   title: string;
   status: { tone: StatusTone; label: string };
-  /** Ignored badge text is dropped: the title says it. */
-  badge?: string;
   children: ReactNode;
 }
 

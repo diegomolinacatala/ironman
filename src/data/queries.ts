@@ -38,8 +38,10 @@ import type {
 import type { PlanImportDraft, PlanParseInput } from '@/domain/planImport';
 
 import { useAuth, useRepository } from './context';
-import { checkinKey, completeKey, removeOfflineKey, useOfflineItems, type OfflineItem } from './offline/offlineQueue';
-import { checkinOf, completedWorkout, saveOrQueue } from './offline/offlineSync';
+import { checkinKey, completeKey, getOfflineItems, removeOfflineKey, useOfflineItems, type OfflineItem } from './offline/offlineQueue';
+import { assertCheckinDraft } from './demo/validation';
+import { validateCompleted } from './demo/workoutOps';
+import { checkinOf, completedWorkout, isRetryableError, saveOrQueue } from './offline/offlineSync';
 import { withPendingCheckins, withPendingCompletion, withPendingCompletions } from './offline/pendingOverlay';
 import type { ChangeTopic } from './repository';
 
@@ -270,6 +272,8 @@ export function useCompleteWorkout() {
     mutationFn: async ({ id, data, workout }: { id: UUID; data: CompletedData; workout?: Workout }) => {
       const base = workout ?? cachedWorkout(client, id);
       const outcome = await saveOrQueue({
+        // A value the server would refuse fails in the form, instead of vanishing from the queue later.
+        validate: () => validateCompleted(data),
         userId,
         item: { kind: 'complete', key: completeKey(id), workoutId: id, data },
         send: () => repo.completeWorkout(id, data),
@@ -291,11 +295,22 @@ export function useSkipWorkout() {
 
 export function useResetWorkout() {
   const repo = useRepository();
+  const client = useQueryClient();
   const userId = useAuth().session?.userId ?? null;
   return useRepoMutation(async (id: UUID) => {
-    // «Reabrir» also undoes a «Hecho» still waiting on the phone.
-    if (userId) await removeOfflineKey(userId, completeKey(id));
-    return repo.resetWorkout(id);
+    try {
+      const reopened = await repo.resetWorkout(id);
+      // «Reabrir» also undoes a «Hecho» still waiting on the phone: only once the server has reopened it.
+      if (userId) await removeOfflineKey(userId, completeKey(id));
+      return reopened;
+    } catch (error) {
+      // No connection: the «Hecho» waiting on the phone never reached the server, so dropping it is the reopening.
+      const waiting = userId ? getOfflineItems(userId).some((item) => item.key === completeKey(id)) : false;
+      const base = cachedWorkout(client, id);
+      if (!userId || !waiting || !base || !isRetryableError(error)) throw error;
+      await removeOfflineKey(userId, completeKey(id));
+      return { ...base, status: 'planned', completed: null } satisfies Workout;
+    }
   }, ['workouts', 'feed']);
 }
 
@@ -472,6 +487,7 @@ export function useUpsertCheckin() {
     networkMode: 'always',
     mutationFn: async (draft: CheckinDraft) => {
       const outcome = await saveOrQueue({
+        validate: () => assertCheckinDraft(draft),
         userId,
         item: { kind: 'checkin', key: checkinKey(draft.date), draft },
         send: () => repo.upsertCheckin(draft),

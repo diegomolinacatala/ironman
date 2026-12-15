@@ -227,6 +227,11 @@ function clampScore(n: number): number {
   return Math.min(100, Math.max(0, Math.round(n)));
 }
 
+/** A green day that already carries a caveat (one amber signal): its sentence says what to do. */
+export function hasReadinessCaveat(readiness: Pick<Readiness, 'level' | 'recommendation'>): boolean {
+  return readiness.level === 'green' && readiness.recommendation === RECOMMENDATIONS.note;
+}
+
 const RECOMMENDATIONS: Record<ReadinessLevel | 'note', string> = {
   green: 'Todo en orden: sigue el plan de hoy.',
   note: 'Sigue el plan, pero si te notas cansado cambia la sesión dura por una suave.',

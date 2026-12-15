@@ -304,6 +304,11 @@ describe('dayOutlook', () => {
     expect(mixed).toMatchObject({ rainHours: 6, dryGaps: ['14:00–22:00'], tempMin: 12, coarse: false });
   });
 
+  it('names each rainy spell instead of one span over a dry gap', () => {
+    const twoShowers = dayOutlook(day(WED, (h) => (h === 8 || h === 20 ? 2 : 0)), WED);
+    expect(twoShowers?.summary).toBe('lluvia a las 8; lluvia a las 20; seco entre las 9 y las 20');
+  });
+
   it('gives temperatures and wind, flags 6-hour blocks and is null without daytime hours', () => {
     const outlook = dayOutlook(day(WED, () => 0, { coarse: true }), WED);
     expect(outlook).toMatchObject({ tempMin: 12, tempMax: 19, windMaxKmh: 31, coarse: true });

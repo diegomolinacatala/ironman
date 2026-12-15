@@ -167,3 +167,12 @@ describe('session prescriptions (coaching)', () => {
     expect(specToDraft({ code: 'MOB', durationMin: 20, priority: 7 }, '2026-11-10', null).coaching?.keys.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('shrunken long brick', () => {
+  test.each([85, 95, 100, 130])('steps add up to the duration (%i min) and none lasts 0', (d) => {
+    const c = buildSession(spec('BRICK', d, { brickRunMin: 45, racePace: true, longBrick: true }), CTX);
+    const total = c.steps.reduce((sum, s) => sum + (s.durationMin ?? 0) * (s.repeat ?? 1), 0);
+    expect(total).toBe(d);
+    expect(c.steps.every((s) => (s.durationMin ?? 1) > 0)).toBe(true);
+  });
+});

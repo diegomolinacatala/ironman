@@ -139,7 +139,8 @@ export default function TalkScreen() {
           keyboardDismissMode="interactive"
           onContentSizeChange={() => {
             // Scroll once per message. Opening a proposal or receiving a long reply keeps the reader's place.
-            const id = state.pending?.id ?? state.turns.at(-1)?.id;
+            // A failed send gets its own key so its error notice scrolls into view.
+            const id = state.pending?.id ?? (state.failed ? `${state.failed.id}:failed` : state.turns.at(-1)?.id);
             if (id && id !== lastScrolledTurn.current) {
               lastScrolledTurn.current = id;
               scrollRef.current?.scrollToEnd({ animated: sending && !reducedMotion });

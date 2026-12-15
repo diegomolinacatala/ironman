@@ -20,6 +20,8 @@ export interface DoneSectionProps {
   raceDistance: RaceDistance | null;
   verdict: CoachVerdictModel | null;
   flow: WorkoutAnalysisFlow;
+  /** Where the coach's text sits in the screen (y in pt), so the screen can scroll to it. */
+  onAnalysisLayout?: (y: number) => void;
 }
 
 /** Coach text as first sentence + the rest; the analysis wins over the rules verdict. */
@@ -50,7 +52,7 @@ function CompareRowView({ row }: { row: CompareRow }) {
 }
 
 /** A finished session: plan against done in numbers, the coach's first sentence and «Leer más». */
-export function DoneSection({ workout, compliance, thresholds, raceDistance, verdict, flow }: DoneSectionProps) {
+export function DoneSection({ workout, compliance, thresholds, raceDistance, verdict, flow, onAnalysisLayout }: DoneSectionProps) {
   const [open, setOpen] = useState(false);
   if (workout.status === 'skipped') {
     return workout.completed?.notes ? <Text variant="body">{workout.completed.notes}</Text> : null;
@@ -90,26 +92,28 @@ export function DoneSection({ workout, compliance, thresholds, raceDistance, ver
         ) : null}
       </Section>
       {text ? (
-        <Section>
-          {flow.analysis && flow.analysis.engine !== 'ai' ? (
-            <Text variant="caption" color="textMuted">
-              Análisis rápido, sin IA
-            </Text>
-          ) : null}
-          <Text variant="body">{text.lead}</Text>
-          {open
-            ? text.more.map((line) => (
-                <Text key={line} variant="body" color="textMuted">
-                  {line}
-                </Text>
-              ))
-            : null}
-          {open ? <SimilarSessionsNote workout={workout} /> : null}
-          {text.more.length > 0 ? (
-            <Button label={open ? 'Leer menos' : 'Leer más'} variant="ghost" size="sm" onPress={() => setOpen((v) => !v)} style={styles.more} />
-          ) : null}
-          {open && flow.analysis ? <Button label="Volver a analizar" variant="ghost" size="sm" onPress={() => flow.analyze(true)} style={styles.more} /> : null}
-        </Section>
+        <View onLayout={(e) => onAnalysisLayout?.(e.nativeEvent.layout.y)}>
+          <Section>
+            {flow.analysis && flow.analysis.engine !== 'ai' ? (
+              <Text variant="caption" color="textMuted">
+                Análisis rápido, sin IA
+              </Text>
+            ) : null}
+            <Text variant="body">{text.lead}</Text>
+            {open
+              ? text.more.map((line) => (
+                  <Text key={line} variant="body" color="textMuted">
+                    {line}
+                  </Text>
+                ))
+              : null}
+            {open ? <SimilarSessionsNote workout={workout} /> : null}
+            {text.more.length > 0 ? (
+              <Button label={open ? 'Leer menos' : 'Leer más'} variant="ghost" size="sm" onPress={() => setOpen((v) => !v)} style={styles.more} />
+            ) : null}
+            {open && flow.analysis ? <Button label="Volver a analizar" variant="ghost" size="sm" onPress={() => flow.analyze(true)} style={styles.more} /> : null}
+          </Section>
+        </View>
       ) : null}
       {flow.error ? <ErrorNotice message={flow.error} onRetry={() => flow.analyze(flow.analysis !== null)} /> : null}
     </>
@@ -123,5 +127,5 @@ const styles = StyleSheet.create({
   cell: { flex: 1 },
   real: { fontVariant: ['tabular-nums'] },
   tabular: { fontVariant: ['tabular-nums'] },
-  more: { alignSelf: 'flex-start' },
+  more: { alignSelf: 'flex-start', marginLeft: -space.md },
 });

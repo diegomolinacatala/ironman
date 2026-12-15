@@ -10,6 +10,8 @@ import { localParts, zonedToUtc } from '../dates.ts';
 import type { MetricsUpsert } from '../planning/store.ts';
 import type { ISODate, Sport } from '../types.ts';
 
+const MAX_DURATION_MIN = 720;
+
 export interface CorosActivity {
   /** COROS labelId (stored as external_id 'coros:<labelId>'). */
   id: string;
@@ -110,7 +112,8 @@ export function parseSportRecords(text: string, tz: string): CorosActivity[] {
       startTime: local?.time ?? null,
       sport,
       name: location ?? name,
-      durationMin: Math.max(1, Math.round(seconds / 60)),
+      // workouts.duration_min accepts 5..720 on insert; Garmin clamps the same way.
+      durationMin: Math.min(MAX_DURATION_MIN, Math.max(1, Math.round(seconds / 60))),
       distanceM: dist ? Math.round(Number(dist[1]) * (dist[2] === 'km' ? 1000 : 1)) : null,
       avgHr: num(/Avg HR:\s*(\d+)\s*bpm/, block),
       tss: null,

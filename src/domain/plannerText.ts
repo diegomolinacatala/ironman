@@ -88,6 +88,11 @@ function dayName(date: string): string {
   return weekdayLabel(weekdayOf(date)).toLowerCase();
 }
 
+/** «Valencia (Media distancia)», or just the name when it already says the distance. */
+function raceNamed(name: string, distance: string): string {
+  return name.toLowerCase().includes(distance.toLowerCase()) ? name : `${name} (${distance})`;
+}
+
 export interface SummaryInput {
   info: PhaseInfo;
   placed: readonly Placed[];
@@ -116,11 +121,12 @@ export function summaryFor(input: SummaryInput): string {
   const race = info.targetRace;
   const phase = `${phaseLabel(info.phase)}${info.isRecoveryWeek ? ' (descarga)' : ''}`;
   const weeks = info.weeksToRace === 1 ? 'falta 1 semana' : `faltan ${info.weeksToRace ?? 0} semanas`;
+  const named = race ? raceNamed(race.name, raceDistanceLabel(race.distance)) : '';
   const header = !race || info.weeksToRace === null
     ? `${phase}.`
     : info.weeksToRace === 0
-      ? `${race.name} (${raceDistanceLabel(race.distance)}) es esta semana.`
-      : `${phase}: ${weeks} para ${race.name} (${raceDistanceLabel(race.distance)}).`;
+      ? `${named} es esta semana.`
+      : `${phase}: ${weeks} para ${named}.`;
   const sentences = [header, info.focus];
   const sessions = placed.filter((p) => specClass(p.spec) !== 'RACE');
   if (sessions.length > 0) {

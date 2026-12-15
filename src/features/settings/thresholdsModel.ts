@@ -24,21 +24,27 @@ const RULES: Record<ThresholdKey, NumberRule> = {
   ftpW: { min: 50, max: 700, message: 'El FTP debe estar entre 50 y 700 W' },
   runPace: { min: 150, max: 600, message: 'Ritmo entre 2:30 y 10:00 min/km' },
   swimCss: { min: 50, max: 240, message: 'CSS entre 0:50 y 4:00 min/100 m' },
-  maxHr: { min: 120, max: 230, message: 'FC máxima entre 120 y 230 ppm' },
-  lthr: { min: 90, max: 220, message: 'FC umbral entre 90 y 220 ppm' },
+  maxHr: { min: 100, max: 230, message: 'FC máxima entre 100 y 230 ppm' },
+  lthr: { min: 80, max: 220, message: 'FC umbral entre 80 y 220 ppm' },
   restingHr: { min: 25, max: 120, message: 'FC en reposo entre 25 y 120 ppm' },
 };
 
-/** "4:30" → 270 seconds. Accepts "4:30", "4.30", "4'30" and plain minutes "5". Returns null if invalid. */
+/**
+ * "4:30" → 270 seconds. Accepts "4:30", "4.30", "4,30", "4'30" and plain minutes "5".
+ * One digit after "," or "." is a decimal minute ("4,5" = 4:30); one digit after ":" or "'" is
+ * ambiguous ("4:5") and rejected. Returns null if invalid.
+ */
 export function parsePace(input: string): number | null {
-  const text = input.trim().replace(/[.'’,]/g, ':');
-  if (!text) return null;
-  const match = /^(\d{1,2})(?::(\d{1,2}))?$/.exec(text);
+  const match = /^(\d{1,2})(?:([:.'’,])(\d{1,2}))?$/.exec(input.trim());
   if (!match) return null;
   const minutes = Number(match[1]);
-  const seconds = match[2] === undefined ? 0 : Number(match[2]);
-  if (seconds >= 60) return null;
-  return minutes * 60 + seconds;
+  const fraction = match[3];
+  if (fraction === undefined) return minutes * 60;
+  if (fraction.length === 1) {
+    return match[2] === '.' || match[2] === ',' ? Math.round((minutes + Number(fraction) / 10) * 60) : null;
+  }
+  const seconds = Number(fraction);
+  return seconds >= 60 ? null : minutes * 60 + seconds;
 }
 
 /** 270 → "4:30". */

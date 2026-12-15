@@ -6,6 +6,7 @@ import { sportLabel } from '@/domain/labels';
 import type { Workout } from '@/domain/types';
 import { firstError, workoutDraftSchema } from '@/domain/validation';
 import { useCreateWorkout, useUpdateWorkout, useWorkout } from '@/data/queries';
+import { distanceInputError } from '@/features/workouts/draft';
 import { editPatch, emptyForm, formToDraft, isSport, workoutToForm, type WorkoutFormState } from '@/features/workouts/form';
 import { FormFooter } from '@/features/workouts/FormFooter';
 import { FormScreen } from '@/features/workouts/FormScreen';
@@ -70,7 +71,13 @@ function Editor({ initial, existing }: { initial: WorkoutFormState; existing: Wo
     const withTitle = state.title.trim()
       ? state
       : { ...state, title: state.sport === 'rest' ? 'Descanso' : `${sportLabel(state.sport)} ${formatDuration(state.durationMin)}` };
-    const draft = formToDraft(withTitle, existing ? undefined : 'manual');
+    const distanceError = state.sport === 'rest' ? null : distanceInputError(state.distance, state.sport);
+    if (distanceError) {
+      haptics.warning();
+      setError(distanceError);
+      return;
+    }
+    const draft = formToDraft(withTitle, existing ? undefined : 'manual', existing ?? undefined);
     const result = workoutDraftSchema.safeParse(draft);
     if (!result.success) {
       haptics.warning();

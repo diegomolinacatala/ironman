@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { silentLogger } from '../log.ts';
 import { fakeStore, fixedNow, USER } from '../testing/fakes.ts';
+import { answer, change, NOW, scene, sequence, shortIds, WED_BIKE, WEEK } from '../testing/coach-scene.ts';
 import { claudeReturning, coachJob as job, runningRecorder, stateWithWeek } from '../testing/coach-fakes.ts';
 import { COACH_DEADLINE_MS, isAbortLike, TIMEOUT_MESSAGE, withDeadline } from './deadline.ts';
 import { runCoachJob } from './job.ts';
@@ -91,4 +92,26 @@ test('billedTokens falls back to the top-level usage without iterations', () => 
   assert.deepEqual(billedTokens({ ...plain, iterations: null }), { inputTokens: 15, outputTokens: 5, fallbackUsed: false });
   assert.deepEqual(billedTokens({ ...plain, iterations: [{ type: 'compaction', input_tokens: 1, output_tokens: 1 }] }), { inputTokens: 15, outputTokens: 5, fallbackUsed: false });
   assert.deepEqual(billedTokens({ input_tokens: 4, output_tokens: 1 }), { inputTokens: 4, outputTokens: 1, fallbackUsed: false });
+});
+
+test('a job that ends in error after storing its proposal discards the proposal', async () => {
+  const state = scene();
+  const w = await shortIds(state);
+  const rec = runningRecorder();
+  const store = { ...rec.store, finishJob: async () => Promise.reject(new Error('db down')) };
+  const text = answer('Te lo paso al viernes.', [change({ op: 'move', workoutId: w(WED_BIKE), date: '2026-12-18' })]);
+  await runCoachJob({ reader: fakeStore(state), store, claude: sequence([text]), now: NOW, logger: silentLogger }, job({ mode: 'chat', weekStart: WEEK, message: 'Pasa el rodillo al viernes' }));
+  assert.equal(rec.proposals.length, 1);
+  assert.deepEqual(rec.discarded, ['proposal-1']);
+  assert.equal(rec.jobs[0].status, 'error');
+});
+
+test('a job that finishes keeps its proposal pending', async () => {
+  const state = scene();
+  const w = await shortIds(state);
+  const rec = runningRecorder();
+  const text = answer('Te lo paso al viernes.', [change({ op: 'move', workoutId: w(WED_BIKE), date: '2026-12-18' })]);
+  await runCoachJob({ reader: fakeStore(state), store: rec.store, claude: sequence([text]), now: NOW, logger: silentLogger }, job({ mode: 'chat', weekStart: WEEK, message: 'Pasa el rodillo al viernes' }));
+  assert.equal(rec.jobs[0].status, 'done');
+  assert.deepEqual(rec.discarded, []);
 });

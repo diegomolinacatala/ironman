@@ -130,7 +130,8 @@ export function workoutsDemo({ store }: DemoDeps): WorkoutMethods {
     async deleteWorkout(id: UUID) {
       const me = await requireMe(store);
       await store.update((db) => {
-        if (!db.workouts.some((w) => w.id === id && w.userId === me)) throw notFound(NOT_FOUND);
+        // Like the database (RLS filters the row away): deleting what is not mine, or already gone, does nothing.
+        if (!db.workouts.some((w) => w.id === id && w.userId === me)) return { db, result: undefined };
         const next = { ...db, workouts: db.workouts.filter((w) => w.id !== id) };
         return { db: unlinkParticipants(next, id), result: undefined };
       });

@@ -370,7 +370,7 @@ username `u` + 8 hex chars and display_name from email local part / `raw_user_me
 | `respond_joint_session(p_session_id uuid, p_accept boolean)` | `void` | On accept creates the invitee's linked workout; session → confirmed when ≥1 invitee accepted. |
 | `cancel_joint_session(p_session_id uuid)` | `void` | Organizer only; status cancelled; deletes linked *planned* workouts of others, unlinks the organizer's. |
 | `list_joint_sessions(p_from date, p_to date)` | `jsonb` (array of `JointSession` camelCase objects) | Sessions where caller participates. |
-| `update_joint_session(p_session_id uuid, p_patch jsonb)` | `jsonb` (`JointSession`) | Organizer only (v3, migration `20261104000100`); merged fields re-validated, not to the past; every *planned* linked workout follows; others get `joint_updated`. |
+| `update_joint_session(p_session_id uuid, p_patch jsonb)` | `jsonb` (`JointSession`) | Organizer only (v3, migrations `20261104000100` and `20261215000100`); merged fields re-validated; a *changed* date cannot be in the athlete's past (an old quedada can still have its texts edited); every *planned* linked workout follows; others get `joint_updated`. |
 | `list_open_joint_sessions(p_from date, p_to date)` | `jsonb` | Friends' open quedadas (`is_open`) from today the caller is not in; participants the caller is not friends with are left out. |
 | `join_joint_session(p_session_id uuid)` | `jsonb` (`JointSession`) | Open quedada of a friend: participant accepted + linked workout, session confirmed, organizer gets `joint_response`. Max 11 people. |
 | `list_joint_comments(p_session_id uuid)` / `add_joint_comment(p_session_id uuid, p_body text)` | `jsonb` | Participants only (declined: read only); 1..500 chars, 200 per quedada; others get `joint_comment`. Table `joint_session_comments` has no client access. |
@@ -820,7 +820,7 @@ Four changes approved by David; the contract details live in §4 (`periodization
   (mounted by `RepositoryProvider` while signed in) flushes on sign-in, foreground, `onlineManager` back online,
   «Reintentar» and a 15 s → 5 min backoff timer. Idempotent: check-ins upsert by date; a queued «Hecho» first reads
   the session (deleted → dropped; same or newer manual «Hecho» → nothing sent; completed by the watch → only RPE,
-  sensations and notes are added). «Reabrir» drops a queued «Hecho». Notice: `features/offline/OfflineNotice.tsx`
+  sensations and notes are added). «Reabrir» drops a queued «Hecho» (see §30 for failures). Notice: `features/offline/OfflineNotice.tsx`
   (Hoy, workout detail, check-in result). React Native has no network listener installed (no NetInfo): there the
   foreground and the timer do the work.
 - **«Repetir la semana que viene»** (`joint/[id]`, organiser or accepted participant, not cancelled):
@@ -1147,3 +1147,20 @@ This supersedes the automatic behaviour described in §21, §23 and §25.
   otherwise the app says so and offers «Reintentar» and «Preguntárselo a Claude».
 - **No migrations.** `coach_jobs.extras` (jsonb) gained `options`, `check` and `before`.
 - **Evaluation:** `npm run eval:coach` runs real situations through the real job and model (local worker; mind the shared daily quota).
+
+## 30. Audit round: rules that changed (2026-12-15)
+
+- **A session that changes length changes whole.** Never patch `durationMin` alone: steps, distance, TSS, title, description
+  and coaching follow (`domain/stepScale.ts`: `scaledDistanceM`, `resizedText`, `resizedCoaching`). Callers: the replanner
+  (`replanCore.shortenedPatch`), the editor (`features/workouts/form.ts`), and both proposal writers, the in-app coach and
+  `propose_plan_changes`, through `_shared/planning/resize.ts` `withResizedSessions`. What the author of the change wrote wins.
+- **Today is state.** Screens that can stay open use `useToday()` (`src/lib/useToday.ts`: foreground + next local midnight),
+  not `todayISO()` at render.
+- **Life events** are loaded `LIFE_EVENT_LOOKBACK_DAYS` (21) back (`features/events/lifeEventLookback.ts`), so a return after a
+  cardiac or illness block still counts. Multi-day and untimed events occupy every day through `freeTime.eventRangeOn`.
+- **Offline queue** (§19): only `validation | forbidden | not_found | conflict` drops an item; any other failure keeps it until 5
+  failures *and* 24 h. What is dropped is told once (`OfflineNotice`). Values are validated before queueing, «Hecho» keeps the
+  moment it was done, and a flush stops when the account changes.
+- **Common free slots** (`planning/slots.ts`) take the athlete's `now`: no past hours of today.
+- **ICS feed:** Europe/Madrid keeps its VTIMEZONE; any other profile zone is sent as UTC instants.
+- **Garmin and COROS sync** isolate rows: one row the database refuses is logged and skipped.

@@ -29,6 +29,28 @@ describe('myDayEntries', () => {
   });
 });
 
+describe('entries of the quedada being edited', () => {
+  test('my workout linked to that session is not a clash with itself', () => {
+    const entries = myDayEntries(
+      DATE,
+      [workout({ id: 'a', startTime: '18:00' }), workout({ id: 'b', startTime: '07:00', jointSessionId: 'js1' })],
+      [],
+      null,
+      'js1',
+    );
+    expect(entries.map((e) => e.start)).toEqual(['18:00']);
+  });
+
+  test('the friend workout linked to that session is left out', () => {
+    const entries = friendDayEntries(
+      DATE,
+      [friendItem({ startTime: '07:00', jointSessionId: 'js1' }), friendItem({ startTime: '09:00' })],
+      'js1',
+    );
+    expect(entries.map((e) => e.start)).toEqual(['09:00']);
+  });
+});
+
 describe('friendDayEntries', () => {
   test('masks busy titles and derives end from duration', () => {
     const entries = friendDayEntries(DATE, [

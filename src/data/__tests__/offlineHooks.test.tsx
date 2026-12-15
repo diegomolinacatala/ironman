@@ -182,6 +182,19 @@ describe('«Hecho» without connection', () => {
     expect(result.current.workouts.data?.[0]?.status).toBe('planned');
   });
 
+  test('«Reabrir» that the server fails keeps the «Hecho» waiting (it is not lost)', async () => {
+    const { result } = await renderDay();
+    fake.state.online = false;
+    await act(async () => {
+      await result.current.complete.mutateAsync({ id: 'w1', data: DONE });
+    });
+    fake.repo.resetWorkout.mockRejectedValueOnce(new RepositoryError('unknown', 'Algo ha fallado.'));
+    await act(async () => {
+      await expect(result.current.reset.mutateAsync('w1')).rejects.toMatchObject({ code: 'unknown' });
+    });
+    expect(getOfflineItems(ME)).toHaveLength(1);
+  });
+
   test('the retry timer sends it on its own once the connection is back', async () => {
     const { result } = await renderDay(FAST_RETRY);
     fake.state.online = false;

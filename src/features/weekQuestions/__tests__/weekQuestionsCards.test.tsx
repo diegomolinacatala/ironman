@@ -134,6 +134,19 @@ describe('Hoy · Tu semana (Sunday)', () => {
     await waitFor(() => expect(mockPlan).toHaveBeenCalledWith(NEXT_MONDAY, expect.anything()));
   });
 
+  test('a failed save says so and keeps the form, the answer can be sent again', async () => {
+    mockUpdateProfile.mockRejectedValueOnce(new Error('offline'));
+    await render(<TodayQuestions today={SUNDAY} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Entrenar con gente' }));
+    await fireEvent.changeText(screen.getByLabelText('¿Qué planes tienes?'), 'Cena el viernes');
+    await fireEvent.press(screen.getByRole('button', { name: 'Muchas cosas' }));
+    expect(await screen.findByText('No se ha podido guardar. Inténtalo de nuevo.')).toBeTruthy();
+    expect(screen.getByLabelText('¿Qué planes tienes?').props.value).toBe('Cena el viernes');
+    await fireEvent.press(screen.getByRole('button', { name: 'Muchas cosas' }));
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('No se ha podido guardar. Inténtalo de nuevo.')).toBeNull());
+  });
+
   test('off by default: nothing is asked', async () => {
     mockState.profile = BASE;
     await render(<TodayQuestions today={SUNDAY} />);

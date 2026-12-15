@@ -1,5 +1,6 @@
 import { applyPlanChanges } from '../changes';
 import { addDays } from '../dates';
+import { replanForRelief } from '../replanRelief';
 import { replanForEvent, replanForReadiness, replanMissed } from '../replanner';
 import type { Readiness } from '../readiness';
 import type { PlanChange, Workout } from '../types';
@@ -406,5 +407,17 @@ describe('replanner invariants (property-style)', () => {
       }
       expect(result.summary.length).toBeGreaterThan(10);
     }
+  });
+});
+
+describe('an easy downgrade never lengthens the session', () => {
+  test('the day before an exam, a 48-minute quality run does not become 50', () => {
+    const day = '2026-10-27';
+    const w = makeWorkout({ id: 'q', date: day, sport: 'run', intensity: 'threshold', durationMin: 48, title: 'Series umbral' });
+    const exam = makeEvent({ id: 'x', kind: 'exam', startDate: '2026-10-28', endDate: '2026-10-28' });
+    const question = { weekStart: '2026-10-26', reasons: ['exams'], details: [], normalMinutes: 600, reducedMinutes: 600, context: 'Tienes examen.', question: '?', until: '2026-10-26' } as never;
+    const r = replanForRelief({ today: day, weekWorkouts: [w], profile: makeProfile(), lifeEvents: [exam], question });
+    const change = r.changes.find((c) => c.op === 'update' && c.workoutId === 'q');
+    expect(change?.op === 'update' && change.patch.durationMin).toBeLessThanOrEqual(48);
   });
 });

@@ -26,6 +26,8 @@ import { targetParts, zoneTargets } from './zones';
 export type MiscCode = 'BRICK' | 'ST_HEAVY' | 'ST_MAINT' | 'MOB' | 'ACTIVATION' | 'RACE';
 
 const BRICK_BLOCK_MIN = 20;
+/** Warm-up (15') plus at least 5' of Z2 before the race-pace blocks. */
+const BRICK_LONG_MIN_BIKE_MIN = 20;
 
 function brickBikeSteps(bike: number, pace: boolean, longBrick: boolean, ctx: SessionContext): WorkoutStep[] {
   const raceBike = raceTarget('brick', ctx, 'bike');
@@ -56,9 +58,10 @@ function brickBody(spec: SessionSpec, d: number, ctx: SessionContext): SessionBo
   const run = Math.max(10, Math.min(spec.brickRunMin ?? 15, d - 30));
   const bike = d - run;
   const pace = spec.racePace === true;
-  const longBrick = spec.longBrick ?? bike >= 90;
-  const runPace = pace && !longBrick;
   const blocks = bike >= 180 ? 3 : 2;
+  // A long brick shrunk by the placement keeps its flag: the block form needs room for warm-up, blocks and some Z2.
+  const longBrick = (spec.longBrick ?? bike >= 90) && bike >= BRICK_LONG_MIN_BIKE_MIN + blocks * BRICK_BLOCK_MIN;
+  const runPace = pace && !longBrick;
   const bikeText = pace ? (longBrick ? ` con ${blocks} bloques de ${BRICK_BLOCK_MIN}' a ritmo de carrera` : ' a ritmo de carrera') : ' en Z2';
   const runStep = step(
     { kind: 'work', durationMin: run, intensity: runPace ? 'race' : 'endurance' },

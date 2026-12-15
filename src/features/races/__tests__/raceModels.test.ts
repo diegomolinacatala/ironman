@@ -3,7 +3,7 @@ import { describe, expect, test } from '@jest/globals';
 import type { Race } from '@/domain/types';
 
 import { PREP_OPTIONS, changesSeason, defaultRaceName, formPrep, initialRaceForm, prepHint, toRaceDraft, validateRaceForm } from '../raceFormModel';
-import { PHASE_TIMELINE, PRIORITY_INFO, countdown, phaseName, splitRaces, timelineIndex } from '../raceModel';
+import { PHASE_TIMELINE, PRIORITY_INFO, countdown, phaseName, raceShortName, splitRaces, timelineIndex } from '../raceModel';
 
 const TODAY = '2026-10-25';
 
@@ -145,5 +145,16 @@ describe('changesSeason', () => {
   test('renaming a race or saving a past one does not', () => {
     expect(changesSeason(before, { ...draft, name: 'Medio de Valencia' }, TODAY)).toBe(false);
     expect(changesSeason(null, { ...draft, date: '2020-01-01' }, TODAY)).toBe(false);
+  });
+});
+
+describe('raceShortName', () => {
+  test('keeps the place of a named race', () => {
+    expect(raceShortName('Triatlón de Valencia · Media distancia')).toBe('Valencia');
+  });
+
+  test('a month is not a place', () => {
+    expect(raceShortName('Olímpico de marzo')).toBe('Olímpico de marzo');
+    expect(raceShortName('Media distancia de junio')).toBe('Media distancia de junio');
   });
 });

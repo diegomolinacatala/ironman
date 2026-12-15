@@ -154,6 +154,14 @@ describe('Supabase inbox & social RPCs', () => {
     expect((await single.repo.createProposal({ kind: 'chat', source: 'rules', weekStart: '2026-10-26', summary: 's', changes: [] })).id).toBe('p');
   });
 
+  it('a status change that matches no row (RLS, or gone) is an error, like in the demo', async () => {
+    const none = repoWith({ plan_proposals: { data: [], error: null } });
+    await expect(none.repo.setProposalStatus('p', 'discarded')).rejects.toMatchObject({ code: 'not_found' });
+    const one = repoWith({ plan_proposals: { data: [{ id: 'p' }], error: null } });
+    await expect(one.repo.setProposalStatus('p', 'discarded')).resolves.toBeUndefined();
+    expect(chainArgs(one.calls[0], 'update')?.[0]).toMatchObject({ status: 'discarded' });
+  });
+
   it('calls the social RPCs with the documented parameter names', async () => {
     const { repo, calls } = repoWith({ 'rpc:list_friends': { data: [], error: null }, 'rpc:list_feed': { data: [], error: null } });
     await repo.sendFriendRequest('@Alex');

@@ -30,7 +30,8 @@ export function topicsForNotificationType(type: string | null): ChangeTopic[] {
   if (!type) return [];
   if (type.startsWith('joint_')) return ['joint_sessions', 'workouts'];
   if (type === 'friend_request' || type === 'friend_accepted') return ['friends'];
-  if (type === 'plan_updated') return ['proposals'];
+  // Applied changes may delete sessions, and a DELETE event never matches the `user_id` filter: refetch the plan too.
+  if (type === 'plan_updated') return ['proposals', 'workouts'];
   if (type === 'kudos' || type === 'friend_completed') return ['feed'];
   return [];
 }
