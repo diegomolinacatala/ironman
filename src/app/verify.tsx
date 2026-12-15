@@ -7,7 +7,7 @@ import { authErrorMessage } from '@/features/account/authErrors';
 import { CODE_LENGTH, CodeInput } from '@/features/account/CodeInput';
 import { useCountdown } from '@/features/account/useCountdown';
 import { logger } from '@/lib/logger';
-import { Button, ErrorNotice, Icon, Screen, Text, haptics, iconSize, radius, space, useTheme } from '@/ui';
+import { Button, ErrorNotice, Screen, Text, haptics, space } from '@/ui';
 
 const RESEND_COOLDOWN_S = 30;
 
@@ -15,7 +15,6 @@ export default function VerifyScreen() {
   const params = useLocalSearchParams<{ email?: string }>();
   const email = typeof params.email === 'string' ? params.email : '';
   const { auth } = useAuth();
-  const { colors } = useTheme();
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
@@ -87,15 +86,11 @@ export default function VerifyScreen() {
   return (
     <Screen inSheet>
       <View style={styles.head}>
-        <View style={[styles.mailTile, { backgroundColor: colors.accentSoft }]}>
-          <Icon name="mail" size={iconSize.lg} color={colors.onAccentSoft} />
-        </View>
         <Text variant="display" accessibilityRole="header">
-          Revisa tu correo
+          Código
         </Text>
         <Text variant="callout" color="textMuted">
-          Abre el enlace que enviamos a <Text variant="bodyStrong">{email}</Text> en este dispositivo
-          o escribe aquí el código de 6 dígitos.
+          {`Enviado a ${email}. También puedes abrir el enlace del correo en este dispositivo.`}
         </Text>
       </View>
       <CodeInput ref={inputRef} value={code} onChange={onChange} error={error} editable={!verifying} />
@@ -116,12 +111,11 @@ export default function VerifyScreen() {
         <Button
           label={cooldown.secondsLeft > 0 ? `Reenviar en ${cooldown.secondsLeft}s` : 'Reenviar código'}
           variant="secondary"
-          icon="refresh"
           loading={resending}
           disabled={cooldown.secondsLeft > 0 || verifying}
           onPress={() => void resend()}
         />
-        <Button label="Cambiar email" variant="ghost" icon="edit" onPress={changeEmail} />
+        <Button label="Cambiar email" variant="ghost" onPress={changeEmail} />
       </View>
     </Screen>
   );
@@ -129,13 +123,5 @@ export default function VerifyScreen() {
 
 const styles = StyleSheet.create({
   head: { gap: space.sm },
-  mailTile: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.xs,
-  },
   secondary: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

@@ -32,6 +32,7 @@ import {
   snapStepMinutes,
   stepLabel,
   stepMinutesIncrement,
+  stepBlocks,
   stepSegments,
   stepWeight,
   stepsTotalMinutes,
@@ -226,6 +227,25 @@ describe('steps', () => {
       'brick',
     );
     expect(brick.map((s) => s.label)).toEqual(['1h · Parte principal · bici · Z2', "15' · Parte principal · carrera · Z2"]);
+  });
+
+  test('draws one block per repetition, alternating work and recovery', () => {
+    const blocks = stepBlocks(
+      [
+        { kind: 'warmup', durationMin: 19 },
+        { kind: 'work', durationMin: 10, repeat: 3, intensity: 'threshold' },
+        { kind: 'recovery', durationMin: 4, repeat: 3 },
+        { kind: 'cooldown', durationMin: 14 },
+      ],
+      'threshold',
+      'bike',
+    );
+    expect(blocks.map((b) => b.weight)).toEqual([19, 10, 4, 10, 4, 10, 4, 14]);
+    expect(new Set(blocks.map((b) => b.key)).size).toBe(blocks.length);
+  });
+
+  test('keeps a very long series as one block', () => {
+    expect(stepBlocks([{ kind: 'work', durationMin: 0.5, repeat: 60 }], 'vo2', 'run')).toHaveLength(1);
   });
 
   test('editor minutes: half minutes up to 2, whole minutes above', () => {

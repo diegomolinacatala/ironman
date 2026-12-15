@@ -1,25 +1,31 @@
 import { router } from 'expo-router';
-import { Fragment, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useMemo } from 'react';
 
 import { useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { todayISO } from '@/domain/dates';
-import { PriorityExplainer } from '@/features/races/PriorityExplainer';
+import { nextRace, phaseFor } from '@/domain/periodization';
+import { NextRace } from '@/features/races/NextRace';
 import { RacePlanSection } from '@/features/races/RacePlanSection';
 import { RaceRow } from '@/features/races/RaceRow';
 import { splitRaces } from '@/features/races/raceModel';
-import { racePlanView, recentRidesRange, ridePoints } from '@/features/races/racePlanModel';
+import { predictedFinish, racePlanView, recentRidesRange, ridePoints } from '@/features/races/racePlanModel';
+import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, Loading, Screen, SectionHeader, space } from '@/ui';
+import { Button, EmptyState, ErrorNotice, List, Loading, Screen, Section } from '@/ui';
 
+/** Carreras: the next one big, the day plan of the A race, the other races as rows. */
 export default function RacesScreen() {
   const races = useRaces();
   const profile = useProfile().data ?? null;
   const today = todayISO();
+  const fitness = useFitnessMinutes(today);
   const ridesRange = useMemo(() => recentRidesRange(today), [today]);
   // Without FTP the bike prediction comes from these rides (speed at a race-like heart rate).
   const recentWorkouts = useWorkouts(ridesRange).data;
-  const { upcoming, past } = splitRaces(races.data ?? [], today);
+  const all = races.data ?? [];
+  const { upcoming, past } = splitRaces(all, today);
+  const next = nextRace(all, today);
+  const phase = all.length > 0 ? phaseFor(today, all, { level: profile?.level, recentWeeklyMinutes: fitness }).phase : null;
   const planView = racePlanView({
     races: upcoming,
     today,
@@ -29,55 +35,42 @@ export default function RacesScreen() {
   });
   const add = () => router.push('/races/edit');
   const edit = (id: string) => router.push(`/races/edit?id=${encodeURIComponent(id)}`);
+  const others = upcoming.filter((race) => race.id !== next?.id);
 
   return (
     <Screen
       inSheet
       onRefresh={() => void races.refetch()}
       refreshing={races.isRefetching}
-      footer={<Button label="Añadir carrera" icon="add" size="lg" fullWidth onPress={add} />}>
+      footer={<Button label="Añadir carrera" size="lg" fullWidth onPress={add} />}>
       {races.isLoading ? <Loading label="Cargando carreras…" /> : null}
       {races.error ? (
-        <ErrorNotice
-          message={errorMessage(races.error, 'No se han podido cargar tus carreras.')}
-          onRetry={() => void races.refetch()}
-        />
+        <ErrorNotice message={errorMessage(races.error, 'No se han podido cargar tus carreras.')} onRetry={() => void races.refetch()} />
       ) : null}
+      {!races.isLoading && !races.error && upcoming.length === 0 ? <EmptyState title="Sin carreras a la vista." /> : null}
 
-      {!races.isLoading && !races.error && upcoming.length === 0 ? (
-        <EmptyState
-          icon="flag"
-          title="Sin carreras a la vista"
-          message="Añade tu carrera objetivo y el plan se organiza por fases (base, construcción, pico y afinamiento) hacia ella."
-        />
+      {next ? (
+        <NextRace race={next} today={today} phase={phase} predicted={predictedFinish(next, profile, recentWorkouts)} onPress={() => edit(next.id)} />
       ) : null}
-
-      {upcoming.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Próximas" />
-          {upcoming.map((race) => (
-            <Fragment key={race.id}>
-              <RaceRow race={race} today={today} onPress={() => edit(race.id)} />
-              {planView?.race.id === race.id ? <RacePlanSection view={planView} /> : null}
-            </Fragment>
-          ))}
-        </View>
+      {planView ? <RacePlanSection view={planView} /> : null}
+      {others.length > 0 ? (
+        <Section title="Próximas">
+          <List inset={56}>
+            {others.map((race) => (
+              <RaceRow key={race.id} race={race} today={today} onPress={() => edit(race.id)} />
+            ))}
+          </List>
+        </Section>
       ) : null}
-
-      <PriorityExplainer />
-
       {past.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Pasadas" />
-          {past.map((race) => (
-            <RaceRow key={race.id} race={race} today={today} past onPress={() => edit(race.id)} />
-          ))}
-        </View>
+        <Section title="Pasadas">
+          <List inset={56}>
+            {past.map((race) => (
+              <RaceRow key={race.id} race={race} today={today} past onPress={() => edit(race.id)} />
+            ))}
+          </List>
+        </Section>
       ) : null}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  section: { gap: space.md },
-});

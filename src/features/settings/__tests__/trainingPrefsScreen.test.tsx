@@ -47,6 +47,7 @@ const mockState: { profile: Profile } = { profile: mockProfile };
 const mockUpdateProfile = jest.fn(async (patch: Partial<Profile>) => ({ ...mockState.profile, ...patch }));
 
 jest.mock('expo-router', () => ({
+  Stack: { Screen: () => null },
   get router() {
     return mockRouter;
   },
@@ -96,7 +97,7 @@ describe('trainingPrefsModel', () => {
 describe('Tu forma de entrenar (screen)', () => {
   test('starts in automático; days, sessions, intensity and a fixed session are saved', async () => {
     await render(<TrainingPrefsScreen />);
-    expect(screen.getByText('Todo automático')).toBeTruthy();
+    expect(screen.queryByTestId('training-prefs-summary')).toBeNull();
     // Order of the day pickers: long ride, long run, then swim, bike, run.
     await fireEvent.press(screen.getAllByRole('checkbox', { name: 'Sábado' })[0]!);
     await fireEvent.press(screen.getAllByRole('checkbox', { name: 'Domingo' })[1]!);
@@ -147,7 +148,7 @@ describe('Tu forma de entrenar (screen)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Quitar Natación del club' }));
     expect(screen.queryByText('Natación del club')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a automático' }));
-    expect(screen.getByText('Todo automático')).toBeTruthy();
+    expect(screen.queryByTestId('training-prefs-summary')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ trainingPrefs: null }));
   });

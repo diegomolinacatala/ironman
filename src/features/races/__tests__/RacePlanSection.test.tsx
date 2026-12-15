@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import RacesScreen from '@/app/races/index';
 import { addDays, todayISO } from '@/domain/dates';
@@ -128,72 +128,47 @@ describe('racePlanModel', () => {
   });
 });
 
-describe('Carreras → Plan de carrera', () => {
-  test('far from the race: folded under the A race with a one-line summary', async () => {
+describe('Carreras', () => {
+  test('the next race big, with days and predicted time, then the day plan as rows', async () => {
     mockRaces = [race('a', 60), race('b', 20, { priority: 'B' })];
     await render(<RacesScreen />);
-    const fold = screen.getByTestId('race-plan');
-    expect(within(fold).getByText('Plan de carrera')).toBeTruthy();
-    expect(within(fold).getByText('Bici 190–205 W · carrera 4:52–5:05 /km · 70 g/h')).toBeTruthy();
-    expect(screen.queryByTestId('race-plan-bike')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: /Plan de carrera/ }));
-    expect(screen.getByTestId('race-plan-bike')).toBeTruthy();
-    expect(screen.getByText('190–205 W · 75–82 % FTP')).toBeTruthy();
+    expect(screen.getByText('Carrera a')).toBeTruthy();
+    expect(screen.getByText('60')).toBeTruthy();
+    expect(screen.getByText('Previsión')).toBeTruthy();
+    expect(screen.getByTestId('phase-current')).toBeTruthy();
+    expect(screen.getByText('Día de carrera')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Bici\. 90 km · 190–205 W/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Nutrición\. .*70 g\/h/ })).toBeTruthy();
+    // The other race is a plain row.
+    expect(screen.getByRole('button', { name: /^Carrera b/ })).toBeTruthy();
   });
 
-  test('three weeks out: highlighted, open, with the prediction first and every block', async () => {
+  test('a leg row opens its sensations and steps', async () => {
     mockRaces = [race('a', 12)];
     await render(<RacesScreen />);
-    expect(screen.getByText('En 12 días')).toBeTruthy();
-    const prediction = screen.getByTestId('race-prediction');
-    expect(within(prediction).getByText('Previsión: 5:01–5:29')).toBeTruthy();
-    expect(within(prediction).getByText(/^Natación 35–38' · T1 3–6' · Bici 2:3\d–2:50 · T2 2–4' · Carrera 1:43–1:52$/)).toBeTruthy();
-    expect(within(prediction).getByText('Supone recorrido llano, sin viento, y que sigues el plan.')).toBeTruthy();
-    expect(screen.getByTestId('race-plan-swim')).toBeTruthy();
-    expect(screen.getByTestId('race-plan-run')).toBeTruthy();
-    expect(screen.getByText('1:47–1:49 /100 m')).toBeTruthy();
-    expect(within(screen.getByTestId('race-plan-fuel')).getByText(/70 g\/h de hidratos/)).toBeTruthy();
-    expect(within(screen.getByTestId('race-plan-transitions')).getByText('T1 · natación → bici')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /^Natación\./ }));
+    expect(await screen.findByText('Patada suave para despertar las piernas antes de la transición.')).toBeTruthy();
   });
 
-  test('without thresholds: guidance by sensations and a link to add them', async () => {
+  test('without thresholds: a link to add them', async () => {
     mockThresholds = {};
     mockRaces = [race('a', 10, { distance: 'olympic' })];
     await render(<RacesScreen />);
-    const hint = screen.getByRole('button', { name: /Añade tu FTP, tu ritmo umbral, tu CSS y tu FC umbral o máxima/ });
-    expect(screen.getAllByText('RPE 7–8').length).toBeGreaterThan(0);
-    expect(
-      within(screen.getByTestId('race-prediction')).getByText('Para ver tu previsión, añade tu FTP y tu ritmo umbral en Tú › Perfil.'),
-    ).toBeTruthy();
-    await fireEvent.press(hint);
+    await fireEvent.press(screen.getByRole('button', { name: /Añade tu FTP, tu ritmo umbral, tu CSS y tu FC umbral o máxima/ }));
     expect(mockRouter.push).toHaveBeenCalledWith('/settings/profile');
-  });
-
-  test('without FTP, recent rides at race heart rate give the bike prediction', async () => {
-    mockThresholds = { runThresholdPaceSecPerKm: 270, lthr: 170, swimCssSecPer100m: 105 };
-    mockWorkouts = [
-      ride('r1', 3, { durationMin: 90, distanceM: 48_000, avgHr: 145 }),
-      ride('r2', 10, { durationMin: 120, distanceM: 62_000, avgHr: 148 }),
-      ride('r3', 17, { durationMin: 60, distanceM: 30_000, avgHr: 142 }),
-    ];
-    mockRaces = [race('a', 12)];
-    await render(<RacesScreen />);
-    const prediction = screen.getByTestId('race-prediction');
-    expect(within(prediction).getByText(/Bici 2:54–3:05/)).toBeTruthy();
-    expect(within(prediction).getByText(/Bici según tus salidas recientes\./)).toBeTruthy();
   });
 
   test('a marathon as A race gets a run-only plan', async () => {
     mockRaces = [race('m', 15, { distance: 'run_marathon' })];
     await render(<RacesScreen />);
-    expect(screen.getByText('Ritmo 4:46–5:02 /km · 50 g/h')).toBeTruthy();
-    expect(screen.queryByTestId('race-plan-bike')).toBeNull();
-    expect(screen.queryByTestId('race-plan-transitions')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Carrera\. / })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Bici/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Transiciones/ })).toBeNull();
   });
 
-  test('no A race: no plan', async () => {
+  test('no A race: no day plan', async () => {
     mockRaces = [race('b', 20, { priority: 'B' })];
     await render(<RacesScreen />);
-    expect(screen.queryByTestId('race-plan')).toBeNull();
+    expect(screen.queryByText('Día de carrera')).toBeNull();
   });
 });

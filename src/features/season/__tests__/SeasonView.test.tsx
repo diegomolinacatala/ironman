@@ -51,59 +51,51 @@ beforeEach(() => {
   mockRaceError = null;
 });
 
-describe('Plan → General', () => {
-  test('shows the road to the race with this week highlighted', async () => {
+describe('Plan → Temporada', () => {
+  test('shows the race, the phase chart and this week selected', async () => {
     mockRaces = [makeRace({ id: 'r1', name: 'Valencia', date: addDays(monday, 7 * 12 + 6) })];
-    mockWorkouts = [makeWorkout({ id: 'w1', date: monday }), makeWorkout({ id: 'w2', date: addDays(monday, 2) })];
+    mockWorkouts = [makeWorkout({ id: 'w1', date: monday })];
     await render(<PlanScreen />);
-    expect(screen.getByText('Hacia tu carrera')).toBeTruthy();
     expect(screen.getByText('Valencia')).toBeTruthy();
     expect(screen.getByRole('image', { name: /^Horas por semana durante 13 semanas/ })).toBeTruthy();
-    expect(screen.getByTestId('volume-current')).toBeTruthy();
-    expect(screen.getByTestId('season-week-current')).toBeTruthy();
-    expect(screen.getByText('Afinamiento y carrera')).toBeTruthy();
-    expect(screen.getByText('Detallada · 2 sesiones', { includeHiddenElements: true })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: /^Afinamiento y carrera/ }));
-    expect(screen.getAllByText(/lo marca la carrera|la organiza la carrera/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('season-current-bar')).toBeTruthy();
+    expect(screen.getByTestId('season-week-detail')).toBeTruthy();
+    expect(screen.getByText(/esta semana/)).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Hablar del plan con tu coach' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Hablar del plan' }));
     expect(mockRouter.push).toHaveBeenCalledWith(
       `/coach?mode=chat&message=${encodeURIComponent('Explícame cómo organizamos las próximas semanas hasta la carrera')}`,
     );
   });
 
-  test('a week row opens that week and the switch goes back to Semana', async () => {
+  test('«Ver semana» opens that week and the switch goes back to Semana', async () => {
     await render(<PlanScreen />);
-    await fireEvent.press(screen.getByTestId('season-week-current'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver semana' }));
     expect(mockRouter.setParams).toHaveBeenCalledWith({ view: 'week', week: monday });
     await fireEvent.press(screen.getByRole('tab', { name: 'Semana' }));
     expect(mockRouter.setParams).toHaveBeenLastCalledWith({ view: 'week' });
   });
 
-  test('without a race: one way to add it and 8 maintenance weeks', async () => {
+  test('without a race: one way to add it', async () => {
     await render(<PlanScreen />);
     expect(screen.getByText('Sin carrera a la vista')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Ajustar semana' })).toHaveLength(1);
-    await fireEvent.press(screen.getByRole('button', { name: /^Mantenimiento · 7 semanas/ }));
-    expect(screen.getAllByRole('button', { name: 'Ajustar semana' })).toHaveLength(8);
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir carrera' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/races/edit?from=plan');
   });
 
-  test('Ajustar semana saves a descarga for that week', async () => {
+  test('Ajustar saves a descarga for the selected week', async () => {
     await render(<PlanScreen />);
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Ajustar semana' })[0]!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Ajustar' }));
     await fireEvent.press(screen.getByRole('radio', { name: /^Descarga/ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
-    expect(mockSave).toHaveBeenCalledWith([{ weekStart: monday, kind: 'recovery', targetMinutes: null, note: null, source: 'manual' }]);
+    expect(mockSave).toHaveBeenCalledWith([{ weekStart: monday, kind: 'recovery', targetMinutes: null, note: null, source: 'manual', }]);
   });
 
   test('an adjusted week says so and the override can be removed', async () => {
     mockPlans = [{ weekStart: monday, kind: 'push', targetMinutes: null, note: 'Puente: más horas', source: 'manual', updatedAt: '2026-11-09T08:00:00Z' }];
     await render(<PlanScreen />);
-    expect(screen.getByText('Puente: más horas')).toBeTruthy();
-    expect(screen.getAllByText('Ajustada', { includeHiddenElements: true })).toHaveLength(1);
-    await fireEvent(screen.getByTestId('season-week-current'), 'longPress');
+    expect(screen.getByText(/ajustada/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ajustar' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Quitar ajuste' }));
     expect(mockDelete).toHaveBeenCalledWith(monday);
     expect(mockSave).not.toHaveBeenCalled();

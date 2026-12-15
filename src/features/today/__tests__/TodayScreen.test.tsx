@@ -6,35 +6,23 @@ import TodayScreen from '@/app/(tabs)/today';
 import { completeKey, enqueueOffline, removeOfflineKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
 import { listenFlushRequests } from '@/data/offline/useOfflineSync';
 import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
-import type { JointSession, NutritionLog, Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
+import type { Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import type { WeatherForecast, WeatherHour } from '@/domain/weather';
-import { ME, makeSession, makeWorkout } from '@/features/workouts/__tests__/fixtures';
+import { ME, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
-import { resetDisclosureState } from '@/ui/disclosureState';
-
+import type { PendingItem } from '../pending';
 import type { TodayData } from '../useTodayData';
-
-/** The folded sections of Hoy (Informe, Mañana, Comidas…). */
-async function openFold(title: RegExp): Promise<void> {
-  await fireEvent.press(screen.getByRole('button', { name: title }));
-}
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockActions = {
   moveTo: jest.fn(async (_w: Workout, _date: string) => true),
-  moveToTomorrow: jest.fn(async (_w: Workout) => true),
-  duplicate: jest.fn(async (_w: Workout) => null),
-  remove: jest.fn(async (_w: Workout) => true),
   skip: jest.fn(async (_w: Workout) => true),
-  reset: jest.fn(async (_w: Workout) => true),
-  invite: jest.fn((_w: Workout) => undefined),
   easier: jest.fn(async (_w: Workout, _patch: WorkoutPatch) => true),
   busy: false,
 };
 const mockEasierPatch = jest.fn((_w: Workout, _t: Thresholds | null): WorkoutPatch | null => null);
 let mockData: TodayData;
-let mockCalendarEnabled = false;
-let mockInlineAccessory = false;
+let mockPending: PendingItem[] = [];
 let mockForecast: WeatherForecast | null = null;
 
 jest.mock('expo-router', () => ({
@@ -49,19 +37,35 @@ jest.mock(
 );
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('../useTodayData', () => ({ useTodayData: () => mockData }));
+// The ranking has its own tests (pending); the block and the readiness line read their own queries.
+jest.mock('../usePending', () => ({ usePending: () => ({ items: mockPending }) }));
+jest.mock('../PendingBlock', () => {
+  const { Text, Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    PendingBlock: ({ item, more }: { item: PendingItem; more?: { label: string; onPress: () => void } | null }) => (
+      <>
+        <Text>{`pendiente ${item.kind}`}</Text>
+        {more ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={more.label} onPress={more.onPress}>
+            <Text>{more.label}</Text>
+          </Pressable>
+        ) : null}
+      </>
+    ),
+  };
+});
+jest.mock('../ReadinessLine', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { ReadinessLine: () => <Text>línea de disposición</Text> };
+});
 jest.mock('@/features/workouts/useWorkoutActions', () => ({ useWorkoutActions: () => mockActions }));
-// domain/planB is unit-tested on its own: Hoy only offers its patch.
 jest.mock('@/features/workouts/coachAdapters', () => ({
   easierPatch: (w: Workout, t: Thresholds | null) => mockEasierPatch(w, t),
 }));
-jest.mock('@/features/briefing/BriefingCard', () => ({ BriefingCard: () => null }));
-// «Tu mañana», «Tu semana» and the ritual read their own queries: tested on their own (features/morning, weekGlance).
-jest.mock('@/features/morning/MorningCard', () => ({ MorningCard: () => null }));
-jest.mock('@/features/today/WeekGlanceCard', () => ({ WeekGlanceCard: () => null }));
 const mockMorningRitual = jest.fn();
 jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (input: unknown) => mockMorningRitual(input) }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
-  useTrainingCalendar: () => ({ enabled: mockCalendarEnabled, syncedWorkoutIds: ['h'] }),
+  useTrainingCalendar: () => ({ enabled: false, syncedWorkoutIds: [] }),
 }));
 jest.mock('@/integrations/camera/mealPhoto', () => ({ mealPhotoUri: () => null }));
 jest.mock('@/data/queries', () => ({
@@ -69,62 +73,24 @@ jest.mock('@/data/queries', () => ({
   useBriefing: () => ({ data: null }),
   useWeather: () => ({ data: mockForecast }),
 }));
-jest.mock('@/features/today/TodaySocialCard', () => ({ TodaySocialCard: () => null, todayQuedadas: () => [] }));
-// Its own hook reads the week and the watch: tested on its own (adaptNudge).
-jest.mock('@/features/today/AdaptNudgeCard', () => ({ AdaptNudgeCard: () => null }));
-// Reads the profile on its own: tested in features/context.
-jest.mock('@/features/context/ContextPromptCard', () => ({ ContextPromptCard: () => null }));
-// The week questions and «¿Sales con alguien?»: tested on their own (weekQuestionsCards).
-jest.mock('@/features/weekQuestions/TodayQuestions', () => ({ TodayQuestions: () => null }));
-jest.mock('@/features/week/WeekReliefCard', () => ({ WeekReliefCard: () => null, WeekReliefFor: () => null }));
-jest.mock('@/features/accessory/CoachAccessory', () => {
-  const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return {
-    CoachAccessory: () => (
-      <Pressable accessibilityRole="button" accessibilityLabel="Habla con tu coach" onPress={() => mockRouter.push('/talk')}>
-        <Text>Habla con tu coach</Text>
-      </Pressable>
-    ),
-  };
-});
-jest.mock('@/features/accessory/coachActions', () => ({
-  ...(jest.requireActual('@/features/accessory/coachActions') as object),
-  needsInlineAccessory: () => mockInlineAccessory,
-}));
-
-function meal(overrides: Partial<NutritionLog> = {}): NutritionLog {
-  return {
-    id: 'n1',
-    userId: ME,
-    date: '2026-10-25',
-    meal: 'lunch',
-    description: 'Pasta con atún',
-    kcal: 640,
-    carbsG: 90,
-    proteinG: 32,
-    fatG: 14,
-    createdAt: '2026-10-25T13:00:00.000Z',
-    ...overrides,
-  };
-}
 
 function data(overrides: Partial<TodayData> = {}): TodayData {
+  const todayWorkouts = overrides.todayWorkouts ?? [];
   return {
     today: '2026-10-25',
-    tomorrow: '2026-10-26',
+    weekStart: '2026-10-19',
     myId: ME,
     displayName: 'Diego Molina',
     thresholds: null,
     raceDistance: null,
-    todayWorkouts: [],
-    tomorrowWorkouts: [],
+    weekWorkouts: todayWorkouts,
+    todayWorkouts,
     jointSessions: [],
     invites: [],
     proposals: [],
     race: null,
     racesReady: true,
     phase: null,
-    meals: [],
     checkinDone: false,
     checkinsReady: true,
     unread: 0,
@@ -139,15 +105,12 @@ function data(overrides: Partial<TodayData> = {}): TodayData {
   };
 }
 
-// First render pulls in the whole screen tree (cold transform on CI/Windows).
 jest.setTimeout(30000);
 
 beforeEach(() => {
   jest.clearAllMocks();
-  resetDisclosureState();
-  mockCalendarEnabled = false;
-  mockInlineAccessory = false;
   mockForecast = null;
+  mockPending = [];
   mockEasierPatch.mockReturnValue(null);
 });
 
@@ -185,12 +148,11 @@ function dayForecast(rain: boolean, source: WeatherForecast['source'] = 'met_nor
 }
 
 describe('Hoy · the weather of the outdoor session', () => {
-  test('rain at the session time shows one line on the card with the MET credit', async () => {
+  test('rain at the session time shows one line on the card', async () => {
     mockForecast = dayForecast(true);
     mockData = data({ todayWorkouts: [makeWorkout({ id: 'h', startTime: '18:00', durationMin: 60 })] });
     await render(<TodayScreen />);
     expect(screen.getByText('Lluvia a las 18 y ningún hueco seco hoy: mejor rodillo o piscina.')).toBeTruthy();
-    expect(screen.getByText('Datos del tiempo: MET Norway')).toBeTruthy();
   });
 
   test('a dry forecast stays off the card (it lives in the session detail)', async () => {
@@ -227,42 +189,6 @@ describe('Hoy · the weather of the outdoor session', () => {
     mockForecast = windy(12);
     await render(<TodayScreen />);
     expect(screen.queryByText(/Viento|viento/)).toBeNull();
-  });
-});
-
-describe('Hoy · the session card', () => {
-  test('summary only: objective, targets and structure live behind "Ver entreno"', async () => {
-    mockData = data({ todayWorkouts: [coachedSeries()], thresholds: { lthr: 170, runThresholdPaceSecPerKm: 270 } });
-    await render(<TodayScreen />);
-    expect(screen.getByText('Tu próxima sesión')).toBeTruthy();
-    expect(screen.queryByText('Subir tu umbral sin pasarte')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Ver entreno' }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/workout/${coachedSeries().id}`);
-  });
-
-  test('"No es mi día" in the options applies the easier version', async () => {
-    const hero = coachedSeries();
-    const patch: WorkoutPatch = { title: 'Rodaje suave', durationMin: 40, intensity: 'endurance', steps: [] };
-    mockEasierPatch.mockReturnValue(patch);
-    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
-      callback((options.options as string[]).indexOf('No es mi día'));
-    });
-    mockData = data({ todayWorkouts: [hero], thresholds: { lthr: 170 } });
-    await render(<TodayScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Opciones del entreno' }));
-    expect(sheet.mock.calls[0]?.[0].options).toEqual(['Registrar como hecho', 'No es mi día', 'Mover a otro día', 'Saltar', 'Cancelar']);
-    expect(mockEasierPatch).toHaveBeenCalledWith(hero, { lthr: 170 });
-    expect(mockActions.easier).toHaveBeenCalledWith(hero, patch);
-    sheet.mockRestore();
-  });
-
-  test('no easier version: register as done, move or skip', async () => {
-    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
-    mockData = data({ todayWorkouts: [coachedSeries()] });
-    await render(<TodayScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Opciones del entreno' }));
-    expect(sheet.mock.calls[0]?.[0].options).toEqual(['Registrar como hecho', 'Mover a otro día', 'Saltar', 'Cancelar']);
-    sheet.mockRestore();
   });
 });
 
@@ -314,89 +240,74 @@ describe('Hoy · Garmin without a recent sync', () => {
   });
 });
 
+describe('Hoy · the session', () => {
+  test('the hero opens the session detail', async () => {
+    mockData = data({ todayWorkouts: [coachedSeries()] });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Series 3×8')).toBeTruthy();
+  });
+
+  test('the menu offers Hecho, Más fácil, Mover and Saltar, and applies the easier version', async () => {
+    const hero = coachedSeries();
+    const patch: WorkoutPatch = { title: 'Rodaje suave', durationMin: 40, intensity: 'endurance', steps: [] };
+    mockEasierPatch.mockReturnValue(patch);
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, callback) => {
+      callback((options.options as string[]).indexOf('Más fácil'));
+    });
+    mockData = data({ todayWorkouts: [hero], thresholds: { lthr: 170 } });
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Más opciones' }));
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(['Hecho', 'Más fácil', 'Mover', 'Saltar', 'Cancelar']);
+    expect(mockActions.easier).toHaveBeenCalledWith(hero, patch);
+    sheet.mockRestore();
+  });
+
+  test('without an easier version the menu has no «Más fácil»', async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+    mockData = data({ todayWorkouts: [coachedSeries()] });
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Más opciones' }));
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(['Hecho', 'Mover', 'Saltar', 'Cancelar']);
+    sheet.mockRestore();
+  });
+
+  test('a day with no sessions says Descanso', async () => {
+    mockData = data();
+    await render(<TodayScreen />);
+    expect(screen.getByText('Descanso')).toBeTruthy();
+  });
+});
+
 describe('Hoy', () => {
-  test('secondary sections start folded with a one-line summary', async () => {
-    mockData = data({ tomorrowWorkouts: [makeWorkout({ id: 't', title: 'Bici Z2', durationMin: 90 })] });
-    await render(<TodayScreen />);
-    expect(screen.getByRole('button', { name: /^Mañana · .*Bici Z2 · 1h 30'/ })).toBeTruthy();
-    expect(screen.queryByText('Bici Z2')).toBeNull();
-    await openFold(/^Mañana/);
-    expect(screen.getByText('Bici Z2')).toBeTruthy();
-  });
-
-  test('greets by first name and shows the date line', async () => {
+  test('shows the readiness line on today and the coach bar', async () => {
     mockData = data();
     await render(<TodayScreen />);
-    expect(screen.getByText(/^(Buenos días|Buenas tardes|Buenas noches), Diego$/)).toBeTruthy();
-    expect(screen.getByText('Domingo 25 de octubre')).toBeTruthy();
+    expect(screen.getByText('línea de disposición')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Habla con tu coach' })).toHaveLength(1);
   });
 
-  test("today's session with time, calendar badge, partner and bell", async () => {
-    mockCalendarEnabled = true;
-    const hero: Workout = makeWorkout({
-      id: 'h',
-      title: 'Rodaje Z2',
-      startTime: '18:30',
-      jointSessionId: 's1',
-      steps: [{ kind: 'warmup', durationMin: 10 }],
-    });
-    const session: JointSession = makeSession({ status: 'confirmed' });
-    mockData = data({ todayWorkouts: [hero], jointSessions: [session], unread: 3 });
+  test('tapping another day swaps the sessions and hides the readiness line', async () => {
+    const mon = makeWorkout({ id: 'mon', date: '2026-10-19', title: 'Natación técnica' });
+    mockData = data({ todayWorkouts: [], weekWorkouts: [mon] });
     await render(<TodayScreen />);
-    expect(screen.getByText('Rodaje Z2')).toBeTruthy();
-    expect(screen.getByText('En tu calendario')).toBeTruthy();
-    expect(screen.getByText('Con Álex')).toBeTruthy();
-    expect(screen.getByLabelText('Avisos, 3 sin leer')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Ver entreno' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/workout/h');
+    expect(screen.queryByText('Natación técnica')).toBeNull();
+    await fireEvent.press(screen.getByLabelText(/^lunes 19/));
+    expect(screen.getByText('Natación técnica')).toBeTruthy();
+    expect(screen.queryByText('línea de disposición')).toBeNull();
   });
 
-  test('a day with no sessions is a free day; a planned rest is a rest day', async () => {
+  test('shows only the first pending thing with «N más» linking to Avisos', async () => {
+    mockPending = [
+      { kind: 'invite', key: 'i1' } as unknown as PendingItem,
+      { kind: 'proposal', key: 'p1' } as unknown as PendingItem,
+      { kind: 'context', key: 'c1' } as unknown as PendingItem,
+    ];
     mockData = data();
     await render(<TodayScreen />);
-    expect(screen.getByText('Hoy tienes el día libre')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Añadir entreno' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/workout/edit?date=2026-10-25');
-    mockData = data({ todayWorkouts: [makeWorkout({ id: 'r', sport: 'rest', title: 'Descanso', durationMin: 0, intensity: 'recovery' })] });
-    await screen.rerender(<TodayScreen />);
-    expect(screen.getByText('Hoy toca descanso')).toBeTruthy();
-  });
-
-  test('meals: tiles, totals and the + Foto shortcut', async () => {
-    mockData = data({ meals: [meal({ id: 'a', meal: 'breakfast', kcal: 1200 }), meal({ id: 'b' })] });
-    await render(<TodayScreen />);
-    expect(screen.getByText('1.840 kcal · 2 comidas')).toBeTruthy();
-    await openFold(/^Comidas de hoy/);
-    expect(screen.getByText('Hoy llevas 1.840 kcal · 180 g HC · 64 g proteína')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: /^Desayuno: Pasta con atún/ }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/nutrition?date=2026-10-25');
-    await fireEvent.press(screen.getByRole('button', { name: 'Añadir una comida con una foto' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/meal?source=camera');
-  });
-
-  test('pending invites and proposals become banners', async () => {
-    mockData = data({
-      invites: [makeSession()],
-      proposals: [
-        {
-          id: 'p1',
-          userId: ME,
-          kind: 'replan',
-          source: 'claude',
-          weekStart: '2026-10-19',
-          summary: 'Menos intensidad tras el pádel',
-          changes: [],
-          status: 'pending',
-          model: null,
-          createdAt: '2026-10-25T07:00:00.000Z',
-        },
-      ],
-    });
-    await render(<TodayScreen />);
-    await fireEvent.press(screen.getByText('Tirada larga'));
-    expect(mockRouter.push).toHaveBeenCalledWith('/joint/s1');
-    await fireEvent.press(screen.getByText('Menos intensidad tras el pádel'));
-    expect(mockRouter.push).toHaveBeenCalledWith('/proposal/p1');
+    expect(screen.getByText('pendiente invite')).toBeTruthy();
+    expect(screen.queryByText('pendiente proposal')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '2 más' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/notifications');
   });
 
   test('shows an error with retry', async () => {
@@ -408,37 +319,21 @@ describe('Hoy', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  test('one way to the coach for anything (no separate «Imprevisto» or «Mi coach» buttons)', async () => {
-    mockData = data();
-    await render(<TodayScreen />);
-    expect(screen.getAllByRole('button', { name: 'Habla con tu coach' })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Apuntar un imprevisto' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Hablar con mi coach' })).toBeNull();
-  });
-
   test('asks the morning ritual to open once the check-in is known', async () => {
     mockData = data({ checkinDone: false, checkinsReady: true });
     await render(<TodayScreen />);
     expect(mockMorningRitual).toHaveBeenCalledWith({ today: '2026-10-25', ready: true, checkinDone: false });
   });
 
-  test('race countdown under the date opens the races list', async () => {
+  test('race countdown opens the races list', async () => {
     mockData = data({
       race: {
-        id: 'r1',
-        userId: ME,
-        name: 'Triatlón de Valencia',
-        date: '2026-11-04',
-        distance: 'half',
-        priority: 'A',
-        location: null,
-        goal: null,
-        notes: null,
-        createdAt: '2026-01-01T00:00:00.000Z',
+        id: 'r1', userId: ME, name: 'Triatlón de Valencia', date: '2026-11-04', distance: 'half', priority: 'A',
+        location: null, goal: null, notes: null, createdAt: '2026-01-01T00:00:00.000Z',
       },
     });
     await render(<TodayScreen />);
-    await fireEvent.press(screen.getByRole('link', { name: 'Faltan 10 días para Triatlón de Valencia' }));
+    await fireEvent.press(screen.getByRole('link'));
     expect(mockRouter.push).toHaveBeenCalledWith('/races');
   });
 });

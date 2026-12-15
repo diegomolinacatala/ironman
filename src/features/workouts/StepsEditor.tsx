@@ -38,7 +38,7 @@ export function StepsEditor({ steps, onChange, intensity, plannedMin, sport = 'r
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <FormLabel>Estructura</FormLabel>
+        <FormLabel>Pasos</FormLabel>
         {total != null ? (
           <Text variant="caption" color={total === plannedMin ? 'textMuted' : 'warning'} style={styles.tabular}>
             {totalLabel(total, plannedMin)}
@@ -106,12 +106,11 @@ function StepRow({ index, step, workoutIntensity, brick, target, onChange, onCue
         </Text>
       ) : null}
       <TextField
-        label="Sensaciones o técnica"
-        accessibilityLabel={`Sensaciones o técnica del paso ${n}`}
+        label="Nota"
+        accessibilityLabel={`Nota del paso ${n}`}
         value={step.cue ?? ''}
         onChangeText={onCue}
-        placeholder="p. ej. Respiración cómoda: puedes hablar en frases"
-        maxLength={STEP_CUE_MAX}
+                maxLength={STEP_CUE_MAX}
       />
     </Card>
   );

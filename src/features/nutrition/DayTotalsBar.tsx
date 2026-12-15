@@ -1,37 +1,45 @@
 import { StyleSheet, View } from 'react-native';
 
 import { formatDecimal } from '@/features/progress/format';
-import { Text, radius, space, useTheme } from '@/ui';
+import { Metric, ProgressBar, Text, space } from '@/ui';
 
 import type { DayTotals } from './nutritionModel';
 
-function Total({ label, value }: { label: string; value: string }) {
+export interface DayTargets {
+  kcal?: number | null;
+  carbsG?: number | null;
+}
+
+function Figure({ label, value, unit, target }: { label: string; value: number; unit: string; target?: number | null }) {
+  const shown = unit === 'kcal' ? Math.round(value).toLocaleString('es-ES') : formatDecimal(value, 0);
   return (
-    <View style={styles.total}>
-      <Text variant="metricSmall">{value}</Text>
-      <Text variant="caption" color="textMuted">
-        {label}
+    <View style={styles.figure}>
+      <Metric value={shown} unit={unit} label={target ? `${label} de ${Math.round(target).toLocaleString('es-ES')}` : label} />
+      {target ? <ProgressBar value={value / target} height={6} accessibilityLabel={`${label}: ${Math.round((value / target) * 100)} % del objetivo`} /> : null}
+    </View>
+  );
+}
+
+/** The day's calories and carbs as two numbers, with a bar against the target when there is one. */
+export function DayTotalsBar({ totals, targets }: { totals: DayTotals; targets?: DayTargets }) {
+  if (!totals.hasMacros) return null;
+  const spoken = `Total del día: ${Math.round(totals.kcal)} kilocalorías, ${Math.round(totals.carbsG)} gramos de hidratos, ${Math.round(totals.proteinG)} de proteína y ${Math.round(totals.fatG)} de grasa.`;
+  return (
+    <View style={styles.wrap} accessible accessibilityLabel={spoken}>
+      <View style={styles.pair}>
+        <Figure label="Calorías" value={totals.kcal} unit="kcal" target={targets?.kcal} />
+        <Figure label="Hidratos" value={totals.carbsG} unit="g" target={targets?.carbsG} />
+      </View>
+      <Text variant="caption" color="textMuted" style={styles.numbers}>
+        {`Proteína ${formatDecimal(totals.proteinG, 0)} g · Grasa ${formatDecimal(totals.fatG, 0)} g`}
       </Text>
     </View>
   );
 }
 
-/** Daily macro totals (only rendered when some entry has macros). */
-export function DayTotalsBar({ totals }: { totals: DayTotals }) {
-  const { colors } = useTheme();
-  if (!totals.hasMacros) return null;
-  const label = `Total del día: ${Math.round(totals.kcal)} kilocalorías, ${Math.round(totals.carbsG)} gramos de hidratos, ${Math.round(totals.proteinG)} de proteína y ${Math.round(totals.fatG)} de grasa.`;
-  return (
-    <View style={[styles.bar, { backgroundColor: colors.surfaceAlt }]} accessible accessibilityLabel={label}>
-      <Total label="kcal" value={`${Math.round(totals.kcal)}`} />
-      <Total label="Hidratos" value={`${formatDecimal(totals.carbsG, 0)} g`} />
-      <Total label="Proteína" value={`${formatDecimal(totals.proteinG, 0)} g`} />
-      <Total label="Grasa" value={`${formatDecimal(totals.fatG, 0)} g`} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', justifyContent: 'space-between', borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.lg, gap: space.sm },
-  total: { alignItems: 'flex-start', gap: 0 },
+  wrap: { gap: space.md },
+  pair: { flexDirection: 'row', gap: space.xl },
+  figure: { flex: 1, gap: space.sm },
+  numbers: { fontVariant: ['tabular-nums'] },
 });

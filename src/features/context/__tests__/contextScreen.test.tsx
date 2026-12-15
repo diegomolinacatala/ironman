@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import AthleteContextScreen from '@/app/settings/context';
 import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
 import type { AthleteContext, CoachRequest, CoachResponse, LifeEventDraft, Profile } from '@/domain/types';
-import { ContextPromptCard, shouldShowContextPrompt } from '@/features/context/ContextPromptCard';
+import { shouldShowContextPrompt } from '@/features/context/interviewModel';
 import {
   addNote,
   applyAnswer,
@@ -67,6 +67,7 @@ const mockCoach = jest.fn(
 );
 
 jest.mock('expo-router', () => ({
+  Stack: { Screen: () => null },
   get router() {
     return mockRouter;
   },
@@ -184,7 +185,6 @@ describe('Tu contexto screen', () => {
     mockState.profile = { ...mockProfile, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, occupation: 'study', answered } };
     await render(<AthleteContextScreen />);
     expect(screen.getByText('¿Cuándo tienes exámenes?')).toBeTruthy();
-    expect(screen.getByText(/Seguimos donde lo dejaste/)).toBeTruthy();
     await fireEvent.press(screen.getAllByText('Elegir fecha')[0]!);
     await fireEvent.press(screen.getAllByText('Elegir fecha')[0]!);
     await fireEvent.changeText(screen.getAllByTestId('date-picker')[0]!, '2027-01-12');
@@ -242,14 +242,9 @@ describe('Tu contexto screen', () => {
 });
 
 describe('Hoy prompt', () => {
-  test('shown until finished or closed', async () => {
+  test('shown until finished or closed', () => {
     expect(shouldShowContextPrompt(null)).toBe(true);
     expect(shouldShowContextPrompt({ ...EMPTY_ATHLETE_CONTEXT, promptDismissed: true })).toBe(false);
     expect(shouldShowContextPrompt(finish(EMPTY_ATHLETE_CONTEXT))).toBe(false);
-    await render(<ContextPromptCard />);
-    await fireEvent.press(screen.getByLabelText(/Cuéntale al coach cómo eres/));
-    expect(mockRouter.push).toHaveBeenCalledWith('/settings/context');
-    await fireEvent.press(screen.getByLabelText('Ahora no'));
-    await waitFor(() => expect(savedContext().promptDismissed).toBe(true));
   });
 });

@@ -31,13 +31,6 @@ export interface TrainingPrefsEditorProps {
   sports: readonly PrefSport[];
 }
 
-const DAYS_HINT: Readonly<Record<PrefSport, string>> = {
-  swim: 'Por ejemplo, los días que abre tu piscina.',
-  bike: 'Las salidas cortas y la calidad irán mejor estos días.',
-  run: 'Los rodajes y las series irán mejor estos días.',
-  strength: 'El gimnasio irá mejor estos días.',
-};
-
 /**
  * «Tu forma de entrenar»: sessions per sport, preferred days, the intensity
  * model and the fixed weekly sessions. Everything starts in «Automático».
@@ -48,9 +41,6 @@ export function TrainingPrefsEditor({ value, onChange, sports }: TrainingPrefsEd
     <View style={styles.wrap}>
       <View style={styles.section}>
         <SectionHeader title="Sesiones por semana" />
-        <Text variant="callout" color="textMuted">
-          Dentro de las horas de tu semana. Si no te caben, el plan hace las sesiones más cortas, nunca por debajo de lo útil.
-        </Text>
         {sports.map((s) => (
           <Stepper
             key={s}
@@ -67,9 +57,6 @@ export function TrainingPrefsEditor({ value, onChange, sports }: TrainingPrefsEd
 
       <View style={styles.section}>
         <SectionHeader title="Tus días" />
-        <Text variant="callout" color="textMuted">
-          Sin marcar, cualquier día. Son preferencias: si un día no cabe, el plan busca otro.
-        </Text>
         {sports.includes('bike') ? (
           <DayPicker
             label="Bici larga"
@@ -92,7 +79,6 @@ export function TrainingPrefsEditor({ value, onChange, sports }: TrainingPrefsEd
           <DayPicker
             key={s}
             label={s === 'swim' ? 'Piscina' : sportLabel(s)}
-            hint={DAYS_HINT[s]}
             selected={value.preferredDays[s] ?? []}
             color={sportTheme(s).base}
             onToggle={(day) => onChange(togglePreferredDay(value, s, day))}
@@ -140,9 +126,6 @@ function FixedSessions({ value, onChange, sports }: TrainingPrefsEditorProps) {
   return (
     <View style={styles.section}>
       <SectionHeader title="Sesiones fijas" />
-      <Text variant="callout" color="textMuted">
-        Lo que haces todas las semanas, como la natación del club. Aparecen en cada semana del plan y el resto se organiza alrededor.
-      </Text>
       {value.fixedSessions.map((f, index) => (
         <Card key={`${f.weekday}-${f.startTime ?? ''}-${f.sport}-${index}`} padding="md">
           <View style={styles.fixedRow}>

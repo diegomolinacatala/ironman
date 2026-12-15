@@ -4,7 +4,7 @@ import { DEFAULT_HABITS } from '@/domain/habitCatalog';
 import type { DailyCheckin, HabitId } from '@/domain/types';
 import { checkinDraftSchema } from '@/domain/validation';
 
-import { DEFAULT_SLEEP_HOURS, answeredCount, checkinToForm, formToCheckinDraft, hasScales, missingIllnessAnswer, roundHalf, sleepHoursLabel } from '../checkinForm';
+import { DEFAULT_SLEEP_HOURS, checkinToForm, formToCheckinDraft, hasDetail, missingIllnessAnswer, roundHalf, sleepHoursLabel } from '../checkinForm';
 
 const QUESTIONS: HabitId[] = [...DEFAULT_HABITS];
 
@@ -28,8 +28,7 @@ describe('check-in form', () => {
     const form = checkinToForm('2026-10-25', existing, 8.2, QUESTIONS);
     expect(form).toMatchObject({ sleepQuality: 4, sleepHours: 6.5, stress: 4, notes: 'Bien', habits: { alcohol: true, niggle: false } });
     expect(form.questions).toEqual(QUESTIONS);
-    expect(answeredCount(form)).toBe(2);
-    expect(hasScales(form)).toBe(true);
+    expect(hasDetail(form)).toBe(true);
   });
 
   test('new check-in uses the device sleep hint rounded to half hours; scales start empty', () => {
@@ -37,7 +36,7 @@ describe('check-in form', () => {
     expect(checkinToForm('2026-10-25', null, null, QUESTIONS).sleepHours).toBe(DEFAULT_SLEEP_HOURS);
     const fresh = checkinToForm('2026-10-25', null, null, QUESTIONS);
     expect(fresh.fatigue).toBeNull();
-    expect(hasScales(fresh)).toBe(false);
+    expect(hasDetail(fresh)).toBe(false);
   });
 
   test('draft is null until every yes/no question is answered; the 1–5 scales are optional', () => {

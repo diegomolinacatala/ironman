@@ -1,17 +1,18 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 
-import { addDays, formatDayMedium } from '@/domain/dates';
 import type { SeasonWeek } from '@/domain/season';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { PlanViewSwitch } from '@/features/week/PlanViewSwitch';
 import { errorMessage } from '@/lib/logger';
-import { Button, Disclosure, EmptyState, ErrorNotice, Loading, Screen } from '@/ui';
+import { Button, EmptyState, ErrorNotice, Loading, Screen, Section } from '@/ui';
 
 import { AdjustWeekSheet, type AdjustRequest } from './AdjustWeekSheet';
-import { SeasonHero } from './SeasonHero';
-import { groupSeasonBlocks } from './seasonModel';
-import { SeasonWeekRow } from './SeasonWeekRow';
+import { initialWeekIndex } from './chartModel';
+import { SeasonChart } from './SeasonChart';
+import { SeasonRace } from './SeasonRace';
+import { SeasonWeekDetail } from './SeasonWeekDetail';
+import { SeasonWeekList } from './SeasonWeekList';
 import { useSeasonData, type SeasonData } from './useSeasonData';
 
 const COACH_MESSAGE = 'Explícame cómo organizamos las próximas semanas hasta la carrera';
@@ -23,7 +24,7 @@ export function coachHref(hasRace: boolean): string {
   return `/coach?mode=chat&message=${encodeURIComponent(hasRace ? COACH_MESSAGE : COACH_MESSAGE_NO_RACE)}`;
 }
 
-/** Plan → General: the weeks from now to the target race at a glance, each one adjustable. */
+/** Plan → Temporada: race and days, the weekly hours chart coloured by phase, the selected week. */
 export function SeasonView() {
   const data = useSeasonData();
   const bottomPadding = useTabBottomPadding();
@@ -53,54 +54,29 @@ function openWeek(week: SeasonWeek): void {
 
 function SeasonBody({ data, onAdjust }: { data: SeasonData; onAdjust: (week: SeasonWeek) => void }) {
   const { season } = data;
-  if (data.isLoading && !season) return <Loading label="Preparando tu plan general" />;
+  const [picked, setPicked] = useState<number | null>(null);
+  if (data.isLoading && !season) return <Loading label="Cargando la temporada" />;
   const error = data.error ? (
     <ErrorNotice message={errorMessage(data.error, 'No hemos podido cargar tu plan general.')} onRetry={() => void data.refresh()} />
   ) : null;
   if (data.missingProfile) {
-    return (
-      <EmptyState
-        icon="profile"
-        title="Completa tu perfil"
-        message="Indica tus deportes y tu nivel para preparar las semanas hasta tu carrera."
-        action={<Button label="Tu perfil" variant="secondary" onPress={() => router.push('/settings/profile')} />}
-      />
-    );
+    return <EmptyState title="Falta tu perfil" action={<Button label="Completar" variant="secondary" onPress={() => router.push('/settings/profile')} />} />;
   }
   if (!season) return error;
-  const current = season.weeks.find((week) => week.isCurrent);
-  const future = season.weeks.filter((week) => !week.isCurrent);
-  const renderWeek = (week: SeasonWeek) => (
-    <SeasonWeekRow
-      key={week.weekStart}
-      week={week}
-      sessions={data.sessions[week.weekStart] ?? 0}
-      keySessions={data.keySessions[week.weekStart] ?? NO_KEY_SESSIONS}
-      onOpen={openWeek}
-      onAdjust={onAdjust}
-    />
-  );
+  const selected = Math.min(picked ?? initialWeekIndex(season.weeks), Math.max(0, season.weeks.length - 1));
+  const week = season.weeks[selected];
   return (
     <>
       {error}
-      <SeasonHero season={season} today={data.today} />
-      {current ? renderWeek(current) : null}
-      {groupSeasonBlocks(future).map((block) => (
-        <Disclosure
-          key={block.weeks[0]!.weekStart}
-          title={block.title}
-          summary={`${formatDayMedium(block.weeks[0]!.weekStart)} – ${formatDayMedium(addDays(block.weeks[block.weeks.length - 1]!.weekStart, 6))}`}>
-          {block.weeks.map(renderWeek)}
-        </Disclosure>
-      ))}
-      <Button
-        label="Hablar del plan con tu coach"
-        icon="coach"
-        variant="secondary"
-        onPress={() => router.push(coachHref(season.targetRace !== null))}
-        accessibilityHint="Abre el coach con la pregunta escrita; tú decides si la envías"
-      />
+      <SeasonRace season={season} today={data.today} />
+      <SeasonChart weeks={season.weeks} selected={selected} onSelect={setPicked} />
+      {week ? (
+        <SeasonWeekDetail week={week} keySessions={data.keySessions[week.weekStart] ?? NO_KEY_SESSIONS} onOpen={openWeek} onAdjust={onAdjust} />
+      ) : null}
+      <Section title="Semanas">
+        <SeasonWeekList weeks={season.weeks} selected={selected} onSelect={setPicked} />
+      </Section>
+      <Button label="Hablar del plan" variant="ghost" onPress={() => router.push(coachHref(season.targetRace !== null))} />
     </>
   );
 }
-

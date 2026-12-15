@@ -4,16 +4,16 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useMetrics, useWorkouts } from '@/data/queries';
 import { addDays } from '@/domain/dates';
-import { Button, ErrorNotice, Icon, Text, TextField, iconSize, radius, space, useTheme } from '@/ui';
+import { Button, ErrorNotice, Text, TextField, space, useTheme } from '@/ui';
 
 import { importSummary, importSummaryLine } from '../connectModel';
 import { NumberedSteps, StatusLine, SuccessHero, type GuideItem } from '../GuideParts';
 import type { GarminConnect } from './useGarminConnect';
 
 export const GARMIN_GUIDE: readonly GuideItem[] = [
-  { icon: 'profile', text: 'Inicia sesión en Garmin Connect', detail: 'Se abre aquí mismo, con tu cuenta de siempre.' },
-  { icon: 'key', text: 'Pulsa «Crear clave» y elige 1 año', detail: 'Así no tendrás que repetirlo en mucho tiempo.' },
-  { icon: 'copy', text: 'Pulsa «Copiar» y vuelve aquí', detail: 'Cierra la ventana: la pegamos por ti.' },
+  { text: 'Inicia sesión en Garmin Connect' },
+  { text: 'Pulsa «Crear clave» y elige 1 año' },
+  { text: 'Pulsa «Copiar» y vuelve aquí' },
 ];
 
 /** Only on iOS 16+: pastes without the "Allow paste?" prompt. */
@@ -24,7 +24,7 @@ export function GarminGuide() {
   return (
     <View style={styles.wrap}>
       <NumberedSteps items={GARMIN_GUIDE} />
-      <StatusLine icon="lock" text="Es la conexión oficial de Garmin (Personal API). Solo leemos tus datos y tu clave se guarda cifrada." />
+      <StatusLine icon="lock" text="Conexión oficial de Garmin. Solo leemos tus datos; la clave se guarda cifrada." />
     </View>
   );
 }
@@ -53,21 +53,10 @@ export function GarminPasteControl({ garmin }: { garmin: GarminConnect }) {
 
 /** Paste phase body: what to do now, errors, and a manual fallback. */
 export function GarminPastePanel({ garmin, showPasteControl = false }: { garmin: GarminConnect; showPasteControl?: boolean }) {
-  const { colors } = useTheme();
   const [manual, setManual] = useState(false);
   return (
     <View style={styles.wrap}>
-      <View style={[styles.pasteHint, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <View style={[styles.hintIcon, { backgroundColor: colors.accentSoft }]}>
-          <Icon name="clipboard" size={iconSize.md} color={colors.onAccentSoft} />
-        </View>
-        <View style={styles.flex}>
-          <Text variant="heading">¿Ya has copiado la clave?</Text>
-          <Text variant="callout" color="textMuted">
-            {NATIVE_PASTE ? 'Pulsa «Pegar» y la conectamos al momento.' : 'Pulsa «Pegar clave» y la conectamos al momento.'}
-          </Text>
-        </View>
-      </View>
+      <Text variant="body">{NATIVE_PASTE ? 'Pulsa «Pegar» con la clave copiada.' : 'Pulsa «Pegar clave» con la clave copiada.'}</Text>
       {showPasteControl ? <GarminPasteControl garmin={garmin} /> : null}
       {garmin.error ? <ErrorNotice message={garmin.error} /> : null}
       {manual ? (
@@ -115,7 +104,7 @@ export function GarminImported({ today, renewable, onRenew }: { today: string; r
   return (
     <SuccessHero title="Garmin conectado" message={line}>
       <Text variant="caption" color="textMuted">
-        Datos de Garmin. Se sincroniza solo cada mañana.
+        Datos de Garmin. Garmin y Garmin Connect son marcas de Garmin Ltd.
       </Text>
       {renewable && onRenew ? <Button label="Usar otra clave" variant="secondary" size="sm" icon="key" onPress={onRenew} /> : null}
     </SuccessHero>
@@ -124,16 +113,6 @@ export function GarminImported({ today, renewable, onRenew }: { today: string; r
 
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
-  flex: { flex: 1, gap: 2 },
-  pasteHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  hintIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   nativePaste: { height: PASTE_HEIGHT, width: '100%' },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 });

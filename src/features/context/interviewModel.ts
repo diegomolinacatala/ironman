@@ -585,3 +585,8 @@ export function watchPrefills(q: TimesQuestion, ctx: AthleteContext, watch: Watc
   if (!watch) return false;
   return q.fields.some((f) => !ctx.habits[f.field] && f.field in watch && watch[f.field as keyof WatchSleep] !== null);
 }
+
+/** Hoy asks about the interview until it is finished or the athlete closes the prompt. */
+export function shouldShowContextPrompt(ctx: AthleteContext | null | undefined): boolean {
+  return !ctx?.completedAt && !ctx?.promptDismissed;
+}

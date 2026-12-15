@@ -28,6 +28,7 @@ jest.mock('expo-router', () => ({
     return mockRouter;
   },
   useLocalSearchParams: () => ({ date: '2026-10-27' }),
+  Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
 }));
 jest.mock(
   'react-native-safe-area-context',
@@ -50,9 +51,17 @@ beforeEach(() => {
 });
 
 describe('Nutrition', () => {
+  test('shows the day\'s calories as a number and the entry as a plain row', async () => {
+    await render(<NutritionScreen />);
+    expect(screen.getByText('Pasta con atún')).toBeTruthy();
+    expect(screen.getByText('640')).toBeTruthy();
+    expect(screen.queryByText(/Combustible para tus sesiones/)).toBeNull();
+  });
+
   test('deleting an entry also deletes its private photo', async () => {
     await render(<NutritionScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Borrar «Pasta con atún»' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Pasta con atún/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Borrar' }));
     await waitFor(() => expect(mockDeletePhoto).toHaveBeenCalledWith('n1'));
     expect(mockDelete).toHaveBeenCalledWith('n1');
   });
@@ -60,14 +69,16 @@ describe('Nutrition', () => {
   test('a failed delete keeps the photo', async () => {
     mockDelete.mockRejectedValueOnce(new Error('Sin conexión'));
     await render(<NutritionScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Borrar «Pasta con atún»' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Pasta con atún/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Borrar' }));
     expect(await screen.findByText('Sin conexión')).toBeTruthy();
     expect(mockDeletePhoto).not.toHaveBeenCalled();
   });
 
-  test('"+ Foto" opens the meal camera for the shown day', async () => {
+  test('«+» opens the sheet, and its «Foto» opens the meal camera for the shown day', async () => {
     await render(<NutritionScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: '+ Foto' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir comida' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Foto' }));
     expect(mockRouter.push).toHaveBeenCalledWith(expect.stringMatching(/^\/meal\?source=camera/));
   });
 });

@@ -28,7 +28,7 @@ function Footer({ flow, onSave }: { flow: MealFlow; onSave: () => void }) {
   if (state.step === 'describe') {
     return (
       <View style={styles.footer}>
-        <Button label="Analizar" icon="sparkles" size="lg" fullWidth disabled={state.text.trim().length === 0} onPress={flow.analyzeText} />
+        <Button label="Analizar" size="lg" fullWidth disabled={state.text.trim().length === 0} onPress={flow.analyzeText} />
         <Button label="Apuntar sin analizar" variant="ghost" size="sm" onPress={flow.manual} />
       </View>
     );

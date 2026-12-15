@@ -4,6 +4,9 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useAuth } from '@/data/context';
 import { useTheme } from '@/ui/theme';
 
+/** A sheet opened from a notification or a widget closes onto Hoy, not onto the first route by name (`me`). */
+export const unstable_settings = { anchor: 'today' };
+
 export default function TabsLayout() {
   const { colors } = useTheme();
   const { session, isLoading } = useAuth();
@@ -11,9 +14,8 @@ export default function TabsLayout() {
   return (
     <NativeTabs
       backgroundColor={colors.bg}
-      indicatorColor={colors.accentSoft}
-      tintColor={colors.accentInk}
-      labelStyle={{ selected: { color: colors.accentInk } }}
+      tintColor={colors.accent}
+      labelStyle={{ selected: { color: colors.accent } }}
       minimizeBehavior="never">
       <NativeTabs.Trigger name="today">
         <NativeTabs.Trigger.Label>Hoy</NativeTabs.Trigger.Label>

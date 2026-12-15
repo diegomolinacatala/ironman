@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePullToRefresh } from './pullToRefresh';
 import { Text } from './Text';
-import { space, useTheme } from './theme';
+import { gutter, sectionGap, space, useTheme } from './theme';
 
 /** Height of the compact bar that takes over from the large title (iOS navigation bar). */
 const COMPACT_BAR = 44;
@@ -23,7 +23,7 @@ export interface ScreenProps {
   children: ReactNode;
   /** Large title (`display`, sentence case) at the top of the scroll content. */
   title?: string;
-  /** Small context line above the title in `textMuted` (e.g. "Semana 43"). */
+  /** Small muted line above the title (`caption`). Prefer putting it under the title as data. */
   overline?: string;
   /** Element rendered at the right of the title row (buttons). */
   headerRight?: ReactNode;
@@ -41,10 +41,9 @@ export interface ScreenProps {
 }
 
 /**
- * Base screen: paper / night background, safe areas, optional large title and
- * pull-to-refresh. Content gets a 16 pt side gutter and 16 pt between blocks
- * (section headers add 8 pt on top, so sections sit 24 pt apart).
- * The header sits 12 pt below the safe area and 20 pt above the first block.
+ * Base screen: `bg` canvas, safe areas, optional large title (`display`) and pull-to-refresh.
+ * Content gets a 20 pt side gutter and 32 pt between its children (the sections); a title sits
+ * 20 pt above the first one. The compact bar takes over from the large title on scroll.
  */
 export function Screen({
   children,
@@ -132,7 +131,7 @@ export function Screen({
           accessibilityElementsHidden
           style={[
             styles.compactBar,
-            { height: insets.top + COMPACT_BAR, paddingTop: insets.top, backgroundColor: colors.bg, borderBottomColor: colors.border },
+            { height: insets.top + COMPACT_BAR, paddingTop: insets.top, backgroundColor: colors.bg },
             barStyle,
           ]}>
           <Text variant="heading" numberOfLines={1}>
@@ -144,7 +143,7 @@ export function Screen({
         <View
           style={[
             styles.footer,
-            { paddingBottom: insets.bottom + space.md, backgroundColor: colors.bg, borderTopColor: colors.border },
+            { paddingBottom: insets.bottom + space.md, backgroundColor: colors.bg },
           ]}>
           {footer}
         </View>
@@ -156,13 +155,13 @@ export function Screen({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   fill: { flex: 1 },
-  content: { paddingHorizontal: space.lg, gap: space.lg, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: { paddingHorizontal: gutter, gap: sectionGap, width: '100%', maxWidth: 720, alignSelf: 'center' },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     gap: space.md,
-    marginBottom: space.xs,
+    marginBottom: -space.md,
   },
   headerText: { flex: 1, gap: space.xxs },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.xxs },
@@ -174,15 +173,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.xxxl,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   footer: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: gutter,
     paddingTop: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

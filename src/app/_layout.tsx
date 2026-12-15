@@ -1,3 +1,4 @@
+import { Barlow_600SemiBold, Barlow_700Bold } from '@expo-google-fonts/barlow';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -41,7 +42,7 @@ function RootNavigator() {
 
   return (
     <ThemeProvider
-      value={{ ...navTheme, colors: { ...navTheme.colors, background: colors.bg, card: colors.bg, text: colors.text, border: colors.border, primary: colors.text } }}>
+      value={{ ...navTheme, colors: { ...navTheme.colors, background: colors.bg, card: colors.bg, text: colors.text, border: colors.border, primary: colors.accent } }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
@@ -61,7 +62,7 @@ function RootNavigator() {
         <Stack.Screen name="talk" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="meal" options={{ ...modal, title: 'Comida' }} />
         <Stack.Screen name="briefing" options={{ ...modal, title: 'Informe de hoy' }} />
-        <Stack.Screen name="breathing" options={{ ...modal, title: 'Respira' }} />
+        <Stack.Screen name="breathing" options={{ ...modal, title: '' }} />
 
         <Stack.Screen name="coach" options={{ ...header, title: 'Coach' }} />
         <Stack.Screen name="proposal/[id]" options={{ ...modal, title: 'Propuesta' }} />
@@ -75,19 +76,24 @@ function RootNavigator() {
         <Stack.Screen name="joint/[id]" options={{ ...header, title: 'Quedada' }} />
         <Stack.Screen name="notifications" options={{ ...header, title: 'Avisos' }} />
 
-        <Stack.Screen name="settings/profile" options={{ ...header, title: 'Perfil' }} />
-        <Stack.Screen name="settings/availability" options={{ ...header, title: 'Tus horarios' }} />
-        <Stack.Screen name="settings/training" options={{ ...header, title: 'Tu forma de entrenar' }} />
-        <Stack.Screen name="settings/context" options={{ ...header, title: 'Tu contexto' }} />
+        <Stack.Screen name="settings/profile" options={{ ...header, title: 'Perfil y zonas' }} />
+        <Stack.Screen name="settings/availability" options={{ ...header, title: 'Horarios' }} />
+        <Stack.Screen name="settings/training" options={{ ...header, title: 'Preferencias' }} />
+        <Stack.Screen name="settings/context" options={{ ...header, title: 'Sobre ti' }} />
         <Stack.Screen name="settings/notifications" options={{ ...header, title: 'Notificaciones' }} />
-        <Stack.Screen name="settings/voice" options={{ ...header, title: 'Voz del coach' }} />
-        <Stack.Screen name="settings/weather" options={{ ...header, title: 'Tu ciudad' }} />
-        <Stack.Screen name="settings/places" options={{ ...header, title: 'Mis sitios' }} />
-        <Stack.Screen name="settings/journal" options={{ ...header, title: 'Preguntas de la mañana' }} />
-        <Stack.Screen name="settings/integrations" options={{ ...header, title: 'Conexiones' }} />
-        <Stack.Screen name="settings/claude" options={{ ...header, title: 'Conecta tu Claude' }} />
-        <Stack.Screen name="settings/coros" options={{ ...header, title: 'Conectar COROS' }} />
-        <Stack.Screen name="settings/calendar-feed" options={{ ...header, title: 'Suscripción de calendario' }} />
+        <Stack.Screen name="settings/voice" options={{ ...header, title: 'Voz' }} />
+        <Stack.Screen name="settings/weather" options={{ ...header, title: 'Sitios y tiempo' }} />
+        <Stack.Screen name="settings/places" options={{ ...header, title: 'Sitios y tiempo' }} />
+        <Stack.Screen name="settings/journal" options={{ ...header, title: 'Hábitos' }} />
+        <Stack.Screen name="settings/integrations" options={{ ...header, title: 'Reloj' }} />
+        <Stack.Screen name="settings/claude" options={{ ...header, title: 'Claude' }} />
+        <Stack.Screen name="settings/coros" options={{ ...header, title: 'COROS' }} />
+        <Stack.Screen name="settings/calendar-feed" options={{ ...header, title: 'Suscripción' }} />
+        <Stack.Screen name="settings/appearance" options={{ ...header, title: 'Apariencia' }} />
+        <Stack.Screen name="settings/morning" options={{ ...header, title: 'Rutina de la mañana' }} />
+        <Stack.Screen name="settings/coach-notes" options={{ ...header, title: 'Notas del coach' }} />
+        <Stack.Screen name="settings/calendar" options={{ ...header, title: 'Calendario' }} />
+        <Stack.Screen name="stats/[section]" options={{ ...header, title: '' }} />
         <Stack.Screen name="privacy" options={{ ...header, title: 'Privacidad' }} />
         <Stack.Screen name="plan-import" options={{ ...modal, title: 'Importar un plan' }} />
       </Stack>
@@ -101,6 +107,8 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    Barlow_600SemiBold,
+    Barlow_700Bold,
   });
   // The stored light/dark choice is applied before the first frame (no flash of the other scheme).
   const [appearanceReady, setAppearanceReady] = useState(false);

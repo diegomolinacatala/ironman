@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { FeedItem, ISODate, UUID } from '@/domain/types';
 import { useToggleKudos } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
-import { Avatar, Icon, SportBadge, Text, fonts, haptics, radius, space, useTheme } from '@/ui';
+import { Avatar, Icon, Text, fonts, haptics, radius, space, sportIcon, useTheme } from '@/ui';
 
 import { showNotice } from './confirm';
 import { describeFeedItem } from './feedText';
@@ -64,24 +64,20 @@ export function FeedItemRow({ item, myId, today, myName = null }: FeedItemRowPro
   const text = describeFeedItem(item, myId, today, myName);
   const isMine = myId !== null && item.actor.id === myId;
   const when = relativeTime(item.createdAt);
+  const { sport } = useTheme();
   return (
     <View style={styles.row}>
-      <Avatar name={item.actor.displayName || item.actor.username} size={40} />
+      <Avatar name={item.actor.displayName || item.actor.username} size={36} />
       <View style={styles.body} accessible accessibilityLabel={`${text.actor} ${text.action}. ${text.detail ?? ''} ${when}`}>
         <Text variant="callout">
           <Text variant="bodyStrong">{text.actor}</Text> {text.action}
         </Text>
-        {text.detail ? (
-          <Text variant="caption" color="textMuted">
-            {text.detail}
-          </Text>
-        ) : null}
         <Text variant="caption" color="textMuted">
-          {when}
+          {[text.detail, when].filter(Boolean).join(' · ')}
         </Text>
       </View>
       <View style={styles.side}>
-        {text.sport ? <SportBadge sport={text.sport} size={32} /> : null}
+        {text.sport ? <Icon name={sportIcon(text.sport)} size={20} color={sport(text.sport).base} /> : null}
         <KudosButton item={item} isMine={isMine} />
       </View>
     </View>
@@ -89,10 +85,10 @@ export function FeedItemRow({ item, myId, today, myName = null }: FeedItemRowPro
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.lg, alignItems: 'center' },
   count: { fontFamily: fonts.bodySemibold, fontVariant: ['tabular-nums'] },
   body: { flex: 1, gap: 2 },
-  side: { alignItems: 'center', gap: space.xs },
+  side: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
   kudos: {
     flexDirection: 'row',
     alignItems: 'center',

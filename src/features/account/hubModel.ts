@@ -1,40 +1,49 @@
 /**
- * Tú (settings hub): row titles and subtitles derived from the profile and races (pure).
+ * Tú (settings hub): the value shown at the right of each row, derived from the profile (pure).
+ * A value is data («Garmin», «168 días»), never a description.
  */
 import { isAutoAvailability } from '@/domain/availability';
-import { levelLabel, raceDistanceLabel, sportLabel, weekdayLabel } from '@/domain/labels';
-import type { Availability, ISODate, Profile, Race } from '@/domain/types';
+import { levelLabel } from '@/domain/labels';
+import type { AthleteContext, Availability, ISODate, Profile, Race, TrainingPrefs } from '@/domain/types';
+import { isDefaultTrainingPrefs } from '@/domain/trainingPrefs';
 
-import { nextRace } from '../onboarding/goalModel';
 import { formatHours } from '../settings/availabilityModel';
 import { raceCountdown } from './connectionsModel';
+import type { AppearancePreference } from '@/ui';
 
-export interface RowText {
-  title: string;
-  subtitle: string;
+/** «168 días», «Hoy», or empty when there is no race. */
+export function raceValue(races: readonly Race[] | undefined, today: ISODate): string {
+  return raceCountdown(races, today)?.value ?? '';
 }
 
-/** "Tu carrera · Valencia · Olímpica · faltan 128 días", or the nudge to add one. */
-export function raceRow(races: readonly Race[] | undefined, today: ISODate): RowText {
-  const race = nextRace(races ?? [], today);
-  const countdown = raceCountdown(races, today);
-  if (!race || !countdown) return { title: 'Añade tu carrera', subtitle: 'El plan se construye hacia ella' };
-  const distance = raceDistanceLabel(race.distance);
-  // Some names already carry the distance ("Triatlón de Valencia · Media distancia").
-  const name = race.name.includes(distance) ? race.name : `${race.name} · ${distance}`;
-  const when = countdown.days === 0 ? 'es hoy' : `faltan ${countdown.value}`;
-  return { title: 'Tu carrera', subtitle: `${name} · ${when}` };
+export function availabilityValue(availability: Availability): string {
+  return isAutoAvailability(availability) ? 'Automático' : `${formatHours(availability.weeklyHoursTarget)}/sem`;
 }
 
-/** Automatic: "Automático · según tu calendario"; manual: "9 h/semana · descanso el domingo". */
-export function availabilitySubtitle(availability: Availability): string {
-  if (isAutoAvailability(availability)) return 'Automático · según tu calendario';
-  const hours = `${formatHours(availability.weeklyHoursTarget)}/semana`;
-  return availability.restDay === null ? `${hours} · sin día fijo de descanso` : `${hours} · descanso el ${weekdayLabel(availability.restDay).toLowerCase()}`;
+export function trainingPrefsValue(prefs: TrainingPrefs | null | undefined): string {
+  return prefs && !isDefaultTrainingPrefs(prefs) ? 'Personalizado' : 'Automático';
 }
 
-/** "Natación, Bici, Carrera · Intermedio". */
-export function sportsProfileSubtitle(profile: Pick<Profile, 'sports' | 'level'>): string {
-  const sports = profile.sports.map(sportLabel).join(', ');
-  return sports ? `${sports} · ${levelLabel(profile.level)}` : levelLabel(profile.level);
+export function profileValue(profile: Pick<Profile, 'level'>): string {
+  return levelLabel(profile.level);
+}
+
+export function contextValue(ctx: AthleteContext | null | undefined): string {
+  if (!ctx || ctx.answered.length === 0) return 'Empezar';
+  return ctx.completedAt ? 'Completo' : 'A medias';
+}
+
+export function placesValue(profile: Pick<Profile, 'places' | 'weatherPlace'>): string {
+  return profile.places?.home.name ?? profile.weatherPlace?.name ?? '';
+}
+
+const APPEARANCE_LABEL: Record<AppearancePreference, string> = { system: 'Automático', light: 'Claro', dark: 'Oscuro' };
+
+export function appearanceValue(preference: AppearancePreference): string {
+  return APPEARANCE_LABEL[preference];
+}
+
+export function morningValue(prefs: Pick<Profile['notificationPrefs'], 'morningSummary' | 'morningTime' | 'morningMode'>): string {
+  if (!prefs.morningSummary) return 'No';
+  return prefs.morningMode === 'wake' ? 'Al despertar' : prefs.morningTime;
 }

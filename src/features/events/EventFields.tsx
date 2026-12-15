@@ -66,13 +66,13 @@ export function EventFields({ state, onChange }: EventFieldsProps) {
         </Text>
       ) : null}
       <TextField
-        label="Título (opcional)"
+        label="Título"
         value={state.title}
         onChangeText={(title) => set('title', title)}
         placeholder={lifeEventLabel(state.kind)}
         maxLength={80}
       />
-      <TextField label="Notas" value={state.notes} onChangeText={(notes) => set('notes', notes)} multiline placeholder="Cualquier detalle útil para reorganizar" />
+      <TextField label="Notas" value={state.notes} onChangeText={(notes) => set('notes', notes)} multiline />
     </View>
   );
 }

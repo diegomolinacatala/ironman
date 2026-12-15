@@ -1,21 +1,64 @@
-import { useAuth } from '@/data/context';
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import { useAuth, useRepository } from '@/data/context';
 import { useIntegrations, useProfile, useRaces, useTokens } from '@/data/queries';
+import { todayISO } from '@/domain/dates';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { AccountActions } from '@/features/account/AccountActions';
-import { CoachNotesSection } from '@/features/account/CoachNotesSection';
-import { ConnectionsSection } from '@/features/account/ConnectionsSection';
-import { CoachVoiceRow, PreferencesGroup, TrainingGroup } from '@/features/account/HubSections';
-import { MorningSection } from '@/features/account/MorningSection';
-import { ProfileHero } from '@/features/account/ProfileHero';
-import { BreathingRow } from '@/features/stress/BreathingRow';
-import { GroupDivider, SettingsGroup } from '@/features/account/SettingsGroup';
+import { claudeConnectionView, calendarConnectionView } from '@/features/account/connectionsModel';
+import {
+  appearanceValue,
+  availabilityValue,
+  contextValue,
+  morningValue,
+  placesValue,
+  profileValue,
+  raceValue,
+  trainingPrefsValue,
+} from '@/features/account/hubModel';
+import { noteLines } from '@/features/account/coachNotesModel';
+import { BREATHING_PATH } from '@/features/stress/breathingModel';
+import { SwitchRow } from '@/features/settings/SwitchRow';
+import { watchBrandOf, watchName } from '@/features/settings/watchBrand';
+import { setMyWhooshEnabled, useMyWhooshEnabled } from '@/features/workouts/myWhooshSetting';
+import { coachVoiceName, useCoachVoice } from '@/integrations/speech/coachVoice';
+import { useTrainingCalendar } from '@/integrations/calendar/trainingCalendar';
 import { errorMessage } from '@/lib/logger';
-import { EmptyState, ErrorNotice, GroupedList, Loading, Screen } from '@/ui';
+import {
+  EmptyState,
+  ErrorNotice,
+  List,
+  ListRow,
+  Loading,
+  Screen,
+  Section,
+  Text,
+  space,
+  useAppearancePreference,
+  type IconName,
+} from '@/ui';
 
-/**
- * Tú: the settings hub — who you are, then grouped lists (Entrenamiento, Tu coach,
- * Conexiones, Preferencias incl. privacidad) and, apart, Cuenta. See docs/DESIGN.md §6.
- */
+interface Row {
+  icon: IconName;
+  title: string;
+  value?: string;
+  href: string;
+}
+
+function Group({ title, rows }: { title: string; rows: readonly Row[] }) {
+  return (
+    <Section title={title}>
+      <List inset={54}>
+        {rows.map((row) => (
+          <ListRow key={row.href} icon={row.icon} title={row.title} value={row.value} onPress={() => router.push(row.href)} />
+        ))}
+      </List>
+    </Section>
+  );
+}
+
+/** Tú: iOS Settings. Name and username, then every setting as a row with its value at the right (§7). */
 export default function MeScreen() {
   const { mode } = useAuth();
   const profile = useProfile();
@@ -24,7 +67,6 @@ export default function MeScreen() {
   const tokens = useTokens();
   const isDemo = mode === 'demo';
   const bottomPadding = useTabBottomPadding();
-  // Room for the iOS 26 tab bar + coach accessory, so Cuenta and the version line stay reachable.
   const contentStyle = bottomPadding != null ? { paddingBottom: bottomPadding } : undefined;
   const refresh = () => {
     void profile.refetch();
@@ -46,7 +88,7 @@ export default function MeScreen() {
         {profile.isError ? (
           <ErrorNotice message={errorMessage(profile.error)} onRetry={() => void profile.refetch()} />
         ) : (
-          <EmptyState icon="profile" title="Sin perfil" message="Termina el registro para ver tu perfil." />
+          <EmptyState title="Sin perfil" />
         )}
         <AccountActions isDemo={isDemo} />
       </Screen>
@@ -55,23 +97,86 @@ export default function MeScreen() {
 
   const me = profile.data;
   return (
-    <Screen title="Tú" onRefresh={refresh} refreshing={profile.isRefetching} contentStyle={contentStyle}>
-      <ProfileHero profile={me} isDemo={isDemo} />
-      <GroupedList>
-        <TrainingGroup profile={me} races={races.data} />
-        <ConnectionsSection profile={me} />
-        <SettingsGroup title="Tu coach" icon="coach" summary="Informe de la mañana, voz, respiración y notas">
-          <MorningSection profile={me} />
-          <GroupDivider />
-          <CoachVoiceRow />
-          <GroupDivider />
-          <BreathingRow />
-          <GroupDivider />
-          <CoachNotesSection notes={me.coachNotes} />
-        </SettingsGroup>
-        <PreferencesGroup />
-      </GroupedList>
+    <Screen title={me.displayName} onRefresh={refresh} refreshing={profile.isRefetching} contentStyle={contentStyle}>
+      <View style={styles.username}>
+        <Text variant="body" color="textMuted">
+          @{me.username}
+        </Text>
+      </View>
+      <TrainingGroup profile={me} races={races.data} />
+      <ConnectionsGroup profile={me} tokens={tokens.data} />
+      <CoachGroup profile={me} />
+      <AppGroup />
       <AccountActions isDemo={isDemo} />
     </Screen>
   );
 }
+
+type Me = NonNullable<ReturnType<typeof useProfile>['data']>;
+
+function TrainingGroup({ profile, races }: { profile: Me; races: ReturnType<typeof useRaces>['data'] }) {
+  return (
+    <Group
+      title="Entrenamiento"
+      rows={[
+        { icon: 'flag', title: 'Carreras', value: raceValue(races, todayISO()), href: '/races' },
+        { icon: 'clock', title: 'Horarios', value: availabilityValue(profile.availability), href: '/settings/availability' },
+        { icon: 'target', title: 'Preferencias', value: trainingPrefsValue(profile.trainingPrefs), href: '/settings/training' },
+        { icon: 'profile', title: 'Perfil y zonas', value: profileValue(profile), href: '/settings/profile' },
+        { icon: 'brain', title: 'Sobre ti', value: contextValue(profile.athleteContext), href: '/settings/context' },
+        { icon: 'location', title: 'Sitios y tiempo', value: placesValue(profile), href: '/settings/places' },
+        { icon: 'clipboard', title: 'Importar plan', href: '/plan-import' },
+      ]}
+    />
+  );
+}
+
+function ConnectionsGroup({ profile, tokens }: { profile: Me; tokens: ReturnType<typeof useTokens>['data'] }) {
+  const calendar = useTrainingCalendar();
+  const myWhoosh = useMyWhooshEnabled();
+  return (
+    <Section title="Conexiones">
+      <List inset={54}>
+        <ListRow icon="watch" title="Reloj" value={watchName(watchBrandOf(profile))} onPress={() => router.push('/settings/integrations')} />
+        <ListRow icon="calendarCheck" title="Calendario" value={calendarConnectionView(calendar).status} onPress={() => router.push('/settings/calendar')} />
+        <ListRow icon="link" title="Claude" value={claudeConnectionView(tokens).status} onPress={() => router.push('/settings/claude')} />
+        <SwitchRow icon="bike" title="MyWhoosh" value={myWhoosh} onChange={(on) => void setMyWhooshEnabled(on)} />
+      </List>
+    </Section>
+  );
+}
+
+function CoachGroup({ profile }: { profile: Me }) {
+  const chosen = useCoachVoice();
+  // Demo repository / AI off: the iPhone voice is what plays.
+  const voice = useRepository().synthesizeSpeech ? chosen : 'device';
+  return (
+    <Group
+      title="Coach"
+      rows={[
+        { icon: 'sunrise', title: 'Rutina de la mañana', value: morningValue(profile.notificationPrefs), href: '/settings/morning' },
+        { icon: 'speaker', title: 'Voz', value: coachVoiceName(voice), href: '/settings/voice' },
+        { icon: 'waveform', title: 'Respiración', href: BREATHING_PATH },
+        { icon: 'lightbulb', title: 'Notas', value: String(noteLines(profile.coachNotes).length), href: '/settings/coach-notes' },
+      ]}
+    />
+  );
+}
+
+function AppGroup() {
+  const appearance = useAppearancePreference();
+  return (
+    <Group
+      title="App"
+      rows={[
+        { icon: 'appearance', title: 'Apariencia', value: appearanceValue(appearance), href: '/settings/appearance' },
+        { icon: 'bell', title: 'Notificaciones', href: '/settings/notifications' },
+        { icon: 'lock', title: 'Privacidad', href: '/privacy' },
+      ]}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  username: { marginTop: -space.xl + 4 },
+});

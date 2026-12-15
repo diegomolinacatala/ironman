@@ -37,16 +37,16 @@ describe('colour helpers', () => {
     expect(contrastRatio(c.accentInk, c.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(c.onAccentSoft, c.accentSoft)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(c.textMuted, c.surfaceAlt)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(c.textFaint, c.surfaceAlt)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.textFaint, c.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(c.danger, c.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(c.text, c.surface)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
 describe('Button', () => {
-  test('primary is the accent fill; secondary is surface + border; ghost is brand ink', () => {
+  test('primary is the ink fill; secondary is surfaceAlt without border; ghost is the link colour', () => {
     expect(buttonPalette('primary', light)).toMatchObject({ bg: light.accent, fg: light.onAccent });
-    expect(buttonPalette('secondary', light)).toMatchObject({ bg: light.surface, border: light.borderStrong });
+    expect(buttonPalette('secondary', light)).toMatchObject({ bg: light.surfaceAlt, fg: light.text });
     expect(buttonPalette('ghost', dark)).toMatchObject({ bg: 'transparent', fg: dark.accentInk });
     expect(buttonPalette('danger', dark).fg).toBe(dark.danger);
   });

@@ -42,16 +42,15 @@ beforeEach(() => {
 });
 
 describe('sign-in', () => {
-  test('shows the calm brand hero: mark, sentence-case wordmark and a one-line promise', async () => {
+  test('shows the brand hero: mark and wordmark, then the legal line', async () => {
     await render(<SignInScreen />);
     expect(screen.getByRole('header', { name: 'Road to Ironman' })).toBeTruthy();
     expect(screen.getByTestId('brand-mark', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByText('Tu plan de triatlón, día a día.')).toBeTruthy();
+    expect(screen.getByText(/tolerancia cero con el acoso/)).toBeTruthy();
     expect(screen.queryByText('Le hablas y se adapta')).toBeNull();
     // The retired race-bib identity: no all-caps wordmark, no numbered lime list.
     expect(screen.queryByText('IRONMAN')).toBeNull();
     expect(screen.queryByText('01')).toBeNull();
-    expect(screen.getByRole('header', { name: 'Entra o crea tu cuenta' })).toBeTruthy();
   });
 
   test('sends the email code and navigates to verify', async () => {
@@ -66,7 +65,6 @@ describe('sign-in', () => {
 
   test('demo mode enters with the demo credentials', async () => {
     await render(<SignInScreen />);
-    expect(screen.getByText('Modo demo: sin servidor, datos de ejemplo')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Entrar en modo demo' }));
     await waitFor(() => expect(mockAuth.verifyEmailCode).toHaveBeenCalledWith('demo@roadtoironman.app', '000000'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));

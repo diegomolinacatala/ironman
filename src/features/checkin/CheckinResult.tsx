@@ -1,100 +1,88 @@
-import { useMemo } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Readiness } from '@/domain/readiness';
 import type { ISODate } from '@/domain/types';
-import { Button, Card, Text, space, useTheme } from '@/ui';
+import { firstSentence } from '@/features/briefing/briefingModel';
+import { useBriefingController } from '@/features/briefing/useBriefingController';
+import { readinessWord } from '@/features/today/todayModel';
+import { SessionHero } from '@/features/workouts/SessionHero';
+import { Button, FadeInView, Text, space } from '@/ui';
 
-import { closeModal } from '@/features/workouts/ModalClose';
-
-import { ReadinessRing, readinessColor, readinessLabel } from './ReadinessRing';
-import { TodayAdviceCard } from './TodayAdviceCard';
-import { todayAdvice } from './todayAdvice';
+import { ReadinessRing } from './ReadinessRing';
+import { todayAdvice, todaySession } from './todayAdvice';
 import { useAdjustToday } from './useAdjustToday';
 import type { TodayPlan } from './useTodayPlan';
 
 export interface CheckinResultProps {
   readiness: Readiness;
   date: ISODate;
-  /** Today's week and the targets' inputs (`useTodayPlan`, loaded by the editor). */
+  /** Today's week and the targets' inputs (`useTodayPlan`, loaded while answering). */
   plan: TodayPlan;
-}
-
-function ReadinessCard({ readiness }: { readiness: Readiness }) {
-  const { colors } = useTheme();
-  const tone = readinessColor(readiness.level, colors);
-  return (
-    <Card variant="raised" padding="lg" style={styles.card}>
-      <View style={styles.center}>
-        <ReadinessRing readiness={readiness} size={120} />
-        <Text variant="overline" color="textMuted">
-          Disposición de hoy
-        </Text>
-        <Text variant="title" style={{ color: readiness.level === 'unknown' ? colors.text : tone }} align="center">
-          {readinessLabel(readiness.level)}
-        </Text>
-      </View>
-      {readiness.factors.length > 0 ? (
-        <View style={styles.factors}>
-          {readiness.factors.map((f) => (
-            <Text key={f} variant="callout" color="textMuted">
-              {`· ${f}`}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-      <Text variant="body">{readiness.recommendation}</Text>
-    </Card>
-  );
+  onDone: () => void;
 }
 
 /**
- * Readiness after saving the check-in, today's session with what to do with it and, on amber
- * or red days, its easier version and "Ajustar hoy" (a proposal you review before applying).
+ * After saving: ring, one word, one sentence, the day's session and «Empezar el día». Amber and
+ * red days also offer «Ajustar hoy» (a proposal you review). The written report is prepared in
+ * the background and its headline fills its line when it arrives: nobody waits for it.
  */
-export function CheckinResult({ readiness, date, plan }: CheckinResultProps) {
-  const { colors } = useTheme();
+export function CheckinResult({ readiness, date, plan, onDone }: CheckinResultProps) {
   const adjust = useAdjustToday(date);
-  const advice = useMemo(
-    () => todayAdvice(readiness, plan.workouts, date, plan.prescription),
-    [readiness, plan.workouts, date, plan.prescription],
-  );
+  const report = useBriefingController(date);
+  const started = useRef(false);
+  const advice = useMemo(() => todayAdvice(readiness, plan.workouts, date, plan.prescription), [readiness, plan.workouts, date, plan.prescription]);
+  const session = plan.workouts ? todaySession(plan.workouts, date) : null;
+  const { state, generate } = report;
+
+  // Saving the check-in is the cue to write today's report (with or without the watch).
+  useEffect(() => {
+    if (started.current || (state !== 'empty' && state !== 'connect-watch')) return;
+    started.current = true;
+    void generate();
+  }, [state, generate]);
+
+  const headline = report.briefing?.headline ?? null;
+  const sentence = firstSentence(readiness.recommendation);
   return (
-    <View style={styles.root}>
-      <ReadinessCard readiness={readiness} />
-      <TodayAdviceCard advice={advice} />
-      {adjust.message ? (
-        <Card variant="tinted" tint={colors.accentSoft} padding="md">
-          <Text variant="callout" color="onAccentSoft">
-            {adjust.message}
+    <FadeInView onMount style={styles.root} testID="checkin-result">
+      <View style={styles.head}>
+        <ReadinessRing readiness={readiness} size={72} />
+        <View style={styles.flex}>
+          <Text variant="title" accessibilityRole="header">
+            {readinessWord(readiness.level)}
           </Text>
-        </Card>
+          <Text variant="body" color="textMuted">
+            {sentence}
+          </Text>
+        </View>
+      </View>
+      {session ? <SessionHero workout={session} onPress={() => router.replace(`/workout/${session.id}`)} /> : null}
+      {advice.message ? <Text variant="body">{firstSentence(advice.message)}</Text> : null}
+      {adjust.message ? (
+        <Text variant="callout" color="textMuted">
+          {adjust.message}
+        </Text>
       ) : null}
-      {advice.canAdjust ? (
-        <Button
-          label="Ajustar hoy"
-          icon="sparkles"
-          size="lg"
-          fullWidth
-          loading={adjust.busy}
-          onPress={() => void adjust.run(readiness)}
-          accessibilityHint="Propone suavizar o mover la sesión de hoy; revisas los cambios antes de aplicarlos"
-        />
+      {headline ? (
+        <Text variant="callout" color="textMuted" testID="result-headline">
+          {headline}
+        </Text>
       ) : null}
-      <Button
-        label={advice.canAdjust ? 'Seguir con el plan' : 'Listo'}
-        variant={advice.canAdjust ? 'ghost' : 'primary'}
-        size="lg"
-        fullWidth
-        onPress={closeModal}
-      />
-    </View>
+      <View style={styles.actions}>
+        {advice.canAdjust ? (
+          <Button label="Ajustar hoy" variant="secondary" size="lg" fullWidth loading={adjust.busy} onPress={() => void adjust.run(readiness)} />
+        ) : null}
+        <Button label="Empezar el día" size="lg" fullWidth onPress={onDone} />
+      </View>
+    </FadeInView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: space.md },
-  card: { gap: space.md },
-  center: { alignItems: 'center', gap: space.xs },
-  factors: { gap: 2 },
+  root: { gap: space.xl },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  flex: { flex: 1, gap: space.xxs },
+  actions: { gap: space.sm },
 });

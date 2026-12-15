@@ -2,27 +2,20 @@ import { describe, expect, test } from '@jest/globals';
 
 import type { SeasonWeek } from '@/domain/season';
 import type { WeekPlan } from '@/domain/types';
-import { makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
 import { autoMinutes, clampMinutes, initialAdjustForm, stepMinutes, toWeekPlanDraft } from '../adjustModel';
 import {
   adjustBlockedReason,
-  detailLabel,
   formatSeasonHours,
   formatTrend,
-  groupSeasonBlocks,
-  legendItems,
   previewTitle,
   previewWeekLabel,
   raceCountdown,
   seasonRange,
-  sessionsByWeek,
   spokenHours,
-  stripMarker,
   volumeSpoken,
   weekCaption,
   weekDates,
-  weekRowLabel,
   weekWhy,
 } from '../seasonModel';
 
@@ -88,53 +81,9 @@ describe('season copy', () => {
     expect(adjustBlockedReason(week({ kind: 'transition', editable: false }))).toBe('Después de la carrera: toca recuperar');
   });
 
-  test('detailed weeks count planned sessions, not rest days or skipped ones', () => {
-    const counts = sessionsByWeek([
-      makeWorkout({ id: 'a', date: '2026-11-10' }),
-      makeWorkout({ id: 'b', date: '2026-11-15' }),
-      makeWorkout({ id: 'c', date: '2026-11-11', sport: 'rest' }),
-      makeWorkout({ id: 'd', date: '2026-11-12', status: 'skipped' }),
-      makeWorkout({ id: 'e', date: '2026-11-17' }),
-    ]);
-    expect(counts).toEqual({ [MONDAY]: 2, '2026-11-16': 1 });
-    expect(detailLabel(0)).toBe('Sin detallar');
-    expect(detailLabel(1)).toBe('Detallada · 1 sesión');
-    expect(detailLabel(6)).toBe('Detallada · 6 sesiones');
-  });
-
-  test('a row speaks everything it shows', () => {
-    const label = weekRowLabel(week({ isCurrent: true, trend: 0.1, plan: plan() }), 6, ['Tirada larga 1h 30\'']);
-    expect(label).toContain('Esta semana, semana del 9 de noviembre');
-    expect(label).toContain('6 horas y 30 minutos');
-    expect(label).toContain('10 % más que la semana anterior');
-    expect(label).toContain('Ajustada');
-    expect(label).toContain('Detallada · 6 sesiones');
-    expect(label).toContain("Claves: Tirada larga 1h 30'");
-  });
 });
 
-describe('season blocks and volume strip', () => {
-  test('groups consecutive weeks by block and joins taper with the race', () => {
-    const weeks = [
-      week({ phaseLabel: 'Base 2' }),
-      week({ weekStart: '2026-11-16', kind: 'recovery', label: 'Descarga' }),
-      week({ weekStart: '2026-11-23', phase: 'build', phaseLabel: 'Construcción 1' }),
-      week({ weekStart: '2026-11-30', phase: 'taper', kind: 'taper', label: 'Afinamiento', editable: false }),
-      week({ weekStart: '2026-12-07', phase: 'race_week', kind: 'race', label: 'Carrera', editable: false }),
-    ];
-    expect(groupSeasonBlocks(weeks).map((b) => b.title)).toEqual(['Base · 2 semanas', 'Construcción · 1 semana', 'Afinamiento y carrera']);
-    expect(groupSeasonBlocks([week({ phaseLabel: 'Mantenimiento' })])[0]?.title).toBe('Mantenimiento · 1 semana');
-  });
-
-  test('markers and legend only for weeks that are not a normal load week', () => {
-    expect(stripMarker('load')).toBeNull();
-    expect(stripMarker('push')).toBeNull();
-    expect(stripMarker('recovery')).toBe('moon');
-    expect(stripMarker('race')).toBe('flag');
-    const weeks = [week(), week({ kind: 'recovery' }), week({ kind: 'race' })];
-    expect(legendItems(weeks).map((i) => i.label)).toEqual(['Descarga', 'Carrera']);
-  });
-
+describe('volume chart', () => {
   test('the strip has a spoken summary', () => {
     const weeks = [
       week({ isCurrent: true }),

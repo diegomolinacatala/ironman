@@ -7,12 +7,11 @@ import { BrandMark } from './BrandMark';
 
 /**
  * The hero is navy in both schemes, so its colours come from `brand`, not from the scheme:
- * paper text (13:1 on navy) and sky for the subtitle (6:1).
+ * paper text (13:1 on navy).
  */
 const HERO = {
   bg: brand.navy,
   text: brand.paper,
-  soft: brand.sky,
 } as const;
 
 const MARK_SIZE = 48;
@@ -22,10 +21,7 @@ export interface BrandHeroProps {
   topInset: number;
 }
 
-/**
- * Sign-in hero: navy panel with the mark (road to the horizon under a rising sun), the
- * "Road to Ironman" wordmark and a one-line promise.
- */
+/** Sign-in hero: navy panel with the mark (road to the horizon under a rising sun) and the wordmark. */
 export function BrandHero({ topInset }: BrandHeroProps) {
   return (
     <View testID="brand-hero" style={[styles.hero, { backgroundColor: HERO.bg, paddingTop: topInset + space.xl }]}>
@@ -33,14 +29,9 @@ export function BrandHero({ topInset }: BrandHeroProps) {
       <StatusBar style="light" />
       <View style={styles.inner}>
         <BrandMark size={MARK_SIZE} />
-        <View style={styles.titles}>
-        <Text variant="hero" accessibilityRole="header" maxFontSizeMultiplier={1.2} style={{ color: HERO.text }}>
+        <Text variant="display" accessibilityRole="header" maxFontSizeMultiplier={1.2} style={{ color: HERO.text }}>
           Road to Ironman
         </Text>
-        <Text variant="body" style={{ color: HERO.soft }}>
-          Tu plan de triatlón, día a día.
-        </Text>
-        </View>
       </View>
     </View>
   );
@@ -53,6 +44,5 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
   },
-  titles: { gap: space.xs },
-  inner: { width: '100%', maxWidth: 528, alignSelf: 'center', gap: space.lg },
+  inner: { width: '100%', maxWidth: 528, alignSelf: 'center', gap: space.md },
 });

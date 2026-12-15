@@ -138,6 +138,16 @@ export function interpretFreshness(tsb: number): FreshnessReading {
   return { tone: 'risk', text: `${head}: fatiga muy alta; pide al coach que alivie la semana.` };
 }
 
+export type FormWord = 'Fresco' | 'Equilibrado' | 'Cargado';
+
+/** Today's Frescura (TSB) as one word: above +5 fresh, below −10 loaded. */
+export function formWord(tsb: number): FormWord {
+  const v = Math.round(tsb);
+  if (v > 5) return 'Fresco';
+  if (v >= -10) return 'Equilibrado';
+  return 'Cargado';
+}
+
 export function rampText(ramp: number): string {
   const r = Math.round(ramp);
   if (r === 0) return 'Forma física estable esta semana';

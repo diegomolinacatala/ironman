@@ -2,14 +2,13 @@
  * Tú › Conexiones: one calm line per connection with its live status and the
  * one-tap fix (pure view models).
  */
-import type { ISODate, IntegrationStatus, PersonalToken, Race } from '@/domain/types';
+import type { ISODate, PersonalToken, Race } from '@/domain/types';
 
 import { alarmLabel } from '../onboarding/calendarModel';
 import { latestUsedClaudeToken } from '../onboarding/connectModel';
 import { nextRace } from '../onboarding/goalModel';
-import { corosStatusView, type CorosHealthLike } from '../settings/corosModel';
 import { daysUntil, formatRelativeTime } from '../settings/format';
-import { garminStatusView, type StatusTone } from '../settings/garminModel';
+import type { StatusTone } from '../settings/garminModel';
 
 export type ConnectionAction = { kind: 'sync' | 'open'; label: string } | null;
 
@@ -21,49 +20,6 @@ export interface ConnectionView {
 }
 
 const OPEN = (label: string): ConnectionAction => ({ kind: 'open', label });
-
-function syncedLine(lastSyncAt: string | null, now: Date): string {
-  return lastSyncAt ? `Sincronizado ${formatRelativeTime(lastSyncAt, now)}` : 'Aún sin sincronizar';
-}
-
-export function garminConnectionView(status: IntegrationStatus | undefined, today: ISODate, now: Date = new Date()): ConnectionView {
-  const view = garminStatusView(status, today);
-  switch (status?.state) {
-    case 'connected':
-      return view.expiresSoon
-        ? { tone: 'warning', status: 'Caduca pronto', detail: view.detail, action: OPEN('Renovar') }
-        : { tone: 'success', status: 'Conectado', detail: syncedLine(status.lastSyncAt, now), action: { kind: 'sync', label: 'Sincronizar' } };
-    case 'expired':
-      return { tone: 'danger', status: 'Clave caducada', detail: 'Crea una nueva: es un minuto.', action: OPEN('Renovar') };
-    case 'error':
-      // The last sync failed but the key works: retry here (a refused key is 'expired').
-      return {
-        tone: 'warning',
-        status: 'No se pudo sincronizar',
-        detail: status.lastError ?? `${syncedLine(status.lastSyncAt, now)}.`,
-        action: { kind: 'sync', label: 'Reintentar' },
-      };
-    default:
-      return { tone: 'muted', status: 'Sin conectar', detail: 'Tu sueño, tu VFC y tus entrenos, solos.', action: OPEN('Conectar') };
-  }
-}
-
-/** COROS through Apple Salud on this iPhone: off → connect, waiting for its first data or connected → sync. */
-export function corosConnectionView(health: CorosHealthLike, now: Date = new Date()): ConnectionView {
-  const view = corosStatusView(health, now);
-  switch (view.state) {
-    case 'unavailable':
-      return { tone: 'muted', status: view.label, detail: 'Tus entrenos y tu sueño de COROS, por Apple Salud.', action: null };
-    case 'checking':
-      return { tone: 'muted', status: view.label, detail: null, action: null };
-    case 'off':
-      return { tone: 'muted', status: view.label, detail: view.detail, action: OPEN('Conectar') };
-    case 'waiting':
-      return { tone: 'warning', status: view.label, detail: view.detail, action: { kind: 'sync', label: 'Comprobar' } };
-    default:
-      return { tone: 'success', status: view.label, detail: syncedLine(health.lastSync, now), action: { kind: 'sync', label: 'Sincronizar' } };
-  }
-}
 
 export function claudeConnectionView(tokens: readonly PersonalToken[] | undefined, now: Date = new Date()): ConnectionView {
   const used = latestUsedClaudeToken(tokens ?? []);

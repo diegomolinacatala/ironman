@@ -1,8 +1,7 @@
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
-import { Shimmer } from '@/features/talk/motion';
 import type { MealPhoto } from '@/integrations/camera/mealPhoto';
-import { Text, radius, space, useTheme } from '@/ui';
+import { Loading, radius, space, useTheme } from '@/ui';
 
 const MAX_RATIO = 4 / 3;
 const MIN_RATIO = 3 / 4;
@@ -21,21 +20,16 @@ export function MealPhotoPreview({ photo }: { photo: MealPhoto }) {
   );
 }
 
-/** "Analizando tu comida…" with skeleton lines where the result will appear. */
+/** Static blocks where the result will appear; the spinner only shows after 300 ms. */
 export function AnalyzingState() {
   const { colors } = useTheme();
   const block = { backgroundColor: colors.surfaceAlt };
   return (
-    <View style={styles.analyzing} accessible accessibilityLabel="Analizando tu comida" accessibilityLiveRegion="polite">
-      <View style={styles.row}>
-        <ActivityIndicator color={colors.textMuted} />
-        <Text variant="bodyStrong">Analizando tu comida…</Text>
-      </View>
-      <Shimmer style={[styles.lineWide, block]} />
-      <Shimmer style={[styles.line, block]} />
+    <View style={styles.analyzing}>
+      <Loading label="Analizando" />
       <View style={styles.macros}>
         {[0, 1, 2, 3].map((i) => (
-          <Shimmer key={i} style={[styles.macro, block]} />
+          <View key={i} style={[styles.macro, block]} />
         ))}
       </View>
     </View>
@@ -45,9 +39,6 @@ export function AnalyzingState() {
 const styles = StyleSheet.create({
   photo: { width: '100%', maxHeight: 320, borderRadius: radius.lg },
   analyzing: { gap: space.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  lineWide: { height: 22, width: '80%', borderRadius: radius.sm },
-  line: { height: 16, width: '55%', borderRadius: radius.sm },
   macros: { flexDirection: 'row', gap: space.sm },
   macro: { flex: 1, height: 64, borderRadius: radius.md },
 });

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { Linking } from 'react-native';
 
 import MealScreen from '@/app/meal';
@@ -64,14 +63,6 @@ jest.mock(
   'react-native-safe-area-context',
   () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
 );
-jest.mock('@/features/talk/motion', () => {
-  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return {
-    FadeIn: ({ children }: { children: ReactNode }) => <View>{children}</View>,
-    PulseRing: () => null,
-    Shimmer: () => <View />,
-  };
-});
 jest.mock('@/data/queries', () => ({
   useAnalyzeMeal: () => ({ mutateAsync: mockAnalyze, isPending: false }),
   useCreateNutrition: () => ({ mutateAsync: mockCreate, isPending: false }),
@@ -98,7 +89,7 @@ describe('Meal — photo', () => {
 
     expect((await screen.findByLabelText('Descripción')).props.value).toBe('Pasta con atún');
     expect(screen.getByLabelText('Foto de tu comida')).toBeTruthy();
-    expect(screen.getByText('· Atún · 80 g')).toBeTruthy();
+    expect(screen.getByText('Atún · 80 g')).toBeTruthy();
     expect(screen.getByText('Buena recarga para el rodaje de esta tarde.')).toBeTruthy();
     expect(screen.getByLabelText('Kcal en kilocalorías').props.value).toBe('640');
     expect(screen.getByRole('button', { name: 'Comida' }).props.accessibilityState).toMatchObject({ selected: true });
@@ -116,7 +107,7 @@ describe('Meal — photo', () => {
     mockParams.value = { source: 'camera' };
     mockPick.mockResolvedValueOnce(null);
     await render(<MealScreen />);
-    expect(await screen.findByText('¿Qué has comido?')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Cámara/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Fotos/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Descríbela/ })).toBeTruthy();
     expect(mockAnalyze).not.toHaveBeenCalled();

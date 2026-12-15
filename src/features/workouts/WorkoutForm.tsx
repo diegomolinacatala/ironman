@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { formatDuration } from '@/domain/dates';
 import { targetSummary } from '@/domain/prescription';
 import type { RaceDistance, Thresholds } from '@/domain/types';
-import { Chip, Icon, Stepper, Text, TextField, space, useTheme } from '@/ui';
+import { Chip, Stepper, Text, TextField, space } from '@/ui';
 
 import { DateField, TimeField } from './DateField';
 import { distanceUnit } from './draft';
@@ -25,18 +25,14 @@ export interface WorkoutFormProps {
   raceDistance?: RaceDistance | null;
 }
 
-/** "Zona objetivo: 3×8' Z4 · 162–168 ppm · RPE 7–8" under the intensity picker. */
+/** «3×8' Z4 · 162–168 ppm · RPE 7–8» under the intensity picker. */
 function TargetPreview({ state, thresholds, raceDistance }: Pick<WorkoutFormProps, 'state' | 'thresholds' | 'raceDistance'>) {
-  const { colors } = useTheme();
   const summary = targetSummary(state, thresholds, { raceDistance });
   if (!summary) return null;
   return (
-    <View style={styles.preview} accessible accessibilityLabel={`Zona objetivo: ${summary}`}>
-      <Icon name="target" size={14} color={colors.accentInk} />
-      <Text variant="caption" color="textMuted" style={styles.previewText}>
-        {`Zona objetivo: ${summary}`}
-      </Text>
-    </View>
+    <Text variant="callout" color="textMuted" style={styles.previewText} accessibilityLabel={`Zona objetivo: ${summary}`}>
+      {summary}
+    </Text>
   );
 }
 
@@ -54,10 +50,10 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
         <SportPicker value={state.sport} onChange={(sport) => onChange(changeSport(state, sport))} />
       </Section>
       {templates.length > 0 ? (
-        <Section label="Plantillas rápidas">
+        <Section label="Plantillas">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {templates.map((t) => (
-              <Chip key={t.id} label={t.title} icon="sparkles" selected={state.title === t.title} onPress={() => onChange(applyTemplate(state, t))} />
+              <Chip key={t.id} label={t.title} selected={state.title === t.title} onPress={() => onChange(applyTemplate(state, t))} />
             ))}
           </ScrollView>
         </Section>
@@ -66,7 +62,7 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
         label="Título"
         value={state.title}
         onChangeText={(title) => set('title', title)}
-        placeholder="p. ej. Rodaje suave"
+        placeholder="Rodaje suave"
         error={titleError}
         maxLength={80}
       />
@@ -106,22 +102,16 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
             <IntensityPicker value={state.intensity} onChange={(i) => set('intensity', i)} />
             <TargetPreview state={state} thresholds={thresholds} raceDistance={raceDistance} />
           </Section>
-          <Section label="Marcas">
-            <View style={styles.chipsWrap}>
-              <Chip label="Sesión clave" icon="key" selected={state.isKey} onPress={() => set('isKey', !state.isKey)} />
-            </View>
-            <Text variant="caption" color="textMuted">
-              Las sesiones clave se protegen al reorganizar la semana.
-            </Text>
-          </Section>
+          <View style={styles.chipsWrap}>
+            <Chip label="Sesión clave" selected={state.isKey} onPress={() => set('isKey', !state.isKey)} />
+          </View>
         </>
       )}
       <TextField
-        label="Descripción"
+        label="Notas"
         value={state.description}
         onChangeText={(d) => set('description', d)}
         multiline
-        placeholder="Objetivo, ritmos, notas…"
       />
       {isRest ? null : (
         <StepsEditor
@@ -154,6 +144,5 @@ const styles = StyleSheet.create({
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   flex: { flex: 1 },
-  preview: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs, marginTop: space.xs },
-  previewText: { flex: 1, fontVariant: ['tabular-nums'] },
+  previewText: { fontVariant: ['tabular-nums'] },
 });

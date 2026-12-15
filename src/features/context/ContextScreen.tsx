@@ -4,16 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { useMetrics } from '@/data/queries';
 import { addDays, todayISO } from '@/domain/dates';
 import type { AthleteContext, Profile } from '@/domain/types';
-import { UserBubble } from '@/features/talk/TurnView';
-import { Button, Card, ErrorNotice, GroupedList, IconButton, ListRow, ProgressBar, Screen, SectionHeader, Text, space } from '@/ui';
-import { Appear } from '@/ui/motion';
+import { Button, ErrorNotice, FadeInView, List, ListRow, ProgressBar, Screen, Section, space } from '@/ui';
 
 import { KeyboardAvoider } from '../settings/KeyboardAvoider';
 import { ContextChat, contextAiReady } from './ContextChat';
 import { ContextQuestion } from './ContextQuestion';
 import {
   SECTION_TITLE,
-  answerText,
   applyAnswer,
   finish,
   followUps,
@@ -32,16 +29,10 @@ import { useContextSave } from './useContextSave';
 
 type Mode = 'interview' | 'summary' | 'chat';
 
-interface Exchange {
-  id: string;
-  question: string;
-  answer: string;
-}
-
 const WATCH_DAYS = 21;
 
 /**
- * Tú › Tu contexto: a short guided interview (one question at a time, chips,
+ * Tú › Sobre ti: a short guided interview (one question at a time, chips,
  * resumable, every answer saved) and, at the end, «¿Algo más que deba saber?»
  * with the coach. Once finished it shows what the coach knows, each row
  * editable, plus the chat again.
@@ -51,8 +42,6 @@ export function ContextScreen({ profile }: { profile: Profile }) {
   const [ctx, setCtx] = useState<AthleteContext>(() => startContext(profile.athleteContext));
   const [mode, setMode] = useState<Mode>(() => (ctx.completedAt ? 'summary' : 'interview'));
   const [editing, setEditing] = useState<string | null>(null);
-  const [exchanges, setExchanges] = useState<Exchange[]>([]);
-  const resumed = useMemo(() => ctx.answered.length > 0 && !ctx.completedAt, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { save, saving, error } = useContextSave();
   const today = todayISO();
   const metrics = useMetrics({ from: addDays(today, -WATCH_DAYS), to: today });
@@ -79,14 +68,12 @@ export function ContextScreen({ profile }: { profile: Profile }) {
 
   const answer = (q: Question, a: Answer): void => {
     const next = applyAnswer(ctx, q.id, a);
-    setExchanges((list) => [...list.filter((e) => e.id !== q.id), { id: q.id, question: q.prompt, answer: answerText(q, next) ?? 'Saltar' }]);
     commit(next);
     afterAnswer(next, q.id);
   };
 
   const skipQuestion = (q: Question): void => {
     const next = skip(ctx, q.id);
-    setExchanges((list) => [...list.filter((e) => e.id !== q.id), { id: q.id, question: q.prompt, answer: 'Prefiero saltarla' }]);
     commit(next);
     afterAnswer(next, q.id);
   };
@@ -109,7 +96,6 @@ export function ContextScreen({ profile }: { profile: Profile }) {
             profile={profile}
             onEdit={(id) => {
               setEditing(id);
-              setExchanges([]);
               setMode('interview');
             }}
             onChat={() => setMode('chat')}
@@ -122,24 +108,11 @@ export function ContextScreen({ profile }: { profile: Profile }) {
         {mode === 'interview' ? (
           <View style={styles.interview}>
             {editing ? null : (
-              <View style={styles.progress}>
-                <Text variant="callout" color="textMuted">
-                  {resumed && exchanges.length === 0 ? 'Seguimos donde lo dejaste. ' : ''}
-                  Unos 3 minutos. Puedes saltar lo que quieras y cambiarlo cuando quieras.
-                </Text>
-                <ProgressBar value={p.total > 0 ? p.done / p.total : 0} accessibilityLabel={`${p.done} de ${p.total} preguntas`} />
-              </View>
+              <ProgressBar value={p.total > 0 ? p.done / p.total : 0} accessibilityLabel={`${p.done} de ${p.total} preguntas`} height={4} />
             )}
-            {exchanges.map((e) => (
-              <Appear key={e.id} style={styles.exchange}>
-                <Text variant="caption" color="textMuted">
-                  {e.question}
-                </Text>
-                <UserBubble text={e.answer} channel="text" />
-              </Appear>
-            ))}
-            {current && current.kind !== 'free' ? (
-              <Appear key={current.id} delay={120}>
+            {/* One question at a time, always in the same place; a plain fade between them. */}
+            <FadeInView swapKey={current && current.kind !== 'free' ? current.id : 'free'}>
+              {current && current.kind !== 'free' ? (
                 <ContextQuestion
                   question={current}
                   ctx={ctx}
@@ -148,12 +121,10 @@ export function ContextScreen({ profile }: { profile: Profile }) {
                   onAnswer={(a) => answer(current, a)}
                   onSkip={() => skipQuestion(current)}
                 />
-              </Appear>
-            ) : (
-              <Appear delay={120}>
+              ) : (
                 <ContextChat ctx={ctx} aiReady={aiReady} onNote={commit} onDone={done} doneLabel="Terminar" />
-              </Appear>
-            )}
+              )}
+            </FadeInView>
           </View>
         ) : null}
       </Screen>
@@ -177,45 +148,31 @@ function Summary({
   const sections = summarySections(ctx, profile.sports);
   return (
     <View style={styles.summary} testID="context-summary">
-      <Text variant="callout" color="textMuted">
-        Esto es lo que el coach sabe de ti. Lo usa para repartir el tiempo entre deportes, ajustar el volumen a tu vida y elegir a qué
-        hora entrenas. Toca una fila para cambiarla.
-      </Text>
       {sections.map((s) => (
-        <View key={s.section} style={styles.section}>
-          <SectionHeader title={SECTION_TITLE[s.section]} />
-          <GroupedList>
+        <Section key={s.section} title={SECTION_TITLE[s.section]}>
+          <List>
             {s.rows.map((r) => (
-              <ListRow key={r.id} title={r.label} subtitle={r.value} onPress={() => onEdit(r.id)} />
+              <ListRow key={r.id} title={r.label} value={r.value} onPress={() => onEdit(r.id)} />
             ))}
-          </GroupedList>
-        </View>
+          </List>
+        </Section>
       ))}
-      <View style={styles.section}>
-        <SectionHeader title={SECTION_TITLE.more} />
-        {ctx.notes.map((n, i) => (
-          <Card key={`${i}-${n}`} padding="md">
-            <View style={styles.noteRow}>
-              <Text variant="body" style={styles.flex}>
-                {n}
-              </Text>
-              <IconButton icon="trash" accessibilityLabel="Quitar nota" onPress={() => onRemoveNote(i)} />
-            </View>
-          </Card>
-        ))}
-        <Button label="Contarle algo más al coach" icon="coach" variant="secondary" onPress={onChat} />
-      </View>
+      <Section title={SECTION_TITLE.more}>
+        {ctx.notes.length > 0 ? (
+          <List>
+            {ctx.notes.map((n, i) => (
+              <ListRow key={`${i}-${n}`} title={n} showChevron={false} right={<Button label="Quitar" variant="ghost" size="sm" onPress={() => onRemoveNote(i)} />} />
+            ))}
+          </List>
+        ) : null}
+        <Button label="Añadir algo" variant="secondary" onPress={onChat} />
+      </Section>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space.lg, paddingBottom: 160 },
-  interview: { gap: space.lg },
-  progress: { gap: space.sm },
-  exchange: { gap: space.xs },
-  summary: { gap: space.xl },
-  section: { gap: space.sm },
-  noteRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  flex: { flex: 1 },
+  content: { paddingBottom: 160 },
+  interview: { gap: space.xl },
+  summary: { gap: 32 },
 });

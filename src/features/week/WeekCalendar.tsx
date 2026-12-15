@@ -7,7 +7,7 @@ import { lifeEventLabel } from '@/domain/labels';
 import type { ISODate, LifeEvent, Workout } from '@/domain/types';
 import { lifeEventIcon } from '@/features/events/kinds';
 import { displayDurationMin, workoutA11yLabel } from '@/features/workouts/format';
-import { Icon, Text, fonts, radius, space, useTheme } from '@/ui';
+import { Icon, Text, fonts, radius, readableTextOn, space, useTheme } from '@/ui';
 
 import {
   clock,
@@ -62,7 +62,7 @@ export function WeekCalendar({ days, today, keyIds, nowMinutes, partnerName, onL
   const y = (minutes: number) => ((minutes - hours.start * MINUTES_PER_HOUR) / MINUTES_PER_HOUR) * HOUR_HEIGHT;
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.surface, borderColor: colors.border }]} onLayout={onLayout} testID="week-calendar">
+    <View style={styles.root} onLayout={onLayout} testID="week-calendar">
       <View style={styles.headRow}>
         <View style={{ width: GUTTER }} />
         {days.map((day, i) => (
@@ -108,7 +108,7 @@ export function WeekCalendar({ days, today, keyIds, nowMinutes, partnerName, onL
               style={[
                 styles.column,
                 { left: GUTTER + i * columnWidth, width: columnWidth, height: gridHeight, borderColor: colors.border },
-                day.date === today && { backgroundColor: colors.accentSoft },
+                day.date === today && { backgroundColor: colors.surface },
               ]}>
               {day.busy.map((b, index) => {
                 const top = Math.max(0, y(b.start));
@@ -197,6 +197,7 @@ function SessionBlock({ block, top, height, columnWidth, isKey, isPast, partnerN
   const skipped = w.status === 'skipped';
   const done = w.status === 'completed';
   const missed = isPast && w.status === 'planned';
+  const ink = readableTextOn(sport.base);
   const showTitle = width >= TITLE_MIN_WIDTH && height >= 40;
   // Real duration (a session crossing midnight is clipped on the grid, not in what we say).
   const minutes = displayDurationMin(w);
@@ -222,31 +223,26 @@ function SessionBlock({ block, top, height, columnWidth, isKey, isPast, partnerN
           height,
           left: block.lane * laneWidth + 1.5,
           width,
-          backgroundColor: `${sport.base}${theme.isDark ? '59' : '3D'}`,
+          backgroundColor: sport.base,
           borderColor: sport.base,
           opacity: skipped ? 0.4 : pressed ? 0.75 : 1,
         },
         block.estimated ? styles.estimated : isKey ? styles.keyBorder : null,
       ]}>
-      <View style={[styles.rail, { backgroundColor: sport.base }]} />
       <View style={styles.blockHead}>
-        <Icon name={w.sport} size={13} color={theme.isDark ? colors.text : sport.base} />
-        {done ? <Icon name="checkCircle" size={11} color={colors.success} /> : missed ? <Icon name="warning" size={10} color={colors.warning} /> : null}
+        <Icon name={w.sport} size={13} color={ink} />
+        {done ? <Icon name="check" size={11} color={ink} weight="bold" /> : missed ? <Icon name="warning" size={10} color={ink} /> : null}
+        {isKey ? <Icon name="star" size={10} color={ink} /> : null}
       </View>
       {showTitle ? (
-        <Text variant="caption" numberOfLines={Math.max(1, Math.floor((height - 20) / 16))} style={[styles.blockTitle, skipped && styles.struck]}>
+        <Text variant="caption" numberOfLines={Math.max(1, Math.floor((height - 20) / 16))} style={[styles.blockTitle, { color: ink }, skipped && styles.struck]}>
           {w.title}
         </Text>
       ) : null}
       {height >= MIN_BLOCK_HEIGHT ? (
-        <Text variant="caption" style={[styles.blockMeta, { color: colors.text }]} numberOfLines={1}>
+        <Text variant="caption" style={[styles.blockMeta, { color: ink }]} numberOfLines={1}>
           {showTitle ? `${block.estimated ? '~' : ''}${clock(block.start)} · ${compactDuration(minutes)}` : compactDuration(minutes)}
         </Text>
-      ) : null}
-      {isKey ? (
-        <View style={[styles.keyMark, { backgroundColor: colors.inverseBg, borderColor: colors.surface }]} accessibilityElementsHidden importantForAccessibility="no">
-          <Icon name="star" size={8} color={colors.inverseText} weight="bold" />
-        </View>
       ) : null}
     </Pressable>
   );
@@ -263,10 +259,10 @@ function UntimedPill({ workout: w, isKey, partnerName, onLongPress }: { workout:
       onLongPress={onLongPress}
       style={({ pressed }) => [
         styles.pill,
-        { backgroundColor: `${sport.base}${theme.isDark ? '59' : '3D'}`, opacity: w.status === 'skipped' ? 0.4 : pressed ? 0.75 : 1 },
+        { backgroundColor: sport.base, opacity: w.status === 'skipped' ? 0.4 : pressed ? 0.75 : 1 },
       ]}>
-      <Icon name={w.sport} size={12} color={theme.isDark ? theme.colors.text : sport.base} />
-      {isKey ? <Icon name="star" size={9} color={theme.colors.text} weight="bold" /> : null}
+      <Icon name={w.sport} size={12} color={readableTextOn(sport.base)} />
+      {isKey ? <Icon name="star" size={9} color={readableTextOn(sport.base)} weight="bold" /> : null}
     </Pressable>
   );
 }
@@ -286,14 +282,7 @@ function EventPill({ event }: { event: LifeEvent }) {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    paddingTop: space.sm,
-    paddingBottom: space.sm,
-    paddingRight: RIGHT_INSET,
-    overflow: 'hidden',
-  },
+  root: { paddingRight: RIGHT_INSET },
   headRow: { flexDirection: 'row', paddingBottom: space.xs },
   dayHead: { flex: 1, alignItems: 'center', gap: 2 },
   dateBadge: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
@@ -323,25 +312,13 @@ const styles = StyleSheet.create({
     paddingRight: 0,
     paddingTop: 3,
   },
-  /** Sport rail inside the block (a uniform border keeps iOS dashed borders working). */
-  rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 },
   keyBorder: { borderWidth: 1.5 },
   estimated: { borderWidth: 1, borderStyle: 'dashed' },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   blockTitle: { fontFamily: fonts.bodySemibold, fontSize: 12, lineHeight: 16 },
   blockMeta: { fontFamily: fonts.bodySemibold, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
   struck: { textDecorationLine: 'line-through' },
-  keyMark: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
-    width: 15,
-    height: 15,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+
   now: { position: 'absolute', left: -3, right: 0, height: 2, flexDirection: 'row', alignItems: 'center' },
   nowDot: { width: 6, height: 6, borderRadius: 3 },
   nowLine: { flex: 1, height: 2 },

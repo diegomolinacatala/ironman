@@ -76,19 +76,19 @@ describe('Importar un plan', () => {
   test('pasted text → review by week → saved as imported sessions, then back to Plan', async () => {
     await render(<PlanImportScreen />);
     expect(screen.getByText('TrainingPeaks')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: /^Pegar el texto/ }));
-    await fireEvent.changeText(screen.getByLabelText('Tu plan'), PLAN);
-    await fireEvent.press(screen.getByRole('button', { name: 'Leer el plan' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Pegar texto/ }));
+    await fireEvent.changeText(screen.getByLabelText('Plan'), PLAN);
+    await fireEvent.press(screen.getByRole('button', { name: 'Leer plan' }));
 
     await waitFor(() => expect(mockParse).toHaveBeenCalledWith({ kind: 'text', text: PLAN }));
-    expect(await screen.findByText('¿Cuándo empieza la semana 1?')).toBeTruthy();
+    expect(await screen.findByText('Semana 1')).toBeTruthy();
     expect(screen.getByText(/^Semana 1 · /)).toBeTruthy();
     expect(screen.getByText(/^Semana 2 · /)).toBeTruthy();
     expect(screen.getByText('Rodaje 45\' Z2')).toBeTruthy();
 
-    await fireEvent.changeText(screen.getByLabelText('Nombre del plan'), 'Plan de Marta');
+    await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Plan de Marta');
     await fireEvent.press(screen.getByRole('button', { name: 'Una semana después' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar en mi plan' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() => expect(mockApply).toHaveBeenCalledTimes(1));
     const draft = mockApply.mock.calls[0]![0];
@@ -101,13 +101,13 @@ describe('Importar un plan', () => {
 
   test('editing a session in the review and removing another', async () => {
     await render(<PlanImportScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: /^Pegar el texto/ }));
-    await fireEvent.changeText(screen.getByLabelText('Tu plan'), PLAN);
-    await fireEvent.press(screen.getByRole('button', { name: 'Leer el plan' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Pegar texto/ }));
+    await fireEvent.changeText(screen.getByLabelText('Plan'), PLAN);
+    await fireEvent.press(screen.getByRole('button', { name: 'Leer plan' }));
     await fireEvent.press(await screen.findByRole('button', { name: /^Rodaje 45' Z2/ }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Quitar sesión' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Quitar' }));
     expect(screen.queryByText("Rodaje 45' Z2")).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar en mi plan' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockApply).toHaveBeenCalledTimes(1));
     expect(mockApply.mock.calls[0]![0].workouts).toHaveLength(2);
   });
@@ -117,7 +117,7 @@ describe('Importar un plan', () => {
     mockFileText.mockResolvedValueOnce('Cuándo;Qué\nLunes;Rodaje 40 min Z2\nMiércoles;Bici 1h');
     await render(<PlanImportScreen />);
     await fireEvent.press(screen.getByRole('button', { name: /^Excel o CSV/ }));
-    expect(await screen.findByText(/No reconozco todas las columnas/)).toBeTruthy();
+    expect(await screen.findByText('Qué es cada columna')).toBeTruthy();
     const continueButton = screen.getByRole('button', { name: 'Continuar' });
     expect(continueButton.props.accessibilityState).toMatchObject({ disabled: true });
     const dayChips = screen.getAllByRole('button', { name: 'Día de la semana' });
@@ -125,15 +125,15 @@ describe('Importar un plan', () => {
     const descriptionChips = screen.getAllByRole('button', { name: 'Descripción' });
     await fireEvent.press(descriptionChips[1]!);
     await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
-    expect(await screen.findByText('¿Cuándo empieza la semana 1?')).toBeTruthy();
+    expect(await screen.findByText('Semana 1')).toBeTruthy();
     expect(screen.getByDisplayValue('plan')).toBeTruthy();
   });
 
   test('TrainingPeaks explains Premium and the rolling window; Garmin explains why not', async () => {
     await render(<PlanImportScreen />);
     await fireEvent.press(screen.getByRole('button', { name: /^TrainingPeaks/ }));
-    expect(screen.getByText(/solo da este enlace a las cuentas Premium/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Elegir otra fuente' }));
+    expect(screen.getByText(/Solo cuentas Premium/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Otra fuente' }));
     await fireEvent.press(screen.getByRole('button', { name: /^Garmin Connect/ }));
     expect(screen.getByText('Garmin no deja leer su calendario')).toBeTruthy();
   });

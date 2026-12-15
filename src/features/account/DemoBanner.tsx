@@ -1,40 +1,18 @@
-import { StyleSheet, View } from 'react-native';
-
-import { Button, Icon, Text, iconSize, radius, space, useTheme } from '@/ui';
-
-const DEFAULT_MESSAGE =
-  'Entras como Diego, con su compañero de piso Álex, una carrera objetivo y dos semanas de entrenos. Todo se guarda solo en este dispositivo.';
+import { Button, Text } from '@/ui';
 
 export interface DemoBannerProps {
   onEnter?: () => void;
   loading?: boolean;
-  /** Context-specific explanation (defaults to the sign-in one). */
+  /** What the demo means in this screen (e.g. the calendar link does not work without a server). */
   message?: string;
 }
 
-/** Explains demo mode (no backend, sample data) and offers a one-tap entry. */
-export function DemoBanner({ onEnter, loading = false, message = DEFAULT_MESSAGE }: DemoBannerProps) {
-  const { colors } = useTheme();
-  return (
-    <View accessibilityRole="summary" style={[styles.banner, { backgroundColor: colors.accentSoft }]}>
-      <View style={styles.row}>
-        <Icon name="sparkles" size={iconSize.sm} color={colors.onAccentSoft} />
-        <Text variant="bodyStrong" style={[styles.flex, { color: colors.onAccentSoft }]}>
-          Modo demo: sin servidor, datos de ejemplo
-        </Text>
-      </View>
-      <Text variant="caption" color="textMuted">
-        {message}
-      </Text>
-      {onEnter ? (
-        <Button label="Entrar en modo demo" variant="secondary" icon="bolt" loading={loading} onPress={onEnter} fullWidth />
-      ) : null}
-    </View>
-  );
+/** With `onEnter`, the demo entry is one text button; without it, a caption. */
+export function DemoBanner({ onEnter, loading = false, message }: DemoBannerProps) {
+  if (onEnter) return <Button label="Entrar en modo demo" variant="ghost" loading={loading} onPress={onEnter} fullWidth />;
+  return message ? (
+    <Text variant="caption" color="textMuted" accessibilityRole="summary">
+      {message}
+    </Text>
+  ) : null;
 }
-
-const styles = StyleSheet.create({
-  banner: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  flex: { flex: 1 },
-});

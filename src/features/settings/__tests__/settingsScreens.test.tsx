@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { Linking } from 'react-native';
 
 import AvailabilitySettingsScreen from '@/app/settings/availability';
+import CalendarScreen from '@/app/settings/calendar';
 import CalendarFeedScreen from '@/app/settings/calendar-feed';
 import ConnectClaudeScreen from '@/app/settings/claude';
 import CorosGuideScreen from '@/app/settings/coros';
@@ -89,6 +90,7 @@ const mockTraining = {
 };
 
 jest.mock('expo-router', () => ({
+  Stack: { Screen: () => null },
   get router() {
     return mockRouter;
   },
@@ -201,7 +203,7 @@ describe('Conecta tu Claude', () => {
     await waitFor(() => expect(mockCreateToken).toHaveBeenCalledWith({ scope: 'mcp', label: 'Claude' }));
     await waitFor(() => expect(mockSetString).toHaveBeenCalledWith('https://x.supabase.co/functions/v1/mcp/u/rb_0123456789abcdef'));
     expect(await screen.findByText('https://x.supabase.co/functions/v1/mcp/u/rb_0123456789abcdef')).toBeTruthy();
-    expect(screen.getByText(/Esperando a que Claude se conecte/)).toBeTruthy();
+    expect(screen.getByText(/Esperando a Claude/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Abrir Claude' }));
     await waitFor(() => expect(mockOpenBrowser).toHaveBeenCalledWith('https://claude.ai/settings/connectors', { presentationStyle: 'pageSheet' }));
   });
@@ -212,8 +214,8 @@ describe('Conecta tu Claude', () => {
       { ...createdToken('mcp').token, id: 'recent', createdAt: '2026-10-26T10:00:00Z' },
     ];
     await render(<ConnectClaudeScreen />);
-    expect(screen.getByText(/Ya tienes un enlace sin estrenar/)).toBeTruthy();
-    expect(screen.getByText(/Esperando a que Claude se conecte/)).toBeTruthy();
+    expect(screen.getByText(/Enlace sin estrenar/)).toBeTruthy();
+    expect(screen.getByText(/Esperando a Claude/)).toBeTruthy();
     expect(mockCreateToken).not.toHaveBeenCalled();
     expect(mockSetString).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Crear enlace nuevo' }));
@@ -225,7 +227,7 @@ describe('Conecta tu Claude', () => {
   test('already connected: success state, example prompts and active links', async () => {
     mockState.tokens = [{ ...createdToken('mcp').token, lastUsedAt: new Date().toISOString() }, { ...createdToken('ics').token, id: 't2' }];
     await render(<ConnectClaudeScreen />);
-    expect(screen.getByText('Claude ya ve tu plan')).toBeTruthy();
+    expect(screen.getByText('Claude conectado')).toBeTruthy();
     expect(mockCreateToken).not.toHaveBeenCalled();
     expect(screen.getAllByRole('button', { name: 'Revocar' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Copiar: Planifica mi semana/ })).toBeTruthy();
@@ -235,25 +237,21 @@ describe('Conecta tu Claude', () => {
     mockState.mode = 'demo';
     await render(<ConnectClaudeScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Crear mi enlace' }));
-    expect(await screen.findByText(/Modo demo: simulamos que Claude se conecta/)).toBeTruthy();
+    expect(await screen.findByText(/Demo: simulamos la conexión/)).toBeTruthy();
   });
 
   test('with the AI coach off there is no comparison with it and no Anthropic consent link', async () => {
     await render(<ConnectClaudeScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Crear mi enlace' }));
-    expect(await screen.findByText(/Nombre: Road to Ironman/)).toBeTruthy();
-    expect(screen.queryByText('¿Y el Coach IA de la app?')).toBeNull();
+    expect(await screen.findByText(/Nombre «Road to Ironman»/)).toBeTruthy();
     expect(screen.queryByText(/Coach IA/)).toBeNull();
     expect(screen.queryByText(/Anthropic/)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: /Privacidad/ }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/privacy');
   });
 
-  test('with the AI coach on it still explains the difference', async () => {
+  test('with the AI coach on the connect button is still offered', async () => {
     mockEnvFlags.aiCoachEnabled = true;
     await render(<ConnectClaudeScreen />);
-    expect(screen.getByText('¿Y el Coach IA de la app?')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Privacidad y Coach IA/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Crear mi enlace' })).toBeTruthy();
   });
 });
 
@@ -261,7 +259,7 @@ describe('Calendario en tu iPhone', () => {
   test('shows the webcal URL and opens Calendar', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await render(<CalendarFeedScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Generar enlace de calendario' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Generar enlace' }));
     const webcal = 'webcal://x.supabase.co/functions/v1/ics/rb_0123456789abcdef.ics';
     expect(await screen.findByText(webcal)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir a Calendario' }));
@@ -281,7 +279,6 @@ describe('Conexiones', () => {
     const vars = mockConnectGarmin.mock.calls[0]?.[0];
     expect(vars?.apiKey).toBe('abcdefghijklmnopqrstuvwxyz');
     expect(vars?.expiresAt).toBe(addDays(todayISO(), 365));
-    expect(screen.getByText('Clases')).toBeTruthy();
   });
 
   test('opens Garmin Connect in the in-app browser', async () => {
@@ -290,38 +287,35 @@ describe('Conexiones', () => {
     await waitFor(() =>
       expect(mockOpenBrowser).toHaveBeenCalledWith('https://connect.garmin.com/app/settings/personalApiToken', { presentationStyle: 'pageSheet' }),
     );
-    expect(await screen.findByText('¿Ya has copiado la clave?')).toBeTruthy();
+    expect(await screen.findByText(/con la clave copiada/)).toBeTruthy();
   });
 
   test('training calendar: turning it on enables the sync', async () => {
-    await render(<IntegrationsScreen />);
-    await fireEvent(screen.getByLabelText('Añadir mis entrenos al calendario'), 'valueChange', true);
+    await render(<CalendarScreen />);
+    await fireEvent(screen.getByLabelText('Añadir mis entrenos'), 'valueChange', true);
     await waitFor(() => expect(mockTraining.enable).toHaveBeenCalledTimes(1));
   });
 
   test('training calendar on: alarm chips and "Sincronizar ahora"', async () => {
     mockTraining.enabled = true;
-    await render(<IntegrationsScreen />);
+    await render(<CalendarScreen />);
     await fireEvent.press(screen.getByRole('button', { name: '15 min' }));
     await waitFor(() => expect(mockTraining.setAlarmMinutes).toHaveBeenCalledWith(15));
-    await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar ahora' }));
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Sincronizar' })[0]!);
     await waitFor(() => expect(mockTraining.syncNow).toHaveBeenCalledTimes(1));
   });
 
-  test('calendar copy is accurate and the privacy summary is one tap away', async () => {
-    await render(<IntegrationsScreen />);
+  test('calendar copy is accurate', async () => {
+    await render(<CalendarScreen />);
     expect(screen.getByText(/tu plan solo usa las horas ocupadas, nunca los títulos/)).toBeTruthy();
     expect(screen.queryByText(/nunca salen de tu cuenta/)).toBeNull();
     expect(screen.queryByText(/Coach IA|Anthropic/)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: /Cómo usamos estos datos/ }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/privacy');
   });
 
-  test('with the AI coach on, the calendar and Salud copy say what the Coach IA receives', async () => {
+  test('with the AI coach on, the calendar copy says what the Coach IA receives', async () => {
     mockEnvFlags.aiCoachEnabled = true;
-    await render(<IntegrationsScreen />);
+    await render(<CalendarScreen />);
     expect(screen.getByText(/el Coach IA solo recibe las horas ocupadas, nunca los títulos/)).toBeTruthy();
-    expect(screen.getByText(/se envía a Cloudflare \(Workers AI\) para planificar/)).toBeTruthy();
   });
 
   test('in demo mode any key connects Garmin (simulated)', async () => {
@@ -349,7 +343,7 @@ describe('Tu reloj › COROS', () => {
   test('COROS card, Apple Salud off: the steps in the COROS app and a 4-week first import', async () => {
     mockState.profile = { ...mockProfile, watchBrand: 'coros' };
     await render(<IntegrationsScreen />);
-    expect(screen.getByText(/Perfil › Ajustes › Apps de terceros › Sincronización de datos › Apple Health/)).toBeTruthy();
+    expect(screen.getByText(/Perfil › Ajustes › Apps de terceros › Apple Health/)).toBeTruthy();
     // Both COROS cards (direct connection and Apple Salud) start disconnected.
     expect(screen.getAllByText('Sin conectar')).toHaveLength(2);
     await fireEvent.press(screen.getByRole('button', { name: 'Conectar Apple Salud' }));
@@ -360,7 +354,6 @@ describe('Tu reloj › COROS', () => {
   test('COROS direct connection: opens the COROS authorization and comes back connected', async () => {
     mockState.profile = { ...mockProfile, watchBrand: 'coros' };
     await render(<IntegrationsScreen />);
-    expect(screen.getByText('Conexión directa')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Conectar con COROS' }));
     await waitFor(() =>
       expect(mockOpenAuthSession).toHaveBeenCalledWith('https://mcpeu.coros.example/oauth2/authorize?client_id=x', 'roadtoironman://settings/integrations'),
@@ -397,8 +390,8 @@ describe('Tu reloj › COROS', () => {
     mockState.profile = { ...mockProfile, watchBrand: 'coros' };
     await render(<CorosGuideScreen />);
     for (const title of [
-      'Apple Salud (automático)',
-      'Tu Claude con COROS (recomendado)',
+      'Apple Salud',
+      'Tu Claude',
       'Tus entrenos en el reloj',
       'Mismos umbrales en las dos apps',
       'Si algo falla',
@@ -420,7 +413,6 @@ describe('Tu reloj › COROS', () => {
     mockState.profile = { ...mockProfile, watchBrand: 'coros' };
     mockState.tokens = [{ ...createdToken('mcp').token, lastUsedAt: new Date().toISOString() }];
     await render(<ConnectClaudeScreen />);
-    expect(screen.getByText('Tu Claude puede leer tu COROS. Ahora también tu semana.')).toBeTruthy();
     expect(screen.getByText('Añade también COROS a tu Claude')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Copiar: Planifica mi semana en Road to Ironman con mis datos de COROS/ })).toBeTruthy();
     expect(screen.queryByText(/Body Battery/)).toBeNull();
@@ -490,13 +482,13 @@ describe('Notificaciones', () => {
 describe('Disponibilidad', () => {
   test('automatic by default: no editor; turning it off shows the advanced settings and saves manual', async () => {
     await render(<AvailabilitySettingsScreen />);
-    expect(screen.getByText('Automático (recomendado)')).toBeTruthy();
-    expect(screen.queryByText('Ajustes avanzados')).toBeNull();
+    expect(screen.getByText('Automático')).toBeTruthy();
+    expect(screen.queryByText('Tu semana tipo')).toBeNull();
     expect(screen.queryByText('Horas por semana')).toBeNull();
-    await fireEvent(screen.getByLabelText('Automático (recomendado)'), 'valueChange', false);
-    expect(screen.getByText('Ajustes avanzados')).toBeTruthy();
+    await fireEvent(screen.getByLabelText('Automático'), 'valueChange', false);
+    expect(screen.getByText('Tu semana tipo')).toBeTruthy();
     expect(screen.getByText('Horas por semana')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar disponibilidad' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledTimes(1));
     // No race: the manual hours start from the automatic ones (intermediate, 9 h).
     expect(mockUpdateProfile.mock.calls[0]?.[0]).toMatchObject({ availability: { mode: 'manual', weeklyHoursTarget: 9 } });
@@ -506,7 +498,7 @@ describe('Disponibilidad', () => {
     mockUpdateProfile.mockRejectedValueOnce(new Error('Sin conexión'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await render(<AvailabilitySettingsScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar disponibilidad' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(within(screen.getByTestId('availability-footer')).getByText('Sin conexión')).toBeTruthy());
     warn.mockRestore();
   });

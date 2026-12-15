@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { mealLabel } from '@/domain/labels';
 import { MEAL_SLOTS, type ISODate, type MealSlot, type NutritionDraft } from '@/domain/types';
-import { Button, Card, Chip, ErrorNotice, Text, TextField, space } from '@/ui';
+import { Button, Chip, ErrorNotice, TextField, space } from '@/ui';
 
 import { defaultSlot, emptyNutritionForm, validateNutritionForm, type NutritionFormState } from './nutritionModel';
 
@@ -22,7 +22,7 @@ const MACROS: readonly { key: MacroKey; label: string; placeholder: string }[] =
   { key: 'fatG', label: 'Grasa (g)', placeholder: '12' },
 ];
 
-/** Inline "add entry" form: slot chips, description, optional macros. */
+/** «Añadir comida» form (inside a sheet): slot chips, description, optional macros. */
 export function NutritionEntryForm({ date, saving, onSubmit }: NutritionEntryFormProps) {
   const [form, setForm] = useState<NutritionFormState>(() => emptyNutritionForm(defaultSlot(new Date().getHours())));
   const [showMacros, setShowMacros] = useState(false);
@@ -41,10 +41,7 @@ export function NutritionEntryForm({ date, saving, onSubmit }: NutritionEntryFor
   };
 
   return (
-    <Card variant="flat" padding="lg" style={styles.card}>
-      <Text variant="heading" accessibilityRole="header">
-        Añadir comida
-      </Text>
+    <View style={styles.card}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
         {MEAL_SLOTS.map((slot: MealSlot) => (
           <Chip key={slot} label={mealLabel(slot)} selected={form.meal === slot} onPress={() => set('meal', slot)} />
@@ -86,7 +83,7 @@ export function NutritionEntryForm({ date, saving, onSubmit }: NutritionEntryFor
         />
         <Button label="Guardar" icon="add" size="sm" loading={saving} onPress={() => void submit()} />
       </View>
-    </Card>
+    </View>
   );
 }
 

@@ -60,7 +60,7 @@ describe('races/edit', () => {
     mockParams = { from: 'plan' };
     await render(<RaceEditScreen />);
     expect(screen.queryByLabelText('Lugar')).toBeNull();
-    expect(screen.getByText('Lugar, objetivo y notas (opcional)')).toBeTruthy();
+    expect(screen.getByText('Lugar, objetivo y notas')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir carrera' }));
     expect(mockCreate).toHaveBeenCalledTimes(1);
     expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ priority: 'A', name: expect.stringMatching(/^Olímpico de \p{L}+$/u) });

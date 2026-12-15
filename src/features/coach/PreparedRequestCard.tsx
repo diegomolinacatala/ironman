@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Icon, Text, radius, space, useTheme } from '@/ui';
+import { Button, Text, radius, space, useTheme } from '@/ui';
 
 import type { PreparedRequest } from './requests';
 
@@ -18,23 +18,12 @@ export interface PreparedRequestCardProps {
 export function PreparedRequestCard({ prepared, disabled, onSend, onDismiss }: PreparedRequestCardProps) {
   const { colors } = useTheme();
   return (
-    <View
-      accessibilityLabel={`Petición preparada: ${prepared.text}`}
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View style={styles.head}>
-        <Icon name="send" size={14} color={colors.accentInk} />
-        <Text variant="callout" color="accentInk">
-          ¿Se lo enviamos al coach?
-        </Text>
-      </View>
-      <Text variant="bodyStrong" selectable>
-        {`“${prepared.text}”`}
-      </Text>
-      <Text variant="caption" color="textMuted">
-        Revisa la petición: no se envía nada hasta que pulses Enviar.
+    <View accessibilityLabel={`Petición preparada: ${prepared.text}`} style={[styles.card, { backgroundColor: colors.surface }]}>
+      <Text variant="body" selectable>
+        {prepared.text}
       </Text>
       <View style={styles.actions}>
-        <Button label="Enviar al coach" icon="send" onPress={onSend} disabled={disabled} style={styles.flex} />
+        <Button label="Enviar" onPress={onSend} disabled={disabled} style={styles.flex} />
         <Button label="Descartar" variant="ghost" onPress={onDismiss} />
       </View>
     </View>
@@ -42,8 +31,7 @@ export function PreparedRequestCard({ prepared, disabled, onSend, onDismiss }: P
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
+  card: { borderRadius: radius.lg, padding: space.lg, gap: space.md },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },
 });

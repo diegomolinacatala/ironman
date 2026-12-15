@@ -8,7 +8,7 @@ import type { ISODate, JointSession, UUID } from '@/domain/types';
 import { useProposeJointSession } from '@/data/queries';
 import { SheetModal } from '@/features/workouts/SheetModal';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Icon, SportBadge, Text, haptics, radius, space, useTheme } from '@/ui';
+import { Button, Icon, Text, haptics, space, sportIcon, useTheme } from '@/ui';
 
 import { draftFromFriendEntry, draftFromMyEntry, myClashes } from './dualDayModel';
 import type { JointPrefill, LaneEntry } from './types';
@@ -22,6 +22,8 @@ export interface ProposeTarget {
 
 export interface ProposeSheetProps {
   target: ProposeTarget | null;
+  /** False while the sheet slides out: `target` stays so the content does not go blank. */
+  visible: boolean;
   friendId: UUID;
   friendName: string;
   today: ISODate;
@@ -37,17 +39,11 @@ export interface ProposeSheetProps {
  * sport, day, time, length and intensity; your friend gets the invite and its notification at
  * once. "Cambiar detalles" opens the full form instead.
  */
-export function ProposeSheet({ target, friendId, friendName, today, mine, onClose, onCustomize }: ProposeSheetProps) {
-  const { colors } = useTheme();
+export function ProposeSheet({ target, visible, friendId, friendName, today, mine, onClose, onCustomize }: ProposeSheetProps) {
+  const { colors, sport } = useTheme();
   const propose = useProposeJointSession();
   const [sent, setSent] = useState<JointSession | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const close = () => {
-    setSent(null);
-    setError(null);
-    onClose();
-  };
 
   if (!target) return null;
   const { entry, date, owner } = target;
@@ -72,33 +68,27 @@ export function ProposeSheet({ target, friendId, friendName, today, mine, onClos
   if (sent) {
     return (
       <SheetModal
-        visible
-        onClose={close}
+        visible={visible}
+        onClose={onClose}
         title="Invitación enviada"
         cancelLabel={null}
         footer={
           <View style={styles.footer}>
             <Button
-              label="Ver la quedada"
-              iconRight="arrowRight"
+              label="Ver quedada"
               size="lg"
               fullWidth
               onPress={() => {
-                close();
+                onClose();
                 router.push(`/joint/${encodeURIComponent(sent.id)}`);
               }}
             />
-            <Button label="Listo" variant="ghost" fullWidth onPress={close} />
+            <Button label="Hecho" variant="ghost" fullWidth onPress={onClose} />
           </View>
         }>
-        <View style={styles.sentRow} accessibilityLiveRegion="polite">
-          <View style={[styles.sentIcon, { backgroundColor: colors.accentSoft }]}>
-            <Icon name="send" size={20} color={colors.onAccentSoft} />
-          </View>
-          <Text variant="body" style={styles.flex}>
-            {`${friendName} ya tiene el aviso. Cuando acepte, la sesión queda en el plan de los dos.`}
-          </Text>
-        </View>
+        <Text variant="body" accessibilityLiveRegion="polite">
+          {`${friendName} ya tiene el aviso.`}
+        </Text>
       </SheetModal>
     );
   }
@@ -116,15 +106,14 @@ export function ProposeSheet({ target, friendId, friendName, today, mine, onClos
 
   return (
     <SheetModal
-      visible
-      onClose={close}
+      visible={visible}
+      onClose={onClose}
       overline={owner === 'friend' ? `Entreno de ${friendName}` : 'Tu entreno'}
-      title={owner === 'friend' ? `¿Lo hacéis juntos?` : `¿Invitas a ${friendName}?`}
+      title={owner === 'friend' ? 'Hacerlo juntos' : `Invitar a ${friendName}`}
       footer={
         <View style={styles.footer}>
           <Button
-            label={owner === 'friend' ? `Proponérselo a ${friendName}` : `Invitar a ${friendName}`}
-            icon="send"
+            label="Proponer"
             size="lg"
             fullWidth
             loading={propose.isPending}
@@ -132,18 +121,18 @@ export function ProposeSheet({ target, friendId, friendName, today, mine, onClos
             accessibilityHint={`${friendName} recibe una notificación y puede aceptar o rechazar`}
           />
           <Button
-            label="Cambiar detalles"
+            label="Editar"
             variant="secondary"
             fullWidth
             onPress={() => {
-              close();
+              onClose();
               onCustomize(prefill);
             }}
           />
         </View>
       }>
-      <View style={[styles.session, { backgroundColor: colors.surfaceAlt }]}>
-        <SportBadge sport={draft.sport} size={40} />
+      <View style={styles.session}>
+        <Icon name={sportIcon(draft.sport)} size={22} color={sport(draft.sport).base} />
         <View style={styles.flex}>
           <Text variant="heading">{draft.title}</Text>
           <Text variant="callout" color="textMuted">
@@ -158,15 +147,10 @@ export function ProposeSheet({ target, friendId, friendName, today, mine, onClos
         <View style={styles.clash}>
           <Icon name="warning" size={16} color={colors.warning} />
           <Text variant="callout" color="textMuted" style={styles.flex}>
-            {`A esa hora tienes: ${clashes.join(', ')}. Si acepta, revisa tu plan de ese día.`}
+            {`A esa hora tienes: ${clashes.join(', ')}`}
           </Text>
         </View>
       ) : null}
-      <Text variant="callout" color="textMuted">
-        {owner === 'friend'
-          ? `Le llega un aviso a ${friendName}. Si acepta, la sesión entra en tu plan con su hora.`
-          : `Le llega un aviso a ${friendName}. Si acepta, entrenáis juntos tu sesión.`}
-      </Text>
       {error ? (
         <Text variant="callout" color="danger" accessibilityRole="alert">
           {error}
@@ -179,8 +163,6 @@ export function ProposeSheet({ target, friendId, friendName, today, mine, onClos
 const styles = StyleSheet.create({
   footer: { gap: space.sm },
   flex: { flex: 1 },
-  session: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.md },
+  session: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   clash: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  sentRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  sentIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,59 +1,54 @@
-import { Fragment, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { racePlanHint } from '@/domain/racePlan';
-import { Disclosure, Divider, Tag, space, useTheme } from '@/ui';
+import { List, ListRow, Section, Sheet, Text, haptics, sportIcon, useSheetTarget, useTheme } from '@/ui';
 
-import { RaceFuelBlock, RacePlanHint, RaceTransitions } from './RacePlanBlocks';
-import { RacePlanLeg } from './RacePlanLeg';
-import { RacePredictionBlock } from './RacePredictionBlock';
+import { RacePlanDetail } from './RacePlanDetail';
 import type { RacePlanView } from './racePlanModel';
+import { planRows, type PlanRow } from './racePlanRows';
 
-export interface RacePlanSectionProps {
-  view: RacePlanView;
-}
-
-/**
- * «Plan de carrera» of the next A race: folded to one line (bike · run · fuel);
- * from three weeks before it is highlighted and opens by default. Inside: the
- * finish-time prediction first, then each leg, fueling and transitions.
- */
-export function RacePlanSection({ view }: RacePlanSectionProps) {
-  const { colors } = useTheme();
-  const { plan, prediction, highlighted, badge } = view;
-  const hint = racePlanHint(plan);
-  const blocks: ReactNode[] = [
-    prediction ? <RacePredictionBlock outcome={prediction} /> : null,
-    plan.swim ? <RacePlanLeg sport="swim" title="Natación" leg={plan.swim} /> : null,
-    plan.bike ? <RacePlanLeg sport="bike" title="Bici" leg={plan.bike} /> : null,
-    <RacePlanLeg key="run" sport="run" title={plan.triathlon ? 'Carrera a pie' : 'Carrera'} leg={plan.run} note={plan.run.hrNote} />,
-    <RaceFuelBlock key="fuel" fuel={plan.fuel} triathlon={plan.triathlon} />,
-    plan.transitions ? <RaceTransitions t1={plan.transitions.t1} t2={plan.transitions.t2} /> : null,
-  ].filter((block) => block !== null);
-
+/** «Día de carrera»: each leg with distance, target and predicted time, then fueling; a tap opens the detail. */
+export function RacePlanSection({ view }: { view: RacePlanView }) {
+  const { colors, sport } = useTheme();
+  const sheet = useSheetTarget<PlanRow>();
+  const hint = racePlanHint(view.plan);
   return (
-    <Disclosure
-      testID="race-plan"
-      title="Plan de carrera"
-      summary={plan.summary}
-      icon="target"
-      iconTint={highlighted ? colors.accentSoft : undefined}
-      iconColor={highlighted ? colors.onAccentSoft : undefined}
-      accessory={badge ? <Tag label={badge} color={colors.accentInk} icon="flag" /> : null}
-      defaultOpen={highlighted}>
-      {hint ? <RacePlanHint text={hint} /> : null}
-      <View style={styles.blocks}>
-        {blocks.map((block, index) => (
-          <Fragment key={index}>
-            {index > 0 ? <Divider /> : null}
-            {block}
-          </Fragment>
+    <Section title="Día de carrera" style={styles.section}>
+      <List inset={54}>
+        {planRows(view.plan, view.prediction).map((row) => (
+          <ListRow
+            key={row.key}
+            icon={row.sport ? sportIcon(row.sport) : row.key === 'fuel' ? 'drop' : 'brick'}
+            iconColor={row.sport ? sport(row.sport).base : colors.textMuted}
+            title={row.title}
+            subtitle={row.subtitle}
+            value={row.value ?? undefined}
+            onPress={() => sheet.open(row)}
+          />
         ))}
-      </View>
-    </Disclosure>
+      </List>
+      {hint ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            haptics.tap();
+            router.push('/settings/profile');
+          }}
+          style={({ pressed }) => pressed && styles.pressed}>
+          <Text variant="caption" color="accentInk">
+            {hint}
+          </Text>
+        </Pressable>
+      ) : null}
+      <Sheet visible={sheet.visible} onClose={sheet.close} title={sheet.value?.title ?? ''}>
+        {sheet.value ? <RacePlanDetail detail={sheet.value.detail} /> : null}
+      </Sheet>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  blocks: { gap: space.lg },
+  section: {},
+  pressed: { opacity: 0.6 },
 });

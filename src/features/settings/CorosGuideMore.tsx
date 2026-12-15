@@ -36,8 +36,8 @@ function Point({ icon, title, text }: { icon: IconName; title: string; text: str
 
 function WatchWorkoutsSection() {
   return (
-    <StepCard number={3} title="Tus entrenos en el reloj">
-      <Point icon="sparkles" title="Con tu Claude" text="Pasa a tu calendario de COROS los entrenos de carrera y bici. Llegan al reloj cuando sincroniza." />
+    <StepCard title="Tus entrenos en el reloj">
+      <Point icon="coach" title="Con tu Claude" text="Pasa a tu calendario de COROS los entrenos de carrera y bici. Llegan al reloj cuando sincroniza." />
       <PromptList prompts={[COROS_CALENDAR_PROMPT]} />
       <Point icon="edit" title="A mano" text="En la app COROS: Perfil › Biblioteca de entrenamientos › «+». Copia la sesión del día desde Road to Ironman." />
       <Point icon="swim" title="Natación y fuerza" text="Créalas a mano: COROS aún no deja crearlas desde Claude." />
@@ -49,11 +49,7 @@ function WatchWorkoutsSection() {
 
 function ThresholdsSection() {
   return (
-    <StepCard number={4} title="Mismos umbrales en las dos apps">
-      <Text variant="callout" color="textMuted">
-        Pon los mismos valores en Road to Ironman y en COROS, para que el reloj y la app hablen de las mismas pulsaciones y los
-        mismos ritmos:
-      </Text>
+    <StepCard title="Mismos umbrales en las dos apps">
       <View style={styles.list} accessibilityRole="list">
         {SHARED_THRESHOLDS.map((threshold) => (
           <Text key={threshold} variant="bodyStrong">
@@ -68,7 +64,7 @@ function ThresholdsSection() {
 
 function TroubleshootingSection() {
   return (
-    <StepCard number={5} title="Si algo falla">
+    <StepCard title="Si algo falla">
       <Point
         icon="watch"
         title="No llega nada de COROS"
@@ -81,7 +77,7 @@ function TroubleshootingSection() {
           </Text>
         ))}
       </View>
-      <Point icon="sparkles" title="Tu Claude no ve COROS" text="En el chat pulsa «+» y comprueba que COROS y Road to Ironman están activados." />
+      <Point icon="coach" title="Tu Claude no ve COROS" text="En el chat pulsa «+» y comprueba que COROS y Road to Ironman están activados." />
       <Point icon="plug" title="El conector de COROS falla" text={`Bórralo y añádelo con la URL de Europa: ${COROS_MCP_EU_URL}`} />
       <Point
         icon="copy"

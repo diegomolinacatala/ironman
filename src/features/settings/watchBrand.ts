@@ -19,9 +19,3 @@ export function watchName(brand: WatchBrand): string {
   return brand === 'coros' ? 'COROS' : 'Garmin';
 }
 
-/** One line under "Tu reloj": how that watch reaches Road to Ironman. */
-export function watchBrandHint(brand: WatchBrand): string {
-  return brand === 'coros'
-    ? 'Por Apple Salud y tu Claude: entrenos, sueño y recuperación.'
-    : 'Con tu clave de Garmin Connect: sueño, VFC y entrenos, solos.';
-}

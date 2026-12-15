@@ -16,7 +16,7 @@ import { UsernameCard } from '@/features/social/UsernameCard';
 import { FormScreen } from '@/features/workouts/FormScreen';
 import { ModalCancel } from '@/features/workouts/ModalClose';
 import { errorMessage } from '@/lib/logger';
-import { Divider, ErrorNotice, Loading, SectionHeader, Text, TextField, space } from '@/ui';
+import { ErrorNotice, List, Loading, Section, Text, TextField, space } from '@/ui';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_QUERY = 2;
@@ -29,8 +29,8 @@ function SearchResults({ query }: { query: string }) {
 
   if (trimmed.length < MIN_QUERY) {
     return (
-      <Text variant="caption" color="textMuted">
-        Escribe al menos {MIN_QUERY} letras del nombre o del usuario.
+      <Text variant="callout" color="textMuted">
+        Mínimo {MIN_QUERY} letras
       </Text>
     );
   }
@@ -42,19 +42,16 @@ function SearchResults({ query }: { query: string }) {
   if (results.length === 0) {
     return (
       <Text variant="callout" color="textMuted">
-        No encontramos a nadie con «{trimmed}». Comprueba el usuario o comparte tu invitación.
+        Nadie con «{trimmed}»
       </Text>
     );
   }
   return (
-    <View>
-      {results.map((profile, index) => (
-        <View key={profile.id}>
-          {index > 0 ? <Divider inset={56} /> : null}
-          <SearchResultRow profile={profile} relation={relationTo(profile.id, friends.data ?? [], session?.userId ?? null)} />
-        </View>
+    <List inset={68}>
+      {results.map((profile) => (
+        <SearchResultRow key={profile.id} profile={profile} relation={relationTo(profile.id, friends.data ?? [], session?.userId ?? null)} />
       ))}
-    </View>
+    </List>
   );
 }
 
@@ -71,10 +68,10 @@ export default function AddFriendScreen() {
       <Stack.Screen options={{ headerLeft: () => <ModalCancel label="Cerrar" /> }} />
       <View style={styles.section}>
         <TextField
-          label="Buscar a un amigo"
           value={query}
           onChangeText={setQuery}
           placeholder="@usuario o nombre"
+          autoFocus
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="off"
@@ -89,21 +86,23 @@ export default function AddFriendScreen() {
       ) : null}
 
       {incoming.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Te quieren añadir" />
-          {incoming.map((friend) => (
-            <FriendRequestRow key={friend.friendshipId} friend={friend} />
-          ))}
-        </View>
+        <Section title="Solicitudes">
+          <List>
+            {incoming.map((friend) => (
+              <FriendRequestRow key={friend.friendshipId} friend={friend} />
+            ))}
+          </List>
+        </Section>
       ) : null}
 
       {outgoing.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title="Solicitudes enviadas" />
-          {outgoing.map((friend) => (
-            <FriendRequestRow key={friend.friendshipId} friend={friend} />
-          ))}
-        </View>
+        <Section title="Enviadas">
+          <List>
+            {outgoing.map((friend) => (
+              <FriendRequestRow key={friend.friendshipId} friend={friend} />
+            ))}
+          </List>
+        </Section>
       ) : null}
       {profile.isLoading ? <Loading /> : null}
       {profile.data ? <UsernameCard username={profile.data.username} /> : null}

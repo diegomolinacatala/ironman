@@ -41,7 +41,9 @@ jest.setTimeout(60000);
 let mockData: ProgressData;
 jest.mock('@/features/progress/useProgressData', () => ({ useProgressData: () => mockData }));
 // The threshold suggestion has its own tests (features/thresholds) and reads the repository.
-jest.mock('@/features/thresholds/ThresholdSuggestions', () => ({ ThresholdSuggestions: () => null }));
+jest.mock('@/features/thresholds/ThresholdSuggestions', () => ({
+  ThresholdSuggestions: ({ fallback }: { fallback?: unknown }) => fallback ?? null,
+}));
 // «Qué te afecta» reads the repository on its own (tested in features/progress).
 jest.mock('@/features/progress/useHabitImpacts', () => ({ useHabitImpacts: () => ({ impacts: null, noWatchData: false }) }));
 
@@ -51,7 +53,9 @@ function progressData(zoneTrend: ReviewTrend | null): ProgressData {
     volume: [],
     recovery: [],
     race: null,
+    predicted: null,
     racesLoaded: false,
+    upcomingRaces: 0,
     phase: null,
     zoneTrend,
     nutrition: null,
@@ -85,12 +89,12 @@ describe('zone-review card in Progreso', () => {
     expect(screen.queryByText(/revisamos tus zonas/)).toBeNull();
   });
 
-  test('with a trend: the message, its reason, and a link to the thresholds', async () => {
+  test('with a trend: the message, its reason for VoiceOver, and a link to the thresholds', async () => {
     mockData = progressData(TREND);
     await render(<ProgressScreen />);
     expect(await screen.findByText(TREND.message)).toBeTruthy();
-    expect(screen.getByText(`${TREND.detail} ${TREND.advice}`)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Revisar mis umbrales' }));
+    expect(screen.getByText(TREND.message).props.accessibilityLabel).toContain(TREND.advice);
+    await fireEvent.press(screen.getByRole('button', { name: 'Revisar' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/settings/profile');
   });
 

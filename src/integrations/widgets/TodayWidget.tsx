@@ -6,7 +6,7 @@
  * function. Data arrives only through props (see `widgets/props.ts`).
  *
  * Colours MIRROR `src/ui/theme.ts` ("calm endurance"): bg / text / textMuted / border,
- * accent (navy, sky in dark) for the week progress, accentSoft + onAccentSoft for "Hoy",
+ * accent (ink) for the week progress, accentSoft + onAccentSoft for "Hoy",
  * accentInk for quedadas, success for done and `sportColor[*].base` for sports. The widget
  * can't import them: keep both in sync (guarded by widgetLayouts.test.ts).
  */
@@ -88,14 +88,14 @@ export interface TodayWidgetProps {
 const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) => {
   'widget';
   const dark = environment.colorScheme === 'dark';
-  const ink = dark ? '#EDEEF1' : '#0F1218';
-  const paper = dark ? '#09090B' : '#F4F4F6';
-  const muted = dark ? '#A3A7B0' : '#555B67';
-  const faint = dark ? '#24262C' : '#E2E2E7';
-  const accent = dark ? '#A9C1EE' : '#1F3A68';
-  const accentInk = dark ? '#A9C1EE' : '#2A4E8C';
-  const accentSoft = dark ? '#172033' : '#E5EBF5';
-  const onAccentSoft = dark ? '#C9D8F5' : '#1F3A68';
+  const ink = dark ? '#F5F5F7' : '#0B0C0E';
+  const paper = dark ? '#000000' : '#F5F5F7';
+  const muted = dark ? '#A1A5AE' : '#5A5E68';
+  const faint = dark ? '#24262B' : '#E3E3E8';
+  const accent = dark ? '#F5F5F7' : '#0B0C0E';
+  const accentInk = dark ? '#8DB2FF' : '#2459C4';
+  const accentSoft = dark ? '#1E2025' : '#ECECEF';
+  const onAccentSoft = dark ? '#F5F5F7' : '#0B0C0E';
   const success = dark ? '#3DBE7C' : '#187A47';
   const sportColors: Record<string, string> = {
     swim: '#2F80C9',

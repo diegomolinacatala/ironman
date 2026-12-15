@@ -1,6 +1,6 @@
 /**
- * Loads and derives everything the Progreso tab shows (form, volume, recovery, today's
- * nutrition, the next race and the zone-review suggestion).
+ * Loads and derives everything Progreso shows (week, form, recovery, today's nutrition, the
+ * next race with its predicted time and the zone-review suggestion).
  */
 import { useMemo } from 'react';
 
@@ -9,6 +9,7 @@ import { nextRace, phaseFor } from '@/domain/periodization';
 import { reviewTrend, type ReviewTrend } from '@/domain/review';
 import type { ISODate, Race } from '@/domain/types';
 import { dayTotals, type DayTotals } from '@/features/nutrition/nutritionModel';
+import { predictedFinish } from '@/features/races/racePlanModel';
 import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
 import { errorMessage } from '@/lib/logger';
 
@@ -21,7 +22,11 @@ export interface ProgressData {
   volume: VolumeWeek[];
   recovery: RecoverySeries[] | null;
   racesLoaded: boolean;
+  /** Races from today on. */
+  upcomingRaces: number;
   race: Race | null;
+  /** Predicted finish of the next race («5:01–5:29»), null without thresholds or legs. */
+  predicted: string | null;
   phase: ReturnType<typeof phaseFor> | null;
   /** Easy sessions that keep coming out harder than planned: suggest reviewing the zones. */
   zoneTrend: ReviewTrend | null;
@@ -58,6 +63,10 @@ export function useProgressData(today: ISODate): ProgressData {
   const race = nextRace(raceList, today);
   const phase = raceList.length > 0 ? phaseFor(today, raceList, { level: profile.data?.level, recentWeeklyMinutes: fitness }) : null;
   const raceDistance = race?.distance ?? null;
+  const predicted = useMemo(
+    () => (race ? predictedFinish(race, profile.data, workouts.data) : null),
+    [race, profile.data, workouts.data],
+  );
   const thresholds = profile.data?.thresholds ?? null;
   // Waits for the profile: without its thresholds the HR check would be skipped for a moment.
   const profileReady = !profile.isLoading;
@@ -73,7 +82,9 @@ export function useProgressData(today: ISODate): ProgressData {
     volume,
     recovery,
     race,
+    predicted,
     racesLoaded: races.data != null,
+    upcomingRaces: raceList.filter((r) => r.date >= today).length,
     phase,
     zoneTrend,
     nutrition,

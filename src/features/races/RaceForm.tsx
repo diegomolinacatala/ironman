@@ -49,8 +49,7 @@ export function RaceForm({ race, today, saving, deleting, error, onSave, onDelet
   const footer = (
     <FormFooter errors={[validation, error]}>
       <Button
-        label={race ? 'Guardar cambios' : 'Añadir carrera'}
-        icon="check"
+        label={race ? 'Guardar' : 'Añadir carrera'}
         size="lg"
         fullWidth
         loading={saving}
@@ -108,7 +107,7 @@ export function RaceForm({ race, today, saving, deleting, error, onSave, onDelet
       <Disclosure
         variant="plain"
         title="Más detalles"
-        summary={hasDetails ? [form.location, form.goal].filter(Boolean).join(' · ') || 'Con notas' : 'Lugar, objetivo y notas (opcional)'}
+        summary={hasDetails ? [form.location, form.goal].filter(Boolean).join(' · ') || 'Con notas' : 'Lugar, objetivo y notas'}
         defaultOpen={hasDetails}>
         <View style={styles.details}>
           <TextField

@@ -5,7 +5,6 @@ import type { Profile } from '@/domain/types';
 import { errorMessage, logger } from '@/lib/logger';
 import { ErrorNotice, TextField, haptics } from '@/ui';
 
-import { Appear } from '../Appear';
 import { NAME_MAX, nameError, welcomePatches } from '../onboardingModel';
 import { StepLayout, type StepNav } from '../StepLayout';
 
@@ -52,10 +51,10 @@ export function WelcomeStep({ nav, profile }: WelcomeStepProps) {
     <StepLayout
       nav={nav}
       busy={saving}
-      primary={{ label: 'Empezar', iconRight: 'arrowRight', onPress: () => void onNext(), disabled: Boolean(invalid), loading: saving }}>
-      <Appear index={1}>
+      primary={{ label: 'Continuar', onPress: () => void onNext(), disabled: Boolean(invalid), loading: saving }}>
+      <>
         <TextField
-          label="¿Cómo te llamas?"
+          label="Nombre"
           value={name}
           onChangeText={setName}
           placeholder="Tu nombre"
@@ -66,7 +65,7 @@ export function WelcomeStep({ nav, profile }: WelcomeStepProps) {
           maxLength={NAME_MAX}
           onSubmitEditing={() => void onNext()}
         />
-      </Appear>
+      </>
       {error ? <ErrorNotice message={error} /> : null}
     </StepLayout>
   );

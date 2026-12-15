@@ -96,11 +96,3 @@ export function delayLabel(minutes: number): string {
   return `${minutes} min`;
 }
 
-/** One line for the closed row: "Al despertar, 15 min después" / "Cada día a las 07:30". */
-export function morningSubtitle(prefs: Pick<NotificationPrefs, 'morningMode' | 'wakeDelayMin' | 'morningTime'>): string {
-  if (prefs.morningMode === 'wake') {
-    const delay = typeof prefs.wakeDelayMin === 'number' ? prefs.wakeDelayMin : 15;
-    return `Al despertar, ${delay} min después: cómo has dormido y qué toca.`;
-  }
-  return `Cada día a las ${prefs.morningTime}: cómo has dormido y qué toca.`;
-}

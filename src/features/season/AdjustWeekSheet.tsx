@@ -159,32 +159,16 @@ function KindOption({ option, selected, minutes, onPress }: KindOptionProps) {
         haptics.tap();
         onPress();
       }}
-      style={({ pressed }) => [
-        styles.option,
-        {
-          borderColor: selected ? colors.accentInk : colors.border,
-          backgroundColor: selected ? colors.accentSoft : pressed ? colors.surfacePressed : colors.surface,
-        },
-      ]}>
-      <View style={[styles.tile, { backgroundColor: selected ? colors.surface : colors.surfaceAlt }]}>
-        <Icon name={option.icon} size={18} color={selected ? colors.onAccentSoft : colors.textMuted} />
-      </View>
-      <View style={styles.optionText}>
-        <Text variant="bodyStrong" color={selected ? 'onAccentSoft' : 'text'}>
-          {option.label}
+      style={({ pressed }) => [styles.option, { backgroundColor: selected ? colors.surfaceAlt : pressed ? colors.surfacePressed : 'transparent' }]}>
+      <Text variant={selected ? 'bodyStrong' : 'body'} style={styles.optionText}>
+        {option.label}
+      </Text>
+      {minutes !== null ? (
+        <Text variant="callout" color="textMuted" style={styles.tabular}>
+          {formatSeasonHours(minutes)}
         </Text>
-        <Text variant="caption" color="textMuted">
-          {option.help}
-        </Text>
-      </View>
-      <View style={styles.optionEnd}>
-        {minutes !== null ? (
-          <Text variant="callout" color={selected ? 'onAccentSoft' : 'textMuted'} style={styles.tabular}>
-            {formatSeasonHours(minutes)}
-          </Text>
-        ) : null}
-        <Icon name={selected ? 'checkCircle' : 'check'} size={18} color={selected ? colors.accentInk : 'transparent'} />
-      </View>
+      ) : null}
+      <View style={styles.check}>{selected ? <Icon name="check" size={18} color={colors.text} weight="bold" /> : null}</View>
     </Pressable>
   );
 }
@@ -209,7 +193,7 @@ function HoursField({ form, auto, onChange }: HoursFieldProps) {
         <Stepper value={form.minutes} onChange={(minutes) => onChange({ minutes })} step={MINUTES_STEP} min={0} max={MINUTES_MAX} format={formatSeasonHours} />
       ) : (
         <Text variant="caption" color="textMuted">
-          {`El plan te da ${formatSeasonHours(auto)} con esta opción.`}
+          {`${formatSeasonHours(auto)} según el plan`}
         </Text>
       )}
     </View>
@@ -218,19 +202,10 @@ function HoursField({ form, auto, onChange }: HoursFieldProps) {
 
 const styles = StyleSheet.create({
   footer: { gap: space.sm },
-  options: { gap: space.sm },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    minHeight: 56,
-    padding: space.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  tile: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  optionText: { flex: 1, gap: 2 },
-  optionEnd: { alignItems: 'flex-end', gap: space.xs },
+  options: { gap: space.xxs },
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingHorizontal: space.md, borderRadius: radius.md },
+  optionText: { flex: 1 },
+  check: { width: 18 },
   tabular: { fontVariant: ['tabular-nums'] },
   field: { gap: space.sm },
 });

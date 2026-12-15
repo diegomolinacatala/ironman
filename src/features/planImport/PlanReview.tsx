@@ -7,7 +7,7 @@ import type { ImportedPlan, ImportedSession } from '@/domain/planImport';
 import { INTENSITIES } from '@/domain/types';
 import type { Intensity, ISODate, Sport, Weekday } from '@/domain/types';
 import { SwitchRow } from '@/features/settings/SwitchRow';
-import { Button, Card, Chip, Disclosure, ErrorNotice, Icon, IconButton, ListRow, SportBadge, Stack, Stepper, Tag, Text, TextField, space, useTheme } from '@/ui';
+import { Button, Chip, Disclosure, ErrorNotice, Icon, IconButton, List, ListRow, Stack, Stepper, Tag, Text, TextField, space, sportIcon, useTheme } from '@/ui';
 
 import type { PlanImportAction } from './planImportFlow';
 
@@ -36,25 +36,23 @@ function ConfidenceNotice({ plan }: { plan: ImportedPlan }) {
   const low = plan.confidence === 'low';
   const lines = [
     low
-      ? 'No lo he leído con seguridad: revisa sobre todo las sesiones marcadas antes de guardarlo.'
+      ? 'No se ha leído con seguridad: revisa las sesiones marcadas.'
       : plan.confidence === 'medium'
-        ? 'Revisa las sesiones marcadas: alguna duración o zona la he deducido.'
+        ? 'Revisa las sesiones marcadas: alguna duración o zona se ha deducido.'
         : null,
     ...plan.warnings,
   ].filter((l): l is string => Boolean(l));
   return (
-    <Card tint={low ? undefined : colors.accentSoft}>
-      <View style={styles.notice}>
-        <Icon name={low ? 'warning' : 'info'} size={20} color={low ? colors.warning : colors.onAccentSoft} />
-        <Stack gap="xs" style={styles.flex}>
-          {lines.map((line) => (
-            <Text key={line} variant="callout">
-              {line}
-            </Text>
-          ))}
-        </Stack>
-      </View>
-    </Card>
+    <View style={styles.notice}>
+      <Icon name={low ? 'warning' : 'info'} size={18} color={low ? colors.warning : colors.textMuted} />
+      <Stack gap="xs" style={styles.flex}>
+        {lines.map((line) => (
+          <Text key={line} variant="callout" color="textMuted">
+            {line}
+          </Text>
+        ))}
+      </Stack>
+    </View>
   );
 }
 
@@ -94,19 +92,21 @@ function SessionEditor({ session, dispatch }: { session: ImportedSession; dispat
         </Text>
       ) : null}
       <View style={styles.editorActions}>
-        <Button label="Quitar sesión" variant="ghost" size="sm" icon="trash" onPress={() => dispatch({ type: 'removeSession', key: session.key })} />
-        <Button label="Listo" variant="secondary" size="sm" icon="check" onPress={() => dispatch({ type: 'edit', key: null })} />
+        <Button label="Quitar" variant="ghost" size="sm" onPress={() => dispatch({ type: 'removeSession', key: session.key })} />
+        <Button label="Listo" variant="secondary" size="sm" onPress={() => dispatch({ type: 'edit', key: null })} />
       </View>
     </Stack>
   );
 }
 
 function SessionRow({ session, open, dispatch }: { session: ImportedSession; open: boolean; dispatch: (a: PlanImportAction) => void }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   return (
     <View>
       <ListRow
-        left={<SportBadge sport={session.sport} size={32} />}
+        icon={sportIcon(session.sport)}
+        iconColor={theme.sport(session.sport).base}
         title={session.title}
         subtitle={sessionLine(session)}
         right={session.confidence === 'low' ? <Tag label="Revisar" color={colors.warning} icon="warning" /> : undefined}
@@ -124,37 +124,34 @@ export function PlanReview({ plan, start, today, replace, editing, error, dispat
   const { skipped } = importToWorkouts(plan, start, today);
   return (
     <Stack gap="lg">
-      <TextField label="Nombre del plan" value={plan.title} onChangeText={(title) => dispatch({ type: 'setTitle', title })} maxLength={120} />
+      <TextField label="Nombre" value={plan.title} onChangeText={(title) => dispatch({ type: 'setTitle', title })} maxLength={120} />
       <Text variant="caption" color="textMuted">
         {`${plan.sessions.length} sesiones en ${weeks.length} ${weeks.length === 1 ? 'semana' : 'semanas'} · ${planImportSourceLabel(plan.source)} · ${plan.engine === 'ai' ? 'leído con IA' : 'leído en tu iPhone'}`}
       </Text>
       <ConfidenceNotice plan={plan} />
-      <Card>
-        <Stack gap="sm">
-          <Text variant="heading">¿Cuándo empieza la semana 1?</Text>
-          <View style={styles.startRow}>
-            <IconButton icon="chevronLeft" accessibilityLabel="Una semana antes" onPress={() => dispatch({ type: 'shiftStart', weeks: -1, today })} />
-            <Text variant="bodyStrong" align="center" style={styles.flex}>
-              {formatDayLong(start)}
-            </Text>
-            <IconButton icon="chevronRight" accessibilityLabel="Una semana después" onPress={() => dispatch({ type: 'shiftStart', weeks: 1, today })} />
-          </View>
-          <Text variant="caption" color="textMuted">
-            {plan.sourceStart === start
-              ? 'Son las fechas del plan original. Puedes moverlo si empiezas más tarde.'
-              : `El plan acaba la semana del ${formatWeekRange(addDays(start, (weeks[weeks.length - 1]?.week ?? 1) * 7 - 7))}.`}
+      <Stack gap="xs">
+        <Text variant="heading">Semana 1</Text>
+        <View style={styles.startRow}>
+          <IconButton icon="chevronLeft" accessibilityLabel="Una semana antes" onPress={() => dispatch({ type: 'shiftStart', weeks: -1, today })} />
+          <Text variant="bodyStrong" align="center" style={styles.flex}>
+            {formatDayLong(start)}
           </Text>
-          {skipped > 0 ? (
-            <Text variant="caption" color="warning">
-              {`${skipped} ${skipped === 1 ? 'sesión cae' : 'sesiones caen'} antes de hoy y no se ${skipped === 1 ? 'importará' : 'importarán'}.`}
-            </Text>
-          ) : null}
-        </Stack>
-      </Card>
+          <IconButton icon="chevronRight" accessibilityLabel="Una semana después" onPress={() => dispatch({ type: 'shiftStart', weeks: 1, today })} />
+        </View>
+        {plan.sourceStart === start ? null : (
+          <Text variant="caption" color="textMuted">
+            {`Acaba la semana del ${formatWeekRange(addDays(start, (weeks[weeks.length - 1]?.week ?? 1) * 7 - 7))}.`}
+          </Text>
+        )}
+        {skipped > 0 ? (
+          <Text variant="caption" color="warning">
+            {`${skipped} ${skipped === 1 ? 'sesión cae' : 'sesiones caen'} antes de hoy y no se ${skipped === 1 ? 'importará' : 'importarán'}.`}
+          </Text>
+        ) : null}
+      </Stack>
       <SwitchRow
-        icon="refresh"
-        title="Sustituir lo que planificó la app"
-        subtitle="En las semanas del plan quito las sesiones que generó la app. Las tuyas, las quedadas y lo ya hecho se quedan."
+        title="Sustituir el plan de la app"
+        subtitle="Quita lo pendiente de esas semanas. Lo hecho y tus sesiones se quedan."
         value={replace}
         onChange={() => dispatch({ type: 'toggleReplace' })}
       />
@@ -164,7 +161,6 @@ export function PlanReview({ plan, start, today, replace, editing, error, dispat
           variant="card"
           title={`Semana ${w.week} · ${formatWeekRange(addDays(start, (w.week - 1) * 7))}`}
           summary={`${w.sessions.length} ${w.sessions.length === 1 ? 'sesión' : 'sesiones'} · ${formatDuration(w.minutes)}${w.sessions.some((s) => s.confidence === 'low') ? ' · revisar' : ''}`}
-          icon="week"
           defaultOpen={w.week === weeks[0]?.week}>
           {w.sessions.map((s) => (
             <SessionRow key={s.key} session={s} open={editing === s.key} dispatch={dispatch} />

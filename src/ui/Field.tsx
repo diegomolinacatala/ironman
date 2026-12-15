@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { haptics } from './haptics';
 import { Icon } from './Icon';
+import { timing } from './motion';
 import { Text } from './Text';
 import { readableTextOn } from './color';
-import { complianceColor, fonts, radius, space, useTheme } from './theme';
+import { complianceColor, continuous, fonts, radius, space, useTheme } from './theme';
+
+const SEGMENT_PAD = 3;
 
 /** Sentence-case label above a form control (not an uppercase overline). */
 function FieldLabel({ children }: { children: string }) {
@@ -74,12 +78,27 @@ export interface SegmentedProps<T extends string> {
 }
 
 export function Segmented<T extends string>({ options, value, onChange, accessibilityLabel }: SegmentedProps<T>) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const reduced = useReducedMotion();
+  const count = Math.max(1, options.length);
+  const index = Math.max(0, options.findIndex((option) => option.value === value));
+  const [width, setWidth] = useState(0);
+  const slot = useSharedValue(index);
+  const track = useSharedValue(0);
+  useEffect(() => {
+    slot.value = reduced ? index : withTiming(index, timing.segmented);
+  }, [index, reduced, slot]);
+  useEffect(() => {
+    track.value = width / count;
+  }, [width, count, track]);
+  const thumb = useAnimatedStyle(() => ({ width: track.value, transform: [{ translateX: slot.value * track.value }] }));
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width - SEGMENT_PAD * 2)}
       style={[styles.segmented, { backgroundColor: colors.surfaceAlt }]}>
+      {width > 0 ? <Animated.View pointerEvents="none" style={[styles.thumb, { backgroundColor: isDark ? colors.borderStrong : colors.surface }, thumb]} /> : null}
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -93,7 +112,7 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
               haptics.tap();
               onChange(option.value);
             }}
-            style={[styles.segment, selected && { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}>
+            style={styles.segment}>
             <Text
               variant="caption"
               color={selected ? 'text' : 'textMuted'}
@@ -212,17 +231,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   multiline: { minHeight: 96, textAlignVertical: 'top', paddingTop: space.md },
-  segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 3 },
+  segmented: { flexDirection: 'row', borderRadius: radius.md, ...continuous, padding: SEGMENT_PAD },
+  thumb: { position: 'absolute', top: SEGMENT_PAD, bottom: SEGMENT_PAD, left: SEGMENT_PAD, borderRadius: radius.md - 2, ...continuous },
   segment: {
     flex: 1,
     minHeight: 44,
     paddingHorizontal: space.xs,
     paddingVertical: space.xs,
-    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
   },
   segmentSelected: { fontFamily: fonts.bodySemibold },
   segmentLabel: { textAlign: 'center' },

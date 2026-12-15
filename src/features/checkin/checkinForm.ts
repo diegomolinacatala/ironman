@@ -55,14 +55,10 @@ export function missingIllnessAnswer(state: Pick<CheckinFormState, 'illnessAsked
   return state.illnessAsked && state.illnessAnswer === null;
 }
 
-/** How many of the journal questions are answered ("3/5"). */
-export function answeredCount(state: Pick<CheckinFormState, 'questions' | 'habits'>): number {
-  return state.questions.filter((id) => typeof state.habits[id] === 'boolean').length;
-}
 
-/** True when any optional 1–5 scale has a value (the "Más detalle" fold opens with them). */
-export function hasScales(state: CheckinFormState): boolean {
-  return [state.sleepQuality, state.fatigue, state.soreness, state.stress, state.motivation].some((v) => v !== null);
+/** True when any of the extra fields (agujetas, estrés, motivación, notas) has a value: «Más detalle» opens with them. */
+export function hasDetail(state: CheckinFormState): boolean {
+  return [state.soreness, state.stress, state.motivation].some((v) => v !== null) || state.notes.trim() !== '';
 }
 
 /**
@@ -92,4 +88,13 @@ export function formToCheckinDraft(state: CheckinFormState): CheckinDraft | null
 /** "7,5 h" */
 export function sleepHoursLabel(hours: number): string {
   return `${String(hours).replace('.', ',')} h`;
+}
+
+/** Chips are on or off: a journal question nobody switched on is a «no». Answers already given stay. */
+export function withUnansweredAsNo(state: CheckinFormState): CheckinFormState {
+  const habits = { ...state.habits };
+  for (const id of state.questions) {
+    if (typeof habits[id] !== 'boolean') habits[id] = false;
+  }
+  return { ...state, habits };
 }

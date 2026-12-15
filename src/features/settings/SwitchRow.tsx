@@ -4,9 +4,11 @@ import { Platform, StyleSheet, Switch, View } from 'react-native';
 import { Icon, Text, haptics, space, useTheme, type IconName } from '@/ui';
 
 export interface SwitchRowProps {
-  icon: IconName;
+  /** Bare glyph, so the row lines up with the glyph rows of Tú. */
+  icon?: IconName;
   title: string;
-  subtitle: string;
+  /** Data only («Con aviso 30 min antes»), never a description of the feature. */
+  subtitle?: string;
   value: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
@@ -14,9 +16,7 @@ export interface SwitchRowProps {
   children?: ReactNode;
 }
 
-const TILE = 32;
-
-/** Settings row with an icon tile and a switch (accent track when on). */
+/** A list row with a title and a switch. Lives inside a `List`: it brings its own padding. */
 export function SwitchRow({ icon, title, subtitle, value, onChange, disabled, children }: SwitchRowProps) {
   const { colors } = useTheme();
   // iOS keeps its native white thumb; react-native-web ignores thumbColor for "on" and uses its own props.
@@ -25,14 +25,14 @@ export function SwitchRow({ icon, title, subtitle, value, onChange, disabled, ch
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
-          <Icon name={icon} size={18} color={colors.textMuted} />
-        </View>
+        {icon ? <Icon name={icon} size={22} color={colors.textMuted} /> : null}
         <View style={styles.text}>
-          <Text variant="bodyStrong">{title}</Text>
-          <Text variant="caption" color="textMuted">
-            {subtitle}
-          </Text>
+          <Text variant="body">{title}</Text>
+          {subtitle ? (
+            <Text variant="caption" color="textMuted">
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         <Switch
           accessibilityLabel={title}
@@ -54,9 +54,8 @@ export function SwitchRow({ icon, title, subtitle, value, onChange, disabled, ch
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingVertical: space.md, paddingHorizontal: space.xs, gap: space.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  icon: { width: TILE, height: TILE, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  wrap: { paddingVertical: space.sm, paddingHorizontal: space.lg, gap: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   text: { flex: 1, gap: 2 },
-  extra: { paddingLeft: TILE + space.md, gap: space.sm },
+  extra: { gap: space.sm, paddingBottom: space.sm },
 });

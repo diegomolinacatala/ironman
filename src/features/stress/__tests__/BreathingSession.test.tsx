@@ -36,16 +36,17 @@ describe('BreathingSession', () => {
   test('starts, guides inhale / exhale with the time left, pauses and resumes', async () => {
     const onClose = jest.fn();
     await render(<BreathingSession onClose={onClose} />);
-    expect(screen.getByText('Respira despacio')).toBeTruthy();
+    expect(screen.getByText('Respira')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Empezar' }));
     expect(screen.getByText('Inspira')).toBeTruthy();
     expect(screen.getByText('3:00')).toBeTruthy();
     await act(async () => {
       jest.advanceTimersByTime(4000);
     });
-    expect(screen.getByText('Suelta el aire')).toBeTruthy();
+    expect(screen.getByText('Suelta')).toBeTruthy();
     expect(screen.getByLabelText('Quedan 2 min 56 s')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Pausa' }));
+    expect(screen.getByText('Pausa')).toBeTruthy();
     await act(async () => {
       jest.advanceTimersByTime(10_000);
     });
@@ -58,7 +59,7 @@ describe('BreathingSession', () => {
   test('soft vibration at each change of phase only when chosen, and a calm ending', async () => {
     const onClose = jest.fn();
     await render(<BreathingSession onClose={onClose} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Vibración suave' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Vibración' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Empezar' }));
     // Buttons tap on press: count only the phase changes from here.
     mockHaptics.tap.mockClear();
@@ -74,7 +75,7 @@ describe('BreathingSession', () => {
         jest.advanceTimersByTime(1000);
       });
     }
-    expect(screen.getByText('Tres minutos para ti')).toBeTruthy();
+    expect(screen.getByText('Tres minutos')).toBeTruthy();
     expect(mockHaptics.success).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Cerrar' }));
     expect(onClose).toHaveBeenCalledTimes(1);

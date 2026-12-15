@@ -192,12 +192,11 @@ describe('welcome', () => {
 describe('Tu reloj', () => {
   test('the step keeps its id (saved onboardings resume) but says "Tu reloj"', () => {
     const watch = ONBOARDING_STEPS.find((s) => s.id === 'garmin');
-    expect(watch).toMatchObject({ overline: 'Tu reloj', title: 'Conecta tu reloj', required: true });
-    expect(watch?.subtitle).not.toMatch(/Garmin/);
+    expect(watch).toMatchObject({ title: 'Tu reloj', required: true });
   });
 
   test('the title names the watch chosen on the step, COROS in capitals', () => {
-    expect(watchStepTitle('garmin')).toBe('Conecta tu Garmin');
-    expect(watchStepTitle('coros')).toBe('Conecta tu COROS');
+    expect(watchStepTitle('garmin')).toBe('Garmin');
+    expect(watchStepTitle('coros')).toBe('COROS');
   });
 });

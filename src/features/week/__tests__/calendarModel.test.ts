@@ -11,7 +11,6 @@ import {
   estimateStarts,
   hourRange,
   layoutDay,
-  sportTotals,
   weekKeys,
 } from '../calendarModel';
 
@@ -163,21 +162,6 @@ describe('weekKeys', () => {
 });
 
 describe('formatting', () => {
-  test('sportTotals adds minutes per sport in the app order, skipping skipped and rest', () => {
-    expect(
-      sportTotals([
-        makeWorkout({ sport: 'run', durationMin: 40 }),
-        makeWorkout({ sport: 'swim', durationMin: 50 }),
-        makeWorkout({ sport: 'run', durationMin: 20 }),
-        makeWorkout({ sport: 'bike', durationMin: 90, status: 'skipped' }),
-        makeWorkout({ sport: 'rest' }),
-      ]),
-    ).toEqual([
-      { sport: 'swim', minutes: 50, count: 1 },
-      { sport: 'run', minutes: 60, count: 2 },
-    ]);
-  });
-
   test('compactDuration and clock', () => {
     expect([compactDuration(45), compactDuration(90), compactDuration(120), compactDuration(65)]).toEqual(["45'", '1h30', '2h', '1h05']);
     expect([clock(0), clock(18 * 60 + 5), clock(24 * 60)]).toEqual(['00:00', '18:05', '23:59']);

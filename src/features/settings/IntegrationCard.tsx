@@ -1,38 +1,30 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, Icon, Tag, Text, radius, space, useTheme, type IconName } from '@/ui';
+import { Card, Text, space, type IconName } from '@/ui';
 
 import type { StatusTone } from './garminModel';
 import { StatusPill } from './StatusPill';
 
 export interface IntegrationCardProps {
-  icon: IconName;
+  /** Ignored: no icon tiles (§3). Kept so call sites stay readable. */
+  icon?: IconName;
   title: string;
-  /** e.g. "Beta · oficial". */
-  badge?: string;
   status: { tone: StatusTone; label: string };
+  /** Ignored badge text is dropped: the title says it. */
+  badge?: string;
   children: ReactNode;
 }
 
-/** Shell for each connection on settings/integrations. */
-export function IntegrationCard({ icon, title, badge, status, children }: IntegrationCardProps) {
-  const { colors } = useTheme();
+/** One connection: its name, its state and what to do about it. */
+export function IntegrationCard({ title, status, children }: IntegrationCardProps) {
   return (
-    <Card padding="lg" variant="raised">
+    <Card padding="lg">
       <View style={styles.head}>
-        <View style={[styles.icon, { backgroundColor: colors.accentSoft }]}>
-          <Icon name={icon} size={20} color={colors.onAccentSoft} />
-        </View>
-        <View style={styles.titles}>
-          <View style={styles.titleRow}>
-            <Text variant="heading" accessibilityRole="header">
-              {title}
-            </Text>
-            {badge ? <Tag label={badge} color={colors.info} tone="outline" /> : null}
-          </View>
-          <StatusPill tone={status.tone} label={status.label} />
-        </View>
+        <Text variant="heading" accessibilityRole="header">
+          {title}
+        </Text>
+        <StatusPill tone={status.tone} label={status.label} />
       </View>
       <View style={styles.body}>{children}</View>
     </Card>
@@ -40,9 +32,6 @@ export function IntegrationCard({ icon, title, badge, status, children }: Integr
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  titles: { flex: 1, gap: space.xs },
-  titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
-  body: { marginTop: space.lg, gap: space.md },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  body: { marginTop: space.md, gap: space.md },
 });

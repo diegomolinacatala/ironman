@@ -2,7 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 
 import type { DailyMetrics, NotificationPrefs } from '@/domain/types';
 
-import { learnedFromMetrics, localWakesFromMetrics, morningSubtitle, wakeWindowView } from '../wakeModel';
+import { learnedFromMetrics, localWakesFromMetrics, wakeWindowView } from '../wakeModel';
 
 const PREFS: NotificationPrefs = {
   workoutReminders: true,
@@ -65,10 +65,5 @@ describe('wake-mode settings model', () => {
     expect(wakeWindowView(PREFS, learnedFromMetrics(same, '2026-11-26'), '2026-11-26').windowText).toBe(
       'Tu franja de despertar, según tu reloj: entre 06:30 y 08:00.',
     );
-  });
-
-  test('the row subtitle says the mode', () => {
-    expect(morningSubtitle({ morningMode: 'wake', wakeDelayMin: 10, morningTime: '07:30' })).toBe('Al despertar, 10 min después: cómo has dormido y qué toca.');
-    expect(morningSubtitle({ morningTime: '07:30' })).toBe('Cada día a las 07:30: cómo has dormido y qué toca.');
   });
 });

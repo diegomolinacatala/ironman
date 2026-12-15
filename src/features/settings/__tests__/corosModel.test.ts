@@ -14,7 +14,7 @@ import {
   type CorosStepInput,
 } from '../corosModel';
 import { CLAUDE_PROMPTS, claudePrompts } from '../PromptList';
-import { watchBrandHint, watchBrandOf, watchName } from '../watchBrand';
+import { watchBrandOf, watchName } from '../watchBrand';
 
 function result(patch: Partial<HealthSyncResult> = {}): HealthSyncResult {
   return { ...emptyHealthResult(), ...patch };
@@ -29,7 +29,6 @@ describe('watch brand', () => {
     expect(watchBrandOf({ watchBrand: 'coros' })).toBe('coros');
     expect(watchName('coros')).toBe('COROS');
     expect(watchName('garmin')).toBe('Garmin');
-    expect(watchBrandHint('coros')).toMatch(/Apple Salud y tu Claude/);
   });
 
   test('example prompts follow the watch', () => {
@@ -44,8 +43,8 @@ describe('watch brand', () => {
 describe('COROS guide content', () => {
   test('the three steps in the COROS app and the official connector URLs', () => {
     expect(COROS_HEALTH_STEPS.map((s) => s.text)).toEqual([
-      'En la app COROS: Perfil › Ajustes › Apps de terceros › Sincronización de datos › Apple Health',
-      'Sincroniza tu reloj',
+      'En COROS: Perfil › Ajustes › Apps de terceros › Apple Health',
+      'Sincroniza tu reloj con la app COROS',
       'Vuelve y pulsa «Conectar Apple Salud»',
     ]);
     expect(COROS_MCP_URL).toBe('https://mcp.coros.com/mcp');

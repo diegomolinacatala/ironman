@@ -1,24 +1,35 @@
 /**
- * Avisos: inbox grouped by Hoy / Esta semana / Antes. Tap marks as read and
- * opens the deep link (internal paths only).
+ * Avisos: «Por responder» (everything Hoy would ask, the whole list) and then the news as plain
+ * rows grouped by Hoy / Esta semana / Antes. Tap marks as read and opens the deep link (internal
+ * paths only).
  */
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { FlatQuestions } from '@/features/weekQuestions/QuestionCard';
+
 import { useMarkNotificationsRead, useNotifications } from '@/data/queries';
 import type { AppNotification } from '@/domain/types';
+import { PendingBlock } from '@/features/today/PendingBlock';
+import { usePending } from '@/features/today/usePending';
+import { useTodayData } from '@/features/today/useTodayData';
 import { showNotice } from '@/features/social/confirm';
-import { groupNotifications, isTabPath, notificationHref, unreadCount } from '@/features/social/notificationModel';
+import { groupNotifications, isTabPath, notificationHref, unreadCount, withoutPending } from '@/features/social/notificationModel';
 import { NotificationRow } from '@/features/social/NotificationRow';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, Loading, Screen, SectionHeader, space } from '@/ui';
+import { EmptyState, ErrorNotice, List, Loading, Screen, Section, radius, space, useTheme } from '@/ui';
 
 export default function NotificationsScreen() {
   const notifications = useNotifications();
   const markRead = useMarkNotificationsRead();
+  const data = useTodayData();
+  const pending = usePending(data);
+  const { colors } = useTheme();
   const items = notifications.data ?? [];
-  const groups = groupNotifications(items);
+  const answering = new Set(pending.items.flatMap((item) => (item.kind === 'invite' ? [`/joint/${item.session.id}`] : item.kind === 'proposal' ? [`/proposal/${item.proposal.id}`] : [])));
+  const groups = groupNotifications(withoutPending(items, answering));
   const unread = unreadCount(items);
+  const nothing = !notifications.isLoading && !data.isLoading && !notifications.error && items.length === 0 && pending.items.length === 0;
 
   const open = (notification: AppNotification) => {
     if (notification.readAt === null) {
@@ -51,36 +62,34 @@ export default function NotificationsScreen() {
           onRetry={() => void notifications.refetch()}
         />
       ) : null}
-      {!notifications.isLoading && !notifications.error && items.length === 0 ? (
-        <EmptyState
-          icon="bell"
-          title="Todo tranquilo"
-          message="Aquí te avisaremos de invitaciones a quedadas, solicitudes de amistad, aplausos y cambios en tu plan."
-        />
+      {nothing ? <EmptyState title="Todo al día" /> : null}
+      {pending.items.length > 0 ? (
+        <Section title="Por responder">
+          <FlatQuestions value>
+            <View style={[styles.pending, { backgroundColor: colors.surface }]}>
+              {pending.items.map((item, index) => (
+                <View key={item.key} style={index > 0 ? [styles.divider, { borderTopColor: colors.border }] : null}>
+                  <PendingBlock item={item} state={pending} today={data.today} />
+                </View>
+              ))}
+            </View>
+          </FlatQuestions>
+        </Section>
       ) : null}
-      {unread > 0 ? (
-        <Button
-          label={`Marcar todo como leído (${unread})`}
-          icon="check"
-          variant="secondary"
-          onPress={() => void markAll()}
-          loading={markRead.isPending && markRead.variables === 'all'}
-          style={styles.markAll}
-        />
-      ) : null}
-      {groups.map((group) => (
-        <View key={group.key} style={styles.group}>
-          <SectionHeader title={group.title} />
-          {group.items.map((notification) => (
-            <NotificationRow key={notification.id} notification={notification} onPress={() => open(notification)} />
-          ))}
-        </View>
+      {groups.map((group, index) => (
+        <Section key={group.key} title={group.title} action={index === 0 && unread > 0 ? { label: 'Leído todo', onPress: () => void markAll() } : undefined}>
+          <List>
+            {group.items.map((notification) => (
+              <NotificationRow key={notification.id} notification={notification} onPress={() => open(notification)} />
+            ))}
+          </List>
+        </Section>
       ))}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { gap: space.xxs },
-  markAll: { alignSelf: 'flex-start' },
+  pending: { borderRadius: radius.lg, borderCurve: 'continuous', paddingHorizontal: space.lg, overflow: 'hidden' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
 });

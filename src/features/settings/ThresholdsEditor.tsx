@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Sport, Thresholds } from '@/domain/types';
 import { ZoneTag } from '@/features/workouts/IntensityTag';
-import { Card, Divider, Icon, Segmented, SportBadge, Text, TextField, radius, space, useTheme } from '@/ui';
+import { Card, Divider, Segmented, Text, TextField, space } from '@/ui';
 
 import {
   ZONE_PREVIEW_SPORTS,
@@ -76,8 +76,6 @@ const FIELDS: readonly FieldSpec[] = [
   },
 ];
 
-const INTRO =
-  'Con estos datos, cada sesión te dice a qué pulsaciones, ritmo o vatios ir. ¿No los sabes? Déjalos vacíos y te guiamos por sensaciones (RPE); si tu reloj ya los calcula, cópialos aquí.';
 
 export interface ThresholdsEditorProps {
   value: ThresholdInputs;
@@ -89,12 +87,8 @@ export function ThresholdsEditor({ value, onChange }: ThresholdsEditorProps) {
   const { errors, thresholds } = useMemo(() => parseThresholdInputs(value), [value]);
   return (
     <View style={styles.wrap}>
-      <Text variant="callout" color="textMuted">
-        {INTRO}
-      </Text>
       {FIELDS.map((field) => (
         <View key={field.key} style={styles.row}>
-          <View style={styles.badge}>{field.sport ? <SportBadge sport={field.sport} size={32} /> : <HeartBadge />}</View>
           <View style={styles.field}>
             <TextField
               label={field.label}
@@ -110,9 +104,6 @@ export function ThresholdsEditor({ value, onChange }: ThresholdsEditorProps) {
           </View>
         </View>
       ))}
-      <Text variant="caption" color="textMuted">
-        Pon los mismos valores en tu reloj para que sus zonas y las de tus sesiones coincidan.
-      </Text>
       <ZonesPreview thresholds={thresholds} />
     </View>
   );
@@ -156,20 +147,9 @@ function ZonesPreview({ thresholds }: { thresholds: Thresholds }) {
   );
 }
 
-function HeartBadge() {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.heart, { backgroundColor: `${colors.danger}1F` }]}>
-      <Icon name="heart" size={16} color={colors.danger} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  heart: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   wrap: { gap: space.lg },
   row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  badge: { paddingTop: 22 },
   field: { flex: 1, gap: 2 },
   zones: { gap: space.md },
   zoneList: { gap: space.sm },

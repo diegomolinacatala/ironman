@@ -2,7 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 
 import { notification } from '@/features/together/__tests__/fixtures';
 
-import { groupNotifications, isTabPath, notificationHref, notificationIcon, toInternalPath, unreadCount } from '../notificationModel';
+import { groupNotifications, isTabPath, notificationHref, toInternalPath, unreadCount, withoutPending } from '../notificationModel';
 
 describe('groupNotifications', () => {
   // Sunday 25 Oct 2026, 12:00 local → week started Monday 19.
@@ -73,7 +73,13 @@ describe('misc', () => {
   test('unread count and icons', () => {
     expect(unreadCount([notification(), notification({ id: 'n2', readAt: '2026-10-25T10:00:00Z' })])).toBe(1);
     expect(unreadCount(undefined)).toBe(0);
-    expect(notificationIcon('kudos')).toBe('heart');
-    expect(notificationIcon('joint_invite')).toBe('calendarBadge');
+  });
+});
+
+describe('withoutPending', () => {
+  test('drops the news that link to something still waiting for an answer', () => {
+    const invite = notification({ id: 'a', data: { url: '/joint/j1' } });
+    const other = notification({ id: 'b', data: { url: '/joint/j2' } });
+    expect(withoutPending([invite, other], new Set(['/joint/j1'])).map((n) => n.id)).toEqual(['b']);
   });
 });

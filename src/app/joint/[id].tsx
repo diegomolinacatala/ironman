@@ -1,112 +1,87 @@
 /**
- * Quedada detail: what, when, where, who — and my actions (Aceptar/Rechazar
- * when invited, Me apunto for a friend's open quedada, Cambiar/Cancelar when I
- * organise, «Repetir la semana que viene» once I am in) plus the participants' messages.
+ * Quedada: hero, who comes with their answer, my answer pinned at the bottom, messages like a chat.
+ * Edit, repeat, my workout and cancel live in the header «…».
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/data/context';
 import { useJointSession } from '@/data/queries';
-import { formatDayLong, formatDuration, todayISO } from '@/domain/dates';
-import { sportLabel } from '@/domain/labels';
+import { todayISO } from '@/domain/dates';
 import type { JointSession, UUID } from '@/domain/types';
-import { IntensityTag } from '@/features/workouts/IntensityTag';
+import { showActionMenu, type MenuAction } from '@/features/social/confirm';
 import { JointComments } from '@/features/together/JointComments';
+import { JointHero } from '@/features/together/JointHero';
 import { canRepeat, repeatPrefill } from '@/features/together/jointForm';
-import { isOrganizer, myParticipant, sessionStatusCopy, sessionTimeLabel } from '@/features/together/jointModel';
+import { isOrganizer, myParticipant } from '@/features/together/jointModel';
 import { openJointNew, openWorkout, returnToTogether } from '@/features/together/navigation';
-import { ParticipantRow } from '@/features/together/ParticipantRow';
-import { StatusTag } from '@/features/together/StatusTag';
-import { useJointActions } from '@/features/together/useJointActions';
+import { ParticipantsRow } from '@/features/together/ParticipantsRow';
+import { useJointActions, type JointActions } from '@/features/together/useJointActions';
 import { errorMessage } from '@/lib/logger';
-import { Button, Card, Divider, EmptyState, ErrorNotice, Icon, Loading, Screen, SectionHeader, SportBadge, Tag, Text, space, useTheme, type IconName } from '@/ui';
+import { Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, Section, space } from '@/ui';
 
-function InfoRow({ icon, label, value }: { icon: IconName; label: string; value: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.info} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Icon name={icon} size={18} color={colors.textMuted} />
-      <View style={styles.flex}>
-        <Text variant="caption" color="textMuted">
-          {label}
-        </Text>
-        <Text variant="body">{value}</Text>
-      </View>
-    </View>
-  );
-}
-
-function Hero({ session }: { session: JointSession }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.hero}>
-      <View style={styles.heroTop}>
-        <SportBadge sport={session.sport} size={56} />
-        <Text variant="overline" color="textMuted" style={styles.flex}>
-          {sportLabel(session.sport)} · Quedada
-        </Text>
-      </View>
-      <View style={styles.heroText}>
-        <Text variant="title" accessibilityRole="header">
-          {session.title}
-        </Text>
-        <View style={styles.tags}>
-          <StatusTag copy={sessionStatusCopy(session.status)} />
-          <IntensityTag intensity={session.intensity} />
-          {session.isOpen ? <Tag label="Abierta a amigos" icon="together" color={theme.colors.accentInk} /> : null}
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function Actions({ session, myId, today }: { session: JointSession; myId: UUID | null; today: string }) {
-  const actions = useJointActions(session);
+function menuActions(session: JointSession, myId: UUID | null, today: string, actions: JointActions): MenuAction[] {
   const me = myParticipant(session, myId);
   const organizer = isOrganizer(session, myId);
   const active = session.status !== 'cancelled';
-  const upcoming = active && session.date >= today;
+  const items: MenuAction[] = [];
+  if (me?.workoutId) items.push({ label: 'Ver mi entreno', onSelect: () => openWorkout(me.workoutId as UUID) });
+  if (organizer && active && session.date >= today) {
+    items.push({ label: 'Cambiar', onSelect: () => router.push({ pathname: '/joint/new', params: { edit: session.id } }) });
+  }
+  // Opens the new-quedada form prefilled a week later: the athlete reviews it and sends it.
+  if (canRepeat(session, myId)) items.push({ label: 'Repetir la semana que viene', onSelect: () => openJointNew(repeatPrefill(session, myId, today)) });
+  if (organizer && active) items.push({ label: 'Cancelar quedada', destructive: true, onSelect: () => void actions.cancel() });
+  return items;
+}
+
+function AnswerBar({ session, myId, today, actions }: { session: JointSession; myId: UUID | null; today: string; actions: JointActions }) {
+  const me = myParticipant(session, myId);
+  const organizer = isOrganizer(session, myId);
+  const active = session.status !== 'cancelled';
   const invited = active && !organizer && me?.status === 'invited';
-  const canJoin = upcoming && session.isOpen === true && !organizer && (!me || me.status === 'declined');
+  const canJoin = active && session.date >= today && session.isOpen === true && !organizer && (!me || me.status === 'declined');
+  if (!invited && !canJoin && !actions.error) return null;
   return (
-    <View style={styles.actions}>
-      {canJoin ? (
-        <Button label="Me apunto" icon="check" size="lg" fullWidth onPress={() => void actions.join()} loading={actions.busy === 'join'} />
-      ) : null}
+    <View style={styles.bar}>
+      {actions.error ? <ErrorNotice message={actions.error} /> : null}
+      {canJoin ? <Button label="Me apunto" size="lg" fullWidth onPress={() => void actions.join()} loading={actions.busy === 'join'} /> : null}
       {invited ? (
         <View style={styles.row}>
-          <Button label="Aceptar" icon="check" onPress={() => void actions.respond(true)} loading={actions.busy === 'accept'} disabled={actions.busy !== null} style={styles.flex} />
-          <Button label="Rechazar" variant="secondary" onPress={() => void actions.respond(false)} loading={actions.busy === 'decline'} disabled={actions.busy !== null} style={styles.flex} />
+          <Button label="No" variant="secondary" size="lg" onPress={() => void actions.respond(false)} loading={actions.busy === 'decline'} disabled={actions.busy !== null} style={styles.flex} />
+          <Button label="Aceptar" size="lg" onPress={() => void actions.respond(true)} loading={actions.busy === 'accept'} disabled={actions.busy !== null} style={styles.flex} />
         </View>
       ) : null}
-      {me?.workoutId ? (
-        <Button label="Ver mi entreno" icon="calendarBadge" variant="secondary" fullWidth onPress={() => openWorkout(me.workoutId as UUID)} />
-      ) : null}
-      {organizer && upcoming ? (
-        <Button
-          label="Cambiar día, hora o lugar"
-          icon="edit"
-          variant="secondary"
-          fullWidth
-          onPress={() => router.push({ pathname: '/joint/new', params: { edit: session.id } })}
-        />
-      ) : null}
-      {canRepeat(session, myId) ? (
-        // Opens the new-quedada form prefilled a week later: the athlete reviews it and sends it.
-        <Button
-          label="Repetir la semana que viene"
-          icon="refresh"
-          variant="secondary"
-          fullWidth
-          onPress={() => openJointNew(repeatPrefill(session, myId, today))}
-        />
-      ) : null}
-      {organizer && active ? (
-        <Button label="Cancelar quedada" icon="close" variant="danger" fullWidth onPress={() => void actions.cancel()} loading={actions.busy === 'cancel'} />
-      ) : null}
-      {actions.error ? <ErrorNotice message={actions.error} /> : null}
     </View>
+  );
+}
+
+function Detail({ session, myId, today }: { session: JointSession; myId: UUID | null; today: string }) {
+  const actions = useJointActions(session);
+  const items = menuActions(session, myId, today, actions);
+  return (
+    <Screen inSheet footer={<AnswerBar session={session} myId={myId} today={today} actions={actions} />}>
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight:
+            items.length > 0
+              ? () => <IconButton icon="more" accessibilityLabel="Opciones de la quedada" onPress={() => showActionMenu(session.title, items)} />
+              : undefined,
+        }}
+      />
+      <JointHero session={session} today={today} />
+      <Section title="Participantes">
+        <ParticipantsRow participants={session.participants} organizerId={session.organizerId} myId={myId} />
+      </Section>
+      {myParticipant(session, myId) ? (
+        <JointComments
+          sessionId={session.id}
+          myId={myId}
+          canWrite={session.status !== 'cancelled' && myParticipant(session, myId)?.status !== 'declined'}
+        />
+      ) : null}
+    </Screen>
   );
 }
 
@@ -132,73 +107,16 @@ export default function JointSessionScreen() {
         {query.error ? (
           <ErrorNotice message={errorMessage(query.error, 'No se ha podido cargar la quedada.')} onRetry={() => void query.refetch()} />
         ) : (
-          <EmptyState
-            icon="together"
-            title="Quedada no encontrada"
-            message="Puede que la hayan cancelado o que ya no participes."
-            action={<Button label="Volver a Juntos" onPress={returnToTogether} />}
-          />
+          <EmptyState title="Quedada no encontrada" action={<Button label="Volver a Juntos" onPress={returnToTogether} />} />
         )}
       </Screen>
     );
   }
-
-  const isPast = session.date < today;
-  return (
-    <Screen inSheet onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>
-      <Stack.Screen options={{ title: session.title }} />
-      <Hero session={session} />
-      {session.status === 'cancelled' ? <ErrorNotice message="Esta quedada se ha cancelado." /> : null}
-      <Card padding="lg">
-        <InfoRow icon="week" label={isPast ? 'Fue el' : 'Día'} value={formatDayLong(session.date)} />
-        <Divider />
-        <InfoRow icon="clock" label="Hora" value={`${sessionTimeLabel(session)} · ${formatDuration(session.durationMin)}`} />
-        {session.location ? (
-          <>
-            <Divider />
-            <InfoRow icon="location" label="Lugar" value={session.location} />
-          </>
-        ) : null}
-        {session.notes ? (
-          <>
-            <Divider />
-            <InfoRow icon="info" label="Notas" value={session.notes} />
-          </>
-        ) : null}
-      </Card>
-      <View style={styles.section}>
-        <SectionHeader title={`Participantes · ${session.participants.length}`} />
-        {session.participants.map((participant, index) => (
-          <View key={participant.userId}>
-            {index > 0 ? <Divider inset={52} /> : null}
-            <ParticipantRow
-              participant={participant}
-              isOrganizer={participant.userId === session.organizerId}
-              isMe={participant.userId === myId}
-            />
-          </View>
-        ))}
-      </View>
-      <Actions session={session} myId={myId} today={today} />
-      {myParticipant(session, myId) ? (
-        <JointComments
-          sessionId={session.id}
-          myId={myId}
-          canWrite={session.status !== 'cancelled' && myParticipant(session, myId)?.status !== 'declined'}
-        />
-      ) : null}
-    </Screen>
-  );
+  return <Detail session={session} myId={myId} today={today} />;
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: space.md },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  heroText: { gap: space.xs },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
-  info: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.sm },
-  flex: { flex: 1 },
-  section: { gap: space.xs },
-  actions: { gap: space.sm },
+  bar: { gap: space.sm },
   row: { flexDirection: 'row', gap: space.sm },
+  flex: { flex: 1 },
 });

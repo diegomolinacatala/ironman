@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { periodRange } from '@/domain/athleteContext';
 import { todayISO } from '@/domain/dates';
 import type { AthleteContext, ContextPeriod, ISODate } from '@/domain/types';
-import { CoachBubble } from '@/features/talk/TurnView';
 import { Button, Card, Chip, IconButton, Text, TextField, space } from '@/ui';
 
 import { DateField } from '../settings/DateField';
@@ -33,18 +32,13 @@ export interface ContextQuestionProps {
 export function ContextQuestion({ question, ctx, watch, busy, onAnswer, onSkip }: ContextQuestionProps) {
   return (
     <View style={styles.wrap} testID={`context-question-${question.id}`}>
-      <CoachBubble>
-        <Text variant="body">{question.prompt}</Text>
-        {question.hint ? (
-          <Text variant="caption" color="textMuted">
-            {question.hint}
-          </Text>
-        ) : null}
-      </CoachBubble>
+      <Text variant="title" accessibilityRole="header">
+        {question.prompt}
+      </Text>
       {question.kind === 'choice' ? <ChoiceControls key={question.id} question={question} ctx={ctx} busy={busy} onAnswer={onAnswer} /> : null}
       {question.kind === 'times' ? <TimesControls key={question.id} question={question} ctx={ctx} watch={watch} busy={busy} onAnswer={onAnswer} /> : null}
       {question.kind === 'periods' ? <PeriodsControls key={question.id} question={question} ctx={ctx} busy={busy} onAnswer={onAnswer} /> : null}
-      <Button label="Saltar" variant="ghost" size="sm" icon="skip" disabled={busy} onPress={onSkip} />
+      <Button label="Saltar" variant="ghost" size="sm" disabled={busy} onPress={onSkip} />
     </View>
   );
 }
@@ -70,7 +64,7 @@ function ChoiceControls({ question, busy, onAnswer }: { question: ChoiceQuestion
         ))}
       </View>
       <TextField placeholder={question.text.placeholder} value={text} onChangeText={setText} maxLength={300} multiline accessibilityLabel="Tu respuesta" />
-      <Button label="Seguir" icon="arrowRight" disabled={!ready} loading={busy} onPress={() => onAnswer({ choice, text })} />
+      <Button label="Seguir" disabled={!ready} loading={busy} onPress={() => onAnswer({ choice, text })} />
     </View>
   );
 }
@@ -94,7 +88,7 @@ function TimesControls({
     <View style={styles.form}>
       {fromWatch ? (
         <Text variant="caption" color="textMuted">
-          He marcado lo que dice tu reloj de las últimas semanas. Cámbialo si no es lo normal.
+          Según tu reloj de las últimas semanas.
         </Text>
       ) : null}
       {question.fields.map((f) => {
@@ -119,7 +113,7 @@ function TimesControls({
           </View>
         );
       })}
-      <Button label="Seguir" icon="arrowRight" loading={busy} onPress={() => onAnswer({ times })} />
+      <Button label="Seguir" loading={busy} onPress={() => onAnswer({ times })} />
     </View>
   );
 }
@@ -166,12 +160,12 @@ function PeriodsControls({ question, ctx, busy, onAnswer }: { question: PeriodsQ
               {error}
             </Text>
           ) : null}
-          <Button label="Añadir" icon="add" variant="secondary" disabled={busy} onPress={add} />
+          <Button label="Añadir" variant="secondary" disabled={busy} onPress={add} />
         </View>
       </Card>
       <Button
         label={periods.length > 0 ? 'Seguir' : 'No tengo, de momento'}
-        icon="arrowRight"
+       
         loading={busy}
         onPress={() => onAnswer({ periods })}
       />

@@ -6,7 +6,7 @@ import { useProfile, useSearchWeatherPlaces, useUpdateProfile } from '@/data/que
 import type { WeatherPlaceOption } from '@/domain/types';
 import { confirmAction } from '@/features/settings/confirm';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Card, Divider, ErrorNotice, Icon, ListRow, Loading, Text, TextField, haptics, iconSize, space, useTheme } from '@/ui';
+import { Button, Card, Divider, ErrorNotice, ListRow, Loading, Text, TextField, haptics, space } from '@/ui';
 
 import { WeatherCredit } from './WeatherCredit';
 
@@ -39,7 +39,6 @@ function Results({ places, onPick, busy }: { places: WeatherPlaceOption[]; onPic
  * forecast (MET Norway) of the weekly and morning checks, the briefing and the coach.
  */
 export function WeatherPlaceSettings() {
-  const { colors } = useTheme();
   const { mode } = useAuth();
   const profile = useProfile();
   const update = useUpdateProfile();
@@ -85,25 +84,16 @@ export function WeatherPlaceSettings() {
 
   return (
     <View style={styles.wrap}>
-      <Text variant="body" color="textMuted">
-        Con tu ciudad miro la previsión cada semana y cada mañana. Si va a llover en una salida, te propongo un hueco seco o
-        pasarla a rodillo o piscina. Tú decides.
-      </Text>
       {current ? (
-        <Card style={styles.current}>
-          <View style={styles.currentRow}>
-            <View style={[styles.tile, { backgroundColor: colors.accentSoft }]}>
-              <Icon name="location" size={iconSize.sm} color={colors.onAccentSoft} />
-            </View>
-            <View style={styles.flex}>
-              <Text variant="caption" color="textMuted">
-                Tu ciudad
-              </Text>
-              <Text variant="heading">{current.name}</Text>
-            </View>
-            <Button label="Quitar" variant="ghost" size="sm" onPress={() => void remove()} disabled={update.isPending} />
+        <View style={styles.currentRow}>
+          <View style={styles.flex}>
+            <Text variant="caption" color="textMuted">
+              Tu ciudad
+            </Text>
+            <Text variant="heading">{current.name}</Text>
           </View>
-        </Card>
+          <Button label="Quitar" variant="ghost" size="sm" onPress={() => void remove()} disabled={update.isPending} />
+        </View>
       ) : null}
       <TextField
         label={current ? 'Cambiar de ciudad' : 'Busca tu ciudad'}
@@ -120,7 +110,7 @@ export function WeatherPlaceSettings() {
         maxLength={80}
         error={hint}
       />
-      <Button label="Buscar" icon="search" onPress={submit} loading={search.isPending} variant={current ? 'secondary' : 'primary'} />
+      <Button label="Buscar" icon="search" onPress={submit} loading={search.isPending} variant="secondary" />
       {search.error ? <ErrorNotice message={errorMessage(search.error)} onRetry={submit} /> : null}
       {update.error ? <ErrorNotice message={errorMessage(update.error, 'No se pudo guardar tu ciudad. Inténtalo de nuevo.')} /> : null}
       {search.data ? <Results places={search.data} onPick={(p) => void pick(p)} busy={update.isPending} /> : null}
@@ -147,9 +137,7 @@ export function WeatherPlaceSettings() {
 
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
-  current: { paddingVertical: space.md },
   currentRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  tile: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   results: { paddingHorizontal: space.md, paddingVertical: space.xs },
   footer: { gap: space.xs, marginTop: space.sm },

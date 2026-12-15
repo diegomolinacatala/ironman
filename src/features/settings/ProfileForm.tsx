@@ -71,7 +71,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       />
 
       {error ? <ErrorNotice message={error} /> : null}
-      <Button label="Guardar" size="lg" icon="check" fullWidth loading={saving} disabled={!canSave} onPress={() => void onSave()} />
+      <Button label="Guardar" size="lg" fullWidth loading={saving} disabled={!canSave} onPress={() => void onSave()} />
       {!canSave ? (
         <Text variant="caption" color="textMuted" align="center">
           Revisa los campos marcados para poder guardar.

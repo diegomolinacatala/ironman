@@ -1,7 +1,7 @@
-import { addDays, todayISO } from '@/domain/dates';
+import { addDays, startOfWeek, todayISO } from '@/domain/dates';
 import { garminSyncNotice, type GarminSyncNotice } from '@/domain/garminSync';
 import { nextRace, phaseFor, type PhaseInfo } from '@/domain/periodization';
-import type { ISODate, JointSession, NutritionLog, PlanProposal, Race, RaceDistance, Thresholds, UUID, Workout } from '@/domain/types';
+import type { ISODate, JointSession, PlanProposal, Race, RaceDistance, Thresholds, UUID, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
 import {
   useBriefing,
@@ -9,7 +9,6 @@ import {
   useIntegrations,
   useJointSessions,
   useNotifications,
-  useNutrition,
   useProfile,
   useProposals,
   useRaces,
@@ -23,31 +22,31 @@ import { useHealthIntegration } from '@/integrations/hooks';
 import { logger } from '@/lib/logger';
 
 import { checkinFor, pendingInvites, unreadCount, workoutsOn } from './selectors';
-import { mealsOfDay, refreshSyncFor, type RefreshSync } from './todayModel';
+import { refreshSyncFor, type RefreshSync } from './todayModel';
 
 const JOINT_LOOKAHEAD_DAYS = 30;
 
 export interface TodayData {
   today: ISODate;
-  tomorrow: ISODate;
+  /** Monday of the current week: the strip covers Monday to Sunday. */
+  weekStart: ISODate;
   myId: UUID | undefined;
-  /** Profile display name (for the greeting), null while loading / unknown. */
+  /** Profile display name, null while loading / unknown. */
   displayName: string | null;
   /** The athlete's thresholds (targets in ppm / pace / watts), null while loading. */
   thresholds: Thresholds | null;
   /** Distance of the next target race (what "ritmo de carrera" means). */
   raceDistance: RaceDistance | null;
+  /** Every workout of the current week: the strip and the chosen day read from it. */
+  weekWorkouts: Workout[];
   todayWorkouts: Workout[];
-  tomorrowWorkouts: Workout[];
   jointSessions: JointSession[];
   invites: JointSession[];
   proposals: PlanProposal[];
   race: Race | null;
-  /** False while races are still loading (avoid flashing the empty race chip). */
+  /** False while races are still loading (avoid flashing the empty race line). */
   racesReady: boolean;
   phase: PhaseInfo | null;
-  /** Today's nutrition entries, in logging order. */
-  meals: NutritionLog[];
   /** Today's check-in is already saved. */
   checkinDone: boolean;
   /** Today's check-in query has answered once (the morning ritual never decides on a cold cache). */
@@ -78,13 +77,12 @@ async function runSync(source: RefreshSync, garmin: () => Promise<unknown>, heal
 /** Composes every query the Hoy screen needs. */
 export function useTodayData(): TodayData {
   const today = todayISO();
-  const tomorrow = addDays(today, 1);
+  const weekStart = startOfWeek(today);
   const { session } = useAuth();
 
-  const workouts = useWorkouts({ from: today, to: tomorrow });
+  const workouts = useWorkouts({ from: weekStart, to: addDays(weekStart, 6) });
   const races = useRaces();
   const profile = useProfile();
-  const nutrition = useNutrition({ from: today, to: today });
   const proposals = useProposals('pending');
   const joint = useJointSessions({ from: today, to: addDays(today, JOINT_LOOKAHEAD_DAYS) });
   const notifications = useNotifications();
@@ -93,12 +91,13 @@ export function useTodayData(): TodayData {
   const checkins = useCheckins({ from: today, to: today });
   const syncGarmin = useSyncGarmin();
   const health = useHealthIntegration();
-  // The phase on the race chip: the same short-notice plan as Plan → General.
+  // The phase of the race line: the same short-notice plan as Plan → General.
   const fitness = useFitnessMinutes(today);
 
-  const all = [workouts, races, profile, nutrition, proposals, joint, notifications, integrations, briefing, checkins];
+  const all = [workouts, races, profile, proposals, joint, notifications, integrations, briefing, checkins];
   const raceList = races.data ?? [];
   const sessions = joint.data ?? [];
+  const weekWorkouts = workouts.data ?? [];
   const race = nextRace(raceList, today);
   const source = refreshSyncFor({
     watchBrand: profile.data?.watchBrand,
@@ -108,20 +107,19 @@ export function useTodayData(): TodayData {
 
   return {
     today,
-    tomorrow,
+    weekStart,
     myId: session?.userId,
     displayName: profile.data?.displayName ?? null,
     thresholds: profile.data?.thresholds ?? null,
     raceDistance: race?.distance ?? null,
-    todayWorkouts: workoutsOn(workouts.data ?? [], today),
-    tomorrowWorkouts: workoutsOn(workouts.data ?? [], tomorrow),
+    weekWorkouts,
+    todayWorkouts: workoutsOn(weekWorkouts, today),
     jointSessions: sessions,
     invites: pendingInvites(sessions, session?.userId, today),
     proposals: proposals.data ?? [],
     race,
     racesReady: !races.isLoading,
     phase: raceList.length > 0 ? phaseFor(today, raceList, { level: profile.data?.level, recentWeeklyMinutes: fitness }) : null,
-    meals: mealsOfDay(nutrition.data, today),
     checkinDone: checkinFor(checkins.data, today) != null,
     checkinsReady: checkins.isFetched && !checkins.isError,
     unread: unreadCount(notifications.data),

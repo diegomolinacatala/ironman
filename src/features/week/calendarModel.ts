@@ -217,14 +217,6 @@ export function weekKeys(workouts: readonly Workout[]): WeekKeys {
 
 const SPORT_ORDER: readonly Sport[] = ['swim', 'bike', 'run', 'brick', 'strength', 'mobility', 'other'];
 
-/** Training minutes per sport this week (skipped excluded), in the app's sport order. */
-export function sportTotals(workouts: readonly Workout[]): { sport: Sport; minutes: number; count: number }[] {
-  return SPORT_ORDER.map((sport) => {
-    const list = workouts.filter((w) => w.sport === sport && w.status !== 'skipped');
-    return { sport, minutes: list.reduce((sum, w) => sum + displayDurationMin(w), 0), count: list.length };
-  }).filter((t) => t.count > 0);
-}
-
 /** Compact duration for narrow calendar columns: 45 → "45'", 90 → "1h30", 120 → "2h". */
 export function compactDuration(min: number): string {
   const total = Number.isFinite(min) ? Math.max(0, Math.round(min)) : 0;

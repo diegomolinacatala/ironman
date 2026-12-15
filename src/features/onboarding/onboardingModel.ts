@@ -7,7 +7,6 @@ import { garminStatusOf, isGarminLinked } from '@/domain/garminSync';
 import type { IntegrationStatus, PersonalToken, Profile, ProfilePatch, TrainableSport, WatchBrand } from '@/domain/types';
 import { usernameSchema } from '@/domain/validation';
 import { watchBrandOf, watchName } from '@/features/settings/watchBrand';
-import type { IconName } from '@/ui';
 
 import { suggestUsername } from '../settings/format';
 import { claudeLinkState } from './connectModel';
@@ -16,10 +15,7 @@ export type OnboardingStepId = 'welcome' | 'goal' | 'garmin' | 'claude' | 'calen
 
 export interface OnboardingStep {
   id: OnboardingStepId;
-  icon: IconName;
-  overline: string;
   title: string;
-  subtitle: string;
   /** Onboarding cannot go past it until it is satisfied (see `isStepSatisfied`). */
   required: boolean;
   /** Needs the iPhone (calendar, notifications, widgets): skipped on web. */
@@ -29,65 +25,44 @@ export interface OnboardingStep {
 export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   {
     id: 'welcome',
-    icon: 'bolt',
-    overline: 'Bienvenida',
-    title: 'Prepara tu primer plan',
-    subtitle: 'Dinos tu nombre y qué entrenas. Después verás tu primera semana.',
+    title: '¿Cómo te llamas?',
     required: true,
     nativeOnly: false,
   },
   {
     id: 'goal',
-    icon: 'flag',
-    overline: 'Tu objetivo',
-    title: '¿Qué estás preparando?',
-    subtitle: 'Elige tus deportes. Si tienes una carrera en mente, añade su fecha.',
+    title: '¿Qué preparas?',
     required: false,
     nativeOnly: false,
   },
   {
     // Kept as 'garmin' so onboardings saved before COROS resume here: it is "Tu reloj" now.
     id: 'garmin',
-    icon: 'watch',
-    overline: 'Tu reloj',
-    title: 'Conecta tu reloj',
-    subtitle: 'Así sé cómo duermes, cómo te recuperas y lo que entrenas. Es un minuto.',
+    title: 'Tu reloj',
     required: true,
     nativeOnly: false,
   },
   {
     id: 'claude',
-    icon: 'sparkles',
-    overline: 'Claude',
-    title: 'Conecta tu Claude',
-    subtitle: 'Habla con Claude de tu plan y lo cambia por ti.',
+    title: 'Claude',
     required: true,
     nativeOnly: false,
   },
   {
     id: 'calendar',
-    icon: 'calendarCheck',
-    overline: 'Calendario',
-    title: 'Tu plan, en tu calendario',
-    subtitle: 'Leo cuándo estás ocupado y apunto tus entrenos con aviso.',
+    title: 'Calendario',
     required: false,
     nativeOnly: true,
   },
   {
     id: 'morning',
-    icon: 'sunrise',
-    overline: 'Cada mañana',
-    title: 'Tu informe de cada mañana',
-    subtitle: 'Cómo has dormido y qué toca hoy, en un aviso que puedes escuchar.',
+    title: 'Informe de la mañana',
     required: false,
     nativeOnly: true,
   },
   {
     id: 'plan',
-    icon: 'week',
-    overline: 'Tu plan',
-    title: 'Preparando tu plan',
-    subtitle: 'Con todo lo que me has contado, armo tus próximos días.',
+    title: 'Tu plan',
     required: false,
     nativeOnly: false,
   },
@@ -130,9 +105,9 @@ export function canGoBack(steps: readonly OnboardingStep[], id: OnboardingStepId
   return prevStepId(steps, id) !== null;
 }
 
-/** "Conecta tu Garmin" / "Conecta tu COROS": the watch step names the watch chosen on it. */
+/** "Garmin" / "COROS": the watch step names the watch chosen on it. */
 export function watchStepTitle(brand: WatchBrand): string {
-  return `Conecta tu ${watchName(brand)}`;
+  return watchName(brand);
 }
 
 /** What we know about the athlete, to gate required steps and to resume. */

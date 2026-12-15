@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useState, Fragment } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
-import { layoutGlide, spring, useGlidingFraction } from './motion';
+import { PRESS_OPACITY, useGlidingFraction } from './motion';
 import { Text } from './Text';
 import { readableTextOn } from './color';
-import { continuous, fonts, iconSize, radius, space, useTheme } from './theme';
+import { continuous, fonts, gutter, iconSize, radius, space, titleGap, useTheme } from './theme';
 
-/** A spinner that shows up at once would flash on fast loads: it fades in after this delay. */
-const LOADING_FADE_DELAY_MS = 180;
+/** A spinner that shows up at once would flash on fast loads: it appears after this delay (§4). */
+const LOADING_DELAY_MS = 300;
 
 export function Row({ children, gap = 'sm', style }: { children: ReactNode; gap?: keyof typeof space; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: space[gap] }, style]}>{children}</View>;
@@ -26,10 +27,10 @@ export interface SectionHeaderProps {
   action?: { label: string; onPress: () => void };
 }
 
-/** Section title in sentence case (`heading`), with an optional brand-coloured text action. */
+/** Section title in sentence case (`heading`), with an optional text action in `accentInk`. */
 export function SectionHeader({ title, action }: SectionHeaderProps) {
   return (
-    <View style={styles.section}>
+    <View style={styles.sectionHeader}>
       <Text variant="heading" accessibilityRole="header" style={styles.sectionTitle}>
         {title}
       </Text>
@@ -37,7 +38,7 @@ export function SectionHeader({ title, action }: SectionHeaderProps) {
         <Pressable
           accessibilityRole="button"
           onPress={action.onPress}
-          hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+          hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
           style={({ pressed }) => pressed && styles.pressedText}>
           <Text variant="callout" color="accentInk" style={styles.sectionAction}>
             {action.label}
@@ -48,30 +49,46 @@ export function SectionHeader({ title, action }: SectionHeaderProps) {
   );
 }
 
+export interface SectionProps {
+  title?: string;
+  action?: { label: string; onPress: () => void };
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Title (`heading`) + optional text action, 12 pt, then the content. Sections sit 32 pt apart in `Screen`. */
+export function Section({ title, action, children, style }: SectionProps) {
+  return (
+    <View style={[styles.section, style]}>
+      {title ? <SectionHeader title={title} action={action} /> : null}
+      {children}
+    </View>
+  );
+}
+
 export function Divider({ inset = 0 }: { inset?: number }) {
   const { colors } = useTheme();
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: inset }} />;
 }
 
 export interface EmptyStateProps {
-  icon: IconName;
+  /** Ignored: an empty state is one line and one button (§5). Accepted so old screens compile. */
+  icon?: IconName;
   title: string;
+  /** Optional second line. Prefer none: the title says it (§5). */
   message?: string;
   action?: ReactNode;
 }
 
-export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
-  const { colors } = useTheme();
+/** One line and one button, centred. */
+export function EmptyState({ title, message, action }: EmptyStateProps) {
   return (
     <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
-        <Icon name={icon} size={iconSize.lg} color={colors.textMuted} />
-      </View>
-      <Text variant="heading" align="center">
+      <Text variant="callout" color="textMuted" align="center">
         {title}
       </Text>
       {message ? (
-        <Text variant="callout" color="textMuted" align="center">
+        <Text variant="caption" color="textMuted" align="center">
           {message}
         </Text>
       ) : null}
@@ -80,43 +97,39 @@ export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
   );
 }
 
+/** Spinner that only appears after 300 ms (§4); fast loads never flash. */
 export function Loading({ label }: { label?: string }) {
   const { colors } = useTheme();
-  const reduced = useReducedMotion();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), LOADING_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return (
-    <Animated.View
-      entering={reduced ? undefined : FadeIn.delay(LOADING_FADE_DELAY_MS).duration(220)}
-      style={styles.loading}
-      accessibilityLabel={label ?? 'Cargando'}>
-      <ActivityIndicator color={colors.textMuted} />
-      {label ? (
-        <Text variant="caption" color="textMuted">
-          {label}
-        </Text>
+    <View style={styles.loading} accessibilityLabel={label ?? 'Cargando'} accessibilityRole="progressbar">
+      {visible ? (
+        <View style={styles.loadingInner}>
+          <ActivityIndicator color={colors.textMuted} />
+          {label ? (
+            <Text variant="caption" color="textMuted">
+              {label}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
-    </Animated.View>
+    </View>
   );
 }
 
-/**
- * Inline problem notice (Linear style): a calm surface with a red icon tile, the cause in plain
- * words and, when there is one, the way out ("Reintentar"). It slides in and its siblings glide
- * down instead of jumping.
- */
+/** What failed and «Reintentar». A `surface` row with a red glyph; no border, no animation. */
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const { colors } = useTheme();
-  const reduced = useReducedMotion();
   return (
-    <Animated.View
-      entering={reduced ? undefined : FadeInDown.springify().damping(spring.smooth.damping).stiffness(spring.smooth.stiffness)}
-      exiting={reduced ? undefined : FadeOut.duration(140)}
-      layout={reduced ? undefined : layoutGlide}
-      style={[styles.error, { backgroundColor: colors.surface, borderColor: `${colors.danger}55` }]}
+    <View
+      style={[styles.error, { backgroundColor: colors.surface }]}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite">
-      <View style={[styles.errorIcon, { backgroundColor: `${colors.danger}1A` }]}>
-        <Icon name="warning" size={iconSize.sm} color={colors.danger} />
-      </View>
+      <Icon name="warning" size={iconSize.sm} color={colors.danger} />
       <Text variant="callout" style={{ flex: 1, color: colors.text }}>
         {message}
       </Text>
@@ -126,38 +139,83 @@ export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: (
           onPress={onRetry}
           hitSlop={12}
           style={({ pressed }) => pressed && styles.pressedText}>
-          <Text variant="caption" color="danger" style={styles.strong}>
+          <Text variant="callout" color="accentInk" style={styles.strong}>
             Reintentar
           </Text>
         </Pressable>
       ) : null}
-    </Animated.View>
+    </View>
   );
+}
+
+export interface ListProps {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  /** Hairline inset at the left (default 16, or 54 when rows carry a glyph). */
+  inset?: number;
+}
+
+/** Rows on `surface`, radius 16, hairlines between them, no border. Falsy children are skipped. */
+export function List({ children, style, inset = space.lg }: ListProps) {
+  const { colors } = useTheme();
+  const rows = flatten(children);
+  return (
+    <View style={[styles.list, { backgroundColor: colors.surface }, style]}>
+      {rows.map((row, index) => (
+        <View key={isValidElement(row) && row.key != null ? row.key : index}>
+          {index > 0 ? <View style={[styles.hairline, { backgroundColor: colors.border, marginLeft: inset }]} /> : null}
+          {row}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Old name of `List`. */
+export const GroupedList = List;
+
+function flatten(children: ReactNode): ReactNode[] {
+  const out: ReactNode[] = [];
+  Children.forEach(children, (child) => {
+    if (child === null || child === undefined || typeof child === 'boolean') return;
+    if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
+      out.push(...flatten(child.props.children));
+    } else {
+      out.push(child);
+    }
+  });
+  return out;
 }
 
 export interface ListRowProps {
   title: string;
+  /** Second line: data («1 h · 2.300 m»), not a description. */
   subtitle?: string;
+  /** Bare glyph, 22 pt (no tile). */
   icon?: IconName;
-  /** Glyph colour of the icon tile (default `textMuted`; sports: `sport.base`). */
+  /** Glyph colour (default `textMuted`; sports: `sport.base`). */
   iconColor?: string;
-  /** Background of the icon tile (default `surfaceAlt`; brand items: `accentSoft`; sports: `sport.tint`). */
+  /** Ignored: icon tiles are retired (§3). Accepted so old screens compile. */
   iconTint?: string;
   left?: ReactNode;
+  /** Custom element at the right (replaces `value`). */
   right?: ReactNode;
+  /** Value at the right in `textMuted`, before the chevron. */
+  value?: string;
   onPress?: () => void;
   showChevron?: boolean;
   destructive?: boolean;
 }
 
+/** 52 pt minimum. Pressed = `surfacePressed` background. */
 export function ListRow({
   title,
   subtitle,
   icon,
   iconColor,
-  iconTint,
   left,
   right,
+  value,
   onPress,
   showChevron,
   destructive,
@@ -166,14 +224,9 @@ export function ListRow({
   const glyph = iconColor ?? (destructive ? colors.danger : colors.textMuted);
   const body = (
     <>
-      {left ??
-        (icon ? (
-          <View style={[styles.rowIcon, { backgroundColor: iconTint ?? colors.surfaceAlt }]}>
-            <Icon name={icon} size={18} color={glyph} />
-          </View>
-        ) : null)}
+      {left ?? (icon ? <Icon name={icon} size={22} color={glyph} /> : null)}
       <View style={styles.rowText}>
-        <Text variant="bodyStrong" style={destructive ? { color: colors.danger } : undefined}>
+        <Text variant="body" style={destructive ? { color: colors.danger } : undefined}>
           {title}
         </Text>
         {subtitle ? (
@@ -182,22 +235,67 @@ export function ListRow({
           </Text>
         ) : null}
       </View>
-      {right}
-      {showChevron ?? Boolean(onPress) ? <Icon name="chevronRight" size={14} color={colors.textFaint} /> : null}
+      {right ??
+        (value ? (
+          <Text variant="body" color="textMuted" numberOfLines={1} style={styles.rowValue}>
+            {value}
+          </Text>
+        ) : null)}
+      {(showChevron ?? Boolean(onPress)) ? <Icon name="chevronRight" size={14} color={colors.textFaint} /> : null}
     </>
   );
   if (!onPress) return <View style={styles.row}>{body}</View>;
+  const label = [title, subtitle, value].filter(Boolean).join('. ');
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
+      accessibilityLabel={label}
       onPress={() => {
         haptics.tap();
         onPress();
       }}
-      style={({ pressed }) => [styles.row, styles.rowPressable, pressed && { backgroundColor: colors.surfacePressed }]}>
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfacePressed }]}>
       {body}
     </Pressable>
+  );
+}
+
+export interface MetricProps {
+  value: string | number;
+  unit?: string;
+  /** Small label under the number. */
+  label?: string;
+  size?: 'large' | 'small';
+  align?: 'left' | 'center';
+  /** Colour of the number: `text` (default) or `onDeep` (white, for the session hero). */
+  tone?: 'text' | 'onDeep';
+}
+
+const WHITE = '#FFFFFF';
+
+/** Number + unit + small label, tabular (Barlow). */
+export function Metric({ value, unit, label, size = 'large', align = 'left', tone = 'text' }: MetricProps) {
+  const center = align === 'center';
+  const deep = tone === 'onDeep';
+  const spoken = [value, unit, label].filter((part) => part !== undefined && part !== '').join(' ');
+  return (
+    <View accessible accessibilityLabel={spoken} style={center ? styles.metricCenter : undefined}>
+      <View style={styles.metricLine}>
+        <Text variant={size === 'large' ? 'metric' : 'metricSmall'} style={deep ? { color: WHITE } : undefined}>
+          {value}
+        </Text>
+        {unit ? (
+          <Text variant="callout" color="textMuted" style={[styles.metricUnit, deep && { color: WHITE, opacity: 0.8 }]}>
+            {unit}
+          </Text>
+        ) : null}
+      </View>
+      {label ? (
+        <Text variant="caption" color="textMuted" style={deep ? { color: WHITE, opacity: 0.8 } : undefined}>
+          {label}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -295,49 +393,38 @@ export function ProgressRing({
 }
 
 const styles = StyleSheet.create({
-  section: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    gap: space.md,
-    marginTop: space.sm,
-  },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md },
+  section: { gap: titleGap },
   sectionTitle: { flexShrink: 1 },
   sectionAction: { fontFamily: fonts.bodySemibold },
-  pressedText: { opacity: 0.6 },
+  pressedText: { opacity: PRESS_OPACITY },
   strong: { fontFamily: fonts.bodySemibold },
-  // Calm empty state: icon tile + title + message, no dashed frame (safe inside or outside cards).
-  empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl, paddingHorizontal: space.lg },
-  emptyIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.xs,
-  },
-  emptyAction: { marginTop: space.sm },
-  loading: { padding: space.xl, alignItems: 'center', gap: space.sm },
+  empty: { alignItems: 'center', gap: space.md, paddingVertical: space.xl, paddingHorizontal: gutter },
+  emptyAction: {},
+  loading: { minHeight: 64, alignItems: 'center', justifyContent: 'center' },
+  loadingInner: { alignItems: 'center', gap: space.sm, padding: space.xl },
   error: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    padding: space.md,
+    padding: space.lg,
     borderRadius: radius.lg,
     ...continuous,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  errorIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  list: { borderRadius: radius.lg, ...continuous, overflow: 'hidden' },
+  hairline: { height: StyleSheet.hairlineWidth },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    minHeight: 48,
+    minHeight: 52,
     paddingVertical: space.md,
-    paddingHorizontal: space.xs,
+    paddingHorizontal: space.lg,
   },
-  rowPressable: { borderRadius: radius.md },
-  rowIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, gap: 2 },
+  rowValue: { flexShrink: 1, maxWidth: '55%', textAlign: 'right' },
+  metricLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
+  metricCenter: { alignItems: 'center' },
+  metricUnit: { fontFamily: fonts.bodyMedium },
   avatar: { alignItems: 'center', justifyContent: 'center' },
 });

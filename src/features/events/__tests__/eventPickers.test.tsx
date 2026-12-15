@@ -10,8 +10,8 @@ describe('KindGrid', () => {
   test('marks the selected kind and reports a new one', async () => {
     const onChange = jest.fn();
     await render(<KindGrid value="padel" onChange={onChange} />);
-    expect(screen.getByRole('radio', { name: lifeEventLabel('padel') }).props.accessibilityState).toMatchObject({ selected: true });
-    await fireEvent.press(screen.getByRole('radio', { name: lifeEventLabel('travel') }));
+    expect(screen.getByRole('button', { name: lifeEventLabel('padel') }).props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByRole('button', { name: lifeEventLabel('travel') }));
     expect(onChange).toHaveBeenCalledWith('travel');
   });
 });

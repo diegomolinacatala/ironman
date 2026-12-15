@@ -8,7 +8,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, type ViewStyle } from 'react-native';
 
 import type { QuedadaSuggestion } from '@/domain/types';
-import { ChangeRow, opColor } from '@/features/coach/ChangeRow';
+import { ChangeRow } from '@/features/coach/ChangeRow';
 import type { DiffRow } from '@/features/coach/proposalDiff';
 import { contrastRatio } from '@/ui';
 import { makeTheme } from '@/ui/theme';
@@ -60,51 +60,35 @@ describe('contrast of the voice-coach pairs', () => {
   test.each([
     ['light', light],
     ['dark', dark],
-  ])('%s: bubbles, quedada card and diff icons stay readable', (_scheme, c) => {
-    // User bubble / notice banner / quedada card (accentSoft surfaces).
-    expect(contrastRatio(c.onAccentSoft, c.accentSoft)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(c.text, c.accentSoft)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(c.textMuted, c.accentSoft)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(c.accentInk, c.accentSoft)).toBeGreaterThanOrEqual(3);
-    // Coach bubble and mic.
-    expect(contrastRatio(c.text, c.surface)).toBeGreaterThanOrEqual(4.5);
+  ])('%s: ink bubble, coach text and block stay readable', (_scheme, c) => {
     expect(contrastRatio(c.onAccent, c.accent)).toBeGreaterThanOrEqual(4.5);
-    // Diff icons (non-text, 3:1) on the row background.
-    for (const op of ['add', 'delete', 'move', 'update'] as const) {
-      expect(contrastRatio(opColor(op, c), c.surface)).toBeGreaterThanOrEqual(3);
-    }
+    expect(contrastRatio(c.text, c.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.text, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.textMuted, c.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(c.danger, c.bg)).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe('bubbles and cards', () => {
-  test('the user bubble is the soft brand tint', async () => {
+describe('bubbles and blocks', () => {
+  test('your bubble is ink, not a tint', async () => {
     await render(<UserBubble text="me duele el tobillo" channel="text" />);
-    expect(styleOf(screen.getByLabelText('Tú: me duele el tobillo')).backgroundColor).toBe(light.accentSoft);
+    expect(styleOf(screen.getByLabelText('Tú: me duele el tobillo')).backgroundColor).toBe(light.accent);
   });
 
-  test('the quedada card is primary on its own and secondary when a proposal holds the primary action', async () => {
+  test('«Invitar» is primary on its own and secondary when a proposal holds the primary action', async () => {
     const { rerender } = await render(<QuedadaSuggestionCard quedada={quedada} />);
-    const primary = styleOf(screen.getByRole('button', { name: 'Preparar la invitación' }));
-    expect(primary.backgroundColor).toBe(light.accent);
+    expect(styleOf(screen.getByRole('button', { name: 'Invitar' })).backgroundColor).toBe(light.accent);
 
     await rerender(<QuedadaSuggestionCard quedada={quedada} quiet />);
-    const secondary = styleOf(screen.getByRole('button', { name: 'Preparar la invitación' }));
-    expect(secondary.backgroundColor).not.toBe(light.accent);
+    expect(styleOf(screen.getByRole('button', { name: 'Invitar' })).backgroundColor).not.toBe(light.accent);
   });
 });
 
 describe('ChangeRow', () => {
-  test('maps operations to status colours', () => {
-    expect(opColor('add', light)).toBe(light.success);
-    expect(opColor('delete', light)).toBe(light.danger);
-    expect(opColor('move', light)).toBe(light.info);
-    expect(opColor('update', dark)).toBe(dark.info);
-  });
-
-  test('a removal shows its danger-tinted glyph, one summary line, the accent checkbox; secondary warnings wait under "Ver detalles"', async () => {
+  test('a removal reads before and after, with the check; secondary warnings wait under the details', async () => {
     await render(<ChangeRow row={row} checked onToggle={jest.fn()} />);
-    expect(styleOf(screen.getByTestId('change-op-glyph')).backgroundColor).toBe(`${light.danger}1F`);
     expect(screen.getByText("mar 24 · Carrera · 40' · Fondo Z2")).toBeTruthy();
+    expect(screen.getByText('Se quita del plan')).toBeTruthy();
     expect(screen.queryByText('Es tu sesión clave')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Ver detalles de «Rodaje suave»' }));
     expect(screen.getByText('Es tu sesión clave')).toBeTruthy();

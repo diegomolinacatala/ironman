@@ -15,75 +15,47 @@ export interface CardProps {
   onPress?: () => void;
   onLongPress?: () => void;
   /**
-   * 'flat' = surface + hairline border (default), 'raised' = surface + soft shadow (light mode
-   * only; dark keeps the hairline), 'tinted' = custom bg (pass `tint`, e.g. `accentSoft`),
+   * 'flat' and 'raised' = `surface` (no border, no shadow: §3). 'tinted' = custom bg (pass `tint`).
    * 'inverse' = high-emphasis inverse panel (rare).
    */
   variant?: CardVariant;
   tint?: string;
-  /** Coloured left rail (e.g. sport colour). */
+  /** Ignored: coloured side stripes are banned (§2). Accepted so old screens compile. */
   rail?: string;
   padding?: keyof typeof space | 0;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }
 
-const RAIL_WIDTH = 4;
-
-function cardSurface(variant: CardVariant, colors: ThemeColors, isDark: boolean, tint?: string): ViewStyle {
+function cardSurface(variant: CardVariant, colors: ThemeColors, tint?: string): ViewStyle {
   switch (variant) {
     case 'tinted':
-      return { backgroundColor: tint ?? colors.surfaceAlt, borderColor: 'transparent' };
+      return { backgroundColor: tint ?? colors.surfaceAlt };
     case 'inverse':
-      return { backgroundColor: colors.inverseBg, borderColor: 'transparent' };
+      return { backgroundColor: colors.inverseBg };
     case 'raised':
-      return isDark
-        ? { backgroundColor: colors.surface, borderColor: colors.border }
-        : {
-            backgroundColor: colors.surface,
-            borderColor: 'transparent',
-            shadowColor: colors.shadow,
-            shadowOpacity: 1,
-            shadowRadius: 16,
-            shadowOffset: { width: 0, height: 4 },
-            elevation: 2,
-          };
     case 'flat':
-      return { backgroundColor: colors.surface, borderColor: colors.border };
+      return { backgroundColor: colors.surface };
   }
 }
 
+/** `surface` on `bg`, radius 16, no border, no shadow. Pressable cards scale to 0.98. */
 export function Card({
   children,
   onPress,
   onLongPress,
   variant = 'flat',
   tint,
-  rail,
   padding = 'lg',
   style,
   accessibilityLabel,
 }: CardProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const press = usePressMotion(PRESS_SCALE.card);
-  const inner = padding === 0 ? 0 : space[padding];
-  // Raised cards must not clip (iOS would clip the shadow); their rail gets its own corners.
-  const clips = !(variant === 'raised' && !isDark);
-  const base: ViewStyle = {
-    ...cardSurface(variant, colors, isDark, tint),
-    padding: inner,
-    paddingLeft: rail ? inner + RAIL_WIDTH : undefined,
-    overflow: clips ? 'hidden' : 'visible',
-  };
-  const content = (
-    <>
-      {rail ? <View style={[styles.rail, !clips && styles.railRounded, { backgroundColor: rail }]} /> : null}
-      {children}
-    </>
-  );
+  const base: ViewStyle = { ...cardSurface(variant, colors, tint), padding: padding === 0 ? 0 : space[padding] };
 
   if (!onPress && !onLongPress) {
-    return <View style={[styles.card, base, style]}>{content}</View>;
+    return <View style={[styles.card, base, style]}>{children}</View>;
   }
   return (
     <AnimatedPressable
@@ -107,20 +79,12 @@ export function Card({
             }
           : undefined
       }
-      style={[styles.card, base, press.pressed && styles.pressed, press.animatedStyle, style]}>
-      {content}
+      style={[styles.card, base, press.animatedStyle, style]}>
+      {children}
     </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.lg,
-    ...continuous,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  // Opacity only (the spring scale comes from usePressMotion): no layout shift while pressed.
-  pressed: { opacity: 0.92 },
-  rail: { position: 'absolute', left: 0, top: 0, bottom: 0, width: RAIL_WIDTH },
-  railRounded: { borderTopLeftRadius: radius.lg, borderBottomLeftRadius: radius.lg },
+  card: { borderRadius: radius.lg, ...continuous, overflow: 'hidden' },
 });

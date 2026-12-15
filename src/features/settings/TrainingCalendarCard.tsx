@@ -8,7 +8,6 @@ import { Button, Chip, ErrorNotice, Text, haptics, space } from '@/ui';
 import { FormLabel } from './FormLabel';
 
 import { ALARM_OPTIONS, alarmLabel } from '../onboarding/calendarModel';
-import { EventPreview } from '../onboarding/PreviewCards';
 import { confirmAction } from './confirm';
 import { formatRelativeTime } from './format';
 import type { StatusTone } from './garminModel';
@@ -55,12 +54,7 @@ export function TrainingCalendarCard() {
   };
 
   return (
-    <IntegrationCard icon="calendarPlus" title="Tus entrenos en el calendario" status={statusOf(calendar)}>
-      <Text variant="callout" color="textMuted">
-        Apuntamos cada entreno de las próximas 3 semanas en un calendario «Road to Ironman», con aviso antes. Si el plan
-        cambia, el calendario también.
-      </Text>
-      <EventPreview alarmMinutes={calendar.alarmMinutes} />
+    <IntegrationCard title="Entrenos en el calendario" status={statusOf(calendar)}>
       {!calendar.available ? (
         <Text variant="caption" color="textMuted">
           Disponible en la app del iPhone.
@@ -68,9 +62,8 @@ export function TrainingCalendarCard() {
       ) : (
         <>
           <SwitchRow
-            icon="calendarCheck"
-            title="Añadir mis entrenos al calendario"
-            subtitle={calendar.enabled ? `Con ${alarmLabel(calendar.alarmMinutes)}.` : 'Desactivado.'}
+            title="Añadir mis entrenos"
+            subtitle={calendar.enabled ? alarmLabel(calendar.alarmMinutes) : undefined}
             value={calendar.enabled}
             disabled={calendar.busy}
             onChange={(on) => void toggle(on)}>
@@ -88,10 +81,10 @@ export function TrainingCalendarCard() {
                 ))}
               </View>
               <Text variant="caption" color="textMuted">
-                Última sincronización: {formatRelativeTime(calendar.lastSync)}
+                {`Sincronizado ${formatRelativeTime(calendar.lastSync)}`}
               </Text>
               <Button
-                label="Sincronizar ahora"
+                label="Sincronizar"
                 icon="refresh"
                 variant="secondary"
                 loading={calendar.busy}

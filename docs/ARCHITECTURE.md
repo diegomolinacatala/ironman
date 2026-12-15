@@ -272,11 +272,11 @@ findOpportunities(input: { range: DateRange; myWorkouts: Workout[]; friendItems:
 ## 6. Routes (Expo Router, `src/app/`)
 
 Root Stack (orchestrator) already declares titles/presentation for each route below. Screens inside
-a native header or modal render `<Screen inSheet>`; tab screens render `<Screen title=… overline=…>`.
+a native header or modal render `<Screen inSheet>`; tab screens render `<Screen title=…>` (`overline` is retired, `docs/DESIGN.md` §3).
 Navigate with `router.push('/workout/123')`, params via `useLocalSearchParams<{…}>()`. Tab
 routes are reached with `router.navigate('/together')` (or `router.dismissTo` from a screen on top
 of the tabs), never `router.push`, which would stack a second tab navigator. Five tabs since the
-2026-11 rebrand: Hoy · Plan · Juntos · Progreso · Tú (`docs/DESIGN.md` §6).
+2026-11 rebrand: Hoy · Plan · Juntos · Progreso · Tú (`docs/DESIGN.md` §8).
 
 | Route | Owner | Purpose / params |
 |---|---|---|
@@ -285,9 +285,11 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `onboarding` | ui-account | multi-step profile setup, sets `onboardedAt` |
 | `(tabs)/today` | ui-plan | Hoy |
 | `(tabs)/week` (`?week=YYYY-MM-DD`) | ui-plan | Plan |
-| `(tabs)/together` (`?friend`) | ui-together | Juntos (tab): requests, quedadas, compare, shared races, feed |
-| `(tabs)/progress` | ui-coach | Progreso (tab): PMC, volume, recovery, nutrition, races |
-| `(tabs)/me` | ui-account | Tú (tab): settings hub incl. Apariencia (automático / claro / oscuro) |
+| `(tabs)/together` (`?friend`) | ui-together | Juntos (tab): requests and invites, friends, upcoming quedadas, shared races, feed (the week compare is in `friends/[id]`) |
+| `(tabs)/progress` | ui-coach | Progreso (tab): race line, three charts (week, form, recovery), then Nutrición, Hábitos, Carreras |
+| `stats/[section]` (`week`, `form`, `recovery`, `habits`) | ui-coach | detail of a Progreso chart |
+| `(tabs)/me` | ui-account | Tú (tab): settings as iOS-style lists (Entrenamiento, Conexiones, Coach, App) |
+| `morning` | ui-today | the daily check-in as one sheet (illness question, Sueño, Piernas, habits) then the result; opens by itself the first time Hoy is seen between 04:00 and 14:00 |
 | `workout/[id]` (`?analyze=1`) | ui-plan | detail + complete/skip/move/edit/delete/invite; completed sessions get "Analizar sesión" (`analyze=1` starts it, from "¡Sesión hecha!") |
 | `workout/edit` (`?id` or `?date&sport`) | ui-plan | create/edit (modal) |
 | `event/edit` (`?id` or `?date&kind`) | ui-plan | imprevisto (modal) → offers re-plan |
@@ -313,15 +315,18 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `settings/integrations` | ui-account | Garmin Personal API, Apple Salud, Calendario |
 | `settings/claude` | ui-account | "Conecta tu Claude" (MCP URL generator + guide) |
 | `settings/calendar-feed` | ui-account | Suscripción de calendario: ICS subscription URL (webcal) |
+| `settings/calendar` | ui-account | Calendario: training events in the iPhone calendar, agenda read as busy time, link to the subscription |
+| `settings/appearance` | ui-account | Apariencia: automático / claro / oscuro (this device) |
+| `settings/morning` | ui-account | Rutina de la mañana: the morning report on/off, when it arrives and the habits the check-in asks about |
+| `settings/coach-notes` | ui-account | Notas del coach (`profiles.coach_notes`) |
 | `privacy` | ui-account | Privacidad y datos |
 
 Shared feature components (owned by **ui-plan**, importable by others — implement exactly):
 ```ts
-// src/features/workouts/WorkoutCard.tsx
-export function WorkoutCard(props: { workout: Workout; compact?: boolean; today?: ISODate;
-  partnerName?: string | null; onPress?: () => void; onLongPress?: () => void }): JSX.Element
-// src/features/workouts/ComplianceDot.tsx
-export function ComplianceDot(props: { state: Compliance; size?: number }): JSX.Element
+// src/features/workouts/SessionHero.tsx (the session as a card filled with the sport's `deep` colour)
+// src/features/workouts/SessionRow.tsx (one line in a list: glyph, title, «1 h · 2.300 m», time or check)
+// src/features/workouts/StepGraph.tsx (blocks, one per repetition: width = time, height = intensity)
+// (they replace WorkoutCard and ComplianceDot, see docs/DESIGN.md §6)
 // src/features/workouts/IntensityTag.tsx
 export function IntensityTag(props: { intensity: Intensity }): JSX.Element
 ```
@@ -833,7 +838,7 @@ without the athlete reviewing a proposal.
 - **City, never the device location.** `profiles.weather_place / weather_lat / weather_lon` (all three or
   none, client-updatable; `Profile.weatherPlace`). Picked in *Tú › Entrenamiento › Tu ciudad para el
   tiempo* (`/settings/weather`, `WeatherPlaceSettings`): one search per tap on *Buscar*, never while typing.
-  Plan shows one quiet hint (`WeatherPlaceHint`) only without a city and with outdoor sessions left.
+  (The old Plan hint for athletes without a city, `WeatherPlaceHint`, was removed in the 2026-12 redesign.)
 - **Providers (free, allowed in a free App Store app).** Forecast: **MET Norway Locationforecast 2.0**
   (`compact`; NLOD 2.0 / CC BY 4.0: credit «Datos del tiempo: MET Norway», linking to the licence, wherever a
   forecast is shown). City search: **Nominatim / OpenStreetMap** (ODbL: «© colaboradores de OpenStreetMap»;
@@ -873,7 +878,7 @@ without the athlete reviewing a proposal.
   a day; a signature (sessions + outcome, FNV-1a) is never proposed again once the athlete discarded it;
   sessions in a pending weather proposal are left out; out-of-date pending ones are closed by the app.
   Proposals are ordinary `replan` proposals (`source 'rules'`, `model 'weather:<day|week>:<signature>'`),
-  shown as an «El tiempo» banner in Hoy.
+  shown as the pending item of Hoy («Cambios por el tiempo», `features/today/PendingBlock.tsx`) and in Avisos.
 - **Messages.** Hoy: one quiet line on today's outdoor session (rain on the card, a dry forecast inside the
   details, always with the credit; a wind notice or strong wind is on the card too). Briefing: one sentence only when today's outdoor session falls in the
   rain or in strong wind, both in the local script (`briefingScript.ts`) and in the server context/prompt. AI coach: seven
@@ -941,7 +946,7 @@ every field by `trainingPrefsSchema` in `validation.ts`). Mirrored `domain/train
 
 ## 23. «Tu contexto»: the coach gets to know the athlete (2026-11-27)
 
-Tú › Entrenamiento › **Tu contexto** (`settings/context`, `features/context/*`) and a card on Hoy («Cuéntale al
+Tú › Entrenamiento › **Tu contexto** (`settings/context`, `features/context/*`) and a pending item on Hoy («Cuéntale al
 coach cómo eres: 3 min», also what a new athlete sees after onboarding; the cross sets `promptDismissed`). Stored in
 `profiles.athlete_context jsonb` (null = nothing told; `20261128000900_athlete_context.sql`: own row, outline + 8 KB
 checked by the database, every field by `athleteContextSchema`). Mirrored `domain/athleteContext.ts`
@@ -988,8 +993,8 @@ functions do not read them.
   into the planner (`weekPlanContext`) and the re-planner (`makeCtx`), like the imprevistos; `adaptChangesToPlaces`
   retitles the planner's new sessions. `placesReplan.replanForPlaces` fits planned sessions (move, else run/strength,
   else drop; quedadas only get a note) and is proposed after «Sí, vuelvo» for the weekend.
-- **Preguntas de la semana** (switch in Mis sitios, off by default; `domain/weekQuestions.ts`), one calm card on Hoy
-  (`features/weekQuestions/TodayQuestions`), local reminder at 19:00 (replaces «Planifica tu semana» on Sunday):
+- **Preguntas de la semana** (switch in Mis sitios, off by default; `domain/weekQuestions.ts`), one pending item on Hoy
+  (`features/weekQuestions/TodayQuestions`, ranked by `features/today/pending.ts`), local reminder at 19:00 (replaces «Planifica tu semana» on Sunday):
   - Sunday (Monday while open) «Tu semana» for the next week: priority (Entrenar con gente / Un poco de todo / Cuando
     mejor me vaya), load (Muchas cosas / Normal / Más libre), optional «¿Qué planes tienes?». Then «Planificar semana».
     «Muchas cosas» = day restriction volume ×0.8, one quality session less, weekday sessions ≤ 75'. «Más libre» =
@@ -1034,7 +1039,7 @@ Approved by David (exam periods first). Mirrored pure module `domain/stressSleep
   Built by `AppEffects` → `useBedtimeReminder` → `usePlanMirrors`; it needs the app to be opened that day.
 - **Breathing** `/breathing` (modal «Respira», `features/stress/BreathingSession.tsx`): inhale 4 s / exhale 6 s for
   3 min, Reanimated circle (still with reduced motion), optional soft haptic per phase. From the notification, the
-  Hoy card and Tú › Tu coach › Respiración guiada.
+  Tú › Coach › Respiración (the old stress card on Hoy is gone).
 - **Briefing**: the local script says one spoken sentence after the sleep (`domain/briefingStress.ts`) and an easy
   focus; server `briefing/context.ts` `stressSleep` (`planning/wellness.ts` `stressSleepView`, bedtimes in the
   profile zone; life events read today − 3 .. today + 3, metrics 31 days) with a prompt rule. Coach, MCP and Claude:
@@ -1110,7 +1115,7 @@ This supersedes the automatic behaviour described in §21, §23 and §25.
   mantengo tu carga normal». `'keep'` = normal load («Mantengo tu carga normal esta semana, como me dijiste.»), never
   asked again that week. `generateWeek` returns `reliefQuestion` too.
 - **UI:** `features/week/WeekReliefCard.tsx` (QuestionCard shell, «Sí, bájala» / «No, puedo con todo») on Hoy (this
-  week), Plan (the week shown, not past) and the review of a pending `generate_week` proposal. «Sí» stores `reduce`
+  week, as a pending item) and the review of a pending `generate_week` proposal (Plan no longer shows it). «Sí» stores `reduce`
   and offers the lighter week as a proposal: an empty week is planned again (`usePlanWeek`); a planned one gets
   `domain/replanRelief.ts` `replanForRelief` (stress/work/exam days via `replanStress`, no series the day before an
   exam, the rest × reduced/normal; quedadas and key sessions protected); on the review it discards the normal

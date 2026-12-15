@@ -10,15 +10,26 @@ export {
   Divider,
   EmptyState,
   ErrorNotice,
+  GroupedList,
+  List,
   ListRow,
   Loading,
+  Metric,
   ProgressBar,
   ProgressRing,
   Row,
+  Section,
   SectionHeader,
   Stack,
+  type ListProps,
+  type ListRowProps,
+  type MetricProps,
+  type SectionProps,
 } from './Layout';
+export { Sheet, type SheetProps } from './Sheet';
+export { useSheetTarget, type SheetTarget } from './useSheetTarget';
 export { Screen, type ScreenProps } from './Screen';
+export { MS, PRESS_OPACITY, PRESS_SCALE, easeOut, timing, usePressMotion, FadeInView } from './motion';
 export { SportBadge } from './SportBadge';
 export { Text, type TextProps } from './Text';
 export {
@@ -26,10 +37,13 @@ export {
   complianceColor,
   duration,
   fonts,
+  gutter,
   iconSize,
   intensityColor,
   radius,
+  sectionGap,
   space,
+  titleGap,
   sportColor,
   type,
   useTheme,
@@ -43,5 +57,5 @@ export {
   useResolvedColorScheme,
   type AppearancePreference,
 } from './appearance';
-export { Disclosure, GroupedList, type DisclosureProps, type DisclosureVariant } from './Disclosure';
+export { Disclosure, type DisclosureProps, type DisclosureVariant } from './Disclosure';
 export { loadDisclosureState, useDisclosureOpen } from './disclosureState';

@@ -2,32 +2,28 @@ import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { todayISO } from '@/domain/dates';
-import { sportLabel } from '@/domain/labels';
 import { complianceOf } from '@/domain/load';
 import type { ISODate, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
 import { completeKey } from '@/data/offline/offlineQueue';
 import { useJointSession, useWorkout } from '@/data/queries';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
+import { useSessionWeather } from '@/features/weather/useSessionWeather';
 import { easierPatch, workoutVerdict } from '@/features/workouts/coachAdapters';
 import { CompleteSheet } from '@/features/workouts/CompleteSheet';
-import { AnalysisCard } from '@/features/workouts/detail/AnalysisCard';
-import { CoachVerdict } from '@/features/workouts/detail/CoachVerdict';
-import { CompletedPanel } from '@/features/workouts/detail/CompletedPanel';
-import { DetailActions } from '@/features/workouts/detail/DetailActions';
+import { DoneSection } from '@/features/workouts/detail/DoneSection';
 import { JointInfo } from '@/features/workouts/detail/JointInfo';
-import { PlanSections } from '@/features/workouts/detail/PlanSections';
-import { SimilarSessionsNote } from '@/features/workouts/detail/SimilarSessionsNote';
+import { PlanBlocks } from '@/features/workouts/detail/PlanBlocks';
+import { useDetailMenu } from '@/features/workouts/detail/useDetailMenu';
 import { useWorkoutAnalysisFlow } from '@/features/workouts/detail/useWorkoutAnalysisFlow';
-import { WorkoutHeader } from '@/features/workouts/detail/WorkoutSummary';
 import { partnerNames } from '@/features/workouts/draft';
-import { FuelingHint } from '@/features/workouts/FuelingHint';
 import { leaveTo } from '@/features/workouts/ModalClose';
 import { MoveSheet } from '@/features/workouts/MoveSheet';
+import { SessionHero } from '@/features/workouts/SessionHero';
 import { useAthleteTargets } from '@/features/workouts/useAthleteTargets';
 import { useWorkoutActions, type WorkoutActions } from '@/features/workouts/useWorkoutActions';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, Loading, Screen } from '@/ui';
+import { Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, useSheetTarget } from '@/ui';
 
 export default function WorkoutDetailScreen() {
   const { id, analyze } = useLocalSearchParams<{ id: string; analyze?: string }>();
@@ -56,11 +52,7 @@ export default function WorkoutDetailScreen() {
     return (
       <Screen inSheet>
         <Stack.Screen options={{ title: 'Entreno' }} />
-        <EmptyState
-          icon="info"
-          title="Entreno no encontrado"
-          message="Puede que se haya borrado o movido."
-          action={<Button label="Volver" icon="chevronLeft" variant="secondary" onPress={() => leaveTo('/today')} />}
+        <EmptyState title="Entreno no encontrado" action={<Button label="Volver" variant="secondary" onPress={() => leaveTo('/today')} />}
         />
       </Screen>
     );
@@ -91,8 +83,8 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
   const actions = useWorkoutActions();
   const athlete = useAthleteTargets();
   const analysis = useWorkoutAnalysisFlow(workout, athlete, autoAnalyze);
-  const analyzable = workout.status === 'completed' && workout.sport !== 'rest';
-  const [completing, setCompleting] = useState(false);
+  const weather = useSessionWeather(workout.status === 'planned' ? workout : null, today);
+  const completing = useSheetTarget<Workout>();
   const [moving, setMoving] = useState(false);
   const names = partnerNames(joint.data ?? undefined, myId);
   const partnerName = names.length > 0 ? names.join(' y ') : null;
@@ -100,33 +92,44 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
   // Plan B is for a session still ahead (today or later), never for one already missed.
   const upcoming = workout.status === 'planned' && workout.date >= today;
   const easier = upcoming ? easierPatch(workout, athlete.thresholds) : null;
+  const menu = useDetailMenu({ workout, actions, easier, onMove: () => setMoving(true) });
+  const canComplete = workout.status === 'planned' && workout.sport !== 'rest';
+  const canAnalyze = workout.status === 'completed' && workout.sport !== 'rest' && analysis.analysis === null;
+
+  const footer = canComplete ? (
+    <Button label="Hecho" size="lg" fullWidth onPress={() => completing.open(workout)} disabled={actions.busy} />
+  ) : canAnalyze ? (
+    <Button label="Analizar" size="lg" fullWidth onPress={() => analysis.analyze(false)} loading={analysis.analyzing} />
+  ) : undefined;
 
   return (
-    <Screen inSheet onRefresh={onRefresh} refreshing={refreshing}>
-      <Stack.Screen options={{ title: sportLabel(workout.sport) }} />
-      <WorkoutHeader workout={workout} partnerName={partnerName} />
-      <DetailActions workout={workout} actions={actions} onComplete={() => setCompleting(true)} onMove={() => setMoving(true)} />
-      <OfflineNotice pendingKey={completeKey(workout.id)} />
-      <CompletedPanel workout={workout} compliance={compliance} thresholds={athlete.thresholds} raceDistance={athlete.raceDistance} />
-      <CoachVerdict verdict={workoutVerdict(workout, athlete.thresholds, athlete.raceDistance)} />
-      {workout.status === 'completed' ? <SimilarSessionsNote workout={workout} /> : null}
-      {analyzable ? <AnalysisCard flow={analysis} /> : null}
-      <PlanSections
-        workout={workout}
-        athlete={athlete}
-        upcoming={upcoming}
-        onEase={easier ? () => void actions.easier(workout, easier) : null}
-        busy={actions.busy}
+    <Screen inSheet onRefresh={onRefresh} refreshing={refreshing} footer={footer}>
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: () => <IconButton icon="more" accessibilityLabel="Más opciones" onPress={menu.open} size={36} />,
+        }}
       />
+      <SessionHero workout={workout} size="detail" partnerName={partnerName} />
+      <OfflineNotice pendingKey={completeKey(workout.id)} />
+      <DoneSection
+        workout={workout}
+        compliance={compliance}
+        thresholds={athlete.thresholds}
+        raceDistance={athlete.raceDistance}
+        verdict={workoutVerdict(workout, athlete.thresholds, athlete.raceDistance)}
+        flow={analysis}
+      />
+      <PlanBlocks workout={workout} athlete={athlete} weather={weather} upcoming={upcoming} />
       {workout.jointSessionId ? <JointInfo sessionId={workout.jointSessionId} myId={myId} /> : null}
-      {workout.sport !== 'rest' && workout.durationMin >= 45 ? <FuelingHint workout={workout} /> : null}
-      {completing ? (
+      {menu.element}
+      {completing.value ? (
         <CompleteSheet
-          key={workout.id}
-          workout={workout}
+          key={completing.key}
+          workout={completing.value}
           raceDistance={athlete.raceDistance}
-          visible
-          onClose={() => setCompleting(false)}
+          visible={completing.visible}
+          onClose={completing.close}
           onAnalyze={(saved) => analysis.analyze(false, saved)}
         />
       ) : null}

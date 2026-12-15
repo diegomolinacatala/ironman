@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { openCorosApp } from '@/features/settings/corosLinks';
 import { Loading } from '@/ui';
 
-import { Appear } from '../Appear';
 import { CorosGuideIntro, CorosImported, CorosOnlyOnIphone } from '../coros/CorosParts';
 import { useCorosConnect, type CorosConnect } from '../coros/useCorosConnect';
 import { SkipLink, WorkingState } from '../GuideParts';
@@ -51,9 +50,7 @@ export function CorosStep({ nav, isDemo, onSkip, onSimulatedDone, picker, title 
     <StepLayout nav={nav} busy={busy} title={title} primary={primary} secondary={secondaryFor(coros)}>
       {picker}
       {canSkip ? <SkipLink label={SKIP_WATCH_LABEL} hint={SKIP_WATCH_HINT} onPress={() => void skip()} /> : null}
-      <Appear index={1}>
-        <CorosBody coros={coros} />
-      </Appear>
+      <CorosBody coros={coros} />
     </StepLayout>
   );
 }

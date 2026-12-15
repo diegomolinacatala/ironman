@@ -34,15 +34,15 @@ export const PRIORITIES: readonly RacePriority[] = ['A', 'B', 'C'];
 export const PRIORITY_INFO: Record<RacePriority, { title: string; help: string }> = {
   A: {
     title: 'Objetivo',
-    help: 'Tu carrera de la temporada: el plan se construye hacia ella, con afinamiento completo.',
+    help: 'La de la temporada: el plan se construye hacia ella, con afinamiento completo.',
   },
   B: {
     title: 'Importante',
-    help: 'Quieres hacerla bien sin romper el bloque. Eliges cómo prepararla; por defecto, mini-afinamiento de 3–5 días.',
+    help: 'Importante sin romper el bloque; por defecto, mini-afinamiento de 3–5 días.',
   },
   C: {
     title: 'Rodaje',
-    help: 'Para coger ritmo: por defecto la haces como un entreno de calidad, sin afinar.',
+    help: 'Para coger ritmo, como un entreno de calidad y sin afinar.',
   },
 };
 
@@ -78,4 +78,11 @@ export function timelineIndex(phase: string): number | null {
  */
 export function phaseName(phase: Phase): string {
   return PHASE_TIMELINE.find((s) => s.key === phase)?.label ?? phaseLabel(phase);
+}
+
+/** "Triatlón de Valencia · Media distancia" → "Valencia"; names without «… de» stay whole. */
+export function raceShortName(name: string): string {
+  const base = name.split(' · ')[0]?.trim() || name;
+  const match = /^\S+(?: \S+)? de (.+)$/i.exec(base);
+  return match?.[1] ?? base;
 }

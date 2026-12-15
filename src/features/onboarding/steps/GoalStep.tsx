@@ -10,7 +10,6 @@ import { RaceDateField } from '@/features/races/RaceDateField';
 import { errorMessage, logger } from '@/lib/logger';
 import { Chip, ErrorNotice, Loading, Segmented, Text, TextField, haptics, space } from '@/ui';
 
-import { Appear } from '../Appear';
 import {
   goalError,
   goalProfilePatch,
@@ -36,7 +35,7 @@ export function GoalStep(props: GoalStepProps) {
   const races = useRaces();
   if (races.isLoading) {
     return (
-      <StepLayout nav={props.nav} primary={{ label: 'Crear mi plan', onPress: () => undefined, disabled: true }}>
+      <StepLayout nav={props.nav} primary={{ label: 'Crear plan', onPress: () => undefined, disabled: true }}>
         <Loading label="Buscando tu carrera" />
       </StepLayout>
     );
@@ -93,14 +92,14 @@ function GoalForm({ nav, profile, onCreatePlan, onConnect, races }: GoalStepProp
     <StepLayout
       nav={nav}
       busy={saving}
-      primary={{ label: 'Crear mi plan', iconRight: 'arrowRight', onPress: () => void onNext(onCreatePlan), loading: saving }}
-      secondary={{ label: 'Configurar conexiones primero', onPress: () => void onNext(onConnect), disabled: saving }}>
-      <Appear index={1} style={styles.block}>
+      primary={{ label: 'Crear plan', onPress: () => void onNext(onCreatePlan), loading: saving }}
+      secondary={{ label: 'Conectar primero', onPress: () => void onNext(onConnect), disabled: saving }}>
+      <View style={styles.block}>
         <Segmented<RaceMode>
           accessibilityLabel="¿Tienes carrera?"
           options={[
-            { value: 'race', label: 'Tengo carrera' },
-            { value: 'none', label: 'Aún no tengo carrera' },
+            { value: 'race', label: 'Con carrera' },
+            { value: 'none', label: 'Sin carrera' },
           ]}
           value={goal.hasRace ? 'race' : 'none'}
           onChange={(mode) => set({ hasRace: mode === 'race' })}
@@ -119,10 +118,10 @@ function GoalForm({ nav, profile, onCreatePlan, onConnect, races }: GoalStepProp
             <DistancePicker value={goal.race.distance} onChange={(distance) => setRace({ distance })} />
           </View>
         ) : null}
-      </Appear>
-      <Appear index={2} style={styles.block}>
+      </View>
+      <View style={styles.block}>
         <Text variant="heading" accessibilityRole="header">
-          Qué entrenas
+          Deportes
         </Text>
         <View style={styles.chips}>
           {TRAINABLE_SPORTS.map((sport) => (
@@ -135,7 +134,7 @@ function GoalForm({ nav, profile, onCreatePlan, onConnect, races }: GoalStepProp
             />
           ))}
         </View>
-      </Appear>
+      </View>
       {error ? <ErrorNotice message={error} /> : null}
     </StepLayout>
   );

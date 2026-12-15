@@ -80,14 +80,14 @@ describe('joint/new', () => {
   test('inviting from a workout with two friends shows the missing-invitee error above the button', async () => {
     mockParams = { fromWorkoutId: 'w1', date: tomorrow, sport: 'run', durationMin: '60' };
     await render(<JointNewScreen />, { wrapper: Providers });
-    await fireEvent.press(await screen.findByRole('button', { name: 'Enviar invitación' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Proponer' }));
     expect(within(screen.getByTestId('form-footer')).getByText('Elige al menos un amigo o ábrela a todos tus amigos.')).toBeTruthy();
     expect(repo.proposeJointSession).not.toHaveBeenCalled();
   });
 
   test('picking a friend clears the error', async () => {
     await render(<JointNewScreen />, { wrapper: Providers });
-    await fireEvent.press(await screen.findByRole('button', { name: 'Enviar invitación' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Proponer' }));
     expect(screen.getByText('Elige al menos un amigo o ábrela a todos tus amigos.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Marta' }));
     expect(screen.queryByText('Elige al menos un amigo o ábrela a todos tus amigos.')).toBeNull();

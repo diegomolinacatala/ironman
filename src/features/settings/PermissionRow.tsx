@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Icon, Text, radius, space, useTheme, type IconName } from '@/ui';
+import { Button, Text, space } from '@/ui';
 
 import { StatusPill } from './StatusPill';
 import type { StatusTone } from './garminModel';
@@ -22,17 +22,16 @@ export function toPermissionState(value: unknown): PermissionState {
 }
 
 export interface PermissionRowProps {
-  icon: IconName;
   title: string;
-  description: string;
+  /** Data only: the state says the rest. */
+  description?: string;
   state: PermissionState;
   actionLabel: string;
   onRequest: () => Promise<unknown>;
 }
 
 /** Explains one permission, shows its status and asks for it. Denied → opens iOS Settings. */
-export function PermissionRow({ icon, title, description, state, actionLabel, onRequest }: PermissionRowProps) {
-  const { colors } = useTheme();
+export function PermissionRow({ title, description, state, actionLabel, onRequest }: PermissionRowProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,19 +51,18 @@ export function PermissionRow({ icon, title, description, state, actionLabel, on
 
   return (
     <View style={styles.row}>
-      <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
-        <Icon name={icon} size={18} color={colors.textMuted} />
-      </View>
       <View style={styles.body}>
         <View style={styles.titleRow}>
-          <Text variant="bodyStrong" style={styles.flex}>
+          <Text variant="body" style={styles.flex}>
             {title}
           </Text>
           <StatusPill tone={STATUS[state].tone} label={STATUS[state].label} />
         </View>
-        <Text variant="caption" color="textMuted">
-          {description}
-        </Text>
+        {description ? (
+          <Text variant="caption" color="textMuted">
+            {description}
+          </Text>
+        ) : null}
         {state === 'granted' || state === 'unavailable' ? null : (
           <Button
             label={state === 'denied' ? 'Abrir Ajustes' : actionLabel}
@@ -86,8 +84,7 @@ export function PermissionRow({ icon, title, description, state, actionLabel, on
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.xs },
-  icon: { width: 32, height: 32, borderRadius: radius.md - 2, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg },
   body: { flex: 1, gap: space.xs },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },

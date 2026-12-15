@@ -51,10 +51,7 @@ export function CalendarCard() {
   };
 
   return (
-    <IntegrationCard icon="week" title="Tu agenda" status={status}>
-      <Text variant="callout" color="textMuted">
-        Leemos tus clases, trabajo y planes para no plantarte un entreno encima y para encontrar huecos con tus amigos.
-      </Text>
+    <IntegrationCard title="Leer mi agenda" status={status}>
       <View style={styles.privacy}>
         <Icon name="lock" size={14} color={permission === 'granted' ? colors.success : colors.textMuted} />
         <Text variant="caption" color="textMuted" style={styles.flex}>
@@ -63,13 +60,13 @@ export function CalendarCard() {
       </View>
       {isWeb ? (
         <Text variant="caption" color="textMuted">
-          Disponible en la app del iPhone.
+          Solo en la app del iPhone.
         </Text>
       ) : permission === 'granted' ? (
         <>
           <CalendarList calendars={calendar.calendars} selectedIds={calendar.selectedIds} onToggle={toggle} />
           <Text variant="caption" color="textMuted">
-            Última sincronización: {formatRelativeTime(calendar.lastSync)}
+            {`Sincronizado ${formatRelativeTime(calendar.lastSync)}`}
           </Text>
           <Button
             label="Sincronizar"

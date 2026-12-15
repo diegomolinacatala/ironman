@@ -1,33 +1,23 @@
 /**
- * Juntos — friends, quedadas, shared races and the activity feed (Hoy · Plan · Juntos · Progreso · Tú).
- *
- * Order = most actionable first: friend requests → upcoming quedadas (invites first, with
- * «Proponer quedada») → your friends (tap one: «Tú y Álex», both agendas side by side, where any
- * of their sessions can be proposed) → friends' open quedadas; then folded races and feed.
+ * Juntos: who do I train with? Requests and invites to answer, friends, what is coming up,
+ * races in common and the latest activity (§7). No folds.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { useAuth } from '@/data/context';
-import { useFeed, useFriends, useJointSessions, useNotifications, useProfile } from '@/data/queries';
+import { useFeed, useFriends, useJointSessions, useNotifications, useOpenJointSessions, useProfile } from '@/data/queries';
 import { todayISO } from '@/domain/dates';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { FeedSection } from '@/features/social/FeedSection';
-import { FriendRequestsCard } from '@/features/social/FriendRequestsCard';
+import { FriendRequestRow } from '@/features/social/FriendRequestRow';
 import { splitFriends } from '@/features/social/friendModel';
 import { NoFriendsState } from '@/features/social/NoFriendsState';
 import { NotificationsBell } from '@/features/social/NotificationsBell';
-import { JointSessionsSection, upcomingJointRange } from '@/features/together/JointSessionsSection';
+import { FriendsRow, InvitesList, RacesSection, UpcomingSection, openRange, upcomingJointRange } from '@/features/together/JuntosSections';
+import { splitSessions } from '@/features/together/jointModel';
 import { openJointNew } from '@/features/together/navigation';
-import { OpenQuedadasSection } from '@/features/together/OpenQuedadasSection';
-import { FriendsList } from '@/features/together/FriendsList';
-import { SharedRacesCard } from '@/features/together/SharedRacesCard';
 import { errorMessage } from '@/lib/logger';
-import { Disclosure, ErrorNotice, Loading, Screen } from '@/ui';
-
-function overlineFor(count: number): string | undefined {
-  if (count === 0) return undefined;
-  return count === 1 ? '1 amigo' : `${count} amigos`;
-}
+import { ErrorNotice, List, Loading, Screen, Section } from '@/ui';
 
 const goAdd = () => router.push('/friends/add');
 
@@ -40,25 +30,27 @@ export default function TogetherScreen() {
   const feed = useFeed();
   const notifications = useNotifications();
   const joint = useJointSessions(upcomingJointRange(today));
-  const { accepted, incoming, outgoing } = splitFriends(friends.data);
+  const open = useOpenJointSessions(openRange(today));
+  const { accepted, incoming } = splitFriends(friends.data);
   const { friend } = useLocalSearchParams<{ friend?: string }>();
-  // Old links (`/together?friend=…`) still preselect that friend in «Proponer quedada».
+  // Old links (`/together?friend=…`) still preselect that friend in «Proponer».
   const picked = accepted.find((f) => f.profile.id === friend);
   const invitee = picked ?? (accepted.length === 1 ? accepted[0] : undefined);
   const bottomPadding = useTabBottomPadding();
   const hasFriends = accepted.length > 0;
+  const hasInvites = splitSessions(joint.data, myId, today).invites.length > 0;
 
   const onRefresh = () => {
     void friends.refetch();
     void feed.refetch();
     void notifications.refetch();
     void joint.refetch();
+    void open.refetch();
   };
 
   return (
     <Screen
       title="Juntos"
-      overline={overlineFor(accepted.length)}
       headerRight={<NotificationsBell />}
       onRefresh={onRefresh}
       refreshing={friends.isRefetching || feed.isRefetching || joint.isRefetching}
@@ -70,24 +62,37 @@ export default function TogetherScreen() {
           onRetry={() => void friends.refetch()}
         />
       ) : null}
+      {joint.error ? (
+        <ErrorNotice message={errorMessage(joint.error, 'No se han podido cargar las quedadas.')} onRetry={() => void joint.refetch()} />
+      ) : null}
 
-      <FriendRequestsCard requests={incoming} />
+      {incoming.length > 0 || hasInvites ? (
+        <List>
+          {incoming.map((request) => (
+            <FriendRequestRow key={request.friendshipId} friend={request} />
+          ))}
+          <InvitesList myId={myId} today={today} />
+        </List>
+      ) : null}
 
       {!friends.isLoading && !friends.error && !hasFriends ? (
-        <NoFriendsState username={profile.data?.username ?? null} pendingOutgoing={outgoing.length} onAdd={goAdd} />
+        <NoFriendsState username={profile.data?.username ?? null} onAdd={goAdd} />
       ) : null}
 
-      <JointSessionsSection myId={myId} today={today} onPropose={hasFriends ? () => openJointNew(invitee ? { friendId: invitee.profile.id } : {}) : undefined}
-        // Invitations to answer first, then your friends (one tap: both agendas side by side), then what's next.
-        afterInvites={hasFriends ? <FriendsList friends={accepted} onAdd={goAdd} /> : null}
-      />
-      {hasFriends ? <OpenQuedadasSection today={today} /> : null}
-      {hasFriends ? <SharedRacesCard today={today} folded /> : null}
       {hasFriends ? (
-        <Disclosure icon="pulse" title="Actividad" summary="Los últimos entrenos de tus amigos" storageKey="together.feed">
-          <FeedSection myId={myId} today={today} hideHeader />
-        </Disclosure>
+        <Section title="Amigos">
+          <FriendsRow friends={accepted} onAdd={goAdd} />
+        </Section>
       ) : null}
+      {hasFriends ? (
+        <UpcomingSection
+          myId={myId}
+          today={today}
+          onPropose={() => openJointNew(invitee ? { friendId: invitee.profile.id } : {})}
+        />
+      ) : null}
+      {hasFriends ? <RacesSection today={today} /> : null}
+      {hasFriends ? <FeedSection myId={myId} today={today} /> : null}
     </Screen>
   );
 }

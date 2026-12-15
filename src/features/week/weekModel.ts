@@ -99,7 +99,7 @@ export type PlanView = 'week' | 'general';
 
 export const PLAN_VIEW_OPTIONS: { value: PlanView; label: string }[] = [
   { value: 'week', label: 'Semana' },
-  { value: 'general', label: 'General' },
+  { value: 'general', label: 'Temporada' },
 ];
 
 /** Validates the `?view=` param: only "general" switches away from the week. */

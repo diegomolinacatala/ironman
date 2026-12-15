@@ -3,7 +3,10 @@ import { describe, expect, test } from '@jest/globals';
 import type { IntegrationStatus, SleepSnapshot } from '@/domain/types';
 
 import {
+  afterFirstSentence,
   briefingCardState,
+  firstSentence,
+  paragraphsOf,
   briefingSteps,
   connectWatchCopy,
   dataAttribution,
@@ -22,6 +25,7 @@ import {
   sleepWindow,
   spokenDuration,
   type BriefingCardInput,
+  withoutGreeting,
 } from '../briefingModel';
 
 import { BRIEFING, SLEEP } from './fixtures';
@@ -227,5 +231,34 @@ describe('sleepWindow / hasSleepData', () => {
     };
     expect(hasSleepData(empty)).toBe(false);
     expect(hasSleepData(null)).toBe(false);
+  });
+});
+
+describe('coach-written text', () => {
+  test('first sentence and the rest', () => {
+    const text = 'Has dormido bien. Hoy toca rodaje suave. Bebe agua.';
+    expect(firstSentence(text)).toBe('Has dormido bien.');
+    expect(afterFirstSentence(text)).toBe('Hoy toca rodaje suave. Bebe agua.');
+    expect(firstSentence('Sin punto final')).toBe('Sin punto final');
+    expect(afterFirstSentence('Una sola frase.')).toBe('');
+  });
+
+  test('paragraphs: blank lines, or groups of three sentences', () => {
+    expect(paragraphsOf('Uno.\n\nDos tres.')).toEqual(['Uno.', 'Dos tres.']);
+    expect(paragraphsOf('A. B. C. D.')).toEqual(['A. B. C.', 'D.']);
+    expect(paragraphsOf('')).toEqual([]);
+  });
+});
+
+describe('withoutGreeting', () => {
+  test('drops a short opening greeting so the first line carries news', () => {
+    expect(withoutGreeting('Buenas tardes, Diego. Dormiste poco. Calienta con calma.')).toBe('Dormiste poco. Calienta con calma.');
+  });
+  test('drops the spoken date too', () => {
+    expect(withoutGreeting('Buenas tardes, Diego. Hoy es martes quince de diciembre. Dormiste poco.')).toBe('Dormiste poco.');
+  });
+  test('keeps the text when there is no greeting or nothing after it', () => {
+    expect(withoutGreeting('Dormiste poco.')).toBe('Dormiste poco.');
+    expect(withoutGreeting('Hola, Diego.')).toBe('Hola, Diego.');
   });
 });
