@@ -105,7 +105,7 @@ test('readable change lines, percentiles and every situation mounted', () => {
   assert.equal(describeChange(move(ID.wedBike, '2026-12-18'), baseline), 'mover «Rodillo suave» (mié 16 dic) → vie 18 dic');
   assert.equal(percentile([1, 2, 3, 4, 100], 50), 3);
   assert.equal(percentile([1, 2, 3, 4, 100], 95), 100);
-  assert.equal(SCENARIOS.length, 54);
-  assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, 54);
+  assert.equal(SCENARIOS.length, 55);
+  assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, 55);
   assert.equal(endsOn('wedBike', ['2026-12-18'])(result({ changes: [move(ID.wedBike, '2026-12-18')] })).ok, true);
 });
