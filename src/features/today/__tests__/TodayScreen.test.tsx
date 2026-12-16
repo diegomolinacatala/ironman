@@ -241,6 +241,19 @@ describe('Hoy · Garmin without a recent sync', () => {
 });
 
 describe('Hoy · the session', () => {
+  test('two sessions on the same day are both full cards, earliest first', async () => {
+    mockData = data({
+      todayWorkouts: [
+        makeWorkout({ id: 'run', title: 'Rodaje 8 km Z2', startTime: '17:00', durationMin: 48 }),
+        makeWorkout({ id: 'swim', sport: 'swim', title: 'Natación con Nico', startTime: '12:00', durationMin: 60 }),
+      ],
+    });
+    await render(<TodayScreen />);
+    const titles = screen.getAllByText(/Rodaje 8 km Z2|Natación con Nico/).map((n) => n.props.children);
+    expect(titles).toEqual(['Natación con Nico', 'Rodaje 8 km Z2']);
+    expect(screen.getAllByRole('button', { name: 'Más opciones' })).toHaveLength(2);
+  });
+
   test('the hero opens the session detail', async () => {
     mockData = data({ todayWorkouts: [coachedSeries()] });
     await render(<TodayScreen />);
