@@ -21,6 +21,8 @@ import type { Ambiguity } from './ambiguity.ts';
 import { blockedDirective, blockedSlots } from './blocked.ts';
 import type { BlockedSlot } from './blocked.ts';
 import { illnessDirective, isSevereIllness, pastDateDirective, quedadasToKeep, sessionsToRest, UNDO_DIRECTIVE } from './directives.ts';
+import { weekFigures, weekFiguresDirective } from './week-figures.ts';
+import type { WeekFigures } from './week-figures.ts';
 import { DONE_DIRECTIVE, isDoneUnsynced } from './mark-done.ts';
 import { painDirective, painReport } from './pain.ts';
 import { jointDirective } from './quedada-guard.ts';
@@ -63,6 +65,8 @@ export interface Prepared {
   ambiguity: Ambiguity | null;
   /** Days or hours the message says the athlete cannot train. */
   blocked: BlockedSlot[];
+  /** «¿Cuánto llevo esta semana?»: the sums, done by code. */
+  figures?: WeekFigures | null;
   /** Sports the athlete cannot do for a while (a broken bike, a closed pool). */
   sportsOff: SportOff[];
   /** «Ya lo hice y no me sale»: nothing to change, the watch or «Hecho» mark it. */
@@ -128,6 +132,7 @@ export async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSi
   const off = chat && !contextOnly ? sportsOff(message ?? '', context.today) : [];
   const pain = chat && !contextOnly ? painReport(message ?? '') : null;
   const doneUnsynced = chat && !contextOnly && !wantsChange && isDoneUnsynced(message);
+  const figures = chat && !contextOnly && !wantsChange ? weekFigures(message, context, workouts) : null;
   const directives = [
     ...(ambiguity ? [ambiguityDirective(ambiguity)] : []),
     ...(toRest.length > 0 || quedadas.length > 0 ? [illnessDirective(toRest, quedadas)] : []),
@@ -137,6 +142,7 @@ export async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSi
     ...(pain ? [painDirective(pain, context.agenda, ids, context.today)] : []),
     ...(past ? [past] : []),
     ...(doneUnsynced ? [DONE_DIRECTIVE] : []),
+    ...(figures ? [weekFiguresDirective(figures)] : []),
     ...(topics.has('undo') ? [UNDO_DIRECTIVE] : []),
   ];
   return {
@@ -163,7 +169,9 @@ export async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSi
     now: context.now,
     ambiguity,
     blocked,
-    sportsOff: off, message,
+    sportsOff: off,
+    message,
     doneUnsynced,
+    figures,
   };
 }

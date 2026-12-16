@@ -61,11 +61,11 @@ export const HOLDOUT_SCENARIOS: Scenario[] = [
     checks: [noDeletes, changesAtMost(2)],
   },
   {
-    id: 'cuanto-llevo-y-cuanto-queda',
-    title: 'Minutes done and left this week',
-    critical: true,
-    message: 'cuanto llevo entrenado esta semana y cuanto me queda?',
-    checks: [noChanges, hasNumber(['40'], 'the 40 minutes done')],
+    id: 'reunion-viernes-ocho',
+    title: 'Meeting at 8 on Friday, on top of the swim',
+    critical: false,
+    message: 'me han puesto una reunion el viernes de 8 a 10 de la mañana, apaña la natacion',
+    checks: [touches('friSwim'), changesAtMost(1), noClash([{ date: '2026-12-18', start: '08:00', end: '10:00' }]), leavesAlone('thuRun')],
   },
   {
     id: 'viernes-por-la-tarde',

@@ -1,6 +1,6 @@
 /**
  * The weekly run cap as figures the model can use without adding (docs/COACH.md
- * §4.2): «tope 3 h 01 · ya hay 2 h 30 → como mucho 31' más». A small model sums
+ * §4.2): «tope 3 h 01 (2 h 30 entre lo hecho y lo planificado → como mucho 31' más)». A small model sums
  * badly (it left 3 h 55 against a cap of 3 h 01), so code subtracts. Pure.
  */
 import type { PlanningContext } from '../planning/context.ts';
@@ -24,7 +24,7 @@ export function runCapText(workouts: readonly Workout[] | undefined, context: Pl
   const margin = workouts ? runMargin(workouts, context) : null;
   if (!margin) return ` · tope de carrera a pie ${minutesText(cap)}`;
   const rest = margin.free > 0 ? `como mucho ${margin.free}' más` : 'no cabe más carrera: usa bici o piscina';
-  return ` · tope de carrera a pie ${minutesText(cap)} · ya hay ${minutesText(margin.planned)} → ${rest}`;
+  return ` · tope de carrera a pie ${minutesText(cap)} (${minutesText(margin.planned)} entre lo hecho y lo planificado → ${rest})`;
 }
 
 /**

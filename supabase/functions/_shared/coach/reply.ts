@@ -11,6 +11,7 @@ import { narrateChanges, narrateDropped, weekLine } from './narrate.ts';
 import type { CoachJobExtras } from '../types.ts';
 import { asksTheAthlete } from './attempt.ts';
 import { DONE_REPLY } from './mark-done.ts';
+import { saysFigures, weekFiguresText } from './week-figures.ts';
 import type { Attempt } from './attempt.ts';
 import type { Prepared } from './prepare.ts';
 
@@ -89,6 +90,8 @@ export function composeReply(attempt: Attempt, prep: Prepared, hasProposal: bool
     }
     // week_plans, quedada and life_event back the text.
     if (saved) return { reply: own, options: output.options };
+    // A sum asked for is right or code writes it.
+    if (prep.figures && !saysFigures(own, prep.figures)) return { reply: weekFiguresText(prep.figures), options: [] };
     // A question without changes keeps the model's words.
     if (!prep.wantsChange) return { reply: own, options: output.options };
     const mismatch = !asksTheAthlete({ reply: own, options: output.options }) && (hasProblem(attempt, 'reply') || emptyPromise(own));
