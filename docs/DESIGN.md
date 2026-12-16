@@ -123,7 +123,7 @@ Bell at the right. Then, in order:
    sessions appear below. Today selected by default. Replaces «Tu semana», «Mañana» and «También hoy».
 2. **Readiness line** (only today): ring 44 + one word («Listo», «Normal», «Cansado») + the report's
    headline on one or two lines → `/briefing`. Without check-in: «¿Cómo has dormido?» + button «Responder» → `/morning`.
-3. **Sessions of the chosen day**: first pending one as `SessionHero`, the rest as `SessionRow`.
+3. **Sessions of the chosen day**: every session as its own `SessionHero`, in time order (earliest on top); the weather line only on the next pending one.
    Rest day: the word «Descanso» in `title` and nothing else.
 4. **One pending thing** (`pending.ts`, one ranked list: invite, plan proposal, plan relief, adapt nudge,
    weekly questions, ride companion, context): the first one only, with its one or two actions, and

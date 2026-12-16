@@ -1,16 +1,15 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import type { ISODate, Workout } from '@/domain/types';
 import { Skeleton } from '@/features/briefing/Skeleton';
 import { useSessionWeather } from '@/features/weather/useSessionWeather';
 import { partnerNameFor } from '@/features/workouts/draft';
 import { SessionHero } from '@/features/workouts/SessionHero';
-import { SessionRow } from '@/features/workouts/SessionRow';
 import { errorMessage } from '@/lib/logger';
-import { ErrorNotice, FadeInView, List, Text, radius, space } from '@/ui';
+import { ErrorNotice, FadeInView, Text, radius, space } from '@/ui';
 
-import { planForToday } from './selectors';
+import { planForToday, workoutsOn } from './selectors';
 import type { TodayData } from './useTodayData';
 
 export interface TodaySessionSectionProps {
@@ -20,9 +19,10 @@ export interface TodaySessionSectionProps {
   onMore: (workout: Workout) => void;
 }
 
-/** Sessions of the chosen day: the first pending one as the hero, the rest as rows, or «Descanso». */
+/** Sessions of the chosen day, each as a full card in time order, or «Descanso». */
 export function TodaySessionSection({ data, date, onMore }: TodaySessionSectionProps) {
-  const workouts = data.weekWorkouts.filter((w) => w.date === date);
+  const workouts = workoutsOn(data.weekWorkouts, date);
+  const sessions = workouts.filter((w) => w.sport !== 'rest');
   const plan = planForToday(data.weekWorkouts, date);
   const weather = useSessionWeather(plan.hero, data.today);
   const partner = (w: Workout) => partnerNameFor(w, data.jointSessions, data.myId);
@@ -38,31 +38,20 @@ export function TodaySessionSection({ data, date, onMore }: TodaySessionSectionP
           Descanso
         </Text>
       ) : null}
-      {plan.hero ? (
+      {sessions.map((w) => (
         <SessionHero
-          workout={plan.hero}
-          partnerName={partner(plan.hero)}
-          note={weather?.onCard ? (weather.line ?? undefined) : undefined}
-          onPress={open(plan.hero)}
-          onMore={() => onMore(plan.hero as Workout)}
+          key={w.id}
+          workout={w}
+          partnerName={partner(w)}
+          note={w.id === plan.hero?.id && weather?.onCard ? (weather.line ?? undefined) : undefined}
+          onPress={open(w)}
+          onMore={() => onMore(w)}
         />
-      ) : null}
-      {plan.others.filter((w) => w.sport !== 'rest').length > 0 ? (
-        <List inset={space.lg + 22 + space.md}>
-          {plan.others
-            .filter((w) => w.sport !== 'rest')
-            .map((w) => (
-              <View key={w.id} style={styles.row}>
-                <SessionRow workout={w} partnerName={partner(w)} onPress={open(w)} />
-              </View>
-            ))}
-        </List>
-      ) : null}
+      ))}
     </FadeInView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { gap: space.md },
-  row: { paddingHorizontal: space.lg },
 });
