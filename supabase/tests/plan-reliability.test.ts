@@ -1,6 +1,6 @@
 /**
  * 20261122000400_plan_reliability.sql: no plan change lands in the past on
- * apply, a new proposal supersedes stale pending rules proposals, and
+ * apply, a new proposal supersedes every pending one (20261220000100), and
  * proposals stored already applied (Claude's apply_now) do not notify.
  */
 import assert from 'node:assert/strict';
@@ -88,7 +88,7 @@ describe('plan reliability', () => {
     assert.deepEqual(local.failed, result.failed);
   });
 
-  test('a new proposal discards older pending rules proposals of an overlapping window', async () => {
+  test('only one pending proposal: a new one replaces every pending one, an applied one does not', async () => {
     const insert = async (source: string, weekStart: string, status = 'pending') => {
       const [row] = await t.admin<{ id: string }>(
         `insert into public.plan_proposals (user_id, kind, source, week_start, changes, status)
@@ -100,14 +100,33 @@ describe('plan reliability', () => {
     };
     const statusOf = async (id: string) => (await t.admin<{ status: string }>('select status from public.plan_proposals where id = $1', [id]))[0]?.status;
 
-    const oldRules = await insert('rules', '2036-11-03');
-    const overlapping = await insert('rules', '2036-11-10');
+    const rules = await insert('rules', '2036-11-03');
     const farAway = await insert('rules', '2036-12-29');
+    assert.equal(await statusOf(rules), 'discarded', 'replaced by the next proposal');
     const claude = await insert('claude', '2036-11-03');
-    assert.equal(await statusOf(oldRules), 'discarded', 'superseded by the next rules proposal');
-    assert.equal(await statusOf(overlapping), 'discarded', 'superseded by the claude proposal (windows overlap)');
-    assert.equal(await statusOf(farAway), 'pending', 'other window untouched');
-    assert.equal(await statusOf(claude), 'pending', 'only rules proposals are superseded');
+    assert.equal(await statusOf(farAway), 'discarded', 'any week: only the latest stays pending');
+    const coach = await insert('ai_coach', '2036-11-10');
+    assert.equal(await statusOf(claude), 'discarded', 'a Claude proposal is replaced too');
+    await insert('claude', '2036-11-10', 'applied');
+    assert.equal(await statusOf(coach), 'pending', 'an apply_now proposal leaves the pending one alone');
+    const [{ n } = { n: -1 }] = await t.admin<{ n: number }>(
+      `select count(*)::int as n from public.plan_proposals where user_id = $1 and status = 'pending'`,
+      [me],
+    );
+    assert.equal(n, 1);
+  });
+
+  test('applying a replaced proposal is refused', async () => {
+    const changes = JSON.stringify([{ op: 'delete', workoutId: '00000000-0000-4000-8000-000000000000', reason: 'r' }]);
+    const [old] = await t.admin<{ id: string }>(
+      `insert into public.plan_proposals (user_id, kind, source, week_start, changes) values ($1, 'replan', 'claude', '2037-02-02', $2::jsonb) returning id`,
+      [me, changes],
+    );
+    await t.admin(`insert into public.plan_proposals (user_id, kind, source, week_start, changes) values ($1, 'replan', 'claude', '2037-02-02', $2::jsonb)`, [me, changes]);
+    await assert.rejects(
+      t.asUser(me, 'select public.apply_plan_changes($1::jsonb, $2::uuid)', [changes, old?.id]),
+      /ya no está vigente/,
+    );
   });
 
   test('a proposal stored already applied (apply_now) does not notify; a pending one does', async () => {

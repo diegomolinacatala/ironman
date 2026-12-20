@@ -137,7 +137,7 @@ export const proposePlanChangesTool: RegisteredTool = defineTool({
   name: 'propose_plan_changes',
   title: 'Proponer cambios en el plan',
   description: [
-    'Propone cambios del plan para que el usuario los revise y acepte en la app (recibe una notificación). Flujo: get_planning_context → propose_plan_changes con dry_run: true → corrige lo que digan warnings → la misma llamada sin dry_run.',
+    'Propone cambios del plan para que el usuario los revise y acepte en la app (recibe una notificación). Solo hay una propuesta pendiente a la vez: una nueva sustituye a la que hubiera sin aceptar, así que incluye todos los cambios en una sola. Flujo: get_planning_context → propose_plan_changes con dry_run: true → corrige lo que digan warnings → la misma llamada sin dry_run.',
     'Siempre devuelve weeks (minutos de cada semana antes y después frente al objetivo) y warnings (solo lo que EMPEORAN estos cambios; severity fix = corrígelo, note = cuéntaselo al usuario). Un aviso no bloquea la propuesta. dry_run: true no guarda ni notifica y además devuelve invalidChanges.',
     'Cada cambio (camelCase) es uno de:',
     '{"op":"add","workout":{date,startTime?,sport,title,description?,durationMin,distanceM?,intensity,tss?,steps?,isKey?,coaching?},"reason"} ·',

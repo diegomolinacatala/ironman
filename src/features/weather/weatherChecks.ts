@@ -99,6 +99,9 @@ export function coveredWorkoutIds(proposals: readonly PlanProposal[]): string[] 
  */
 export function mayPropose(proposals: readonly PlanProposal[], signature: string, today: ISODate, state: WeatherCheckState): boolean {
   if (!signature) return false;
+  // Only one proposal is pending at a time and a new one replaces it: an automatic weather
+  // check never replaces a plan the athlete's Claude or coach left waiting for review.
+  if (proposals.some((p) => p.status === 'pending' && !isWeatherProposal(p))) return false;
   const weather = proposals.filter(isWeatherProposal);
   if (weather.some((p) => createdOn(p) === today)) return false;
   return !weather.some((p) => signatureOfProposal(p) === signature && !(p.status === 'discarded' && state.expired.includes(signature)));

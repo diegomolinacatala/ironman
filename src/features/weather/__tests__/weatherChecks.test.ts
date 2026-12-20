@@ -70,6 +70,12 @@ describe('one weather proposal a day, never the same one twice', () => {
     expect(mayPropose([proposal()], 'w1-bbbb', addDays(TUE, 1), state)).toBe(true);
   });
 
+  it('never replaces a proposal from Claude or the coach waiting for review', () => {
+    const claude = proposal({ id: 'c1', source: 'claude', model: null });
+    expect(mayPropose([claude], 'w1-bbbb', addDays(TUE, 1), state)).toBe(false);
+    expect(mayPropose([{ ...claude, status: 'applied' }], 'w1-bbbb', addDays(TUE, 1), state)).toBe(true);
+  });
+
   it('a proposal the athlete discarded never comes back', () => {
     const refused = proposal({ status: 'discarded' });
     expect(mayPropose([refused], 'w1-aaaa', addDays(TUE, 3), state)).toBe(false);
