@@ -31,7 +31,9 @@ function OutcomeNote({ outcome }: { outcome: ApplyOutcome }) {
 function ReadOnlyNote({ proposal }: { proposal: PlanProposal }) {
   return (
     <Text variant="callout" color="textMuted">
-      {`${proposalStatusLabel(proposal.status)}. Solo lectura.`}
+      {proposal.status === 'discarded'
+        ? 'Descartada o sustituida por una propuesta más reciente: solo cuenta la última. Solo lectura.'
+        : `${proposalStatusLabel(proposal.status)}. Solo lectura.`}
     </Text>
   );
 }

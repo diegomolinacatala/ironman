@@ -1,7 +1,7 @@
 import { applyPlanChanges as applyChanges, normalizeCoaching, withCoachingPatch } from '@/domain/changes';
 import type { ApplyResult, CompletedData, DateRange, PlanChange, UUID, Workout, WorkoutDraft, WorkoutPatch } from '@/domain/types';
 
-import type { Repository } from '../../repository';
+import { RepositoryError, type Repository } from '../../repository';
 import type { DemoClock, DemoDb } from '../db';
 import { feedForCompletion } from '../events';
 import { feedForJointCompletion } from '../togetherOps';
@@ -87,9 +87,15 @@ export function workoutsDemo({ store }: DemoDeps): WorkoutMethods {
     return store.update((db, clock) => patchWorkout(db, me, id, patch, clock));
   }
 
+  /** Same text as public.apply_plan_changes (20261220000100) when a newer proposal replaced this one. */
+  const STALE_PROPOSAL_MESSAGE = 'Esta propuesta ya no está vigente: hay una más reciente. Revisa la última.';
+
   async function applyPlanChanges(changes: PlanChange[], proposalId?: UUID): Promise<ApplyResult> {
     const me = await requireMe(store);
     return store.update((db, clock) => {
+      if (proposalId && db.proposals.some((p) => p.id === proposalId && p.userId === me && p.status === 'discarded')) {
+        throw new RepositoryError('conflict', STALE_PROPOSAL_MESSAGE);
+      }
       const mine = db.workouts.filter((w) => w.userId === me);
       const result = applyChanges(mine, changes, { userId: me, now: clock.now, newId: clock.newId });
       const proposal = proposalId ? db.proposals.find((p) => p.id === proposalId && p.userId === me) : undefined;

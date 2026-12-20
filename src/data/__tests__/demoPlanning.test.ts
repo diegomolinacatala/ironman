@@ -87,6 +87,17 @@ describe('demo wellness & nutrition', () => {
     await repo.store.dispose();
   });
 
+  it('only the latest proposal stays pending, and a replaced one cannot be applied', async () => {
+    const repo = await signedInRepo();
+    const draft = { kind: 'replan' as const, weekStart: '2026-10-26', summary: 's', changes: [], model: null };
+    const first = await repo.createProposal({ ...draft, source: 'claude' });
+    const second = await repo.createProposal({ ...draft, source: 'rules' });
+    const pending = await repo.listProposals('pending');
+    expect(pending.map((p) => p.id)).toEqual([second.id]);
+    await expect(repo.applyPlanChanges([], first.id)).rejects.toMatchObject({ code: 'conflict' });
+    await repo.store.dispose();
+  });
+
   it('registers push tokens and updates proposal status', async () => {
     const repo = await signedInRepo();
     await repo.registerPushToken('deadbeef00', 'ios');
