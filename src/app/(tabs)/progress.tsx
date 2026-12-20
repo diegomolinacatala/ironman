@@ -3,7 +3,7 @@
  * big number, the race on top, then Nutrición, Hábitos and Carreras as a list. Each chart opens
  * `/stats/[section]` with its detail. No folds.
  */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { nutritionFigure, weekFigure, weekPlannedText } from '@/features/progress/progressFigures';
@@ -19,15 +19,38 @@ import { useHabitImpacts } from '@/features/progress/useHabitImpacts';
 import { useProgressData } from '@/features/progress/useProgressData';
 import { trimLeadingEmpty, volumeSummary } from '@/features/progress/volumeModel';
 import { WeekChart } from '@/features/progress/WeekChart';
+import { StatsView } from '@/features/stats/StatsView';
 import { useZoneReviewSnooze } from '@/features/progress/zoneReviewSnooze';
 import { recoverySummary } from '@/features/progress/recoveryModel';
 import { ThresholdSuggestions } from '@/features/thresholds/ThresholdSuggestions';
 import { useToday } from '@/lib/useToday';
-import { ErrorNotice, List, ListRow, Loading, Screen } from '@/ui';
+import { ErrorNotice, List, ListRow, Loading, Screen, Segmented } from '@/ui';
 
 const open = (section: 'week' | 'form' | 'recovery' | 'habits') => () => router.push(`/stats/${section}`);
 
+type ProgressView = 'trend' | 'stats';
+const VIEW_OPTIONS: { value: ProgressView; label: string }[] = [
+  { value: 'trend', label: 'Evolución' },
+  { value: 'stats', label: 'Estadísticas' },
+];
+
+/** «Evolución | Estadísticas» under the title; the choice lives in the URL (`?view=`), like Plan. */
+function ProgressViewSwitch({ value }: { value: ProgressView }) {
+  return (
+    <Segmented<ProgressView>
+      accessibilityLabel="Vista de progreso"
+      options={VIEW_OPTIONS}
+      value={value}
+      onChange={(view) => {
+        if (view !== value) router.setParams({ view });
+      }}
+    />
+  );
+}
+
 export default function ProgressScreen() {
+  const params = useLocalSearchParams<{ view?: string }>();
+  const view: ProgressView = params.view === 'stats' ? 'stats' : 'trend';
   const today = useToday();
   const data = useProgressData(today);
   const bottomPadding = useTabBottomPadding();
@@ -54,60 +77,62 @@ export default function ProgressScreen() {
       onRefresh={data.refetch}
       refreshing={data.isRefetching}
       contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
-      {data.error ? <ErrorNotice message={data.error} onRetry={data.refetch} /> : null}
-      {data.isLoading ? <Loading label="Cargando tu actividad…" /> : null}
-      {data.racesLoaded ? <RaceLine race={data.race} today={today} predicted={data.predicted} /> : null}
-      <ThresholdSuggestions today={today} fallback={zoneLine} />
+      <ProgressViewSwitch value={view} />
+      {view === 'stats' ? <StatsView today={today} /> : null}
+      {view === 'stats' ? null : (
+        <>
+          {data.error ? <ErrorNotice message={data.error} onRetry={data.refetch} /> : null}
+          {data.isLoading ? <Loading label="Cargando tu actividad…" /> : null}
+          {data.racesLoaded ? <RaceLine race={data.race} today={today} predicted={data.predicted} /> : null}
+          <ThresholdSuggestions today={today} fallback={zoneLine} />
 
-      {data.volume.length > 0 ? (
-        <ChartBlock
-          title="Esta semana"
-          value={week.value}
-          unit={week.unit}
-          caption={weekPlannedText(data.volume) ?? undefined}
-          accessibilityLabel={`Esta semana. ${volumeSummary(data.volume)} Ver detalle.`}
-          onPress={open('week')}>
-          <WeekChart weeks={trimLeadingEmpty(data.volume)} />
-        </ChartBlock>
-      ) : null}
+          {data.volume.length > 0 ? (
+            <ChartBlock
+              title="Esta semana"
+              value={week.value}
+              unit={week.unit}
+              caption={weekPlannedText(data.volume) ?? undefined}
+              accessibilityLabel={`Esta semana. ${volumeSummary(data.volume)} Ver detalle.`}
+              onPress={open('week')}>
+              <WeekChart weeks={trimLeadingEmpty(data.volume)} />
+            </ChartBlock>
+          ) : null}
 
-      {data.pmc && latest ? (
-        <ChartBlock
-          title="Forma"
-          value={formatInt(latest.ctl)}
-          caption={formWord(latest.tsb)}
-          accessibilityLabel={`Forma. ${formWord(latest.tsb)}. ${pmcSummary(data.pmc)} Ver detalle.`}
-          onPress={open('form')}>
-          <FormChart series={data.pmc} race={data.race} />
-        </ChartBlock>
-      ) : data.pmc ? (
-        <ChartEmpty title="Forma" message="Sin carga registrada todavía." />
-      ) : null}
+          {data.pmc && latest ? (
+            <ChartBlock
+              title="Forma"
+              value={formatInt(latest.ctl)}
+              caption={formWord(latest.tsb)}
+              accessibilityLabel={`Forma. ${formWord(latest.tsb)}. ${pmcSummary(data.pmc)} Ver detalle.`}
+              onPress={open('form')}>
+              <FormChart series={data.pmc} race={data.race} />
+            </ChartBlock>
+          ) : data.pmc ? (
+            <ChartEmpty title="Forma" message="Sin carga registrada todavía." />
+          ) : null}
 
-      {data.recovery && hasRecovery ? (
-        <ChartBlock
-          title="Recuperación"
-          accessibilityLabel={`Recuperación. ${recovery.map(recoverySummary).join(' ')} Ver detalle.`}
-          onPress={open('recovery')}>
-          <RecoveryLines series={recovery} />
-        </ChartBlock>
-      ) : data.recovery ? (
-        <ChartEmpty title="Recuperación" message="Conecta tu reloj para ver VFC, pulso y sueño." />
-      ) : null}
+          {data.recovery && hasRecovery ? (
+            <ChartBlock
+              title="Recuperación"
+              accessibilityLabel={`Recuperación. ${recovery.map(recoverySummary).join(' ')} Ver detalle.`}
+              onPress={open('recovery')}>
+              <RecoveryLines series={recovery} />
+            </ChartBlock>
+          ) : data.recovery ? (
+            <ChartEmpty title="Recuperación" message="Conecta tu reloj para ver VFC, pulso y sueño." />
+          ) : null}
 
-      <List>
-        <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
-        <ListRow
-          title="Hábitos"
-          value={habitsCount > 0 ? String(habitsCount) : undefined}
-          onPress={open('habits')}
-        />
-        <ListRow
-          title="Carreras"
-          value={data.racesLoaded && data.upcomingRaces > 0 ? String(data.upcomingRaces) : undefined}
-          onPress={() => router.push('/races')}
-        />
-      </List>
+          <List>
+            <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
+            <ListRow title="Hábitos" value={habitsCount > 0 ? String(habitsCount) : undefined} onPress={open('habits')} />
+            <ListRow
+              title="Carreras"
+              value={data.racesLoaded && data.upcomingRaces > 0 ? String(data.upcomingRaces) : undefined}
+              onPress={() => router.push('/races')}
+            />
+          </List>
+        </>
+      )}
     </Screen>
   );
 }
