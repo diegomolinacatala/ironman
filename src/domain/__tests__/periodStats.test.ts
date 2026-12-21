@@ -1,5 +1,5 @@
 import type { Workout } from '../types';
-import { favouriteWeekday, intensityMinutes, isCurrentPeriod, periodFor, periodStats, shiftPeriod, wasPlanned } from '../periodStats';
+import { intensityMinutes, isCurrentPeriod, periodFor, periodStats, racePaceZone, raceFor, shiftPeriod, wasPlanned } from '../periodStats';
 import { makeWorkout } from './fixtures';
 
 const done = (over: Partial<Workout>): Workout =>
@@ -65,6 +65,35 @@ describe('intensity of one session', () => {
 
   it('without steps the whole session counts at its intensity', () => {
     expect(intensityMinutes(done({ durationMin: 40, intensity: 'vo2' }))).toEqual({ vo2: 40 });
+  });
+});
+
+describe('race pace counts at the zone of its race', () => {
+  const races = [
+    { date: '2026-12-13', distance: 'run_10k' as const },
+    { date: '2027-01-31', distance: 'run_half' as const },
+  ];
+
+  it('zone by distance and the next race from the session day', () => {
+    expect(racePaceZone('run_10k')).toBe('threshold');
+    expect(racePaceZone('run_half')).toBe('tempo');
+    expect(racePaceZone('full')).toBe('endurance');
+    expect(raceFor('2026-12-01', races)?.distance).toBe('run_10k');
+    expect(raceFor('2026-12-20', races)?.distance).toBe('run_half');
+    expect(raceFor('2027-03-01', races)?.distance).toBe('run_half');
+    expect(raceFor('2026-12-01', [])).toBeNull();
+  });
+
+  it('a session at race pace before the 10K is threshold, after it tempo; with no race, tempo', () => {
+    const steps = [
+      { kind: 'warmup' as const, durationMin: 10, intensity: 'endurance' as const },
+      { kind: 'work' as const, durationMin: 20, intensity: 'race' as const },
+    ];
+    const before = done({ date: '2026-12-01', durationMin: 30, steps, intensity: 'race', completed: { durationMin: 30 } });
+    const after = done({ date: '2026-12-20', durationMin: 30, steps, intensity: 'race', completed: { durationMin: 30 } });
+    expect(intensityMinutes(before, races)).toEqual({ endurance: 10, threshold: 20 });
+    expect(intensityMinutes(after, races)).toEqual({ endurance: 10, tempo: 20 });
+    expect(intensityMinutes(done({ durationMin: 40, intensity: 'race' }))).toEqual({ tempo: 40 });
   });
 });
 
@@ -148,13 +177,48 @@ describe('period statistics', () => {
     ]);
   });
 
-  it('timeline, calendar, weekdays and time of day', () => {
+  it('timeline and calendar', () => {
     expect(stats.timeline.map((b) => b.label)).toEqual(['L', 'M', 'X', 'J', 'V', 'S', 'D']);
     expect(stats.timeline[0].minutes).toBe(105);
     expect(stats.timeline[4].future).toBe(true);
     expect(stats.days[0]).toMatchObject({ sessions: 2, sport: 'run' });
-    expect(favouriteWeekday(stats.weekdays)).toBe(2);
-    expect(stats.dayparts.map((d) => d.sessions)).toEqual([2, 1, 1, 0]);
+  });
+
+  it('easy runs: pace by distance, pulse by time, against the previous week', () => {
+    const withHr = [
+      done({
+        date: '2026-12-14',
+        sport: 'run',
+        durationMin: 60,
+        distanceM: 10000,
+        intensity: 'endurance',
+        completed: { durationMin: 60, avgHr: 140 },
+      }),
+      done({
+        date: '2026-12-16',
+        sport: 'run',
+        durationMin: 30,
+        distanceM: 5000,
+        intensity: 'recovery',
+        completed: { durationMin: 30, avgHr: 130 },
+      }),
+      done({ date: '2026-12-15', sport: 'run', durationMin: 40, distanceM: 9000, intensity: 'threshold' }),
+      done({
+        date: '2026-12-08',
+        sport: 'run',
+        durationMin: 62,
+        distanceM: 10000,
+        intensity: 'endurance',
+        completed: { durationMin: 62, avgHr: 143 },
+      }),
+    ];
+    const easy = periodStats(periodFor('week', today), withHr, today).easyRuns;
+    expect(easy?.count).toBe(2);
+    expect(easy?.pace).toBeCloseTo(360);
+    expect(easy?.avgHr).toBeCloseTo((140 * 60 + 130 * 30) / 90);
+    expect(easy?.previous?.pace).toBeCloseTo(372);
+    expect(easy?.points.map((p) => p.date)).toEqual(['2026-12-14', '2026-12-16']);
+    expect(periodStats(periodFor('week', '2026-12-28'), withHr, today).easyRuns).toBeNull();
   });
 
   it('plan compliance counts planned sessions due by today, not watch-only ones', () => {

@@ -3,11 +3,10 @@
  * no gradients, no animation (docs/DESIGN.md §2 and §4).
  */
 import { StyleSheet, View } from 'react-native';
-import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import type { DayCell, StatsScope, TimelineBucket } from '@/domain/periodStats';
+import type { DayCell, EasyRunPoint, StatsScope, TimelineBucket } from '@/domain/periodStats';
 import { weekdayOf } from '@/domain/dates';
-import type { Sport } from '@/domain/types';
 import { Text, fonts, radius, space, useTheme } from '@/ui';
 
 import { useChartWidth } from '../progress/useChartWidth';
@@ -151,8 +150,7 @@ export function DayGrid({ days, scope }: { days: readonly DayCell[]; scope: Stat
   const fill = (d: DayCell) => (d.sport ? sport(d.sport).base : colors.surfaceAlt);
   const opacity = (d: DayCell) => (d.future ? 0.45 : d.sport ? cellOpacity(d.minutes, max) : 1);
   // White on a strong sport colour; on a pale one (a short day) the ink text reads better.
-  const dayTextColor = (d: DayCell) =>
-    !d.sport || d.future ? colors.textMuted : opacity(d) >= 0.7 || isDark ? '#FFFFFF' : colors.text;
+  const dayTextColor = (d: DayCell) => (!d.sport || d.future ? colors.textMuted : opacity(d) >= 0.7 || isDark ? '#FFFFFF' : colors.text);
 
   if (scope === 'year') {
     const offset = days.length > 0 ? weekdayOf(days[0].date) : 0;
@@ -223,67 +221,44 @@ export function DayGrid({ days, scope }: { days: readonly DayCell[]; scope: Stat
 }
 
 // ---------------------------------------------------------------------------
-// Small column chart (weekdays, time of day)
+// Easy-run pace line (faster = higher)
 // ---------------------------------------------------------------------------
 
-export function ColumnChart({
-  values,
-  labels,
-  color,
-  height = 96,
-  highlight,
-}: {
-  values: readonly number[];
-  labels: readonly string[];
-  color: string;
-  height?: number;
-  highlight?: number | null;
-}) {
+/** Each easy run's pace as a dot on a line, oldest on the left; the fastest and slowest paces labelled. */
+export function PaceLine({ points, color, height = 110 }: { points: readonly EasyRunPoint[]; color: string; height?: number }) {
   const { colors } = useTheme();
-  const max = Math.max(1, ...values);
-  const barRoom = height - 20;
+  const { width, onLayout } = useChartWidth();
+  const top = 16;
+  const bottom = height - 16;
+  const paces = points.map((p) => p.pace);
+  const fast = Math.min(...paces);
+  const slow = Math.max(...paces);
+  const span = Math.max(1, slow - fast);
+  const x = (i: number) => (points.length === 1 ? width / 2 : 8 + (i / (points.length - 1)) * (width - 16));
+  // Faster (fewer s/km) is drawn higher.
+  const y = (pace: number) => top + ((pace - fast) / span) * (bottom - top);
+  const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.pace).toFixed(1)}`).join(' ');
+  const label = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
   return (
-    <View style={[styles.columns, { height }]}>
-      {values.map((v, i) => (
-        <View key={labels[i]} style={styles.column}>
-          <View style={[styles.columnTrack, { height: barRoom }]}>
-            <View
-              style={{
-                height: v > 0 ? Math.max(4, (v / max) * barRoom) : 3,
-                borderRadius: radius.sm / 2,
-                backgroundColor: v > 0 ? color : colors.surfaceAlt,
-                opacity: highlight == null || highlight === i ? 1 : 0.45,
-              }}
-            />
-          </View>
-          <Text variant="caption" color={highlight === i ? 'text' : 'textMuted'} numberOfLines={1}>
-            {labels[i]}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** Sport colour swatch + label, for legends. */
-export function Swatch({ color, label, value }: { color: string; label: string; value?: string }) {
-  return (
-    <View style={styles.swatchRow}>
-      <View style={[styles.swatch, { backgroundColor: color }]} />
-      <Text variant="callout" style={styles.swatchLabel} numberOfLines={1}>
-        {label}
-      </Text>
-      {value ? (
-        <Text variant="callout" color="textMuted">
-          {value}
-        </Text>
+    <View onLayout={onLayout} style={{ height }}>
+      {width > 0 ? (
+        <Svg width={width} height={height}>
+          <Line x1={0} x2={width} y1={top} y2={top} stroke={colors.border} strokeWidth={1} strokeDasharray="3 4" />
+          <Line x1={0} x2={width} y1={bottom} y2={bottom} stroke={colors.border} strokeWidth={1} strokeDasharray="3 4" />
+          <SvgText x={width} y={top - 4} fontSize={11} fontFamily={fonts.body} fill={colors.textMuted} textAnchor="end">
+            {label(fast)}
+          </SvgText>
+          <SvgText x={width} y={bottom + 13} fontSize={11} fontFamily={fonts.body} fill={colors.textMuted} textAnchor="end">
+            {label(slow)}
+          </SvgText>
+          <Path d={path} stroke={color} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+          {points.map((p, i) => (
+            <Circle key={`${p.date}-${i}`} cx={x(i)} cy={y(p.pace)} r={3.5} fill={color} />
+          ))}
+        </Svg>
       ) : null}
     </View>
   );
-}
-
-export function sportColors(theme: ReturnType<typeof useTheme>, s: Sport): string {
-  return theme.sport(s).base;
 }
 
 const styles = StyleSheet.create({
@@ -306,10 +281,4 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 12,
   },
-  columns: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs },
-  column: { flex: 1, alignItems: 'stretch', gap: 4 },
-  columnTrack: { justifyContent: 'flex-end' },
-  swatchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  swatch: { width: 10, height: 10, borderRadius: 5 },
-  swatchLabel: { flex: 1 },
 });

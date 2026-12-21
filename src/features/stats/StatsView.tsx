@@ -6,14 +6,23 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useWorkouts } from '@/data/queries';
+import { useRaces, useWorkouts } from '@/data/queries';
 import { isCurrentPeriod, periodFor, periodStats, shiftPeriod, type StatsScope } from '@/domain/periodStats';
 import type { ISODate } from '@/domain/types';
 import { EmptyState, ErrorNotice, IconButton, Loading, Segmented, Text, sectionGap, space } from '@/ui';
 import { errorMessage } from '@/lib/logger';
 
 import { SCOPE_OPTIONS } from './statsModel';
-import { ConsistencyCard, DisciplinesCard, HeroCard, IntensityCard, RecordsCard, RhythmCard, TimelineCard, TotalsCard } from './StatsCards';
+import {
+  ConsistencyCard,
+  DisciplinesCard,
+  HeroCard,
+  IntensityCard,
+  EasyRunsCard,
+  RecordsCard,
+  TimelineCard,
+  TotalsCard,
+} from './StatsCards';
 
 export function StatsView({ today }: { today: ISODate }) {
   const [scope, setScope] = useState<StatsScope>('month');
@@ -23,9 +32,11 @@ export function StatsView({ today }: { today: ISODate }) {
   const current = isCurrentPeriod(period, today);
   // One query: this period and the one before it (for «más que noviembre»).
   const workouts = useWorkouts({ from: previous.from, to: period.to });
+  // Race pace counts at the zone of the race it prepares (domain/periodStats racePaceZone).
+  const races = useRaces();
   const stats = useMemo(
-    () => (workouts.data ? periodStats(periodFor(scope, anchor), workouts.data, today) : null),
-    [workouts.data, scope, anchor, today],
+    () => (workouts.data ? periodStats(periodFor(scope, anchor), workouts.data, today, races.data ?? []) : null),
+    [workouts.data, races.data, scope, anchor, today],
   );
 
   const move = (delta: number) => setAnchor(shiftPeriod(period, delta).from);
@@ -67,11 +78,12 @@ export function StatsView({ today }: { today: ISODate }) {
           <DisciplinesCard stats={stats} />
           <IntensityCard stats={stats} />
           <TimelineCard stats={stats} />
-          <RhythmCard stats={stats} />
+          <EasyRunsCard stats={stats} previous={previous} />
           <RecordsCard stats={stats} />
           <TotalsCard stats={stats} />
           <Text variant="caption" color="textMuted">
-            La intensidad sale de la estructura de cada sesión, repartida en el tiempo que hiciste.
+            La intensidad sale de la estructura de cada sesión, repartida en el tiempo que hiciste. El ritmo de carrera cuenta en la zona de
+            la carrera que preparas.
           </Text>
         </View>
       ) : null}

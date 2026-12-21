@@ -11,8 +11,17 @@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale/es';
 
-import { addDays, diffDays, isoWeekNumber, parseISODate, startOfWeek, timeToMinutes, weekdayOf } from './dates';
-import { INTENSITIES, type ISODate, type Intensity, type Sport, type Workout, type WorkoutStep } from './types';
+import { addDays, diffDays, isoWeekNumber, parseISODate, startOfWeek, weekdayOf } from './dates';
+import {
+  INTENSITIES,
+  type ISODate,
+  type Intensity,
+  type Race,
+  type RaceDistance,
+  type Sport,
+  type Workout,
+  type WorkoutStep,
+} from './types';
 
 export type StatsScope = 'week' | 'month' | 'year';
 
@@ -132,8 +141,41 @@ function stepMinutes(step: WorkoutStep): number {
   return Math.max(0, base) * repeat;
 }
 
-/** Minutes done at each intensity in one session (see the file header). */
-export function intensityMinutes(w: Workout): Partial<Record<Intensity, number>> {
+/**
+ * The zone a «ritmo carrera» block really is, by the race it prepares: a 10K is run around
+ * threshold, a half marathon at tempo, an Ironman at base.
+ */
+const RACE_PACE_ZONE: Record<RaceDistance, Intensity> = {
+  run_5k: 'vo2',
+  run_10k: 'threshold',
+  run_half: 'tempo',
+  run_marathon: 'tempo',
+  sprint: 'threshold',
+  olympic: 'threshold',
+  half: 'tempo',
+  full: 'endurance',
+  other: 'tempo',
+};
+
+export function racePaceZone(distance: RaceDistance): Intensity {
+  return RACE_PACE_ZONE[distance];
+}
+
+/** The race a session on `date` prepares: the next one from that day, else the last one before. */
+export function raceFor(date: ISODate, races: readonly Pick<Race, 'date' | 'distance'>[]): Pick<Race, 'date' | 'distance'> | null {
+  const sorted = [...races].sort((a, b) => a.date.localeCompare(b.date));
+  return sorted.find((r) => r.date >= date) ?? sorted[sorted.length - 1] ?? null;
+}
+
+/** «Ritmo carrera» → the race's zone (tempo when there is no race). */
+export function resolveIntensity(intensity: Intensity, date: ISODate, races: readonly Pick<Race, 'date' | 'distance'>[]): Intensity {
+  if (intensity !== 'race') return intensity;
+  const race = raceFor(date, races);
+  return race ? racePaceZone(race.distance) : 'tempo';
+}
+
+/** Minutes done at each intensity in one session (see the file header); race pace counts at its race's zone. */
+export function intensityMinutes(w: Workout, races: readonly Pick<Race, 'date' | 'distance'>[] = []): Partial<Record<Intensity, number>> {
   const total = doneMinutes(w);
   if (total <= 0) return {};
   const parts = (w.steps ?? []).map((s) => ({
@@ -141,9 +183,12 @@ export function intensityMinutes(w: Workout): Partial<Record<Intensity, number>>
     minutes: stepMinutes(s),
   }));
   const planned = parts.reduce((sum, p) => sum + p.minutes, 0);
-  if (planned <= 0) return { [w.intensity]: total };
+  if (planned <= 0) return { [resolveIntensity(w.intensity, w.date, races)]: total };
   const out: Partial<Record<Intensity, number>> = {};
-  for (const p of parts) out[p.intensity] = (out[p.intensity] ?? 0) + (p.minutes / planned) * total;
+  for (const p of parts) {
+    const zone = resolveIntensity(p.intensity, w.date, races);
+    out[zone] = (out[zone] ?? 0) + (p.minutes / planned) * total;
+  }
   return out;
 }
 
@@ -201,6 +246,25 @@ export interface PeriodRecord {
   sport: Sport;
 }
 
+export interface EasyRunPoint {
+  date: ISODate;
+  /** s/km */
+  pace: number;
+  avgHr: number | null;
+}
+
+export interface EasyRuns {
+  count: number;
+  /** Weighted by distance: total time / total km, s/km. */
+  pace: number;
+  /** Weighted by time, over the runs with pulse; null without pulse. */
+  avgHr: number | null;
+  /** Same figures in the previous period, null when it had no easy runs. */
+  previous: { pace: number; avgHr: number | null } | null;
+  /** Each easy run in date order (for the line). */
+  points: EasyRunPoint[];
+}
+
 export interface PeriodStats {
   period: StatsPeriod;
   /** Days of the period up to today (all of them for a past period). */
@@ -220,14 +284,8 @@ export interface PeriodStats {
   intensity: IntensitySplit[];
   timeline: TimelineBucket[];
   days: DayCell[];
-  /** Minutes by weekday, 0 = Monday. */
-  weekdays: number[];
-  /** Sessions by time of day (sessions without a start time are left out). */
-  dayparts: {
-    key: 'morning' | 'midday' | 'afternoon' | 'evening';
-    label: string;
-    sessions: number;
-  }[];
+  /** Easy runs (recovery / base sessions of 3 km or more): pace and pulse, against the previous period. */
+  easyRuns: EasyRuns | null;
   longestStreak: number;
   /** Planned sessions due by today that were done / due. */
   plan: { done: number; due: number };
@@ -244,10 +302,10 @@ const SPLIT_SPORTS: readonly Sport[] = ['run', 'bike', 'swim'];
 const MONTH_LETTERS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const WEEKDAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
-function splitOf(sport: Sport | null, sessions: readonly Workout[]): IntensitySplit {
+function splitOf(sport: Sport | null, sessions: readonly Workout[], races: readonly Pick<Race, 'date' | 'distance'>[]): IntensitySplit {
   const sum: Partial<Record<Intensity, number>> = {};
   for (const w of sessions) {
-    for (const [k, v] of Object.entries(intensityMinutes(w)) as [Intensity, number][]) sum[k] = (sum[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(intensityMinutes(w, races)) as [Intensity, number][]) sum[k] = (sum[k] ?? 0) + v;
   }
   const minutes = INTENSITIES.reduce((acc, i) => acc + (sum[i] ?? 0), 0);
   const parts = INTENSITIES.filter((i) => (sum[i] ?? 0) > 0).map((i) => ({
@@ -389,21 +447,41 @@ function recordsOf(sessions: readonly Workout[]): PeriodRecord[] {
   return out;
 }
 
-function daypartOf(time: string | null): 'morning' | 'midday' | 'afternoon' | 'evening' | null {
-  if (!time) return null;
-  const m = timeToMinutes(time);
-  if (!Number.isFinite(m)) return null;
-  if (m < 12 * 60) return 'morning';
-  if (m < 16 * 60) return 'midday';
-  if (m < 20 * 60) return 'afternoon';
-  return 'evening';
+const EASY: readonly Intensity[] = ['recovery', 'endurance'];
+const EASY_MIN_DISTANCE = 3000;
+
+function easyRunPoints(sessions: readonly Workout[]): EasyRunPoint[] {
+  return sessions
+    .filter((w) => w.sport === 'run' && EASY.includes(w.intensity) && doneDistance(w) >= EASY_MIN_DISTANCE && doneMinutes(w) > 0)
+    .map((w) => ({ date: w.date, pace: (doneMinutes(w) * 60) / (doneDistance(w) / 1000), avgHr: w.completed?.avgHr ?? null, w }))
+    .filter((p) => p.pace >= 150 && p.pace <= 600)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(({ date, pace, avgHr }) => ({ date, pace, avgHr }));
+}
+
+function easyFigures(sessions: readonly Workout[]): { pace: number; avgHr: number | null; count: number } | null {
+  const runs = sessions.filter(
+    (w) => w.sport === 'run' && EASY.includes(w.intensity) && doneDistance(w) >= EASY_MIN_DISTANCE && doneMinutes(w) > 0,
+  );
+  if (runs.length === 0) return null;
+  const minutes = runs.reduce((s, w) => s + doneMinutes(w), 0);
+  const km = runs.reduce((s, w) => s + doneDistance(w), 0) / 1000;
+  const withHr = runs.filter((w) => (w.completed?.avgHr ?? 0) > 0);
+  const hrMinutes = withHr.reduce((s, w) => s + doneMinutes(w), 0);
+  const avgHr = hrMinutes > 0 ? withHr.reduce((s, w) => s + (w.completed?.avgHr ?? 0) * doneMinutes(w), 0) / hrMinutes : null;
+  return { pace: (minutes * 60) / km, avgHr, count: runs.length };
 }
 
 /**
  * @param workouts any workouts; only those in the period (and the previous one, for the
  *   comparison) are read
  */
-export function periodStats(period: StatsPeriod, workouts: readonly Workout[], today: ISODate): PeriodStats {
+export function periodStats(
+  period: StatsPeriod,
+  workouts: readonly Workout[],
+  today: ISODate,
+  races: readonly Pick<Race, 'date' | 'distance'>[] = [],
+): PeriodStats {
   const inPeriod = workouts.filter((w) => w.date >= period.from && w.date <= period.to);
   const sessions = inPeriod.filter(countsAsTraining);
   const prev = shiftPeriod(period, -1);
@@ -433,11 +511,12 @@ export function periodStats(period: StatsPeriod, workouts: readonly Workout[], t
   });
 
   const intensity = [
-    splitOf(null, sessions),
+    splitOf(null, sessions, races),
     ...SPLIT_SPORTS.map((s) =>
       splitOf(
         s,
         sessions.filter((w) => w.sport === s),
+        races,
       ),
     ),
   ].filter((split) => split.minutes > 0);
@@ -465,21 +544,17 @@ export function periodStats(period: StatsPeriod, workouts: readonly Workout[], t
     };
   });
 
-  const weekdays = [0, 0, 0, 0, 0, 0, 0];
-  for (const w of sessions) weekdays[weekdayOf(w.date)] += doneMinutes(w);
-
-  const dayparts = (
-    [
-      ['morning', 'Mañana'],
-      ['midday', 'Mediodía'],
-      ['afternoon', 'Tarde'],
-      ['evening', 'Noche'],
-    ] as const
-  ).map(([key, label]) => ({
-    key,
-    label,
-    sessions: sessions.filter((w) => daypartOf(w.startTime) === key).length,
-  }));
+  const easyNow = easyFigures(sessions);
+  const easyBefore = easyFigures(workouts.filter((w) => w.date >= prev.from && w.date <= prev.to && countsAsTraining(w)));
+  const easyRuns: EasyRuns | null = easyNow
+    ? {
+        count: easyNow.count,
+        pace: easyNow.pace,
+        avgHr: easyNow.avgHr,
+        previous: easyBefore ? { pace: easyBefore.pace, avgHr: easyBefore.avgHr } : null,
+        points: easyRunPoints(sessions),
+      }
+    : null;
 
   // Due: planned sessions of past days, and today's once they are done or skipped.
   const due = inPeriod.filter(
@@ -506,8 +581,7 @@ export function periodStats(period: StatsPeriod, workouts: readonly Workout[], t
     intensity,
     timeline,
     days,
-    weekdays,
-    dayparts,
+    easyRuns,
     longestStreak: longestStreakOf(trained, period.from, period.to),
     plan,
     loadTotal: sessions.reduce((s, w) => s + (w.completed?.tss ?? w.tss ?? 0), 0),
@@ -516,10 +590,4 @@ export function periodStats(period: StatsPeriod, workouts: readonly Workout[], t
     records: recordsOf(sessions),
     hasData: sessions.length > 0,
   };
-}
-
-/** «Lunes» style name of the weekday with the most minutes, or null. */
-export function favouriteWeekday(weekdays: readonly number[]): number | null {
-  const max = Math.max(...weekdays);
-  return max > 0 ? weekdays.indexOf(max) : null;
 }
