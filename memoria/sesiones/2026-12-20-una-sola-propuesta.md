@@ -17,4 +17,4 @@
 
 **Comprobaciones.** Pruebas de base de datos (una sola pendiente y rechazo al aplicar una sustituida), del aviso del tiempo y de la demo. `npm run test:all`.
 
-**Pendiente.** Diego despliega: `supabase db push` (la migración) y `supabase functions deploy mcp coach` (instrucciones nuevas para Claude). Sin la migración, la app funciona igual que antes.
+**Desplegado el 21-12-2026** (Claude Code, con el OK de Diego): `npx supabase db push --remote --yes` aplicó `20261220000100_one_pending_proposal.sql` en producción y `npx supabase functions deploy mcp --use-api --yes` desplegó `mcp`. No hacía falta desplegar `coach`: #19 solo cambia `_shared/mcp/instructions.ts` y `_shared/mcp/tools/propose-plan-changes.ts`, que solo importa `mcp`. Comprobación: `mcp` no responde 401 porque se autentica con el secreto de la URL (`/mcp/u/rb_<64 hex>`). Sin secreto responde 404 y con uno inventado 403, así que rechaza bien. Con supabase CLI 3.x, `migration list` y `db push` van al stack local si no se pasa `--remote`, y en modo agente piden `--yes`.
