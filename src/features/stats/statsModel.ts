@@ -74,26 +74,28 @@ export function polarizationText(easyShare: number): string {
   return `Suave ${percent(easyShare)} · Intenso ${percent(1 - easyShare)}`;
 }
 
-export const WEEKDAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
 export const WEEKDAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
-/** «Entrenas más los martes» or null. */
-export function favouriteDayText(weekdays: readonly number[]): string | null {
-  const max = Math.max(...weekdays);
-  if (max <= 0) return null;
-  const day = weekdays.indexOf(max);
-  return `Entrenas más los ${WEEKDAY_NAMES[day]}`;
+/** 345 s/km → «5:45». */
+export function paceLabel(secPerKm: number): string {
+  const s = Math.round(secPerKm);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-const DAYPART_WORDS: Record<string, string> = {
-  morning: 'por la mañana',
-  midday: 'a mediodía',
-  afternoon: 'por la tarde',
-  evening: 'por la noche',
-};
-
-/** «Sobre todo por la tarde»: the time of day with most sessions. */
-export function favouriteDaypartText(dayparts: readonly { key: string; sessions: number }[]): string | null {
-  const best = [...dayparts].sort((a, b) => b.sessions - a.sessions)[0];
-  return best && best.sessions > 0 ? `Sobre todo ${DAYPART_WORDS[best.key] ?? ''}`.trim() : null;
+/**
+ * «8 s/km más rápido y 3 ppm menos que noviembre»: faster at a lower pulse is aerobic progress.
+ * Null without a previous period.
+ */
+export function efficiencyText(paceDelta: number | null, hrDelta: number | null, previous: StatsPeriod): string | null {
+  if (paceDelta == null) return null;
+  const than = previous.scope === 'week' ? 'la semana anterior' : previous.short;
+  const sec = Math.round(Math.abs(paceDelta));
+  const pace = sec === 0 ? 'Mismo ritmo' : `${sec} s/km más ${paceDelta < 0 ? 'rápido' : 'lento'}`;
+  const hr =
+    hrDelta == null
+      ? ''
+      : Math.round(hrDelta) === 0
+        ? ', mismo pulso'
+        : ` y ${Math.abs(Math.round(hrDelta))} ppm ${hrDelta < 0 ? 'menos' : 'más'}`;
+  return `${pace}${hr} que ${than}`;
 }

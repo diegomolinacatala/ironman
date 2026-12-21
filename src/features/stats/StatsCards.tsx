@@ -1,27 +1,26 @@
 /**
  * The cards of the Estadísticas rewind, top to bottom: hero, consistency, disciplines,
- * intensity, timeline, rhythm, records and totals. Each one is a picture with one big figure.
+ * intensity, timeline, easy runs, records and totals. Each one is a picture with one big figure.
  */
 import { StyleSheet, View } from 'react-native';
 
 import { formatDayMedium } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
-import type { PeriodStats, StatsPeriod } from '@/domain/periodStats';
+import type { IntensitySplit, PeriodStats, StatsPeriod } from '@/domain/periodStats';
+import type { Intensity } from '@/domain/types';
 import { Icon, Metric, ProgressRing, Text, intensityColor, radius, space, useTheme } from '@/ui';
 import { continuous } from '@/ui/theme';
 
 import { formatHours } from '../progress/format';
-import { ColumnChart, DayGrid, ShareBar, Swatch, TimelineChart } from './charts';
+import { DayGrid, PaceLine, ShareBar, TimelineChart } from './charts';
 import { StatCard } from './StatCard';
 import {
-  WEEKDAY_LETTERS,
   changeText,
   distanceText,
-  favouriteDayText,
-  favouriteDaypartText,
+  efficiencyText,
   heroHours,
   intensitySpoken,
-  intensityWord,
+  paceLabel,
   percent,
   polarizationText,
   sportLine,
@@ -122,15 +121,58 @@ export function DisciplinesCard({ stats }: { stats: PeriodStats }) {
 
 // ---------------------------------------------------------------------------
 
+const HISTOGRAM_ZONES = ['recovery', 'endurance', 'tempo', 'threshold', 'vo2'] as const;
+const ZONE_SHORT: Record<(typeof HISTOGRAM_ZONES)[number], string> = {
+  recovery: 'Rec',
+  endurance: 'Z2',
+  tempo: 'Tempo',
+  threshold: 'Umbral',
+  vo2: 'VO2',
+};
+
+/** One histogram: a column per zone, the share on top, coloured by zone. */
+function ZoneHistogram({ split }: { split: IntensitySplit }) {
+  const shareOf = (zone: Intensity) => split.parts.find((p) => p.intensity === zone)?.share ?? 0;
+  const max = Math.max(0.01, ...HISTOGRAM_ZONES.map(shareOf));
+  const room = 88;
+  return (
+    <View style={styles.histogram}>
+      {HISTOGRAM_ZONES.map((zone) => {
+        const share = shareOf(zone);
+        return (
+          <View key={zone} style={styles.histColumn}>
+            <Text variant="caption" color={share > 0 ? 'text' : 'textFaint'} style={styles.histValue}>
+              {share > 0 ? percent(share) : '–'}
+            </Text>
+            <View style={[styles.histTrack, { height: room }]}>
+              <View
+                style={{
+                  height: share > 0 ? Math.max(4, (share / max) * room) : 3,
+                  borderRadius: radius.sm / 2,
+                  backgroundColor: intensityColor[zone],
+                  opacity: share > 0 ? 1 : 0.25,
+                }}
+              />
+            </View>
+            <Text variant="caption" color="textMuted" numberOfLines={1}>
+              {ZONE_SHORT[zone]}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export function IntensityCard({ stats }: { stats: PeriodStats }) {
   const { sport } = useTheme();
   const all = stats.intensity.find((s) => s.sport === null);
-  const bySport = stats.intensity.filter((s) => s.sport !== null);
   if (!all) return null;
+  const splits = [all, ...stats.intensity.filter((s) => s.sport !== null)];
   const spoken = `Intensidad. ${stats.intensity.map((s) => intensitySpoken(s.sport, s.parts)).join('. ')}.`;
   return (
     <StatCard title="Intensidad" aside={polarizationText(all.easyShare)} accessibilityLabel={spoken}>
-      {bySport.map((split) => (
+      {splits.map((split) => (
         <View key={split.sport ?? 'all'} style={styles.intensityBlock}>
           <View style={styles.intensityHead}>
             {split.sport ? <Icon name={split.sport} size={18} color={sport(split.sport).base} /> : null}
@@ -141,24 +183,9 @@ export function IntensityCard({ stats }: { stats: PeriodStats }) {
               {formatHours(split.minutes)}
             </Text>
           </View>
-          <ShareBar
-            parts={split.parts.map((p) => ({
-              key: p.intensity,
-              share: p.share,
-              color: intensityColor[p.intensity],
-            }))}
-            height={16}
-          />
-          <Text variant="caption" color="textMuted">
-            {split.parts.map((p) => `${percent(p.share)} ${intensityWord(p.intensity).toLowerCase()}`).join(' · ')}
-          </Text>
+          <ZoneHistogram split={split} />
         </View>
       ))}
-      <View style={styles.legend}>
-        {all.parts.map((p) => (
-          <Swatch key={p.intensity} color={intensityColor[p.intensity]} label={intensityWord(p.intensity)} value={percent(p.share)} />
-        ))}
-      </View>
     </StatCard>
   );
 }
@@ -179,30 +206,29 @@ export function TimelineCard({ stats }: { stats: PeriodStats }) {
 
 // ---------------------------------------------------------------------------
 
-export function RhythmCard({ stats }: { stats: PeriodStats }) {
-  const { colors } = useTheme();
-  const best = Math.max(...stats.weekdays);
-  const dayText = favouriteDayText(stats.weekdays);
-  const partText = favouriteDaypartText(stats.dayparts);
-  const bestPart = Math.max(...stats.dayparts.map((d) => d.sessions));
-  const spoken = [dayText, partText].filter(Boolean).join('. ') || 'Sin entrenos';
+export function EasyRunsCard({ stats, previous }: { stats: PeriodStats; previous: StatsPeriod }) {
+  const { colors, sport } = useTheme();
+  const easy = stats.easyRuns;
+  if (!easy) return null;
+  const paceDelta = easy.previous ? easy.pace - easy.previous.pace : null;
+  const hrDelta = easy.previous?.avgHr != null && easy.avgHr != null ? easy.avgHr - easy.previous.avgHr : null;
+  const deltaLine = efficiencyText(paceDelta, hrDelta, previous);
+  const spoken = `Rodajes suaves: ${easy.count}, ritmo medio ${paceLabel(easy.pace)}${easy.avgHr != null ? ` a ${Math.round(easy.avgHr)} pulsaciones` : ''}.${deltaLine ? ` ${deltaLine}.` : ''}`;
   return (
-    <StatCard title="Cuándo entrenas" accessibilityLabel={`${spoken}.`}>
-      {dayText ? <Text variant="bodyStrong">{dayText}</Text> : null}
-      <ColumnChart
-        values={stats.weekdays}
-        labels={WEEKDAY_LETTERS}
-        color={colors.accent}
-        highlight={best > 0 ? stats.weekdays.indexOf(best) : null}
-      />
-      {partText ? <Text variant="bodyStrong">{partText}</Text> : null}
-      <ColumnChart
-        values={stats.dayparts.map((d) => d.sessions)}
-        labels={stats.dayparts.map((d) => d.label)}
-        color={colors.accent}
-        height={80}
-        highlight={bestPart > 0 ? stats.dayparts.findIndex((d) => d.sessions === bestPart) : null}
-      />
+    <StatCard title="Rodajes suaves" aside={`${easy.count} ${easy.count === 1 ? 'rodaje' : 'rodajes'}`} accessibilityLabel={spoken}>
+      <View style={styles.easyFigures}>
+        <Metric value={paceLabel(easy.pace)} unit="/km" label="ritmo medio" size="small" />
+        {easy.avgHr != null ? <Metric value={String(Math.round(easy.avgHr))} unit="ppm" label="pulso medio" size="small" /> : null}
+      </View>
+      {deltaLine ? (
+        <View style={styles.changeRow}>
+          <Icon name={(paceDelta ?? 0) <= 0 ? 'arrowUp' : 'arrowDown'} size={14} color={colors.textMuted} />
+          <Text variant="callout" color="textMuted" style={styles.flex}>
+            {deltaLine}
+          </Text>
+        </View>
+      ) : null}
+      {easy.points.length >= 2 ? <PaceLine points={easy.points} color={sport('run').base} /> : null}
     </StatCard>
   );
 }
@@ -309,7 +335,11 @@ const styles = StyleSheet.create({
   sportText: { flex: 1 },
   intensityBlock: { gap: space.xs },
   intensityHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  legend: { gap: space.xs },
+  histogram: { flexDirection: 'row', gap: space.sm },
+  histColumn: { flex: 1, alignItems: 'stretch', gap: 4 },
+  histValue: { textAlign: 'center' },
+  histTrack: { justifyContent: 'flex-end' },
+  easyFigures: { flexDirection: 'row', gap: space.xl },
   flex: { flex: 1 },
   recordGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   record: {
