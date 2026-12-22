@@ -1,9 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 
 import { INTENSITIES, type Intensity, type Sport, type WorkoutStep } from '@/domain/types';
-import { intensityColor, radius } from '@/ui';
+import { Text, intensityColor, radius } from '@/ui';
 
 import { stepBlocks, stepSegments } from './steps';
+import type { KeyTarget } from './targets';
 
 export type StepGraphTone = 'onDeep' | 'zones';
 
@@ -16,10 +17,13 @@ export interface StepGraphProps {
   tone?: StepGraphTone;
   /** Height of the tallest block in pt (default 48). */
   height?: number;
+  /** The one figure of the session, small above its blocks. */
+  keyTarget?: KeyTarget | null;
   testID?: string;
 }
 
 const GAP = 2;
+const LABEL_GAP = 4;
 const MIN_FRACTION = 0.3;
 const MIN_OPACITY = 0.35;
 
@@ -42,18 +46,22 @@ export function blockOpacity(intensity: Intensity): number {
  * Workout structure as blocks: one per repetition, width = time, height = intensity. Read by VoiceOver as one
  * sentence listing the steps.
  */
-export function StepGraph({ steps, intensity, sport, tone = 'zones', height = 48, testID }: StepGraphProps) {
-  const blocks = steps.length > 0 ? stepBlocks(steps, intensity, sport) : [{ key: 'whole', intensity, weight: 1 }];
+export function StepGraph({ steps, intensity, sport, tone = 'zones', height = 48, keyTarget, testID }: StepGraphProps) {
+  const blocks = steps.length > 0 ? stepBlocks(steps, intensity, sport) : [{ key: 'whole', step: 0, intensity, weight: 1 }];
   const spoken = stepSegments(steps, intensity, sport)
     .map((segment) => segment.label)
     .filter(Boolean)
     .join('; ');
-  return (
+  const first = keyTarget ? blocks.findIndex((b) => b.step === keyTarget.step) : -1;
+  const last = keyTarget ? blocks.findLastIndex((b) => b.step === keyTarget.step) : -1;
+  const width = (from: number, to?: number) => blocks.slice(from, to).reduce((sum, b) => sum + b.weight, 0);
+  const structure = spoken ? `Estructura: ${spoken}` : 'Estructura: un solo bloque';
+  const graph = (
     <View
       testID={testID}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={spoken ? `Estructura: ${spoken}` : 'Estructura: un solo bloque'}
+      accessibilityLabel={keyTarget ? `${structure}. Objetivo: ${keyTarget.text}` : structure}
       style={[styles.row, { height }]}>
       {blocks.map((segment) => (
         <View
@@ -71,9 +79,28 @@ export function StepGraph({ steps, intensity, sport, tone = 'zones', height = 48
       ))}
     </View>
   );
+  if (!keyTarget || first < 0) return graph;
+  // The label keeps its own width and the spacers share the rest, so it sits over its blocks without leaving the card.
+  const tallest = Math.max(...blocks.map((b) => Math.round(height * blockFraction(b.intensity))));
+  return (
+    <View>
+      <View style={[styles.labelRow, { marginBottom: LABEL_GAP - (height - tallest) }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={[styles.spacer, { flexGrow: width(0, first) }]} />
+        <Text variant="caption" numberOfLines={1} style={[styles.label, tone === 'onDeep' && styles.onDeep, { flexGrow: width(first, last + 1) }]}>
+          {keyTarget.text}
+        </Text>
+        <View style={[styles.spacer, { flexGrow: width(last + 1) }]} />
+      </View>
+      {graph}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
+  labelRow: { flexDirection: 'row' },
+  spacer: { flexBasis: 0 },
+  label: { textAlign: 'center', fontVariant: ['tabular-nums'] },
+  onDeep: { color: '#FFFFFF' },
   block: { flexBasis: 0, minWidth: 3, borderRadius: radius.sm / 2 },
 });

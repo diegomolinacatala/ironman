@@ -112,7 +112,7 @@ Every rule here exists because the athlete noticed its absence.
 | `Segmented` | `surfaceAlt` track, `surface` thumb that slides 200 ms |
 | `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport and time, title in `display`, step graph in white, duration / distance / zone |
 | `SessionRow` (`features/workouts`) | sport glyph in `base`, title, «1 h · 2.300 m», at the right the time, or a check when done |
-| `StepGraph` (`features/workouts`) | blocks: width = time, height = intensity. Tones: `onDeep` (white at 35-100 %), `zones` |
+| `StepGraph` (`features/workouts`) | blocks: width = time, height = intensity. Tones: `onDeep` (white at 35-100 %), `zones`. At most one small figure above the main set (pace or watts), only when the session is about speed: never on Z1-Z2, hills or strength |
 
 ## 7. Screens
 

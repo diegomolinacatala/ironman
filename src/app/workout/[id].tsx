@@ -126,7 +126,7 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
           headerRight: () => <IconButton icon="more" accessibilityLabel="Más opciones" onPress={menu.open} size={36} />,
         }}
       />
-      <SessionHero workout={workout} size="detail" partnerName={partnerName} />
+      <SessionHero workout={workout} athlete={athlete} size="detail" partnerName={partnerName} />
       <OfflineNotice pendingKey={completeKey(workout.id)} />
       <DoneSection
         workout={workout}

@@ -8,9 +8,13 @@ import { Card, Icon, Metric, Text, radius, space, sportIcon, useTheme } from '@/
 
 import { displayDistanceM, displayDurationMin, showsIntensityZone, workoutA11yLabel } from './format';
 import { StepGraph } from './StepGraph';
+import { keyTarget } from './targets';
+import type { AthleteTargets } from './useAthleteTargets';
 
 export interface SessionHeroProps {
   workout: Workout;
+  /** Thresholds that turn the main set into a pace or watts over the graph; none = no figure. */
+  athlete?: Pick<AthleteTargets, 'thresholds' | 'raceDistance'>;
   onPress?: () => void;
   partnerName?: string | null;
   /** Shown instead of the star; reserved for the key-session mark. Defaults to `workout.isKey`. */
@@ -33,7 +37,7 @@ const CARD_GRAPH = 48;
  * The one filled surface of a screen: `sport.deep`, radius 24, white content. Sport and time,
  * the title in `display`, the step graph in white and duration / distance / zone.
  */
-export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card', note, onMore, trailing }: SessionHeroProps) {
+export function SessionHero({ workout, athlete, onPress, partnerName, isKey, size = 'card', note, onMore, trailing }: SessionHeroProps) {
   const theme = useTheme();
   const sport = theme.sport(workout.sport);
   const compliance = complianceOf(workout, todayISO());
@@ -46,7 +50,8 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
   const rest = workout.sport === 'rest';
   const status = done ? 'Hecho' : skipped ? 'Saltado' : missed ? complianceLabel('missed') : null;
   const top = [sportLabel(workout.sport), time].filter(Boolean).join(' · ');
-  const label = workoutA11yLabel(workout, { partnerName, compliance: complianceLabel(compliance) });
+  const target = athlete && !rest ? keyTarget(workout, athlete.thresholds, { raceDistance: athlete.raceDistance }) : null;
+  const label = workoutA11yLabel(workout, { partnerName, compliance: complianceLabel(compliance), target: target?.text });
   const detail = size === 'detail';
 
   const content = (
@@ -74,7 +79,14 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
       </Text>
       {rest ? null : (
         <>
-          <StepGraph steps={workout.steps} intensity={workout.intensity} sport={workout.sport} tone="onDeep" height={detail ? DETAIL_GRAPH : CARD_GRAPH} />
+          <StepGraph
+            steps={workout.steps}
+            intensity={workout.intensity}
+            sport={workout.sport}
+            tone="onDeep"
+            height={detail ? DETAIL_GRAPH : CARD_GRAPH}
+            keyTarget={target}
+          />
           <View style={styles.metrics}>
             <Metric tone="onDeep" size="small" value={formatDuration(displayDurationMin(workout))} />
             {distance != null && distance > 0 ? <Metric tone="onDeep" size="small" value={formatDistance(distance, workout.sport)} /> : null}
