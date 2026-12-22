@@ -297,6 +297,24 @@ export interface FeedRpcRow {
   created_at: string;
   kudos_count: number | string;
   has_kudoed: boolean;
+  /** Absent on a backend older than 20261222000100. */
+  my_sticker?: string | null;
+  reactions?: unknown;
+}
+
+/** `week_standings(p_week_start, p_weeks)` */
+export interface WeekStandingRpcRow {
+  user_id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  sports: string[] | null;
+  week_start: string;
+  planned: number | string;
+  completed: number | string;
+  excused: number | string;
+  excused_days: number | string;
+  avg_score: number | string | null;
 }
 
 /** `list_personal_tokens()` */

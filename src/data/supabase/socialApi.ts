@@ -1,11 +1,15 @@
 import type {
   DateRange,
+  FeedActivity,
   FeedItem,
+  Sticker,
+  WeekStanding,
   Friend,
   FriendRace,
   JointComment,
   JointSessionPatch,
   FriendWeekItem,
+  ISODate,
   JointSession,
   JointSessionDraft,
   PublicProfile,
@@ -17,10 +21,10 @@ import { RepositoryError, type Repository } from '../repository';
 import { assertFriendRange, assertJointDraft, assertReport } from '../demo/validation';
 import { run, runVoid, type SupabaseCtx } from './base';
 import { rowToPublicProfile } from './mappers';
-import { rowToFeedItem, rowToFriend, rowToFriendWeekItem } from './mappersRpc';
+import { parseFeedActivity, rowToFeedItem, rowToFriend, rowToFriendWeekItem, rowToWeekStanding } from './mappersRpc';
 import { asString } from './narrow';
 import { parseFriendRaces, parseJointComment, parseJointComments, parseJointSession, parseJointSessions } from './parsers';
-import type { FeedRpcRow, FriendRpcRow, FriendWeekRpcRow, PublicProfileRpcRow } from './rows';
+import type { FeedRpcRow, WeekStandingRpcRow, FriendRpcRow, FriendWeekRpcRow, PublicProfileRpcRow } from './rows';
 
 type SocialMethods = Pick<
   Repository,
@@ -44,7 +48,10 @@ type SocialMethods = Pick<
   | 'addJointComment'
   | 'listFriendRaces'
   | 'listFeed'
-  | 'toggleKudos'
+  | 'getFeedActivity'
+  | 'setWorkoutScore'
+  | 'reactToFeedItem'
+  | 'listWeekStandings'
 >;
 
 /**
@@ -253,15 +260,25 @@ function togetherApi(ctx: SupabaseCtx): TogetherMethods {
   };
 }
 
-function feedApi(ctx: SupabaseCtx): Pick<Repository, 'listFeed' | 'toggleKudos'> {
+function feedApi(ctx: SupabaseCtx): Pick<Repository, 'listFeed' | 'getFeedActivity' | 'setWorkoutScore' | 'reactToFeedItem' | 'listWeekStandings'> {
   const { client } = ctx;
   return {
     async listFeed(limit = 30): Promise<FeedItem[]> {
       const rows = await run<FeedRpcRow[] | null>('listFeed', client.rpc('list_feed', { p_limit: limit }));
       return (rows ?? []).map(rowToFeedItem);
     },
-    async toggleKudos(feedItemId: UUID): Promise<void> {
-      await runVoid('toggleKudos', client.rpc('toggle_kudos', { p_event_id: feedItemId }));
+    async setWorkoutScore(id: UUID, score: number): Promise<void> {
+      await runVoid('setWorkoutScore', client.rpc('set_workout_score', { p_workout_id: id, p_score: Math.round(score) }));
+    },
+    async getFeedActivity(feedItemId: UUID): Promise<FeedActivity | null> {
+      return parseFeedActivity(await run<unknown>('getFeedActivity', client.rpc('get_feed_activity', { p_event_id: feedItemId })));
+    },
+    async reactToFeedItem(feedItemId: UUID, sticker: Sticker | null): Promise<void> {
+      await runVoid('reactToFeedItem', client.rpc('react_to_event', { p_event_id: feedItemId, p_sticker: sticker }));
+    },
+    async listWeekStandings(weekStart: ISODate, weeks = 1): Promise<WeekStanding[]> {
+      const rows = await run<WeekStandingRpcRow[] | null>('listWeekStandings', client.rpc('week_standings', { p_week_start: weekStart, p_weeks: weeks }));
+      return (rows ?? []).map(rowToWeekStanding);
     },
   };
 }

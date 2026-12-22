@@ -16,6 +16,7 @@
 | Lo que le dices o escribes a tu coach (la voz se convierte en texto **en el iPhone**) | Tú | Entender lesiones, cambios de planes y preferencias, y ajustar tu plan |
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
+| **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Entrenamiento* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
 | Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
@@ -42,6 +43,10 @@
   - **Nominatim (OpenStreetMap)** recibe el texto que escribes al buscar tu ciudad. Guardamos las
     búsquedas (sin saber quién las hizo) 30 días para no repetirlas.
   Puedes quitar tu ciudad cuando quieras en *Tú › Entrenamiento › Tu ciudad para el tiempo*.
+- **OpenStreetMap (mapa del recorrido).** Al abrir una sesión con recorrido, la app descarga de los
+  servidores de la Fundación OpenStreetMap las imágenes del mapa de esa zona. OpenStreetMap recibe tu
+  dirección IP y qué zona del mapa se pide, nunca el recorrido, tu nombre ni tu cuenta. Los datos del
+  mapa son © colaboradores de OpenStreetMap (licencia ODbL).
 - **Tu propio Claude**, solo si tú creas el conector: lo que tu Claude lea o escriba en la app queda
   sujeto también a tu relación con Anthropic. La app no envía nada a Anthropic por su cuenta.
 

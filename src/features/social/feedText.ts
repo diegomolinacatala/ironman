@@ -127,6 +127,13 @@ function jointCompleted(
   };
 }
 
+/** The nota 0–100 of a completed session against its plan (domain/score.ts), when the feed carries it. */
+export function feedScore(item: FeedItem): number | null {
+  if (item.type !== 'workout_completed') return null;
+  const score = readNumber(item.payload ?? {}, 'score');
+  return score !== null && score <= 100 ? Math.round(score) : null;
+}
+
 export function describeFeedItem(item: FeedItem, myId: UUID | null, today: ISODate, myName: string | null = null): FeedText {
   const isMe = myId !== null && item.actor.id === myId;
   const actor = isMe ? 'Tú' : item.actor.displayName || `@${item.actor.username}`;

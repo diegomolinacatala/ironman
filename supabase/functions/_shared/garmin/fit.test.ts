@@ -19,6 +19,8 @@ interface EncodeOptions {
   bigEndian?: boolean;
   /** Add a developer field (2 bytes) to the record definition. */
   developer?: boolean;
+  /** Add position_lat / position_long (sint32 semicircles) to the record definition. */
+  position?: boolean;
 }
 
 function encodeFit(samples: readonly ActivitySample[], opts: EncodeOptions = {}): Uint8Array {
@@ -33,12 +35,15 @@ function encodeFit(samples: readonly ActivitySample[], opts: EncodeOptions = {})
   body.push(0x41, 0, le ? 0 : 1, ...u16(0), 1, 0, 1, 0x00);
   body.push(0x01, 4);
   // record (global 20), local 0: timestamp u32, heart_rate u8, power u16, enhanced_speed u32.
-  body.push(opts.developer ? 0x60 : 0x40, 0, le ? 0 : 1, ...u16(20), 4, 253, 4, 0x86, 3, 1, 0x02, 7, 2, 0x84, 73, 4, 0x86);
+  const pos = opts.position ? [0, 4, 0x85, 1, 4, 0x85] : [];
+  const semi = (deg: number | undefined) => u32(deg === undefined ? 0x7fffffff : Math.round((deg * 2 ** 31) / 180) >>> 0);
+  body.push(opts.developer ? 0x60 : 0x40, 0, le ? 0 : 1, ...u16(20), 4 + pos.length / 3, 253, 4, 0x86, 3, 1, 0x02, 7, 2, 0x84, 73, 4, 0x86, ...pos);
   if (opts.developer) body.push(1, 0, 2, 0);
   // Compressed records (header 0x80 | local 2 << 5) need a definition without the timestamp.
   if (opts.compressed) body.push(0x42, 0, le ? 0 : 1, ...u16(20), 3, 3, 1, 0x02, 7, 2, 0x84, 73, 4, 0x86);
   samples.forEach((s, i) => {
     const values = [s.hr ?? 0xff, ...u16(s.powerW ?? 0xffff), ...u32(s.speedMps !== undefined ? Math.round(s.speedMps * 1000) : 0xffffffff)];
+    if (opts.position) values.push(...semi(s.lat), ...semi(s.lng));
     if (opts.compressed && i % 2 === 1) {
       body.push(0x80 | (2 << 5) | (s.t & 0x1f), ...values);
     } else {
@@ -82,6 +87,17 @@ test('decodeFitRecords reads timestamp, HR, power and speed and drops invalid va
   assert.deepEqual(decodeFitRecords(encodeFit(samples)), samples);
   assert.deepEqual(decodeFitRecords(encodeFit(samples, { bigEndian: true })), samples, 'big-endian definitions');
   assert.deepEqual(decodeFitRecords(encodeFit(samples, { developer: true })), samples, 'developer fields are skipped');
+});
+
+test('decodeFitRecords reads the GPS position in degrees and drops a sample without fix', () => {
+  const samples: ActivitySample[] = [{ t: T0, hr: 120, lat: 39.4699, lng: -0.3763 }, { t: T0 + 1, hr: 121 }, { t: T0 + 2, lat: -33.9, lng: 151.2 }];
+  for (const bigEndian of [false, true]) {
+    const out = decodeFitRecords(encodeFit(samples, { position: true, bigEndian }));
+    assert.deepEqual(out[1], { t: T0 + 1, hr: 121 });
+    for (const i of [0, 2]) {
+      assert.ok(Math.abs((out[i].lat ?? 0) - (samples[i].lat ?? 0)) < 1e-6 && Math.abs((out[i].lng ?? 0) - (samples[i].lng ?? 0)) < 1e-6);
+    }
+  }
 });
 
 test('decodeFitRecords resolves compressed timestamp headers, also across the 32 s rollover', () => {
@@ -197,7 +213,7 @@ const TOKEN: GarminToken = { accessToken: 'jwt', expiresAt: 1893456000 };
 test('analyzeGarminActivities stores the metrics once; a missing file is marked, a Garmin error retried', async () => {
   const state = emptyState();
   state.workouts.push(garminDone('ok', { date: '2026-10-24' }), garminDone('gone', { date: '2026-10-23' }), garminDone('flaky', { date: '2026-10-22' }));
-  const fit = encodeFit(session(60, (s) => ({ speedMps: 3, hr: s < 600 ? 130 : 140 + (12 * (s - 600)) / 3000 })));
+  const fit = encodeFit(session(60, (s) => ({ speedMps: 3, hr: s < 600 ? 130 : 140 + (12 * (s - 600)) / 3000, lat: 39.47 + s * 0.00003, lng: -0.37 })), { position: true });
   const seen: string[] = [];
   const api = createGarminApi(async (url) => {
     seen.push(url);
@@ -213,6 +229,8 @@ test('analyzeGarminActivities stores the metrics once; a missing file is marked,
   assert.ok((byId('ok')?.hrDriftBpm ?? 0) > 5);
   assert.equal(byId('ok')?.source, 'garmin', 'the rest of completed is kept');
   assert.equal(byId('gone')?.analyzedAt, '2026-10-24T10:00:00.000Z');
+  assert.deepEqual(Object.keys(state.routes), ['ok'], 'the GPS track is stored apart, only when the file has one');
+  assert.ok(state.routes['ok'].shared && state.routes['ok'].shared !== state.routes['ok'].polyline, 'friends get it without the start and the end');
   assert.equal(byId('flaky')?.analyzedAt, undefined, 'retried next sync');
   assert.ok(seen.some((u) => u === 'https://garmin.test/download-service/files/activity/a-ok'));
   seen.length = 0;

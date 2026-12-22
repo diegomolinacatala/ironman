@@ -2,7 +2,10 @@
  * Friends, profile search and feed in the demo DB — pure functions mirroring
  * the social RPCs (`send_friend_request`, `list_friends`, `list_feed`…).
  */
-import type { FeedItem, Friend, Profile, PublicProfile, UUID } from '@/domain/types';
+import { addDays, startOfWeek } from '@/domain/dates';
+import { isUnplanned } from '@/domain/load';
+import { workoutScore } from '@/domain/score';
+import type { FeedActivity, FeedItem, Friend, ISODate, Profile, PublicProfile, Sticker, UUID, WeekStanding, Workout } from '@/domain/types';
 
 import { RepositoryError } from '../repository';
 import { profileOf, type DemoClock, type DemoDb, type DemoFriendship } from './db';
@@ -154,6 +157,22 @@ function maskedPayload(payload: Record<string, unknown>, actor: Profile, me: UUI
   return Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'title' && key !== 'name'));
 }
 
+/** The stored nota, or (demo only: every athlete's data is on the device) the computed one. */
+function demoScore(db: DemoDb, w: Workout): number | null {
+  if (w.status !== 'completed') return null;
+  const stored = w.completed?.score;
+  if (typeof stored === 'number' && stored >= 0 && stored <= 100) return Math.round(stored);
+  return workoutScore(w, profileOf(db, w.userId)?.thresholds ?? null);
+}
+
+/** The nota is read live from the workout, like `private.feed_payload`. */
+function withScore(db: DemoDb, type: string, payload: Record<string, unknown>): Record<string, unknown> {
+  if (type !== 'workout_completed') return payload;
+  const workout = db.workouts.find((w) => w.id === payload.workoutId);
+  const score = workout ? demoScore(db, workout) : null;
+  return score !== null ? { ...payload, score } : payload;
+}
+
 export function feedFor(db: DemoDb, me: UUID, limit: number): FeedItem[] {
   const actors = visibleActors(db, me);
   return db.feed
@@ -164,33 +183,103 @@ export function feedFor(db: DemoDb, me: UUID, limit: number): FeedItem[] {
       const actor = profileOf(db, e.actorId);
       if (!actor) return [];
       const kudos = db.kudos.filter((k) => k.eventId === e.id);
+      const reactions: FeedItem['reactions'] = {};
+      for (const k of kudos) reactions[k.sticker ?? 'clap'] = (reactions[k.sticker ?? 'clap'] ?? 0) + 1;
+      const mine = kudos.find((k) => k.userId === me);
       return [{
         id: e.id,
         actor: toPublicProfile(actor),
         type: e.type,
-        payload: maskedPayload(e.payload, actor, me),
+        payload: withScore(db, e.type, maskedPayload(e.payload, actor, me)),
         createdAt: e.createdAt,
         kudosCount: kudos.length,
-        hasKudoed: kudos.some((k) => k.userId === me),
+        hasKudoed: mine !== undefined,
+        reactions,
+        mySticker: mine ? (mine.sticker ?? 'clap') : null,
       }];
     });
 }
 
-export function toggleKudosIn(db: DemoDb, me: UUID, eventId: UUID, clock: DemoClock): DemoDb {
+const DEMO_ROUTE =
+  'wj}oF|saAeJjDyGrGwCxGcErR}IzLeBxEU~DRlF~EtYr@nI]tHqD`MxAnODtFq@~FuBvFuLbNxAjHoAnPFjElAvCzChBzUvCpF`BhRhRnM`HxPtCxOq@pH`DrDf@bAm@@kBgFeS{@mIXqFrCgLb@sEyAu[EuLzBwUfKq`@pAmIDwGwAqZnAw_@KyIqB}GsFaEgYwDcO}EgIy@';
+/** The same loop without its first and last 200 m, as `workout_routes.shared_polyline`. */
+const DEMO_ROUTE_SHARED =
+  'qu}oF`yaAgEfD{CrEkBjFkDxPmJrMaBjFFxKzEfYr@nI]tHqD`MxAnODtFq@~FuBvFuLbNxAbHoAbQJpEnAlC~CdBpUrCfFzA~RxRbMvGxPtCxOq@pH`DrDf@bAm@@kBgFeS{@mIXqFrCgLb@sE{Ai\\AwLxBaUfKq`@pAmIDwGwAqZnAw_@G}HgBeHuE_EmGaB}RsBmMkE';
+
+/** Demo stand-in for `workout_routes`: every completed run or ride was outdoors on the same loop. */
+export function demoRouteFor(w: Workout, mine: boolean): string | null {
+  if (w.status !== 'completed' || (w.sport !== 'run' && w.sport !== 'bike')) return null;
+  return mine ? DEMO_ROUTE : DEMO_ROUTE_SHARED;
+}
+
+/** Mirrors `get_feed_activity`: full numbers for me or a 'full' friend, the feed's own for 'summary'. */
+export function feedActivityFor(db: DemoDb, me: UUID, eventId: UUID): FeedActivity | null {
+  const event = db.feed.find((e) => e.id === eventId && e.type === 'workout_completed');
+  const actor = event ? profileOf(db, event.actorId) : null;
+  const w = db.workouts.find((x) => x.id === event?.payload.workoutId && x.status === 'completed');
+  if (!event || !actor || !w || !visibleActors(db, me).has(actor.id)) return null;
+  const full = actor.id === me || actor.visibility === 'full';
+  const { notes: _notes, source: _source, externalId: _externalId, completedAt: _completedAt, analyzedAt: _analyzedAt, ...numbers } = w.completed ?? {};
+  const score = demoScore(db, w);
+  const all = { ...numbers, ...(score !== null ? { score } : {}) };
+  return {
+    eventId,
+    actorId: actor.id,
+    displayName: actor.displayName,
+    sport: w.sport,
+    date: w.date,
+    title: full ? w.title : null,
+    startTime: full ? w.startTime : null,
+    intensity: full ? w.intensity : null,
+    plannedMin: full && !isUnplanned(w) ? w.durationMin : null,
+    route: full ? demoRouteFor(w, actor.id === me) : null,
+    completed: full ? all : { ...(all.durationMin !== undefined ? { durationMin: all.durationMin } : {}), ...(all.distanceM !== undefined ? { distanceM: all.distanceM } : {}), ...(all.score !== undefined ? { score: all.score } : {}) },
+  };
+}
+
+/** Mirrors `react_to_event`: null or the same sticker removes it; a new reaction notifies the actor. */
+export function reactIn(db: DemoDb, me: UUID, eventId: UUID, sticker: Sticker | null, clock: DemoClock): DemoDb {
   const event = db.feed.find((e) => e.id === eventId);
   if (!event || !visibleActors(db, me).has(event.actorId)) {
     throw new RepositoryError('not_found', 'Esa actividad ya no está disponible.');
   }
-  const has = db.kudos.some((k) => k.eventId === eventId && k.userId === me);
-  if (has) return { ...db, kudos: db.kudos.filter((k) => !(k.eventId === eventId && k.userId === me)) };
-  const next = { ...db, kudos: [...db.kudos, { eventId, userId: me, createdAt: clock.now }] };
-  if (event.actorId === me) return next;
+  const current = db.kudos.find((k) => k.eventId === eventId && k.userId === me);
+  const others = db.kudos.filter((k) => k !== current);
+  if (sticker === null || (current && (current.sticker ?? 'clap') === sticker)) return { ...db, kudos: others };
+  const next = { ...db, kudos: [...others, { eventId, userId: me, sticker, createdAt: current?.createdAt ?? clock.now }] };
+  if (current || event.actorId === me) return next;
   return notify(next, event.actorId, {
     type: 'kudos',
     title: `${displayName(db, me)} te ha dado kudos`,
     body: kudosBody(event.type, event.payload),
     data: { url: '/together', eventId, fromUserId: me },
   }, clock);
+}
+
+/** Mirrors `week_standings`: me + friends who are not 'busy', `weeks` weeks ending at `weekStart`. */
+export function weekStandingsFor(db: DemoDb, me: UUID, weekStart: ISODate, weeks: number): WeekStanding[] {
+  const last = startOfWeek(weekStart);
+  const starts = Array.from({ length: Math.max(1, Math.min(weeks, 26)) }, (_, i) => addDays(last, -7 * i));
+  return starts.flatMap((start) =>
+    [...visibleActors(db, me)].flatMap((id) => {
+      const profile = profileOf(db, id);
+      if (!profile) return [];
+      const end = addDays(start, 6);
+      const off = db.lifeEvents.filter((e) => e.userId === id && (e.kind === 'injury' || e.kind === 'illness') && e.startDate <= end && e.endDate >= start);
+      const isOff = (date: ISODate) => off.some((e) => e.startDate <= date && date <= e.endDate);
+      const sessions = db.workouts.filter((w) => w.userId === id && w.date >= start && w.date <= end && w.sport !== 'rest' && !isUnplanned(w));
+      const scores = sessions.flatMap((w) => demoScore(db, w) ?? []);
+      return [{
+        profile: toPublicProfile(profile),
+        weekStart: start,
+        planned: sessions.length,
+        completed: sessions.filter((w) => w.status === 'completed').length,
+        excused: sessions.filter((w) => w.status !== 'completed' && isOff(w.date)).length,
+        excusedDays: Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter(isOff).length,
+        avgScore: scores.length > 0 ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null,
+      }];
+    }),
+  );
 }
 
 function kudosBody(type: string, payload: Record<string, unknown>): string {

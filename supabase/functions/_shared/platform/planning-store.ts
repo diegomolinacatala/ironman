@@ -365,13 +365,23 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
       );
       return rows.length > 0;
     },
-    async saveActivityAnalysis(userId, workoutId, externalId, analysis) {
+    async saveActivityAnalysis(userId, workoutId, externalId, analysis, route) {
       const found = rowsOf(
         await db.from('workouts').select('completed').eq('id', workoutId).eq('user_id', userId).eq('completed->>externalId', externalId),
         'read workout for analysis',
       );
       const current = (found[0] as { completed?: unknown } | undefined)?.completed;
       if (!current || typeof current !== 'object') return false;
+      if (route) {
+        // Before `analyzedAt` is written: if this fails the file is read again next sync.
+        rowsOf(
+          await db
+            .from('workout_routes')
+            .upsert({ workout_id: workoutId, user_id: userId, polyline: route.polyline, shared_polyline: route.shared, updated_at: now().toISOString() })
+            .select('workout_id'),
+          'save activity route',
+        );
+      }
       const rows = rowsOf(
         await db
           .from('workouts')

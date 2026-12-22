@@ -1,0 +1,123 @@
+/**
+ * The GPS track of an activity as a compact encoded polyline (Google's
+ * algorithm, 5 decimals ≈ 1 m), simplified with Douglas-Peucker so a long ride
+ * stays in a few KB. Two versions: the whole track for the athlete and one
+ * without the surroundings of the start and the end (home) for friends.
+ * The app decodes it in `src/domain/route.ts`. Pure.
+ */
+import type { ActivitySample } from './fit.ts';
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface ActivityRoute {
+  polyline: string;
+  /** Without the first and last HIDE_RADIUS_M; null when nothing is left to show. */
+  shared: string | null;
+}
+
+export const HIDE_RADIUS_M = 200;
+const TOLERANCE_M = 8;
+const MAX_POINTS = 1000;
+const MIN_POINTS = 10;
+const MIN_LENGTH_M = 200;
+const M_PER_DEG = 111_320;
+
+/** Metres between two close points (equirectangular: exact enough under a few hundred km). */
+export function distanceM(a: LatLng, b: LatLng): number {
+  const x = (b.lng - a.lng) * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180);
+  return Math.hypot(x, b.lat - a.lat) * M_PER_DEG;
+}
+
+export function encodePolyline(points: readonly LatLng[]): string {
+  let out = '';
+  let prevLat = 0;
+  let prevLng = 0;
+  const push = (delta: number) => {
+    let v = delta < 0 ? ~(delta << 1) : delta << 1;
+    while (v >= 0x20) {
+      out += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
+      v >>>= 5;
+    }
+    out += String.fromCharCode(v + 63);
+  };
+  for (const p of points) {
+    const lat = Math.round(p.lat * 1e5);
+    const lng = Math.round(p.lng * 1e5);
+    push(lat - prevLat);
+    push(lng - prevLng);
+    prevLat = lat;
+    prevLng = lng;
+  }
+  return out;
+}
+
+/** Douglas-Peucker with an explicit stack (a ride has tens of thousands of points). */
+export function simplify(points: readonly LatLng[], toleranceM: number): LatLng[] {
+  if (points.length <= 2) return [...points];
+  const k = Math.cos((points[0].lat * Math.PI) / 180);
+  const xs = points.map((p) => p.lng * k * M_PER_DEG);
+  const ys = points.map((p) => p.lat * M_PER_DEG);
+  const keep = new Uint8Array(points.length);
+  keep[0] = 1;
+  keep[points.length - 1] = 1;
+  const stack: [number, number][] = [[0, points.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop() as [number, number];
+    const dx = xs[b] - xs[a];
+    const dy = ys[b] - ys[a];
+    const len = Math.hypot(dx, dy);
+    let worst = -1;
+    let worstD = toleranceM;
+    for (let i = a + 1; i < b; i += 1) {
+      const d = len === 0 ? Math.hypot(xs[i] - xs[a], ys[i] - ys[a]) : Math.abs(dy * (xs[i] - xs[a]) - dx * (ys[i] - ys[a])) / len;
+      if (d > worstD) {
+        worstD = d;
+        worst = i;
+      }
+    }
+    if (worst > 0) {
+      keep[worst] = 1;
+      stack.push([a, worst], [worst, b]);
+    }
+  }
+  return points.filter((_, i) => keep[i] === 1);
+}
+
+/** Drops the points from the start until the track leaves `radiusM` around it, and the same from the end. */
+export function trimEnds(points: readonly LatLng[], radiusM: number): LatLng[] {
+  if (!points.length) return [];
+  const first = points[0];
+  const last = points[points.length - 1];
+  const from = points.findIndex((p) => distanceM(first, p) > radiusM);
+  if (from < 0) return [];
+  let to = points.length - 1;
+  while (to > from && distanceM(last, points[to]) <= radiusM) to -= 1;
+  return points.slice(from, to + 1);
+}
+
+function compact(points: readonly LatLng[]): string | null {
+  let tolerance = TOLERANCE_M;
+  let out = simplify(points, tolerance);
+  while (out.length > MAX_POINTS) {
+    tolerance *= 2;
+    out = simplify(points, tolerance);
+  }
+  return out.length >= 2 ? encodePolyline(out) : null;
+}
+
+/** null for an indoor session or one without a usable GPS track. */
+export function routeFromSamples(samples: readonly ActivitySample[]): ActivityRoute | null {
+  const points = samples
+    .filter((s) => s.lat !== undefined && s.lng !== undefined && (s.lat !== 0 || s.lng !== 0) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180)
+    .sort((a, b) => a.t - b.t)
+    .map((s) => ({ lat: s.lat as number, lng: s.lng as number }));
+  if (points.length < MIN_POINTS) return null;
+  let length = 0;
+  for (let i = 1; i < points.length && length < MIN_LENGTH_M; i += 1) length += distanceM(points[i - 1], points[i]);
+  const polyline = length >= MIN_LENGTH_M ? compact(points) : null;
+  if (!polyline) return null;
+  return { polyline, shared: compact(trimEnds(points, HIDE_RADIUS_M)) };
+}

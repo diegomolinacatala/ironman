@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ME, makeWorkout } from './fixtures';
 
 let mockStoredAnalysis: WorkoutAnalysis | null = null;
+let mockRoute: string | null = null;
 const mockAnalyze = jest.fn(async (_input: { workoutId: string; date: string; refresh?: boolean }): Promise<WorkoutAnalysis | null> => null);
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockRedirect = jest.fn((_href: string) => null);
@@ -60,6 +61,7 @@ jest.mock('@/data/context', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/data/queries', () => ({
   useWorkout: () => ({ ...mockWorkout, error: null, refetch: jest.fn(), isRefetching: false }),
   useJointSession: () => ({ data: null, isLoading: false, error: null }),
+  useWorkoutRoute: () => ({ data: mockRoute }),
   useProfile: () => ({ data: { thresholds: mockThresholds } }),
   useRaces: () => ({ data: [] }),
   useCompleteWorkout: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
@@ -128,6 +130,7 @@ beforeEach(async () => {
   mockRouter.canGoBack.mockReturnValue(true);
   mockAuth = { session: { userId: ME, email: null }, isLoading: false };
   mockWorkout = { data: undefined, isLoading: false };
+  mockRoute = null;
   mockThresholds = { lthr: 170, runThresholdPaceSecPerKm: 270 };
   mockEasierPatch.mockReturnValue(null);
   mockVerdict.mockReturnValue(null);
@@ -232,6 +235,15 @@ describe('workout detail · the coach’s prescription', () => {
 });
 
 describe('workout detail · completed', () => {
+  test('the map of the route shows only when the session has a GPS track', async () => {
+    mockWorkout = { data: series({ status: 'completed', completed: { durationMin: 58 } }), isLoading: false };
+    const view = await render(<WorkoutDetailScreen />);
+    expect(screen.queryByLabelText('Mapa del recorrido')).toBeNull();
+    mockRoute = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+    await view.rerender(<WorkoutDetailScreen />);
+    expect(screen.getByLabelText('Mapa del recorrido')).toBeTruthy();
+  });
+
   test('plan against done in numbers, the source and the coach’s first sentence', async () => {
     mockThresholds = { lthr: 170 };
     const done = series({

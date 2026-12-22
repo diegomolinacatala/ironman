@@ -5,7 +5,10 @@ import {
   INTENSITIES,
   SPORTS,
   type CreatedToken,
+  type FeedActivity,
   type FeedItem,
+  STICKERS,
+  type WeekStanding,
   type Friend,
   type FriendWeekItem,
   type IntegrationStatus,
@@ -16,13 +19,14 @@ import {
 
 import { asNumber, asString, isRecord, oneOf, oneOfOr, pick, timeFromDb } from './narrow';
 import { rowToPublicProfile } from './mappers';
-import type { FeedRpcRow, FriendRpcRow, FriendWeekRpcRow, IntegrationRpcRow, TokenRpcRow } from './rows';
+import { parseCompleted } from './parsers';
+import type { FeedRpcRow, WeekStandingRpcRow, FriendRpcRow, FriendWeekRpcRow, IntegrationRpcRow, TokenRpcRow } from './rows';
 
 const FRIENDSHIP_STATUSES = ['pending', 'accepted', 'declined', 'blocked'] as const;
 const DIRECTIONS = ['incoming', 'outgoing', 'mutual'] as const;
 const WEEK_ITEM_KINDS = ['workout', 'busy', 'event'] as const;
 const WORKOUT_STATUSES = ['planned', 'completed', 'skipped'] as const;
-const FEED_TYPES = ['workout_completed', 'race_added', 'joint_confirmed', 'plan_updated'] as const;
+const FEED_TYPES = ['workout_completed', 'race_added', 'joint_confirmed', 'plan_updated', 'joint_completed'] as const;
 const TOKEN_SCOPES: readonly TokenScope[] = ['mcp', 'ics'];
 const INTEGRATION_STATES = ['connected', 'error', 'expired', 'disconnected'] as const;
 const INTEGRATION_PROVIDERS = ['garmin_personal', 'coros_mcp'] as const;
@@ -78,6 +82,60 @@ export function rowToFeedItem(row: FeedRpcRow): FeedItem {
     createdAt: row.created_at,
     kudosCount: asNumber(row.kudos_count) ?? 0,
     hasKudoed: row.has_kudoed === true,
+    reactions: parseReactions(row.reactions),
+    // A backend without stickers only knows «kudoed»: that was a clap.
+    mySticker: oneOf(row.my_sticker, STICKERS) ?? (row.has_kudoed === true ? 'clap' : null),
+  };
+}
+
+/** `get_feed_activity` (camelCase jsonb) → FeedActivity; null when the event is not visible. */
+export function parseFeedActivity(value: unknown): FeedActivity | null {
+  if (!isRecord(value)) return null;
+  const eventId = asString(value.eventId);
+  const actorId = asString(value.actorId);
+  const sport = oneOf(value.sport, SPORTS);
+  const date = asString(value.date);
+  if (!eventId || !actorId || !sport || !date) return null;
+  return {
+    eventId,
+    actorId,
+    displayName: asString(value.displayName) ?? '',
+    sport,
+    date: date.slice(0, 10),
+    title: asString(value.title),
+    startTime: asString(value.startTime),
+    intensity: oneOf(value.intensity, INTENSITIES),
+    plannedMin: asNumber(value.plannedMin),
+    completed: parseCompleted(value.completed) ?? {},
+    route: asString(value.route),
+  };
+}
+
+function parseReactions(value: unknown): FeedItem['reactions'] {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(
+    STICKERS.flatMap((s) => {
+      const n = asNumber(value[s]);
+      return n !== null && n > 0 ? [[s, n]] : [];
+    }),
+  );
+}
+
+export function rowToWeekStanding(row: WeekStandingRpcRow): WeekStanding {
+  return {
+    profile: rowToPublicProfile({
+      id: row.user_id,
+      username: row.username,
+      display_name: row.display_name,
+      avatar_url: row.avatar_url,
+      sports: row.sports,
+    }),
+    weekStart: String(row.week_start).slice(0, 10),
+    planned: asNumber(row.planned) ?? 0,
+    completed: asNumber(row.completed) ?? 0,
+    excused: asNumber(row.excused) ?? 0,
+    excusedDays: asNumber(row.excused_days) ?? 0,
+    avgScore: asNumber(row.avg_score),
   };
 }
 

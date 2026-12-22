@@ -95,7 +95,7 @@ Every rule here exists because the athlete noticed its absence.
 - Buttons: one or two words, a verb: «Hecho», «Aceptar», «Guardar», «Planificar».
 - Empty state: one line and one button. Error: what failed and «Reintentar».
 - Coach-written text (briefing, verdicts) shows its first sentence; the rest after «Leer más».
-- No exclamation marks, no em dashes, no emoji, no uppercase labels.
+- No exclamation marks, no em dashes, no emoji, no uppercase labels. The one exception is the six feed stickers (`features/social/stickers.ts`): there the emoji is the content, not copy. Likewise gold, silver and bronze exist only on the medals of Monday's podium (`features/social/Podium.tsx`).
 - Accessibility labels may say more than the screen does.
 - Legal, health and AI-consent texts keep their meaning in full: shorten their surroundings, not them.
 
@@ -171,9 +171,15 @@ what changes («mar: Series → Rodaje 40'»), «Aplicar» and «Ver».
 
 ## 8. Navigation
 
-Five tabs: Hoy, Plan, Juntos, Progreso, Tú. Pushed screens use the native header with a back arrow. Quick tasks
+Five tabs, in this order: Juntos, Plan, Hoy, Progreso, Tú (Hoy in the middle, under the thumb; the app still opens on it). Pushed screens use the native header with a back arrow. Quick tasks
 are `modal` page sheets that close with a swipe. From code, switch tabs with `router.navigate`, never `push`.
 Every screen must be reachable. Avisos (`/notifications`) is the inbox: things to answer first, then news.
+
+**Coach figure** (`src/features/buddy`, mounted in the root layout): a 64 pt bubble in the day's sport `tint`
+over every signed-in screen except onboarding and `/talk`. Big head, small body, dressed for the next session
+of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; cap and whistle on rest days). Tap =
+`/talk`. Drag = move, it rests on the nearest side; past an edge = pushed aside, a tap brings it back. It is
+never closed. Man or woman, skin and hair in Tú › Aspecto, saved on the device. iOS sheets cover it while open.
 
 ## 9. Light, dark, accessibility
 

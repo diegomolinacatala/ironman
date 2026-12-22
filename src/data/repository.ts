@@ -24,7 +24,10 @@ import type {
   DailyCheckin,
   DailyMetrics,
   DateRange,
+  FeedActivity,
   FeedItem,
+  Sticker,
+  WeekStanding,
   Friend,
   FriendWeekItem,
   IntegrationStatus,
@@ -152,6 +155,8 @@ export interface Repository {
   // Workouts -----------------------------------------------------------------
   listWorkouts(range: DateRange): Promise<Workout[]>;
   getWorkout(id: UUID): Promise<Workout | null>;
+  /** GPS track of one of my completed sessions as an encoded polyline; null without one (indoors, no watch file). */
+  getWorkoutRoute(id: UUID): Promise<string | null>;
   createWorkout(draft: WorkoutDraft): Promise<Workout>;
   updateWorkout(id: UUID, patch: WorkoutPatch): Promise<Workout>;
   deleteWorkout(id: UUID): Promise<void>;
@@ -290,7 +295,17 @@ export interface Repository {
   /** Friends' upcoming races ('busy' friends skipped, name hidden for 'summary'). */
   listFriendRaces(): Promise<FriendRace[]>;
   listFeed(limit?: number): Promise<FeedItem[]>;
-  toggleKudos(feedItemId: UUID): Promise<void>;
+  /** Stores the nota (0–100, `domain/score.ts`) of one of my completed sessions without touching the rest of `completed`. */
+  setWorkoutScore(id: UUID, score: number): Promise<void>;
+  /** A completed session of the feed with its numbers; null when it is no longer visible. */
+  getFeedActivity(feedItemId: UUID): Promise<FeedActivity | null>;
+  /** Sets my sticker on a feed item; null, or the sticker I already left, removes it. */
+  reactToFeedItem(feedItemId: UUID, sticker: Sticker | null): Promise<void>;
+  /**
+   * The weekly league's raw counts for me and my friends ('busy' friends skipped): `weeks` weeks
+   * ending with the week of `weekStart`. `domain/score.ts` turns them into points and streaks.
+   */
+  listWeekStandings(weekStart: ISODate, weeks?: number): Promise<WeekStanding[]>;
 
   // Notifications ------------------------------------------------------------
   listNotifications(limit?: number): Promise<AppNotification[]>;

@@ -11,6 +11,7 @@
  *   "Road to Ironman" device calendar in sync with the plan,
  * - wake mode of "Tu informe de hoy" with Apple Salud: watches last night's sleep (also in
  *   the background) to notify at wake-up + delay (`useWakeBriefing`).
+ * - stores the nota of each session done (`useScoreSync`, any platform),
  * - with a city set, checks the weather (weekly and each morning) and leaves a
  *   proposal to review when an outdoor session falls in the rain (any platform).
  * Widget deep links (roadtoironman://workout/<id>, roadtoironman://today) are handled by
@@ -21,7 +22,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useAuth, useRepository } from '@/data/context';
-import { useBriefing, useJointSessions, useProfile, useRaces, useWorkouts } from '@/data/queries';
+import { useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { maxDate, minDate, todayISO } from '@/domain/dates';
 import type { DateRange, ISODate } from '@/domain/types';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
@@ -36,6 +37,7 @@ import { isGarminWatch, useGarminForegroundSync } from './effects/useGarminSync'
 import { useNotificationRouting } from './effects/useNotificationRouting';
 import { usePlanMirrors } from './effects/usePlanMirrors';
 import { usePushRegistration } from './effects/usePushRegistration';
+import { useScoreSync } from './effects/useScoreSync';
 import { useSignedOutCleanup } from './effects/useSignedOutCleanup';
 import { useTimezoneSync } from './effects/useTimezoneSync';
 import { useWakeBriefing } from './effects/useWakeBriefing';
@@ -64,6 +66,7 @@ export function AppEffects(): null {
   const workouts = useWorkouts(workoutRange).data;
   const races = useRaces().data;
   const jointSessions = useJointSessions(range).data;
+  const friends = useFriends().data;
   const briefingData = useBriefing(today).data ?? null;
   const briefingDate = briefingData?.date ?? null;
   const briefingHeadline = briefingData?.headline ?? null;
@@ -91,10 +94,14 @@ export function AppEffects(): null {
   const serverWake = mode !== 'demo';
   // Stress costing sleep today: «Hoy toca acostarse antes» before the usual bedtime.
   const bedtime = useBedtimeReminder(today);
-  usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime });
+  // With friends, Monday morning brings last week's ranking.
+  const league = (friends ?? []).some((f) => f.status === 'accepted');
+  usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime, league });
   useWakeBriefing(ready, repo, userId, profile?.notificationPrefs ?? null);
   useSignedOutCleanup(isLoading, userId);
   useTimezoneSync(signedInAndOnboarded, profile);
+  // The nota of each session done, stored for the feed and the weekly league (any platform).
+  useScoreSync(signedInAndOnboarded, today);
   // Weekly (Monday / Sunday evening) and morning weather checks: a proposal to review, never applied.
   useWeatherChecks(signedInAndOnboarded, userId, profile, tick);
 

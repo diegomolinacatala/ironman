@@ -28,6 +28,12 @@ describe('rankPending', () => {
     expect(items.map((i) => i.kind)).toEqual(['invite', 'proposal', 'relief', 'adapt', 'question', 'context']);
   });
 
+  test('an injury follow-up comes right after what waits for an answer', () => {
+    const injury = { id: 'inj' } as never;
+    const items = rankPending({ ...EMPTY, proposals: [proposal('p1', '2026-10-24T10:00:00.000Z')], injury, relief: true });
+    expect(items.map((i) => i.key)).toEqual(['proposal:p1', 'injury:inj', 'relief']);
+  });
+
   test('puts the newest proposal first', () => {
     const items = rankPending({ ...EMPTY, proposals: [proposal('old', '2026-10-20T10:00:00.000Z'), proposal('new', '2026-10-25T10:00:00.000Z')] });
     expect(items.map((i) => i.key)).toEqual(['proposal:new', 'proposal:old']);

@@ -222,6 +222,7 @@ export const completedDataSchema = z.object({
   maxHr: z.number({ error: 'FC máxima: debe ser un número' }).min(30, { error: 'FC máxima no válida' }).max(250, { error: 'FC máxima no válida' }).optional(),
   rpe: z.number({ error: 'RPE: elige un valor de 1 a 10' }).min(1, { error: 'RPE: elige un valor de 1 a 10' }).max(10, { error: 'RPE: elige un valor de 1 a 10' }).optional(),
   feel: score5('Sensaciones').optional(),
+  score: z.number().min(0).max(100).optional(),
   tss: z.number({ error: 'Carga: debe ser un número' }).min(0).max(2000, { error: 'Carga demasiado alta' }).optional(),
   kcal: z.number({ error: 'Calorías: debe ser un número' }).min(0).max(20_000, { error: 'Calorías no válidas' }).optional(),
   avgPowerW: z.number({ error: 'Potencia media: debe ser un número' }).min(0).max(2500, { error: 'Potencia no válida' }).optional(),

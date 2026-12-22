@@ -266,3 +266,16 @@ describe('quedada reminders close to the start', () => {
     expect(dateOf(spec).getTime()).toBe(new Date(2026, 9, 26, 6, 15).getTime());
   });
 });
+
+describe('weekly ranking notice', () => {
+  test('with friends, the next two Mondays at 09:00 open the podium; never without friends or with social off', () => {
+    const base = { workouts: [], prefs: prefs, today: '2026-10-25', now: new Date(2026, 9, 25, 10, 0) };
+    const ranking = buildSchedule({ ...base, league: true }).filter((s) => s.kind === 'weekly_ranking');
+    expect(ranking.map((s) => [s.id, s.url, s.trigger.type === 'date' ? s.trigger.date.getHours() : null])).toEqual([
+      ['rti.ranking.2026-10-26', '/ranking', 9],
+      ['rti.ranking.2026-11-02', '/ranking', 9],
+    ]);
+    expect(buildSchedule(base).some((s) => s.kind === 'weekly_ranking')).toBe(false);
+    expect(buildSchedule({ ...base, league: true, prefs: { ...prefs, social: false } }).some((s) => s.kind === 'weekly_ranking')).toBe(false);
+  });
+});

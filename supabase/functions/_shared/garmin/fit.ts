@@ -1,6 +1,6 @@
 /**
  * Minimal FIT reader for activity files: the per-second `record` messages
- * (timestamp, heart rate, power, speed, distance) and nothing else. Garmin's
+ * (timestamp, heart rate, power, speed, distance, position) and nothing else. Garmin's
  * Personal API serves the original file inside a ZIP
  * (`/download-service/files/activity/{id}`, the same endpoint camino-703 uses);
  * `fitFromDownload` accepts that ZIP or a bare .fit.
@@ -19,6 +19,9 @@ export interface ActivitySample {
   powerW?: number;
   speedMps?: number;
   distanceM?: number;
+  /** GPS position in degrees; absent indoors or without a fix. */
+  lat?: number;
+  lng?: number;
 }
 
 export class FitError extends Error {
@@ -30,6 +33,8 @@ export class FitError extends Error {
 
 const RECORD = 20;
 const TIMESTAMP = 253;
+const F_LAT = 0;
+const F_LNG = 1;
 const F_DISTANCE = 5;
 const F_SPEED = 6;
 const F_POWER = 7;
@@ -142,6 +147,10 @@ export function decodeFitRecords(bytes: Uint8Array): ActivitySample[] {
         } else if (f.num === F_ENHANCED_SPEED) {
           const v = readUint(view, pos, f.size, def.littleEndian);
           if (v !== null) enhancedSpeed = v / 1000;
+        } else if ((f.num === F_LAT || f.num === F_LNG) && f.size === 4) {
+          // sint32 semicircles; 0x7FFFFFFF is "no fix".
+          const v = view.getInt32(pos, def.littleEndian);
+          if (v !== 0x7fffffff) sample[f.num === F_LAT ? 'lat' : 'lng'] = (v * 180) / 2 ** 31;
         } else if (f.num === F_DISTANCE) {
           const v = readUint(view, pos, f.size, def.littleEndian);
           if (v !== null) sample.distanceM = v / 100;

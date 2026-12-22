@@ -122,6 +122,8 @@ export interface CompletedData {
   rpe?: number;
   /** Sensaciones after the session: 1 = muy mal … 5 = genial. */
   feel?: Score5;
+  /** Nota 0–100 of the session against its plan (`domain/score.ts`), written by the athlete's own app. */
+  score?: number;
   tss?: number;
   /** Energy spent in the session (watch), kcal. */
   kcal?: number;
@@ -1040,6 +1042,56 @@ export interface FeedItem {
   createdAt: ISODateTime;
   kudosCount: number;
   hasKudoed: boolean;
+  /** How many friends left each sticker (absent = none). */
+  reactions: Partial<Record<Sticker, number>>;
+  /** My reaction, or null. */
+  mySticker: Sticker | null;
+}
+
+/**
+ * A completed session of the feed, opened (`get_feed_activity`). A friend who shares only a
+ * summary has no title, time, intensity or plan, and `completed` holds just duration, distance
+ * and nota. Never the athlete's notes.
+ */
+export interface FeedActivity {
+  eventId: UUID;
+  actorId: UUID;
+  displayName: string;
+  sport: Sport;
+  date: ISODate;
+  title: string | null;
+  startTime: ISOTime | null;
+  intensity: Intensity | null;
+  /** Planned minutes; null for an activity logged without a planned session. */
+  plannedMin: number | null;
+  completed: CompletedData;
+  /**
+   * GPS track as an encoded polyline (`domain/route.ts`): whole for my own session, without the
+   * start and the end for a 'full' friend, null otherwise (summary, indoors, no GPS).
+   */
+  route: string | null;
+}
+
+/** Reactions of the feed: a fixed set, so there is nothing to moderate. 'clap' is the old kudos. */
+export const STICKERS = ['clap', 'fire', 'strong', 'rocket', 'laugh', 'crown'] as const;
+export type Sticker = (typeof STICKERS)[number];
+
+/**
+ * One athlete's week as the ranking sees it (`week_standings`): counts only, never titles or
+ * times. Sessions are the planned ones (no rest days, no activities logged without a plan).
+ */
+export interface WeekStanding {
+  profile: PublicProfile;
+  /** Monday of the week. */
+  weekStart: ISODate;
+  planned: number;
+  completed: number;
+  /** Planned sessions not done on a day with an injury or illness logged: they do not count against. */
+  excused: number;
+  /** Days of the week covered by an injury or illness. */
+  excusedDays: number;
+  /** Mean nota of the completed sessions that have one, or null. */
+  avgScore: number | null;
 }
 
 // ---------------------------------------------------------------------------
