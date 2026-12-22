@@ -10,6 +10,7 @@ import type {
   DailyCheckin,
   DailyMetrics,
   FeedEventType,
+  Sticker,
   FriendshipStatus,
   IntegrationStatus,
   ISODate,
@@ -67,6 +68,8 @@ export interface DemoFeedEvent {
 export interface DemoKudos {
   eventId: UUID;
   userId: UUID;
+  /** Absent in a demo DB saved before stickers: a clap. */
+  sticker?: Sticker;
   createdAt: ISODateTime;
 }
 

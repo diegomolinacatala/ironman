@@ -12,7 +12,9 @@ import {
   respondRequest,
   searchProfilesIn,
   sendRequest,
-  toggleKudosIn,
+  feedActivityFor,
+  reactIn,
+  weekStandingsFor,
 } from '../socialOps';
 import { addComment, friendRacesFor, joinJoint, listCommentsFor, listOpenFor, updateJoint, updatedJointFor } from '../togetherOps';
 import { assertFriendRange, assertReport } from '../validation';
@@ -40,7 +42,10 @@ type SocialMethods = Pick<
   | 'addJointComment'
   | 'listFriendRaces'
   | 'listFeed'
-  | 'toggleKudos'
+  | 'getFeedActivity'
+  | 'setWorkoutScore'
+  | 'reactToFeedItem'
+  | 'listWeekStandings'
 >;
 
 /** Simulated friends: they accept quedada invites after `friendDelayMs`. */
@@ -225,15 +230,35 @@ function togetherMethods(deps: DemoDeps): TogetherMethods {
   };
 }
 
-function feedMethods({ store }: DemoDeps): Pick<Repository, 'listFeed' | 'toggleKudos'> {
+function feedMethods({ store }: DemoDeps): Pick<Repository, 'listFeed' | 'getFeedActivity' | 'setWorkoutScore' | 'reactToFeedItem' | 'listWeekStandings'> {
   return {
     async listFeed(limit = 30) {
       const me = await requireMe(store);
       return feedFor(await store.read(), me, limit);
     },
-    async toggleKudos(feedItemId: UUID) {
+    async getFeedActivity(feedItemId) {
       const me = await requireMe(store);
-      await store.update((db, clock) => ({ db: toggleKudosIn(db, me, feedItemId, clock), result: undefined }));
+      return feedActivityFor(await store.read(), me, feedItemId);
+    },
+    async setWorkoutScore(id, score) {
+      const me = await requireMe(store);
+      await store.update((db) => ({
+        db: {
+          ...db,
+          workouts: db.workouts.map((w) =>
+            w.id === id && w.userId === me && w.status === 'completed' ? { ...w, completed: { ...w.completed, score: Math.round(score) } } : w,
+          ),
+        },
+        result: undefined,
+      }));
+    },
+    async reactToFeedItem(feedItemId, sticker) {
+      const me = await requireMe(store);
+      await store.update((db, clock) => ({ db: reactIn(db, me, feedItemId, sticker, clock), result: undefined }));
+    },
+    async listWeekStandings(weekStart, weeks = 1) {
+      const me = await requireMe(store);
+      return weekStandingsFor(await store.read(), me, weekStart, weeks);
     },
   };
 }

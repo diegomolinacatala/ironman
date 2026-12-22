@@ -276,7 +276,7 @@ a native header or modal render `<Screen inSheet>`; tab screens render `<Screen 
 Navigate with `router.push('/workout/123')`, params via `useLocalSearchParams<{…}>()`. Tab
 routes are reached with `router.navigate('/together')` (or `router.dismissTo` from a screen on top
 of the tabs), never `router.push`, which would stack a second tab navigator. Five tabs since the
-2026-11 rebrand: Hoy · Plan · Juntos · Progreso · Tú (`docs/DESIGN.md` §8).
+2026-11 rebrand: five tabs; since 2026-12-22 in the order Juntos · Plan · Hoy · Progreso · Tú, Hoy in the middle and still the screen the app opens on (`docs/DESIGN.md` §8).
 
 | Route | Owner | Purpose / params |
 |---|---|---|
@@ -377,7 +377,11 @@ username `u` + 8 hex chars and display_name from email local part / `raw_user_me
 | `list_friend_races()` | `jsonb` (`FriendRace[]`) | Friends' upcoming races; 'busy' friends skipped, `name` null for 'summary'. |
 | `svc_propose_joint_session(p_user uuid, p_session jsonb, p_invitees uuid[])` | `jsonb` | Service role only (MCP `propose_joint_session`). `p_session.isOpen = true` allows no invitees and notifies every friend (`joint_open`). |
 | `list_feed(p_limit int default 30)` | `table(id, actor_id, actor_username, actor_display_name, actor_avatar_url, actor_sports, type, payload, created_at, kudos_count, has_kudoed)` | Own + friends' events. |
-| `toggle_kudos(p_event_id uuid)` | `boolean` (now kudoed?) | Event must be visible. |
+| `toggle_kudos(p_event_id uuid)` | `boolean` (now kudoed?) | Event must be visible. Kept for installed builds: a kudos is the 'clap' sticker (§31). |
+| `react_to_event(p_event_id uuid, p_sticker text default null)` | `text` (sticker left, null = none) | §31. One sticker per person and event; null or the same sticker removes it. |
+| `set_workout_score(p_workout_id uuid, p_score int)` | `void` | §31. Merges `score` into `completed` of the caller's completed workout. |
+| `get_feed_activity(p_event_id uuid)` | `jsonb` | §31. A completed session of the feed with its numbers; null when not visible. |
+| `week_standings(p_week_start date, p_weeks int default 1)` | `table(user_id, username, display_name, avatar_url, sports, week_start, planned, completed, excused, excused_days, avg_score)` | §31. Caller + friends who are not 'busy'; counts only. |
 | `register_push_token(p_token text, p_platform text)` | `void` | Upsert, reassign token to caller. |
 | `mark_notifications_read(p_ids uuid[] default null)` | `void` | null = all. |
 | `create_personal_token(p_scope text, p_label text)` | `jsonb {id, secret, prefix}` | secret = `'rb_' \|\| 64 hex chars` from two `gen_random_uuid()`; stores `encode(sha256(convert_to(secret,'UTF8')),'hex')`; prefix = first 10 chars; max 5 active per scope. |
@@ -1164,3 +1168,14 @@ This supersedes the automatic behaviour described in §21, §23 and §25.
 - **Common free slots** (`planning/slots.ts`) take the athlete's `now`: no past hours of today.
 - **ICS feed:** Europe/Madrid keeps its VTIMEZONE; any other profile zone is sent as UTC instants.
 - **Garmin and COROS sync** isolate rows: one row the database refuses is logged and skipped.
+
+## 31. Nota, stickers and the weekly league (2026-12-22)
+
+Migration `20261222000100_score_stickers_league.sql` (deploy before the app). Tests: `supabase/tests/league.test.ts`, `src/domain/__tests__/score.test.ts`.
+
+- **Nota (0–100) of a session against its plan** — `domain/score.ts` `workoutScore`: half duration (full between 80 % and 120 % of the plan, 0 at 40 % / 160 %), half execution from the coach's verdict (`review.ts`: on plan 100, easier 80, nothing logged 80, harder 60). Only planned sessions; doing more is never rewarded. The athlete's own app computes it (`integrations/effects/useScoreSync.ts`, this week and the last, whenever the stored value differs) and stores it with `set_workout_score` in `completed.score`. `list_feed` adds it to `workout_completed` payloads at read time (`payload.score`), so a later RPE or re-sync updates the feed. Known limit: no nota until the athlete's app has seen the session.
+- **Stickers** — `kudos.sticker` (`clap | fire | strong | rocket | laugh | crown`), one per person and event; `list_feed` returns `my_sticker` and `reactions` (count per sticker). A fixed set: nothing to moderate. The notification stays «te ha dado kudos», on the first reaction only.
+- **Weekly league** — `week_standings` returns counts per athlete and week (planned sessions without rest days or unplanned activities, completed, `excused` = not done on a day with an injury or illness logged, `excused_days`, mean nota). `domain/score.ts` `buildLeague` turns them into: points = 50 × done/due + 35 × mean nota + 15 × min(1, done/5), where due = planned − excused; a minimum of 3 sessions to be ranked (`short` otherwise, `excused` when injured or ill: listed last, never penalised); streak of weeks with ≥ 80 % of the plan (an excused week freezes it, one miss every 4 weeks is forgiven); delta against the athlete's own previous 4 weeks; rotating awards (most constant, best execution, most improved) only when one person stands out. Everything is relative to the own plan, so a 3-session plan competes with a 9-session one. Constants: `LEAGUE`.
+- **Where it shows** — only on Mondays: `/ranking` (`app/ranking.tsx`, full-screen modal) with a podium (`features/social/Podium.tsx`, medals, revealed from third to first; `podiumOf` in `leagueModel.ts`) and, when I am not on it, my own row under it (`myPlaceLine`, never «último»). It opens by itself the first time the athlete is on Hoy on a Monday (`useMondayRanking`, once per week via `features/today/pendingFlags.ts`, after the morning ritual, needs a friend in the league), from the Monday 09:00 local notification (`weekly_ranking`, only with friends and `notificationPrefs.social`) and from a row in Juntos that exists only that day.
+- **A feed session, opened** — a completed session of the feed is tappable: my own opens `/workout/[id]`, a friend's `/activity/[id]` with the numbers of `get_feed_activity` (everything numeric in `completed` for a `full` friend, only duration, distance and nota for `summary`, never notes). There is no map: the route (GPS) of an activity is not stored anywhere yet. The nota also shows next to the verdict on the athlete's own session (`workoutVerdict`).
+- **Injury follow-up** — `domain/injuryCheck.ts`: every 3 days while an `injury` life event lasts, and on its last day, Hoy asks «¿Sigues con la lesión?» (`features/events/InjuryCheckCard.tsx`). «Ya estoy bien» ends it yesterday; «3 días / 1 semana / 2 semanas más» moves its end date; then `replanForEvent` runs with the updated event and opens the proposal to review (never applied by itself).

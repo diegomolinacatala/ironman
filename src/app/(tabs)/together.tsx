@@ -1,6 +1,6 @@
 /**
  * Juntos: who do I train with? Requests and invites to answer, friends, what is coming up,
- * races in common and the latest activity (§7). No folds.
+ * races in common, on Mondays the way to last week's podium, and the latest activity (§7). No folds.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 
@@ -9,6 +9,7 @@ import { useFeed, useFriends, useJointSessions, useNotifications, useOpenJointSe
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { FeedSection } from '@/features/social/FeedSection';
 import { FriendRequestRow } from '@/features/social/FriendRequestRow';
+import { LeagueRow } from '@/features/social/LeagueSection';
 import { splitFriends } from '@/features/social/friendModel';
 import { NoFriendsState } from '@/features/social/NoFriendsState';
 import { NotificationsBell } from '@/features/social/NotificationsBell';
@@ -92,6 +93,7 @@ export default function TogetherScreen() {
         />
       ) : null}
       {hasFriends ? <RacesSection today={today} /> : null}
+      {hasFriends ? <LeagueRow today={today} /> : null}
       {hasFriends ? <FeedSection myId={myId} today={today} /> : null}
     </Screen>
   );

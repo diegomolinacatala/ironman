@@ -5,9 +5,9 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { fonts, useTheme } from '@/ui/theme';
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'today', title: 'Hoy', icon: 'today' },
-  { name: 'week', title: 'Plan', icon: 'week' },
   { name: 'together', title: 'Juntos', icon: 'together' },
+  { name: 'week', title: 'Plan', icon: 'week' },
+  { name: 'today', title: 'Hoy', icon: 'today' },
   { name: 'progress', title: 'Progreso', icon: 'progress' },
   { name: 'me', title: 'Tú', icon: 'profile' },
 ];

@@ -53,12 +53,15 @@ function RootNavigator() {
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false, animation: 'fade' }} />
 
         <Stack.Screen name="workout/[id]" options={{ ...header, title: 'Entreno' }} />
+        <Stack.Screen name="activity/[id]" options={{ ...header, title: 'Actividad' }} />
         <Stack.Screen name="workout/edit" options={{ ...modal, title: 'Entreno' }} />
         <Stack.Screen name="event/edit" options={{ ...modal, title: 'Imprevisto' }} />
         <Stack.Screen name="checkin" options={{ ...modal, title: '¿Cómo estás hoy?' }} />
         {/* A sheet, not a full-screen takeover: Hoy stays behind it and a swipe down is "Ahora no". */}
         <Stack.Screen name="morning" options={{ presentation: 'modal', gestureEnabled: true }} />
 
+        {/* Monday's podium takes the whole screen: it is a moment, not a task. */}
+        <Stack.Screen name="ranking" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="talk" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="meal" options={{ ...modal, title: 'Comida' }} />
         <Stack.Screen name="briefing" options={{ ...modal, title: 'Informe de hoy' }} />

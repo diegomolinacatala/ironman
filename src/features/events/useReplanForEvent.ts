@@ -10,8 +10,12 @@ import { errorMessage, logger } from '@/lib/logger';
 import { LIFE_EVENT_LOOKBACK_DAYS } from './lifeEventLookback';
 
 export interface ReplanState {
-  /** Runs the rules engine and opens the proposal; returns a message when nothing changes. */
-  run: () => Promise<void>;
+  /**
+   * Runs the rules engine and opens the proposal. Resolves to the message when there is nothing to
+   * open (no changes needed, error), else null. `updated`: the imprevisto as just saved, when the
+   * caller changed it after this hook rendered.
+   */
+  run: (updated?: LifeEvent) => Promise<string | null>;
   busy: boolean;
   ready: boolean;
   /** Inline result message (no changes needed / error). */
@@ -41,7 +45,7 @@ export function replanWindowFor(event: Pick<LifeEvent, 'startDate'>, today: ISOD
 }
 
 /** Re-plans the week affected by `event` with the offline rules engine. */
-export function useReplanForEvent(event: LifeEvent): ReplanState {
+export function useReplanForEvent(event: LifeEvent, open: 'replace' | 'push' = 'replace'): ReplanState {
   const { replanToday, weekStart, range } = replanWindowFor(event, todayISO());
   const workouts = useWorkouts(range);
   const busyBlocks = useBusyBlocks(range);
@@ -54,11 +58,12 @@ export function useReplanForEvent(event: LifeEvent): ReplanState {
   const [message, setMessage] = useState<string | null>(null);
   const queries = [workouts, busyBlocks, lifeEvents, profile, joint, races, weekPlans];
 
-  const run = async () => {
-    if (!profile.data) {
-      setMessage('Completa tu perfil para poder reorganizar la semana.');
-      return;
-    }
+  const run = async (updated: LifeEvent = event): Promise<string | null> => {
+    const say = (text: string) => {
+      setMessage(text);
+      return text;
+    };
+    if (!profile.data) return say('Completa tu perfil para poder reorganizar la semana.');
     setMessage(null);
     try {
       const others = (lifeEvents.data ?? []).filter((e) => e.id !== event.id);
@@ -69,14 +74,13 @@ export function useReplanForEvent(event: LifeEvent): ReplanState {
         busyBlocks: busyBlocks.data ?? [],
         jointSessions: joint.data ?? [],
         races: races.data ?? [],
-        lifeEvents: [...others, event],
+        lifeEvents: [...others, updated],
         weekPlan: (weekPlans.data ?? []).find((p) => p.weekStart === startOfWeek(replanToday)) ?? null,
-        event,
+        event: updated,
       });
       if (result.failures.length > 0) logger.warn('replan for event: changes left out', result.failures);
       if (result.changes.length === 0) {
-        setMessage(result.summary || 'Tu semana ya encaja con este imprevisto: no hace falta cambiar nada.');
-        return;
+        return say(result.summary || 'Tu semana ya encaja con este imprevisto: no hace falta cambiar nada.');
       }
       const proposal = await create.mutateAsync({
         kind: 'replan',
@@ -85,10 +89,11 @@ export function useReplanForEvent(event: LifeEvent): ReplanState {
         summary: result.summary,
         changes: result.changes,
       });
-      router.replace(`/proposal/${proposal.id}`);
+      router[open](`/proposal/${proposal.id}`);
+      return null;
     } catch (error) {
       logger.warn('replan for event failed', error);
-      setMessage(errorMessage(error, 'No se pudo reorganizar la semana. Inténtalo de nuevo.'));
+      return say(errorMessage(error, 'No se pudo reorganizar la semana. Inténtalo de nuevo.'));
     }
   };
 

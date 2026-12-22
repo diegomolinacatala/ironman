@@ -7,6 +7,7 @@ import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
+import { useMondayRanking } from '@/features/social/LeagueSection';
 import { BellButton } from '@/features/today/BellButton';
 import { GarminSyncNotice } from '@/features/today/GarminSyncNotice';
 import { moreSheetConfig } from '@/features/today/moreSheet';
@@ -46,6 +47,7 @@ export default function TodayScreen() {
   const first = pending.items[0];
   const more = moreLabel(pending.items.length);
   useMorningRitual({ today, ready: data.checkinsReady, checkinDone: data.checkinDone });
+  useMondayRanking(today);
 
   const openMore = (workout: Workout) =>
     sheet.open(

@@ -64,6 +64,8 @@ jest.mock('@/features/workouts/coachAdapters', () => ({
 }));
 const mockMorningRitual = jest.fn();
 jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (input: unknown) => mockMorningRitual(input) }));
+// Monday's podium opens by itself from Hoy: covered in social/__tests__/mondayRanking.test.tsx.
+jest.mock('@/features/social/LeagueSection', () => ({ useMondayRanking: () => undefined }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
   useTrainingCalendar: () => ({ enabled: false, syncedWorkoutIds: [] }),
 }));

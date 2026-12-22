@@ -13,7 +13,7 @@ import { mainTargetLine } from '@/features/coach/prescriptionContext';
 
 import { atLocal, parseTimeMinutes } from '../time';
 
-export const LOCAL_NOTIFICATION_KINDS = ['workout_reminder', 'morning_summary', 'evening_checkin', 'weekly_plan', 'bedtime'] as const;
+export const LOCAL_NOTIFICATION_KINDS = ['workout_reminder', 'morning_summary', 'evening_checkin', 'weekly_plan', 'bedtime', 'weekly_ranking'] as const;
 export type LocalNotificationKind = (typeof LOCAL_NOTIFICATION_KINDS)[number];
 
 /**
@@ -72,6 +72,8 @@ export interface ScheduleInput {
    * `BEDTIME.reminderLeadMin` before the usual bedtime (`notificationPrefs.bedtimeReminder`).
    */
   bedtime?: BedtimeReminder | null;
+  /** The athlete has friends: Monday morning announces last week's ranking (with `prefs.social`). */
+  league?: boolean;
 }
 
 export interface WeekQuestionReminders {
@@ -109,6 +111,7 @@ export const DEFAULT_WINDOW_DAYS = 7;
 const UNTIMED_REMINDER_MIN = 7 * 60 + 30;
 const WEEKLY_PLAN_MIN = 19 * 60;
 const WEEKLY_REMINDERS = 2;
+const WEEKLY_RANKING_MIN = 9 * 60;
 const DEFAULT_MORNING_MIN = 7 * 60;
 const DEFAULT_EVENING_MIN = 21 * 60;
 const DEFAULT_LEAD_MIN = 30;
@@ -302,6 +305,29 @@ function weeklyPlanReminders(today: ISODate, now: Date, count: number): Notifica
     }));
 }
 
+/**
+ * The next `count` Mondays at 09:00 strictly after `now`: last week's ranking among friends is
+ * ready. The body cannot carry the position (a local notification is written days before): the tap
+ * opens the podium, which also opens by itself the first time the athlete comes in on Monday.
+ */
+function weeklyRankingReminders(today: ISODate, now: Date, count: number): NotificationSpec[] {
+  const thisMonday = startOfWeek(today);
+  return Array.from({ length: count + 1 }, (_, i) => addDays(thisMonday, i * 7))
+    .map((monday) => ({ monday, fireAt: atLocal(monday, WEEKLY_RANKING_MIN) }))
+    .filter(({ fireAt }) => fireAt.getTime() > now.getTime())
+    .slice(0, count)
+    .map(({ monday, fireAt }) => ({
+      id: `rti.ranking.${monday}`,
+      kind: 'weekly_ranking' as const,
+      title: 'Ranking de la semana',
+      body: 'Ya puedes ver cómo quedó la semana pasada entre tus amigos.',
+      url: '/ranking',
+      categoryId: 'weekly' as const,
+      threadId: 'rti.ranking',
+      trigger: { type: 'date' as const, date: fireAt },
+    }));
+}
+
 /** The reminders input of the profile's questions (null while off). */
 export function weekQuestionRemindersOf(profile: Pick<Profile, 'weekQuestions' | 'places'>): WeekQuestionReminders | null {
   const q = profile.weekQuestions;
@@ -377,7 +403,9 @@ export function buildSchedule(input: ScheduleInput): NotificationSpec[] {
   // On by default (absent = on): it only exists on days the stress-and-sleep signal is on.
   const bedtime = input.bedtime && prefs.bedtimeReminder !== false ? [bedtimeReminderSpec(input.bedtime, now)] : [];
 
-  const dated = [...reminders, ...summaries, ...weekly, ...questions, ...bedtime]
+  const ranking = input.league && prefs.social ? weeklyRankingReminders(input.today, now, WEEKLY_REMINDERS) : [];
+
+  const dated = [...reminders, ...summaries, ...weekly, ...questions, ...bedtime, ...ranking]
     .filter((s): s is NotificationSpec => s !== null)
     .sort((a, b) => sortKey(a) - sortKey(b));
   return [...repeating, ...dated].slice(0, MAX_SCHEDULED);
