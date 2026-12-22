@@ -42,16 +42,21 @@ function token(patch: Partial<PersonalToken> = {}): PersonalToken {
 }
 
 describe('steps', () => {
-  test('the seven v2 steps, in order', () => {
-    expect(ONBOARDING_STEPS.map((s) => s.id)).toEqual(['welcome', 'goal', 'garmin', 'claude', 'calendar', 'morning', 'plan']);
+  test('the eight steps, in order', () => {
+    expect(ONBOARDING_STEPS.map((s) => s.id)).toEqual(['welcome', 'goal', 'garmin', 'claude', 'calendar', 'morning', 'context', 'plan']);
     expect(ONBOARDING_STEPS.filter((s) => s.required).map((s) => s.id)).toEqual(['welcome', 'garmin', 'claude']);
   });
 
   test('web skips the native-only steps (calendar, morning report)', () => {
-    expect(ios.map((s) => s.id)).toHaveLength(7);
-    expect(web.map((s) => s.id)).toEqual(['welcome', 'goal', 'garmin', 'claude', 'plan']);
-    expect(nextStepId(web, 'claude')).toBe('plan');
-    expect(prevStepId(web, 'plan')).toBe('claude');
+    expect(ios.map((s) => s.id)).toHaveLength(8);
+    expect(web.map((s) => s.id)).toEqual(['welcome', 'goal', 'garmin', 'claude', 'context', 'plan']);
+    expect(nextStepId(web, 'claude')).toBe('context');
+    expect(prevStepId(web, 'plan')).toBe('context');
+  });
+
+  test('without the connections «Sobre ti» still comes before the plan, also when resumed there', () => {
+    expect(visibleSteps('ios', false).map((s) => s.id)).toEqual(['welcome', 'goal', 'context', 'plan']);
+    expect(emptyProgress('context').guidedSetup).toBe(false);
   });
 
   test('next/prev stop at the ends', () => {
@@ -79,7 +84,7 @@ describe('required-step gating', () => {
   });
 
   test('optional steps never block', () => {
-    for (const id of ['goal', 'calendar', 'morning', 'plan'] as const) expect(isStepSatisfied(id, NOTHING)).toBe(true);
+    for (const id of ['goal', 'calendar', 'morning', 'context', 'plan'] as const) expect(isStepSatisfied(id, NOTHING)).toBe(true);
   });
 });
 
@@ -102,8 +107,8 @@ describe('resume', () => {
   });
 
   test('a native-only step saved on the iPhone resumes at the next visible step on web', () => {
-    expect(resolveResumeStep(web, 'calendar', ALL_DONE)).toBe('plan');
-    expect(resolveResumeStep(web, 'morning', ALL_DONE)).toBe('plan');
+    expect(resolveResumeStep(web, 'calendar', ALL_DONE)).toBe('context');
+    expect(resolveResumeStep(web, 'morning', ALL_DONE)).toBe('context');
   });
 
   test('stored progress is validated', () => {

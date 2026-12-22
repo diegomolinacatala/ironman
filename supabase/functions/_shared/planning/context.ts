@@ -16,6 +16,7 @@ import { lifeEventLabel, raceDistanceLabel } from './labels.ts';
 import { fitnessWeeklyMinutesOf, weeklyLoadHistory, weekTotals } from './load.ts';
 import type { WeeklyLoad, WeekTotals } from './load.ts';
 import { recentRunMinutes, runWeekCapMinutes } from './domain/runVolume.ts';
+import { autoVolume } from './domain/athleteContext.ts';
 import { habitAnswerLines } from './domain/habitCatalog.ts';
 import { manualWeeklyHours, weeklyHoursFor } from './domain/season.ts';
 import { athleteLevel, phaseFor } from './phase.ts';
@@ -68,6 +69,8 @@ export type WeekPhase = PhaseInfo & {
    * (mirrored domain/runVolume.ts); null without history.
    */
   runMaxMinutes: number | null;
+  /** «Sobre ti» › días por semana: most days with training in a week; null = no limit. */
+  maxDays: number | null;
 };
 
 export interface PlanningContext {
@@ -301,6 +304,7 @@ const NOTES = [
   'Las sesiones isKey=true son las clave de la semana: protégelas y ajusta antes las accesorias.',
   'athlete.availability.mode=auto (lo normal): no hay horas ni día de descanso fijados; entrena todo lo que permita el tiempo libre de busy hasta phase.targetMinutes, con hora en cada sesión. mode=manual: respeta sus horas, descanso y franjas.',
   'phase.runMaxMinutes es el tope de minutos de carrera a pie de la semana (+15 % sobre la semana con más carrera de las 3 últimas; los bricks cuentan su parte a pie): entre lo ya planificado y lo que propongas no lo superes; si sobra tiempo, a la bici o a la piscina. null = sin historial.',
+  'phase.maxDays son los días a la semana que quiere entrenar como mucho (null = sin límite): sepáralos cuando se pueda y junta dos sesiones el mismo día antes que abrir otro, salvo que él te pida ese día.',
   'Las métricas del reloj (Garmin o COROS) guardadas aquí pueden ir con retraso respecto a sus conectores.',
   'wellness.illness: si outcome=possible_illness, díselo con tacto usando su message («Puede que estés empezando a ponerte malo…»), propón suavizar la sesión dura de hoy (nunca la cambies sin que acepte) y no lo plantees como diagnóstico; si outcome=explained, explica la causa probable sin alarmar; si fine, mantén el plan.',
   'wellness.stressSleep (estrés del reloj, del check-in o exámenes que le está quitando sueño frente a su media): dilo con su cifra usando su message, pregúntale si quiere suavizar los próximos easeDays días (menos intensidad y volumen, manteniendo la sesión clave si se puede; en exámenes, más), sugiere acostarse sobre suggestedBedtime y unos minutos de respiración lenta (en la app: Tú › Tu coach › Respiración guiada). Es una propuesta: el atleta decide.',
@@ -334,12 +338,22 @@ async function buildBaseContext(reader: PlanningReader, opts: ContextOptions): P
   const hours = manualWeeklyHours(raw.profile.availability);
   // The athlete's volume before this week: a short-notice plan shows the same base and build weeks as the app.
   const fitness = fitnessWeeklyMinutesOf(raw.workouts, raw.today);
-  const season = seasonOf({ today: raw.today, races: raw.races, level: raw.profile.level, weeklyHoursTarget: hours, weekPlans: raw.weekPlans, recentWeeklyMinutes: fitness });
+  const volume = autoVolume(raw.profile.athleteContext);
+  const season = seasonOf({
+    today: raw.today,
+    races: raw.races,
+    level: raw.profile.level,
+    weeklyHoursTarget: hours,
+    autoVolume: volume,
+    weekPlans: raw.weekPlans,
+    recentWeeklyMinutes: fitness,
+  });
   const raceDistance = season.targetRace?.distance ?? null;
   const view = viewContext(raw, opts.detail, raceDistance);
   const phase = phaseFor(raw.weekStart, raw.races, {
     level: raw.profile.level,
     weeklyHoursTarget: hours,
+    autoVolume: volume,
     weekPlans: raw.weekPlans,
     today: raw.today,
     season,
@@ -349,7 +363,7 @@ async function buildBaseContext(reader: PlanningReader, opts: ContextOptions): P
   const runMaxMinutes = runWeekCapMinutes(recentRunMinutes(raw.workouts, raw.weekStart));
   const wellness = wellnessBlock(raw, opts.detail);
   const availabilityPlan = {
-    normalWeekHours: weeklyHoursFor(hours, athleteLevel(raw.profile.level), phase.targetRace?.distance ?? null),
+    normalWeekHours: weeklyHoursFor(hours, athleteLevel(raw.profile.level), phase.targetRace?.distance ?? null, volume),
     weekTargetMinutes: phase.targetMinutes,
   };
   return {
@@ -364,7 +378,7 @@ async function buildBaseContext(reader: PlanningReader, opts: ContextOptions): P
     weekEnd,
     units: UNITS,
     athlete: athleteView(raw.profile, raceDistance, availabilityPlan),
-    phase: { ...phase, runMaxMinutes },
+    phase: { ...phase, runMaxMinutes, maxDays: raw.profile.athleteContext?.days ?? null },
     season: seasonView(season, SEASON_ROWS[opts.detail]),
     races: raw.races.filter((r) => r.date >= addDays(raw.today, -14)).map((r) => raceView(r, raw.today)),
     week: weekBlock(raw, view, raw.weekStart, weekEnd),

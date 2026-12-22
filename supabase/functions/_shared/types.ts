@@ -333,6 +333,7 @@ export type Occupation = 'study' | 'work' | 'both' | 'none';
 export type LifeLoad = 'light' | 'medium' | 'high';
 export type WorkSchedule = 'morning' | 'afternoon' | 'full_day' | 'shifts' | 'flexible';
 export type TrainingTimeOfDay = 'morning' | 'midday' | 'evening' | 'any';
+export type AppPurpose = 'race' | 'improve' | 'fitness' | 'comeback' | 'cross_training' | 'friends';
 
 export interface SportContext {
   background?: SportBackground;
@@ -361,6 +362,9 @@ export interface ContextHabits {
 
 /** «Tu contexto» (`profiles.athlete_context`), same shape as the app's. */
 export interface AthleteContext {
+  purpose: AppPurpose | null;
+  aim: SportGoal | null;
+  days: number | null;
   sports: Partial<Record<ContextSport, SportContext>>;
   limitations: string | null;
   previousRaces: string | null;
@@ -372,7 +376,6 @@ export interface AthleteContext {
   notes: string[];
   answered: string[];
   completedAt: string | null;
-  promptDismissed: boolean;
 }
 
 /** Answer to the morning question shown when the night's breathing or pulse is up (domain/illness.ts). */

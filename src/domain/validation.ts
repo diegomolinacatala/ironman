@@ -18,8 +18,10 @@ import {
   CONTEXT_TEXT_MAX,
   LIFE_LOADS,
   OCCUPATIONS,
+  PURPOSES,
   SPORT_BACKGROUNDS,
   SPORT_GOALS,
+  TRAINING_DAYS,
   TRAINING_TIMES,
   WORK_SCHEDULES,
 } from './athleteContext';
@@ -358,6 +360,9 @@ export const contextPeriodSchema = z
 
 /** «Tu contexto» (profiles.athlete_context; the database checks the outline and the size). */
 export const athleteContextSchema = z.object({
+  purpose: z.enum(PURPOSES).nullable(),
+  aim: z.enum(SPORT_GOALS).nullable(),
+  days: z.literal(TRAINING_DAYS).nullable(),
   sports: z.object({ swim: sportContextSchema.optional(), bike: sportContextSchema.optional(), run: sportContextSchema.optional() }),
   limitations: z.string().max(CONTEXT_TEXT_MAX, { error: `Máximo ${CONTEXT_TEXT_MAX} caracteres` }).nullable(),
   previousRaces: z.string().max(CONTEXT_TEXT_MAX, { error: `Máximo ${CONTEXT_TEXT_MAX} caracteres` }).nullable(),
@@ -379,7 +384,6 @@ export const athleteContextSchema = z.object({
   notes: z.array(z.string().max(CONTEXT_NOTE_MAX, { error: `Nota: máximo ${CONTEXT_NOTE_MAX} caracteres` })).max(CONTEXT_MAX_NOTES, { error: `Como mucho ${CONTEXT_MAX_NOTES} notas` }),
   answered: z.array(z.string().max(40)).max(CONTEXT_MAX_ANSWERED),
   completedAt: z.string().max(40).nullable(),
-  promptDismissed: z.boolean(),
 });
 
 const placeGearSchema = z.object({ roadBike: z.boolean(), trainer: z.boolean(), pool: z.boolean(), gym: z.boolean() });

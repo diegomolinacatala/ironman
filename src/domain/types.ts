@@ -745,6 +745,8 @@ export type Occupation = 'study' | 'work' | 'both' | 'none';
 export type LifeLoad = 'light' | 'medium' | 'high';
 export type WorkSchedule = 'morning' | 'afternoon' | 'full_day' | 'shifts' | 'flexible';
 export type TrainingTimeOfDay = 'morning' | 'midday' | 'evening' | 'any';
+/** What the athlete uses the app for: the first question, at sign-up and in «Sobre ti». */
+export type AppPurpose = 'race' | 'improve' | 'fitness' | 'comeback' | 'cross_training' | 'friends';
 
 export interface SportContext {
   background?: SportBackground;
@@ -781,6 +783,12 @@ export interface ContextHabits {
  * free notes of «¿Algo más que deba saber?». Everything optional.
  */
 export interface AthleteContext {
+  /** What they use the app for (null = not asked yet). */
+  purpose: AppPurpose | null;
+  /** How much they want to improve, when it is not asked sport by sport (`SportContext.goal`: a race, a better level). */
+  aim: SportGoal | null;
+  /** Days a week they want to train, 2-6 (null = the plan decides). */
+  days: number | null;
   sports: Partial<Record<ContextSport, SportContext>>;
   /** Injuries or limitations, in the athlete's words. */
   limitations: string | null;
@@ -797,8 +805,6 @@ export interface AthleteContext {
   answered: string[];
   /** When the interview was finished (null = not yet). */
   completedAt: string | null;
-  /** The athlete closed the prompt on Hoy. */
-  promptDismissed: boolean;
 }
 
 /** What the athlete has at one of their places («Mis sitios»). */

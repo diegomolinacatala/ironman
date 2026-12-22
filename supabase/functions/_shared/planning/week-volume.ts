@@ -1,11 +1,12 @@
 /**
  * The weekly-volume half of the week check (docs/COACH.md §4.2): minutes per
  * week before and after the changes, the athlete's target for each week, the
- * weekly run cap, and the warnings they produce. Only what the changes make
- * worse is reported.
+ * weekly run cap, their days a week, and the warnings they produce. Only what
+ * the changes make worse is reported.
  */
 import { addDays, startOfWeek } from '../dates.ts';
 import type { ISODate, Workout } from '../types.ts';
+import { dayLabel } from './agenda.ts';
 import type { LocalNow } from './agenda.ts';
 import type { PlanningContext } from './context.ts';
 import { workoutRunMinutes } from './domain/runVolume.ts';
@@ -34,6 +35,19 @@ export function weekMinutes(list: readonly Workout[], weekStart: ISODate): numbe
 /** Run minutes of the week (a brick counts its run leg). */
 export function weekRunMinutes(list: readonly Workout[], weekStart: ISODate): number {
   return Math.round(list.filter((w) => isActive(w) && inWeek(w, weekStart)).reduce((sum, w) => sum + workoutRunMinutes(w), 0));
+}
+
+/** Sessions on each training day of the week, fewest first: done or still to come (a missed one does not count). */
+function sessionsPerDay(list: readonly Workout[], weekStart: ISODate, today: ISODate): number[] {
+  const days = new Map<ISODate, number>();
+  for (const w of list) if (isActive(w) && inWeek(w, weekStart) && (w.status === 'completed' || w.date >= today)) days.set(w.date, (days.get(w.date) ?? 0) + 1);
+  return [...days.values()].sort((a, b) => a - b);
+}
+
+/** Sessions to take out to get the week back to `maxDays`: those of its lightest days. */
+export function sessionsOverDays(list: readonly Workout[], weekStart: ISODate, today: ISODate, maxDays: number): number {
+  const days = sessionsPerDay(list, weekStart, today);
+  return days.slice(0, Math.max(0, days.length - maxDays)).reduce((sum, n) => sum + n, 0);
 }
 
 function targetFor(context: PlanningContext, weekStart: ISODate): number | null {
@@ -98,4 +112,27 @@ export function volumeWarnings(
       view.weekStart === context.weekStart ? runCapWarning(view, before, after, context.phase.runMaxMinutes) : null,
     ])
     .filter((warning): warning is PlanWarning => warning !== null);
+}
+
+/**
+ * too_many_days: the changes open more training days than the athlete wants («Sobre ti» › días por semana).
+ * A single change is what they have just asked for: told, not corrected.
+ */
+export function daysWarnings(
+  views: readonly WeekTotalsView[],
+  before: readonly Workout[],
+  after: readonly Workout[],
+  changes: number,
+  context: PlanningContext,
+  now: LocalNow,
+): PlanWarning[] {
+  const { maxDays } = context.phase;
+  if (maxDays === null) return [];
+  return views.flatMap(({ weekStart }) => {
+    const was = sessionsPerDay(before, weekStart, now.date).length;
+    const will = sessionsPerDay(after, weekStart, now.date).length;
+    if (isPast(weekStart, now.date) || will <= maxDays || will <= was) return [];
+    const text = `La semana del ${dayLabel(weekStart)} tendría ${will} días de entreno, y quieres entrenar ${maxDays} como mucho.`;
+    return [{ code: 'too_many_days' as const, severity: changes > 1 ? ('fix' as const) : ('note' as const), date: null, text }];
+  });
 }

@@ -1,5 +1,5 @@
 /**
- * v2 onboarding step machine (pure). Seven guided steps, one idea per screen.
+ * v2 onboarding step machine (pure). Eight guided steps, one idea per screen.
  * The screen keeps the current step id, persists it per user (resume) and asks
  * this module where to go next/back and which steps block progress.
  */
@@ -12,7 +12,7 @@ import { watchBrandOf, watchName } from '@/features/settings/watchBrand';
 import { suggestUsername } from '../settings/format';
 import { claudeLinkState } from './connectModel';
 
-export type OnboardingStepId = 'welcome' | 'goal' | 'garmin' | 'claude' | 'calendar' | 'morning' | 'plan';
+export type OnboardingStepId = 'welcome' | 'goal' | 'garmin' | 'claude' | 'calendar' | 'morning' | 'context' | 'plan';
 
 export interface OnboardingStep {
   id: OnboardingStepId;
@@ -32,7 +32,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   },
   {
     id: 'goal',
-    title: '¿Qué preparas?',
+    title: '¿Para qué quieres usar la app?',
     required: false,
     nativeOnly: false,
   },
@@ -62,6 +62,13 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     nativeOnly: true,
   },
   {
+    // Right before the plan, which uses the answers.
+    id: 'context',
+    title: 'Sobre ti',
+    required: false,
+    nativeOnly: false,
+  },
+  {
     id: 'plan',
     title: 'Tu plan',
     required: false,
@@ -75,11 +82,12 @@ export function isOnboardingStepId(value: unknown): value is OnboardingStepId {
   return typeof value === 'string' && (ORDER as readonly string[]).includes(value);
 }
 
+/** The onboarding without the connections. */
+const SHORT_PATH: readonly OnboardingStepId[] = ['welcome', 'goal', 'context', 'plan'];
+
 /** Steps shown on this platform: web skips the native-only ones automatically. */
 export function visibleSteps(platform: string, guidedSetup = true): OnboardingStep[] {
-  return ONBOARDING_STEPS.filter((s) =>
-    guidedSetup ? platform !== 'web' || !s.nativeOnly : s.id === 'welcome' || s.id === 'goal' || s.id === 'plan',
-  );
+  return ONBOARDING_STEPS.filter((s) => (guidedSetup ? platform !== 'web' || !s.nativeOnly : SHORT_PATH.includes(s.id)));
 }
 
 export function stepIndexOf(steps: readonly OnboardingStep[], id: OnboardingStepId): number {
@@ -205,7 +213,7 @@ export interface StoredProgress {
 
 export function emptyProgress(step: OnboardingStepId): StoredProgress {
   // v2 progress saved in a connection step must reopen the same walkthrough after updating.
-  const guidedSetup = step !== 'welcome' && step !== 'goal' && step !== 'plan';
+  const guidedSetup = !SHORT_PATH.includes(step);
   return { version: PROGRESS_VERSION, step, guidedSetup, claudeDone: false, garminSkipped: false, claudeTokenId: null, plannedWeeks: [] };
 }
 

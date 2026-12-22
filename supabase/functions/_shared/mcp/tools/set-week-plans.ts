@@ -8,6 +8,7 @@
 import { addDays, DEFAULT_TZ, diffDays, startOfWeek, todayIn } from '../../dates.ts';
 import { dateSchema } from '../../planning/changes.ts';
 import { NotFoundError } from '../../planning/context.ts';
+import { autoVolume } from '../../planning/domain/athleteContext.ts';
 import { manualWeeklyHours } from '../../planning/domain/season.ts';
 import { fitnessWeeklyMinutesOf } from '../../planning/load.ts';
 import { seasonOf, seasonView } from '../../planning/season-view.ts';
@@ -87,7 +88,7 @@ async function resultingSeason(store: PlanningStore, userId: UUID, situation: Si
   ]);
   const weeklyHoursTarget = manualWeeklyHours(profile.availability);
   const recentWeeklyMinutes = fitnessWeeklyMinutesOf(recent, today);
-  const season = seasonOf({ today, races, level: profile.level, weeklyHoursTarget, weekPlans, horizonWeeks: rows, recentWeeklyMinutes });
+  const season = seasonOf({ today, races, level: profile.level, weeklyHoursTarget, autoVolume: autoVolume(profile.athleteContext), weekPlans, horizonWeeks: rows, recentWeeklyMinutes });
   return seasonView(season, rows);
 }
 

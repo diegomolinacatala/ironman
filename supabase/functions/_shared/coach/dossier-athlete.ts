@@ -46,10 +46,11 @@ function zoneLines(zones: Record<string, unknown>): string[] {
   return [...lines, ...(missing ? [`  Le falta medir (usa RPE y sensaciones; sugiere Tú › Perfil): ${missing}`] : [])];
 }
 
-function availabilityLine(a: Record<string, unknown>): string {
+function availabilityLine(a: Record<string, unknown>, maxDays: number | null): string {
   const windows = Array.isArray(a.windows) ? a.windows.map((w) => `${String(asRecord(w).day)} ${String(asRecord(w).start)}-${String(asRecord(w).end)}`).join(', ') : '';
   const parts = [
-    a.mode === 'auto' ? 'automática (entrena lo máximo con cabeza, sin horas ni descanso fijados)' : `manual, ${String(a.weeklyHoursTarget ?? '?')} h/semana`,
+    a.mode === 'auto' ? `automática (${maxDays ? '' : 'entrena lo máximo con cabeza, '}sin horas ni descanso fijados)` : `manual, ${String(a.weeklyHoursTarget ?? '?')} h/semana`,
+    maxDays ? `quiere entrenar ${maxDays} días a la semana como mucho (junta dos sesiones un día antes que abrir otro)` : '',
     a.normalWeekHours !== undefined ? `semana normal ${String(a.normalWeekHours)} h` : '',
     a.restDay ? `descanso ${String(a.restDay)}` : '',
     `días largos ${list(a.longSessionDays) || '—'}`,
@@ -79,7 +80,7 @@ export function athleteSection(context: PlanningContext, withZones: boolean): st
     `  ${String(a.name ?? 'Atleta')}, nivel ${LEVEL_ES[String(a.level)] ?? String(a.level ?? '?')}, deportes: ${list(a.sports)}, reloj: ${String(a.watchBrand ?? 'garmin')}`,
     `  Umbrales: ${fields(asRecord(a.thresholds), THRESHOLD_FIELDS) || 'sin medir'}`,
     ...(withZones ? ['  Zonas (copia sus cifras):', ...zoneLines(asRecord(a.zones))] : []),
-    availabilityLine(asRecord(a.availability)),
+    availabilityLine(asRecord(a.availability), context.phase.maxDays),
     ...prefsLines(a.trainingPrefs),
   ];
   return `ATLETA:\n${lines.join('\n')}`;

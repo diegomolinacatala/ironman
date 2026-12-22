@@ -282,7 +282,8 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 |---|---|---|
 | `index` | orch | auth/onboarding gate |
 | `sign-in`, `verify` (`?email`) | ui-account | email OTP + Apple; demo hint |
-| `onboarding` | ui-account | multi-step profile setup, sets `onboardedAt` |
+| `onboarding` | ui-account | multi-step profile setup (what the app is for first, «Sobre ti» before the plan), sets `onboardedAt` |
+| `about-you` | ui-account | **Sobre ti** full screen: the required questions still unanswered, opened by itself on every entry until they are answered (§33) |
 | `(tabs)/today` | ui-plan | Hoy |
 | `(tabs)/week` (`?week=YYYY-MM-DD`) | ui-plan | Plan |
 | `(tabs)/together` (`?friend`) | ui-together | Juntos (tab): requests and invites, friends, upcoming quedadas, shared races, feed (the week compare is in `friends/[id]`) |
@@ -310,7 +311,7 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `settings/profile` | ui-account | name, username, level, sports, thresholds, coach notes |
 | `settings/availability` | ui-account | weekly hours, rest/long/pool days, windows |
 | `settings/training` | ui-account | **Tu forma de entrenar**: sessions per sport, preferred days, long ride/run days, intensity model, fixed weekly sessions |
-| `settings/context` | ui-account | **Tu contexto**: the coach's guided interview (sport, studies/work, habits; resumable, editable rows) + «¿Algo más que deba saber?» |
+| `settings/context` | ui-account | **Tu contexto**: what the athlete told the coach (purpose, level, aim and days a week, sport, studies/work, habits), row by row and editable; «Contestar lo que falta» runs the optional questions + «¿Algo más que deba saber?» |
 | `settings/notifications` | ui-account | **Notificaciones** prefs (stored in profile) |
 | `settings/integrations` | ui-account | Garmin Personal API, Apple Salud, Calendario |
 | `settings/claude` | ui-account | "Conecta tu Claude" (MCP URL generator + guide) |
@@ -647,7 +648,7 @@ The product contract is `docs/V2.md`; this section lists what changed in the arc
   aloud), `/talk` (fullScreenModal), `/meal` (`?source=camera|library|text`). `/coach` only redirects to
   `/talk` (prefill only).
 - **Onboarding** (`features/onboarding`): forced, resumable step machine (bienvenida → objetivo → Garmin →
-  Claude → calendario → informe → plan). The v2 migration resets `profiles.onboarded_at`, so existing users
+  Claude → calendario → informe → sobre ti (§33) → plan). The v2 migration resets `profiles.onboarded_at`, so existing users
   go through it once. Claude counts as connected when the `mcp` token created there has `lastUsedAt`.
 - **In-app AI is ON** (`env.aiCoachEnabled`, `EXPO_PUBLIC_AI_COACH=0` disables) and costs nothing: the
   `coach`, `briefing` and `meal` functions use **Cloudflare Workers AI** through `cloudflare/ai` (see V2 §3,
@@ -897,8 +898,8 @@ Found with an evaluation harness (`planWeek` for realistic athletes, automatic a
 tests in `src/domain/__tests__/plannerRealistic.test.ts`.
 
 - **Habitual volume (automatic availability only).** Mirrored `season.ts`: `habitualWeeklyMinutes(recent)` (average
-  of the recent weeks, null with < 2 or all zero), `habitualFloorMinutes(info, weeklyHours, recent, plan?)` and
-  `weekMinutesFor({ weeklyHours, info, auto, recentWeeklyMinutes, plan })`. A normal prep/base/build week never asks
+  of the recent weeks, null with < 2 or all zero), `habitualFloorMinutes(info, weeklyHours, recent, plan?, minMinutes?)` and
+  `weekMinutesFor({ weeklyHours, info, auto, recentWeeklyMinutes, plan, minMinutes })` (`minMinutes`: §33). A normal prep/base/build week never asks
   for less than the habitual volume, a descarga never for less than `HABITUAL_RECOVERY_SHARE` (60 %) of it; both are
   capped by the automatic peak hours, and the planner's ramp cap still applies on top. No floor for taper, race and
   post-race weeks, a «Semana libre» or a week with explicit minutes. The planner uses the 4 weeks before the current
@@ -950,20 +951,23 @@ every field by `trainingPrefsSchema` in `validation.ts`). Mirrored `domain/train
 
 ## 23. «Tu contexto»: the coach gets to know the athlete (2026-11-27)
 
-Tú › Entrenamiento › **Tu contexto** (`settings/context`, `features/context/*`) and a pending item on Hoy («Cuéntale al
-coach cómo eres: 3 min», also what a new athlete sees after onboarding; the cross sets `promptDismissed`). Stored in
+Tú › Entrenamiento › **Tu contexto** (`settings/context`, `features/context/*`); since 2026-12-22 also a step of the
+onboarding and a full-screen prompt until the required questions are answered (§33), instead of the card on Hoy. Stored in
 `profiles.athlete_context jsonb` (null = nothing told; `20261128000900_athlete_context.sql`: own row, outline + 8 KB
 checked by the database, every field by `athleteContextSchema`). Mirrored `domain/athleteContext.ts`
 (`parseAthleteContext`, the planner hints and `athleteContextSummary`).
 
 - **Guided interview** (`interviewModel.ts`, deterministic and free): one question at a time with chips (and an
-  optional text for injuries and races), «Saltar» everywhere, saved after every answer (`answered` makes it
-  resumable), ~15 questions. Deporte: per sport (only the athlete's) background («Empiezo ahora», «1-2 años», «Varios
-  años», «Desde pequeño») and goal («Mantener», «Mejorar un poco», «Mejorar mucho»); injuries; previous races.
+  optional text for injuries and races), saved after every answer (`answered` makes it resumable), ~15 questions. The
+  `required` ones are asked at the start and have no «Saltar» (§33); the rest are optional and only here.
+  Deporte: per sport (only the athlete's) background («Empiezo ahora», «1-2 años», «Varios
+  años», «Desde pequeño») and goal («Mantener», «Mejorar un poco», «Mejorar mucho»; by sport only to prepare a race or
+  improve, §33); injuries; previous races.
   Estudios/trabajo: occupation, load, typical schedule, exam periods (students) and «épocas con menos tiempo» with
   dates. Hábitos: breakfast/lunch/dinner, wake-up/bed on weekdays (prefilled from the watch's nights,
-  `watchSleepTimes`), whether weekends change (then weekend times), preferred time to train. Once finished the
-  screen shows the summary by section; each row reopens its question (and the follow-ups it opens).
+  `watchSleepTimes`), whether weekends change (then weekend times), preferred time to train. With the
+  required ones answered the screen is the summary by section: each row reopens its question (and the follow-ups it
+  opens), and «Contestar lo que falta» runs the optional ones in a row.
 - **Periods** become life events (`useContextSave`): exams → kind `exam` (severity 2: −30 % week, no series the day
   before or on exam days), «menos tiempo» → kind `work` (severity 2); the event id is kept in the period, removing
   the period deletes it.
@@ -978,7 +982,8 @@ checked by the database, every field by `athleteContextSchema`). Mirrored `domai
   ×0.95, alta ×0.88, studying and working −4 %, never below ×0.85; manual hours untouched). On days without
   training windows the week model uses the waking day (`wakingDayOn`: wake-up +30', bed −60', weekend times apart),
   keeps meals free (`mealRanges`: breakfast 30', lunch and dinner 75') and placement prefers the athlete's time of
-  day (`preferredTime` on `DayState`, other anchors +180'). The week summary adds «Según tu contexto: …».
+  day (`preferredTime` on `DayState`, other anchors +180'). The week summary adds «Según tu contexto: …». Days a week,
+  aim and level: §33.
 - **Coach, briefing and Claude**: `athlete-view.ts` `athleteContextView` → `athlete.context` in the planning context
   (MCP `get_planning_context`, the AI coach): «sin contar» or `{ how, summary, sportFocus, periods }`; the briefing's
   `athlete.context` is the summary line. Deploy the migration before the functions (they select the column).
@@ -1190,3 +1195,18 @@ Migration `20261222000200_workout_routes.sql` (deploy before the `garmin` functi
 - **Drawing** — `src/domain/route.ts` (`decodePolyline`, `routeDrawing`: Web Mercator, north up, the track fitted in the box plus the z/x/y tiles behind it, drawn between half and full size so the map stays sharp) and `features/workouts/RouteMap.tsx`: OpenStreetMap tiles as plain `Image`s with the trace on top (`react-native-svg`, the sport's `deep` colour over a white casing, hollow dot at the start and filled at the end), above the numbers in `/activity/[id]` and under the hero in `/workout/[id]` (`useWorkoutRoute` → `Repository.getWorkoutRoute`). A still image like the map of a feed card: no map library, no native module, no key, no cost, the same on iOS and web; ≤ 12 tiles per map. Offline the trace stays on a plain background.
 - **Tiles** — `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, straight from the device, with «© OpenStreetMap» on the map and an app `User-Agent` (their tile usage policy: attribution, identification, no bulk download; there is no SLA, so heavy use would need another provider). The device's IP and the area requested reach the OpenStreetMap Foundation: declared in `docs/PRIVACY.md`.
 - **Demo** — `data/demo/socialOps.ts` `demoRouteFor`: every completed run or ride shows the same example loop.
+
+## 33. What the app is for, and «Sobre ti» until it is answered (2026-12-22)
+
+No migration: `purpose`, `aim` and `days` are new keys of `profiles.athlete_context` (§23; the database checks the outline and the size, not every key) and the level is `profiles.level`. Deploy the functions so that the coach, the briefing and Claude read them.
+
+- **Purpose** (`AppPurpose`, `PURPOSES` in `domain/athleteContext.ts`): «Preparar una carrera», «Mejorar mi nivel», «Ponerme en forma», «Volver tras una lesión o un parón», «Complementar otro deporte», «Entrenar con amigos». One answer, first question of the interview. `athleteContextSummary` opens with «usa la app para …». It decides which questions come next; the plan follows the answers to those, not the purpose itself.
+- **Level, aim and days** — right after the purpose. «¿Qué nivel tienes ahora?» is saved in `profile.level` (the same as Tú › Perfil). «¿Cuánto quieres mejorar?» (`aim`: «Mantener», «Mejorar un poco», «Mejorar mucho») is asked once, or sport by sport (`<sport>_goal`) to prepare a race or improve and when it was already told that way. «¿Cuántos días a la semana quieres entrenar?» (`days`): 2 to 6, or «Decide tú» (null).
+- **What is asked at the start** — only what changes the first plan (`required` in `interviewModel.ts`): purpose, level, aim (not for a race or to improve: there it is told by sport, optional), days, injuries and time of day. One question per screen, one tap each, and no «Saltar»: every one has a neutral answer («Decide tú», «Ninguna», «Me da igual») and the app works the same with «Ahora no». The rest of the interview is optional, in Tú › Sobre ti (§23), and never opens by itself. A new question goes there.
+- **Onboarding** — the goal step asks the purpose and the sports. For «Preparar una carrera» the race form opens with «Añadir carrera (opcional)» (already open when a race is saved) and may be left blank (`knowsRace` in `goalModel.ts`): it is added any day in Plan › Temporada or Tú › Carreras. The step «Sobre ti» (`steps/ContextStep.tsx`) runs the required questions before the plan, which uses the answers; «Atrás» goes back one question (`reopenLast`). Short path: welcome → goal → context → plan, 7 or 8 screens in all. Guided path: after the connections.
+- **Every entry until answered** — `features/context/useContextPrompt.ts` (mounted by Hoy) opens `/about-you` full screen 750 ms after the app is opened or comes back from the background, over any tab and never over another screen; the morning check-in waits behind it. «Ahora no» puts it off to the next entry (in memory: nothing is stored) and a swipe does not close it. Only the required questions open it. Athletes who finished the interview before this change are asked only what is new: purpose, level, aim (unless they told it by sport) and days. It replaces the card on Hoy and in Avisos: `promptDismissed` is gone and is ignored in the rows that still carry it.
+- **One interview, three places** — `ContextFlow` (`features/context/ContextScreen.tsx`) serves `settings/context` (summary, editable rows, optional questions and closing chat), the onboarding step and `/about-you` (both with `onDone`: only the required questions left, the question as the screen title, and the last answer waits for the save because the first plan reads it).
+- **Hours by days and aim** — `autoVolume(ctx)`: the automatic hours × days/6 × aim (mantener 0.8, mejorar un poco 0.9, mejorar mucho 1), and never less than 45' for each of the first three days (`minMinutes`, also in a descarga). `weeklyHoursFor`/`weekMinutesFor` apply it, so the planner, Plan › Temporada, the week view and the server show the same number. Manual hours stay as they are. Reference for a load week without a race, 3 days and no aim told: 2.3 h beginner, 3.2 h intermediate, 3.9 h advanced.
+- **Days in the rules planner** (`__tests__/trainingDays.test.ts`) — `days` is a maximum. `fitToDays` (allocation): one session per day, and up to two only when the week averages more than an hour a day; with more sports than days they take turns (the least trained lately first); strength shares a day and gives way when it would leave a sport under 30'. `trainingDays` (placement): no new day beyond the maximum, every day used before one is doubled, and days spread out. Sessions done or already there count, a missed one does not, and a started week gets its part. The race and its last easy sessions take their days first, and a race is never dropped. Strength as the only sport: the chosen days, or 3 sessions, instead of one of 30'.
+- **Days in the coach and Claude** — `phase.maxDays` in the planning context, the availability line of the dossier and the `too_many_days` warning of `checkPlan` (`docs/COACH.md` §4.2 and §4.9).
+- **Known limits** — moving a session because of rain (`weatherPlan.ts`) or because it was missed (`findMoveTarget`) does not count days; the athlete accepts each of those changes.

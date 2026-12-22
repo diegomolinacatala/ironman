@@ -126,7 +126,7 @@ Bell at the right. Then, in order:
 3. **Sessions of the chosen day**: every session as its own `SessionHero`, in time order (earliest on top); the weather line only on the next pending one.
    Rest day: the word «Descanso» in `title` and nothing else.
 4. **One pending thing** (`pending.ts`, one ranked list: invite, plan proposal, plan relief, adapt nudge,
-   weekly questions, ride companion, context): the first one only, with its one or two actions, and
+   weekly questions, ride companion): the first one only, with its one or two actions, and
    «2 más» → `/notifications`.
 5. **Coach bar**: one line that looks like a text field, «Habla con tu coach», mic and camera.
 No meals, no folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
@@ -137,6 +137,12 @@ a signal. «Sueño» and «Piernas»: five-segment selectors with the chosen wor
 habits as chips that toggle on (off = no). Button «Listo» pinned at the bottom, enabled from the start.
 Saving swaps the content (one 160 ms fade) for the result: ring, one word, one sentence, the day's session as
 `SessionHero`, and «Empezar el día». The report fills its line when it arrives; nobody waits for it.
+
+### «Sobre ti» (`/about-you`)
+Full screen, opens by itself on every entry while a required question is unanswered; the same screen is a step of the
+onboarding. One question per screen as the `display` title, answered with one tap on a chip, and «Ahora no» pinned at
+the bottom. No bar, no «Saltar», no cross, no swipe. The optional questions are only in Tú › Sobre ti, behind
+«Contestar lo que falta», with a thin progress bar and «Saltar».
 
 ### Plan
 Title «Plan», segmented Semana / Temporada. Week row: «14-20 dic» with arrows, hours done / planned, and one
