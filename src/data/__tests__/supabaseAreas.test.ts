@@ -170,7 +170,7 @@ describe('Supabase inbox & social RPCs', () => {
     await repo.respondJointSession('j1', false);
     await repo.cancelJointSession('j1');
     await repo.listFeed(10);
-    await repo.toggleKudos('e1');
+    await repo.reactToFeedItem('e1', 'fire');
     expect(calls.map((c) => [c.target, c.args[0]])).toEqual([
       ['rpc:send_friend_request', { p_username: 'alex' }],
       ['rpc:respond_friend_request', { p_friendship_id: 'f1', p_accept: true }],
@@ -178,7 +178,7 @@ describe('Supabase inbox & social RPCs', () => {
       ['rpc:respond_joint_session', { p_session_id: 'j1', p_accept: false }],
       ['rpc:cancel_joint_session', { p_session_id: 'j1' }],
       ['rpc:list_feed', { p_limit: 10 }],
-      ['rpc:toggle_kudos', { p_event_id: 'e1' }],
+      ['rpc:react_to_event', { p_event_id: 'e1', p_sticker: 'fire' }],
     ]);
   });
 });

@@ -248,6 +248,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
     'avgHr',
     'maxHr',
     'rpe',
+    'score',
     'tss',
     'kcal',
     'avgPowerW',

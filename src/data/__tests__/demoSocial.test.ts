@@ -164,15 +164,18 @@ describe('demo friends and feed', () => {
     await repo.store.dispose();
   });
 
-  it('toggles kudos', async () => {
+  it('reacts with a sticker, changes it and removes it', async () => {
     const repo = await signedInRepo();
     const item = (await repo.listFeed()).find((f) => f.actor.id === DEMO_USERS.alex && !f.hasKudoed);
     if (!item) throw new Error('no feed item');
-    await repo.toggleKudos(item.id);
+    await repo.reactToFeedItem(item.id, 'fire');
     const after = (await repo.listFeed()).find((f) => f.id === item.id);
-    expect(after).toMatchObject({ hasKudoed: true, kudosCount: item.kudosCount + 1 });
-    await repo.toggleKudos(item.id);
-    expect((await repo.listFeed()).find((f) => f.id === item.id)?.hasKudoed).toBe(false);
+    expect(after).toMatchObject({ hasKudoed: true, kudosCount: item.kudosCount + 1, mySticker: 'fire' });
+    expect(after?.reactions.fire).toBe(1);
+    await repo.reactToFeedItem(item.id, 'crown');
+    expect((await repo.listFeed()).find((f) => f.id === item.id)).toMatchObject({ mySticker: 'crown', kudosCount: item.kudosCount + 1 });
+    await repo.reactToFeedItem(item.id, 'crown');
+    expect((await repo.listFeed()).find((f) => f.id === item.id)).toMatchObject({ hasKudoed: false, mySticker: null });
     await repo.store.dispose();
   });
 });

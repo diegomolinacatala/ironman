@@ -104,6 +104,8 @@ export function feedItem(patch: Partial<FeedItem> = {}): FeedItem {
     createdAt: '2026-10-25T08:00:00Z',
     kudosCount: 1,
     hasKudoed: false,
+    reactions: { clap: 1 },
+    mySticker: null,
     ...patch,
   };
 }

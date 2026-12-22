@@ -2,7 +2,7 @@ import { describe, expect, test } from '@jest/globals';
 
 import { ALEX, feedItem, ME } from '@/features/together/__tests__/fixtures';
 
-import { describeFeedItem } from '../feedText';
+import { describeFeedItem, feedScore } from '../feedText';
 
 const TODAY = '2026-10-25';
 
@@ -14,6 +14,13 @@ describe('describeFeedItem', () => {
       detail: "1h 10' · 12,5 km",
       sport: 'run',
     });
+  });
+
+  test('the nota of the session, only for completed sessions', () => {
+    const item = feedItem({ payload: { sport: 'run', title: 'Rodaje Z2', durationMin: 70, score: 92 } });
+    expect(feedScore(item)).toBe(92);
+    expect(feedScore(feedItem())).toBeNull();
+    expect(feedScore(feedItem({ type: 'race_added', payload: { score: 92 } }))).toBeNull();
   });
 
   test('summary visibility (no title) and second person for me', () => {

@@ -179,6 +179,8 @@ export async function rescheduleLocalNotifications(input: {
   serverWake?: boolean;
   /** Today's stress-and-sleep signal: the bedtime reminder (null = none today). */
   bedtime?: BedtimeReminder | null;
+  /** The athlete has friends: the Monday ranking notice. */
+  league?: boolean;
 }): Promise<number> {
   if (!isNative) return 0;
   return localQueue.run(async (isCurrent) => {
@@ -196,6 +198,7 @@ export async function rescheduleLocalNotifications(input: {
       serverWake: input.serverWake,
       weekQuestions: weekQuestionRemindersOf(input.profile),
       bedtime: input.bedtime ?? null,
+      league: input.league,
     });
     const results = await Promise.allSettled(specs.map((spec) => Notifications.scheduleNotificationAsync(toRequest(spec))));
     const failed = results.filter((r) => r.status === 'rejected');

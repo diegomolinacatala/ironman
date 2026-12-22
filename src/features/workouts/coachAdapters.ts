@@ -4,6 +4,7 @@
  * their tests depend on one small, stable surface.
  */
 import { notMyDayPatch } from '@/domain/planB';
+import { workoutScore } from '@/domain/score';
 import { reviewWorkout } from '@/domain/review';
 import type { RaceDistance, Thresholds, Workout, WorkoutPatch } from '@/domain/types';
 
@@ -35,5 +36,7 @@ export function workoutVerdict(
   if (workout.status !== 'completed') return null;
   const review = reviewWorkout(workout, thresholds, { raceDistance });
   if (!review) return null;
-  return { title: review.title, detail: review.detail ?? '', next: review.next || null };
+  // The nota friends see in the feed (domain/score.ts), next to the verdict it comes from.
+  const score = workoutScore(workout, thresholds, { raceDistance });
+  return { title: score === null ? review.title : `${review.title} · Nota ${score}`, detail: review.detail ?? '', next: review.next || null };
 }

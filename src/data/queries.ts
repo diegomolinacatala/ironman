@@ -26,6 +26,7 @@ import type {
   ProposalDraft,
   ProposalStatus,
   RaceDraft,
+  Sticker,
   TokenScope,
   UserReportDraft,
   UUID,
@@ -69,6 +70,7 @@ export const qk = {
   jointComments: (id: UUID) => ['joint_comments', id] as const,
   friendRaces: ['friend_races'] as const,
   feed: ['feed'] as const,
+  weekStandings: (weekStart: ISODate, weeks: number) => ['week_standings', weekStart, weeks] as const,
   notifications: ['notifications'] as const,
   proposals: (status?: ProposalStatus) => ['proposals', status ?? 'all'] as const,
   proposal: (id: UUID) => ['proposal', id] as const,
@@ -83,14 +85,14 @@ export const qk = {
 
 /** Root keys invalidated for each change topic. */
 const TOPIC_KEYS: Record<ChangeTopic, readonly string[]> = {
-  workouts: ['workouts', 'workout', 'workout_analysis', 'friend_week'],
+  workouts: ['workouts', 'workout', 'workout_analysis', 'friend_week', 'feed', 'week_standings'],
   races: ['races', 'friend_races'],
-  life_events: ['life_events'],
+  life_events: ['life_events', 'week_standings'],
   busy_blocks: ['busy_blocks', 'friend_week'],
   checkins: ['checkins'],
   metrics: ['metrics'],
   nutrition: ['nutrition'],
-  friends: ['friends', 'friend_week', 'profile_search', 'feed', 'open_joint_sessions', 'friend_races'],
+  friends: ['friends', 'friend_week', 'profile_search', 'feed', 'open_joint_sessions', 'friend_races', 'week_standings'],
   joint_sessions: ['joint_sessions', 'joint_session', 'workouts', 'workout', 'friend_week', 'open_joint_sessions', 'joint_comments'],
   feed: ['feed'],
   notifications: ['notifications', 'joint_comments', 'open_joint_sessions'],
@@ -732,9 +734,38 @@ export function useFeed(limit = 30) {
   return useQuery({ queryKey: [...qk.feed, limit], queryFn: () => repo.listFeed(limit), enabled: useSignedIn() });
 }
 
-export function useToggleKudos() {
+/** A completed session of the feed with its numbers (Juntos › a feed row). */
+export function useFeedActivity(feedItemId: UUID | undefined) {
   const repo = useRepository();
-  return useRepoMutation((feedItemId: UUID) => repo.toggleKudos(feedItemId), ['feed']);
+  return useQuery({
+    queryKey: [...qk.feed, 'activity', feedItemId ?? ''],
+    queryFn: () => repo.getFeedActivity(feedItemId ?? ''),
+    enabled: useSignedIn() && Boolean(feedItemId),
+  });
+}
+
+/** Stores the nota of one of my completed sessions (see `useScoreSync`). */
+export function useSetWorkoutScore() {
+  const repo = useRepository();
+  return useRepoMutation(({ id, score }: { id: UUID; score: number }) => repo.setWorkoutScore(id, score), ['workouts']);
+}
+
+export function useReactToFeedItem() {
+  const repo = useRepository();
+  return useRepoMutation(
+    ({ id, sticker }: { id: UUID; sticker: Sticker | null }) => repo.reactToFeedItem(id, sticker),
+    ['feed'],
+  );
+}
+
+/** Raw counts of the weekly league: `weeks` weeks ending with the week of `weekStart`. */
+export function useWeekStandings(weekStart: ISODate, weeks = 1) {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: qk.weekStandings(weekStart, weeks),
+    queryFn: () => repo.listWeekStandings(weekStart, weeks),
+    enabled: useSignedIn(),
+  });
 }
 
 // ---------------------------------------------------------------------------
