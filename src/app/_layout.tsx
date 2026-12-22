@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { RepositoryProvider } from '@/data/RepositoryProvider';
+import { CoachBuddy } from '@/features/buddy/CoachBuddy';
 import { AppEffects } from '@/integrations/AppEffects';
 import { loadAppearancePreference } from '@/ui/appearance';
 import { loadDisclosureState } from '@/ui/disclosureState';
@@ -85,6 +86,7 @@ function RootNavigator() {
         <Stack.Screen name="settings/context" options={{ ...header, title: 'Sobre ti' }} />
         <Stack.Screen name="settings/notifications" options={{ ...header, title: 'Notificaciones' }} />
         <Stack.Screen name="settings/voice" options={{ ...header, title: 'Voz' }} />
+        <Stack.Screen name="settings/coach-look" options={{ ...header, title: 'Aspecto' }} />
         <Stack.Screen name="settings/weather" options={{ ...header, title: 'Sitios y tiempo' }} />
         <Stack.Screen name="settings/places" options={{ ...header, title: 'Sitios y tiempo' }} />
         <Stack.Screen name="settings/journal" options={{ ...header, title: 'Hábitos' }} />
@@ -132,6 +134,7 @@ export default function RootLayout() {
         <RepositoryProvider>
           <AppEffects />
           <RootNavigator />
+          <CoachBuddy />
         </RepositoryProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

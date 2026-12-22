@@ -175,6 +175,12 @@ Five tabs, in this order: Juntos, Plan, Hoy, Progreso, Tú (Hoy in the middle, u
 are `modal` page sheets that close with a swipe. From code, switch tabs with `router.navigate`, never `push`.
 Every screen must be reachable. Avisos (`/notifications`) is the inbox: things to answer first, then news.
 
+**Coach figure** (`src/features/buddy`, mounted in the root layout): a 64 pt bubble in the day's sport `tint`
+over every signed-in screen except onboarding and `/talk`. Big head, small body, dressed for the next session
+of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; cap and whistle on rest days). Tap =
+`/talk`. Drag = move, it rests on the nearest side; past an edge = pushed aside, a tap brings it back. It is
+never closed. Man or woman, skin and hair in Tú › Aspecto, saved on the device. iOS sheets cover it while open.
+
 ## 9. Light, dark, accessibility
 
 `src/ui/appearance.ts` keeps `system | light | dark`. Design both; check both. Text ≥ 4.5:1. Targets ≥ 44 pt.
