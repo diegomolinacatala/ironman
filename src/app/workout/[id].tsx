@@ -7,13 +7,14 @@ import { complianceOf } from '@/domain/load';
 import type { ISODate, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
 import { completeKey } from '@/data/offline/offlineQueue';
-import { useJointSession, useWorkout } from '@/data/queries';
+import { useJointSession, useWorkout, useWorkoutRoute } from '@/data/queries';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useSessionWeather } from '@/features/weather/useSessionWeather';
 import { easierPatch, workoutVerdict } from '@/features/workouts/coachAdapters';
 import { CompleteSheet } from '@/features/workouts/CompleteSheet';
 import { DoneSection } from '@/features/workouts/detail/DoneSection';
 import { JointInfo } from '@/features/workouts/detail/JointInfo';
+import { RouteMap } from '@/features/workouts/RouteMap';
 import { PlanBlocks } from '@/features/workouts/detail/PlanBlocks';
 import { useDetailMenu } from '@/features/workouts/detail/useDetailMenu';
 import { useWorkoutAnalysisFlow } from '@/features/workouts/detail/useWorkoutAnalysisFlow';
@@ -81,6 +82,7 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
   const { session } = useAuth();
   const myId = session?.userId;
   const joint = useJointSession(workout.jointSessionId ?? undefined);
+  const route = useWorkoutRoute(workout.id, workout.status === 'completed');
   const actions = useWorkoutActions();
   const athlete = useAthleteTargets();
   const analysis = useWorkoutAnalysisFlow(workout, athlete, autoAnalyze);
@@ -128,6 +130,7 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
       />
       <SessionHero workout={workout} size="detail" partnerName={partnerName} />
       <OfflineNotice pendingKey={completeKey(workout.id)} />
+      <RouteMap polyline={route.data} sport={workout.sport} />
       <DoneSection
         workout={workout}
         compliance={compliance}

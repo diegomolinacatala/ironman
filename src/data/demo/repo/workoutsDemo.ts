@@ -4,6 +4,7 @@ import type { ApplyResult, CompletedData, DateRange, PlanChange, UUID, Workout, 
 import { RepositoryError, type Repository } from '../../repository';
 import type { DemoClock, DemoDb } from '../db';
 import { feedForCompletion } from '../events';
+import { demoRouteFor } from '../socialOps';
 import { feedForJointCompletion } from '../togetherOps';
 import { assertWorkoutDraft } from '../validation';
 import { RESET_PATCH, completionPatch, proposalStatusAfterApply, skipPatch } from '../workoutOps';
@@ -13,6 +14,7 @@ type WorkoutMethods = Pick<
   Repository,
   | 'listWorkouts'
   | 'getWorkout'
+  | 'getWorkoutRoute'
   | 'createWorkout'
   | 'updateWorkout'
   | 'deleteWorkout'
@@ -123,6 +125,11 @@ export function workoutsDemo({ store }: DemoDeps): WorkoutMethods {
       const me = await requireMe(store);
       const db = await store.read();
       return db.workouts.find((w) => w.id === id && w.userId === me) ?? null;
+    },
+    async getWorkoutRoute(id: UUID) {
+      const me = await requireMe(store);
+      const w = (await store.read()).workouts.find((x) => x.id === id && x.userId === me);
+      return w ? demoRouteFor(w, true) : null;
     },
     async createWorkout(draft: WorkoutDraft) {
       assertWorkoutDraft(draft, false);

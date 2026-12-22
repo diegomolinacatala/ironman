@@ -5,6 +5,7 @@ import { useFeedActivity } from '@/data/queries';
 import { formatDayLabel, formatTime } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import { activityStats, planLine } from '@/features/social/activityModel';
+import { RouteMap } from '@/features/workouts/RouteMap';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
 import { EmptyState, ErrorNotice, Loading, Metric, Screen, Text, space } from '@/ui';
@@ -52,6 +53,7 @@ export default function ActivityScreen() {
           {plan}
         </Text>
       ) : null}
+      <RouteMap polyline={activity.route} sport={activity.sport} />
       <View style={styles.grid}>
         {stats.map((s) => (
           <View key={s.label} style={styles.cell}>

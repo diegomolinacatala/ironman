@@ -227,9 +227,16 @@ export interface PlanningWriter {
   /**
    * Merges the metrics computed from the activity file (garmin/analysis.ts) into
    * `completed`, only while it is still linked to that activity
-   * (`completed.externalId`); false otherwise.
+   * (`completed.externalId`); false otherwise. `route`, the GPS track of the same
+   * file, goes to `workout_routes` (never into `completed`).
    */
-  saveActivityAnalysis(userId: UUID, workoutId: UUID, externalId: string, analysis: Partial<CompletedData>): Promise<boolean>;
+  saveActivityAnalysis(
+    userId: UUID,
+    workoutId: UUID,
+    externalId: string,
+    analysis: Partial<CompletedData>,
+    route?: { polyline: string; shared: string | null } | null,
+  ): Promise<boolean>;
   /** Finds a workout already linked to an external activity (external_id or completed.externalId). */
   findByExternalId(userId: UUID, externalId: string, rawId: string): Promise<Workout | null>;
   /** Inserts a completed (unplanned) workout; returns null if the external id already exists. */

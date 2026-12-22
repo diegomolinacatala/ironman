@@ -200,6 +200,18 @@ export function feedFor(db: DemoDb, me: UUID, limit: number): FeedItem[] {
     });
 }
 
+const DEMO_ROUTE =
+  'wj}oF|saAeJjDyGrGwCxGcErR}IzLeBxEU~DRlF~EtYr@nI]tHqD`MxAnODtFq@~FuBvFuLbNxAjHoAnPFjElAvCzChBzUvCpF`BhRhRnM`HxPtCxOq@pH`DrDf@bAm@@kBgFeS{@mIXqFrCgLb@sEyAu[EuLzBwUfKq`@pAmIDwGwAqZnAw_@KyIqB}GsFaEgYwDcO}EgIy@';
+/** The same loop without its first and last 200 m, as `workout_routes.shared_polyline`. */
+const DEMO_ROUTE_SHARED =
+  'qu}oF`yaAgEfD{CrEkBjFkDxPmJrMaBjFFxKzEfYr@nI]tHqD`MxAnODtFq@~FuBvFuLbNxAbHoAbQJpEnAlC~CdBpUrCfFzA~RxRbMvGxPtCxOq@pH`DrDf@bAm@@kBgFeS{@mIXqFrCgLb@sE{Ai\\AwLxBaUfKq`@pAmIDwGwAqZnAw_@G}HgBeHuE_EmGaB}RsBmMkE';
+
+/** Demo stand-in for `workout_routes`: every completed run or ride was outdoors on the same loop. */
+export function demoRouteFor(w: Workout, mine: boolean): string | null {
+  if (w.status !== 'completed' || (w.sport !== 'run' && w.sport !== 'bike')) return null;
+  return mine ? DEMO_ROUTE : DEMO_ROUTE_SHARED;
+}
+
 /** Mirrors `get_feed_activity`: full numbers for me or a 'full' friend, the feed's own for 'summary'. */
 export function feedActivityFor(db: DemoDb, me: UUID, eventId: UUID): FeedActivity | null {
   const event = db.feed.find((e) => e.id === eventId && e.type === 'workout_completed');
@@ -220,6 +232,7 @@ export function feedActivityFor(db: DemoDb, me: UUID, eventId: UUID): FeedActivi
     startTime: full ? w.startTime : null,
     intensity: full ? w.intensity : null,
     plannedMin: full && !isUnplanned(w) ? w.durationMin : null,
+    route: full ? demoRouteFor(w, actor.id === me) : null,
     completed: full ? all : { ...(all.durationMin !== undefined ? { durationMin: all.durationMin } : {}), ...(all.distanceM !== undefined ? { distanceM: all.distanceM } : {}), ...(all.score !== undefined ? { score: all.score } : {}) },
   };
 }
