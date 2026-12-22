@@ -160,7 +160,7 @@ describe('Tú', () => {
     for (const title of ['Carreras', 'Horarios', 'Preferencias', 'Perfil y zonas', 'Sobre ti', 'Sitios y tiempo', 'Importar plan']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
     }
-    for (const title of ['Reloj', 'Calendario', 'Claude', 'Rutina de la mañana', 'Voz', 'Respiración', 'Notas', 'Apariencia', 'Notificaciones', 'Privacidad']) {
+    for (const title of ['Reloj', 'Calendario', 'Claude', 'Rutina de la mañana', 'Voz', 'Aspecto', 'Respiración', 'Notas', 'Apariencia', 'Notificaciones', 'Privacidad']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
     }
     expect(screen.getByText('128 días')).toBeTruthy();
@@ -188,6 +188,7 @@ describe('Tú', () => {
     await open('Claude', '/settings/claude');
     await open('Rutina de la mañana', '/settings/morning');
     await open('Voz', '/settings/voice');
+    await open('Aspecto', '/settings/coach-look');
     await open('Notas', '/settings/coach-notes');
     await open('Apariencia', '/settings/appearance');
     await open('Notificaciones', '/settings/notifications');
