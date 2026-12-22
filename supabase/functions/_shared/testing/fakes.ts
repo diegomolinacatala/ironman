@@ -108,6 +108,8 @@ export interface FakeCoachJob {
 export interface FakeState {
   profiles: Profile[];
   workouts: Workout[];
+  /** GPS tracks saved with the analysis, by workout id. */
+  routes: Record<UUID, { polyline: string; shared: string | null }>;
   races: (Race & { userId: UUID })[];
   events: (LifeEvent & { userId: UUID })[];
   busy: (BusyBlock & { userId: UUID })[];
@@ -128,6 +130,7 @@ export function emptyState(): FakeState {
   return {
     profiles: [profile()],
     workouts: [],
+    routes: {},
     races: [],
     events: [],
     busy: [],
@@ -267,9 +270,10 @@ export function fakeStore(state: FakeState, applyResult?: ApplyChangesResult): P
       state.workouts[idx] = { ...state.workouts[idx], completed };
       return true;
     },
-    saveActivityAnalysis: async (userId, workoutId, externalId, analysis) => {
+    saveActivityAnalysis: async (userId, workoutId, externalId, analysis, route) => {
       const idx = state.workouts.findIndex((w) => w.id === workoutId && w.userId === userId && w.completed?.externalId === externalId);
       if (idx === -1) return false;
+      if (route) state.routes[workoutId] = route;
       state.workouts[idx] = { ...state.workouts[idx], completed: { ...state.workouts[idx].completed, ...analysis } };
       return true;
     },

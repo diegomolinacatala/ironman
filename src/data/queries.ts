@@ -229,6 +229,16 @@ export function useWorkouts(range: DateRange) {
   return useQuery({ queryKey: qk.workouts(range), queryFn: () => repo.listWorkouts(range), enabled: useSignedIn(), select });
 }
 
+/** GPS track of one of my completed sessions (encoded polyline); null without one. */
+export function useWorkoutRoute(id: UUID | undefined, enabled = true) {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: [...qk.workout(id ?? ''), 'route'],
+    queryFn: () => repo.getWorkoutRoute(id as UUID),
+    enabled: useSignedIn() && Boolean(id) && enabled,
+  });
+}
+
 export function useWorkout(id: UUID | undefined) {
   const repo = useRepository();
   const { items } = usePendingOffline();

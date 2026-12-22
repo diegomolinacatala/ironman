@@ -2,7 +2,8 @@
  * After each Garmin sync: downloads the activity file of the newest analysable
  * sessions (bike and run, ≥ 20 min, from Garmin, not analysed yet) and stores
  * the per-second metrics in `completed` (streamMetrics.ts): normalized power,
- * IF, power curve, aerobic decoupling and heart-rate drift.
+ * IF, power curve, aerobic decoupling and heart-rate drift. The GPS track of
+ * the same file goes to `workout_routes` (route.ts), apart from `completed`.
  *
  * At most MAX_PER_SYNC files per sync (each is one more Garmin call and a few
  * hundred KB), newest first: the scheduled sync works through the backlog.
@@ -16,6 +17,8 @@ import type { CompletedData, UUID, Workout } from '../types.ts';
 import { GarminApiError } from './api.ts';
 import type { GarminApi, GarminToken } from './api.ts';
 import { FitError, fitFromDownload } from './fit.ts';
+import { routeFromSamples } from './route.ts';
+import type { ActivityRoute } from './route.ts';
 import { computeStreamMetrics } from './streamMetrics.ts';
 import type { AnalysedSport, StreamMetrics } from './streamMetrics.ts';
 
@@ -23,7 +26,7 @@ export const MAX_PER_SYNC = 4;
 const MIN_DURATION_MIN = 20;
 
 export interface AnalysisStore {
-  saveActivityAnalysis(userId: UUID, workoutId: UUID, externalId: string, analysis: Partial<CompletedData>): Promise<boolean>;
+  saveActivityAnalysis(userId: UUID, workoutId: UUID, externalId: string, analysis: Partial<CompletedData>, route?: ActivityRoute | null): Promise<boolean>;
 }
 
 export interface AnalysisDeps {
@@ -70,9 +73,12 @@ export async function analyzeGarminActivities(
   let analysed = 0;
   for (const c of analysisCandidates(input.workouts)) {
     let metrics: StreamMetrics = {};
+    let route: ActivityRoute | null = null;
     try {
       const bytes = await deps.api.getBytes(`/download-service/files/activity/${encodeURIComponent(c.activityId)}`, input.token);
-      metrics = computeStreamMetrics({ sport: c.sport, samples: await fitFromDownload(bytes), ftpW: input.ftpW });
+      const samples = await fitFromDownload(bytes);
+      metrics = computeStreamMetrics({ sport: c.sport, samples, ftpW: input.ftpW });
+      route = routeFromSamples(samples);
     } catch (error) {
       const gone = error instanceof GarminApiError && error.status === 404;
       if (!gone && !(error instanceof FitError)) {
@@ -83,7 +89,7 @@ export async function analyzeGarminActivities(
     }
     const completed = input.workouts.find((w) => w.id === c.workoutId)?.completed;
     try {
-      if (await deps.store.saveActivityAnalysis(input.userId, c.workoutId, c.activityId, analysisPatch(metrics, completed, input.nowIso))) analysed += 1;
+      if (await deps.store.saveActivityAnalysis(input.userId, c.workoutId, c.activityId, analysisPatch(metrics, completed, input.nowIso), route)) analysed += 1;
     } catch (error) {
       deps.logger.warn('garmin analysis not saved', { workout: c.workoutId, ...errorInfo(error) });
     }

@@ -155,6 +155,8 @@ export interface Repository {
   // Workouts -----------------------------------------------------------------
   listWorkouts(range: DateRange): Promise<Workout[]>;
   getWorkout(id: UUID): Promise<Workout | null>;
+  /** GPS track of one of my completed sessions as an encoded polyline; null without one (indoors, no watch file). */
+  getWorkoutRoute(id: UUID): Promise<string | null>;
   createWorkout(draft: WorkoutDraft): Promise<Workout>;
   updateWorkout(id: UUID, patch: WorkoutPatch): Promise<Workout>;
   deleteWorkout(id: UUID): Promise<void>;

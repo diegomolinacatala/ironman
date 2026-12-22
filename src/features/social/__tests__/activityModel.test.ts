@@ -6,7 +6,7 @@ import { activityStats, planLine } from '../activityModel';
 
 const base: FeedActivity = {
   eventId: 'e1', actorId: 'a', displayName: 'Álex', sport: 'run', date: '2026-10-20', title: 'Series', startTime: '07:00',
-  intensity: 'threshold', plannedMin: 60, completed: { durationMin: 50, distanceM: 10000, avgHr: 162, score: 92, rpe: 8 },
+  intensity: 'threshold', plannedMin: 60, route: null, completed: { durationMin: 50, distanceM: 10000, avgHr: 162, score: 92, rpe: 8 },
 };
 
 describe('activityModel', () => {

@@ -28,6 +28,7 @@ type WorkoutMethods = Pick<
   Repository,
   | 'listWorkouts'
   | 'getWorkout'
+  | 'getWorkoutRoute'
   | 'createWorkout'
   | 'updateWorkout'
   | 'deleteWorkout'
@@ -75,6 +76,11 @@ export function workoutsApi(ctx: SupabaseCtx): WorkoutMethods {
   async function getWorkout(id: UUID): Promise<Workout | null> {
     const row = await run<WorkoutRow | null>('getWorkout', client.from('workouts').select('*').eq('id', id).maybeSingle());
     return row ? rowToWorkout(row) : null;
+  }
+
+  async function getWorkoutRoute(id: UUID): Promise<string | null> {
+    const row = await run<{ polyline: string } | null>('getWorkoutRoute', client.from('workout_routes').select('polyline').eq('workout_id', id).maybeSingle());
+    return row?.polyline ?? null;
   }
 
   async function createWorkout(draft: WorkoutDraft): Promise<Workout> {
@@ -137,6 +143,7 @@ export function workoutsApi(ctx: SupabaseCtx): WorkoutMethods {
   return {
     listWorkouts,
     getWorkout,
+    getWorkoutRoute,
     createWorkout,
     updateWorkout,
     deleteWorkout,

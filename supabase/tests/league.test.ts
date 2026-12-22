@@ -92,6 +92,39 @@ describe('nota, stickers and the weekly league', () => {
     assert.equal(await open(stranger), null);
   });
 
+  test('the route: whole for its owner, trimmed for a full friend, never for summary, busy or a stranger', async () => {
+    const id = await plan(alex, '2026-05-21', { durationMin: 40, distanceM: 8000 });
+    await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline) values ($1, $2, 'WHOLE', 'TRIMMED')`, [id, alex]);
+    const event = (await feedOf(diego)).find((f) => f.payload['workoutId'] === id);
+    assert.ok(event);
+    const routeFor = async (user: string) =>
+      (await t.asUser<{ a: { route?: string } | null }>(user, 'select public.get_feed_activity($1) as a', [event.id]))[0]?.a?.route ?? null;
+    const table = (user: string) => t.asUser<{ polyline: string }>(user, 'select polyline from public.workout_routes where workout_id = $1', [id]);
+
+    assert.equal(await routeFor(alex), 'WHOLE');
+    assert.equal(await routeFor(diego), 'TRIMMED');
+    assert.equal(await routeFor(stranger), null);
+    for (const visibility of ['summary', 'busy']) {
+      await t.admin(`update public.profiles set visibility = $2 where id = $1`, [alex, visibility]);
+      assert.equal(await routeFor(diego), null, visibility);
+      assert.equal(await routeFor(alex), 'WHOLE', 'its owner always sees it');
+    }
+    await t.admin(`update public.profiles set visibility = 'full' where id = $1`, [alex]);
+    // A track that never leaves the start has nothing to share.
+    await t.admin(`update public.workout_routes set shared_polyline = null where workout_id = $1`, [id]);
+    assert.equal(await routeFor(diego), null);
+
+    assert.deepEqual(await table(alex), [{ polyline: 'WHOLE' }]);
+    assert.deepEqual(await table(diego), [], 'the table itself is only for its owner');
+    await assert.rejects(
+      t.asUser(alex, `update public.workout_routes set polyline = 'x' where workout_id = $1`, [id]),
+      /permission denied/,
+      'written only by the sync',
+    );
+    await t.asUser(alex, 'delete from public.workouts where id = $1', [id]);
+    assert.deepEqual(await t.admin('select 1 from public.workout_routes where workout_id = $1', [id]), [], 'deleted with its workout');
+  });
+
   test('a sticker is set, changed and removed; an old kudos is a clap', async () => {
     const [event] = await feedOf(diego);
     assert.ok(event);

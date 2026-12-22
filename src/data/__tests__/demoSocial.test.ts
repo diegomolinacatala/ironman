@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import { decodePolyline } from '@/domain/route';
 import type { CalendarVisibility } from '@/domain/types';
 
 import { DEMO_USERS } from '../demo/ids';
@@ -161,6 +162,26 @@ describe('demo friends and feed', () => {
     expect((await repo.listFriends()).find((f) => f.profile.username === 'marcos')?.status).toBe('accepted');
     await expect(repo.sendFriendRequest('alex')).rejects.toMatchObject({ code: 'conflict' });
     await expect(repo.sendFriendRequest('nadie')).rejects.toMatchObject({ code: 'not_found' });
+    await repo.store.dispose();
+  });
+
+  it('an opened activity carries the route: trimmed for a full friend, whole for me, none with summary or indoors', async () => {
+    const repo = await signedInRepo();
+    const opened = await Promise.all((await repo.listFeed()).filter((f) => f.type === 'workout_completed').map((f) => repo.getFeedActivity(f.id)));
+    const outdoor = (a: (typeof opened)[number]) => a !== null && (a.sport === 'run' || a.sport === 'bike');
+    const friend = opened.find((a) => outdoor(a) && a?.actorId === DEMO_USERS.alex);
+    if (!friend?.route) throw new Error('no outdoor activity of Álex with a route');
+    expect(decodePolyline(friend.route).length).toBeGreaterThan(10);
+    expect(opened.filter((a) => a && !outdoor(a)).every((a) => a?.route === null)).toBe(true);
+
+    const mine = (await repo.listWorkouts({ from: '2026-09-01', to: '2026-12-31' })).find((w) => w.status === 'completed' && w.sport === 'run');
+    if (!mine) throw new Error('no completed run of mine');
+    const whole = await repo.getWorkoutRoute(mine.id);
+    expect(whole).not.toBeNull();
+    expect(whole).not.toBe(friend.route);
+
+    await setAlexVisibility(repo, 'summary');
+    expect((await repo.getFeedActivity(friend.eventId))?.route).toBeNull();
     await repo.store.dispose();
   });
 

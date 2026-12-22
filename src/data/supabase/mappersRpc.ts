@@ -107,6 +107,7 @@ export function parseFeedActivity(value: unknown): FeedActivity | null {
     intensity: oneOf(value.intensity, INTENSITIES),
     plannedMin: asNumber(value.plannedMin),
     completed: parseCompleted(value.completed) ?? {},
+    route: asString(value.route),
   };
 }
 
