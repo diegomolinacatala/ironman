@@ -5,6 +5,8 @@ import { useAuth, useRepository } from '@/data/context';
 import { useIntegrations, useProfile, useRaces, useTokens } from '@/data/queries';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { AccountActions } from '@/features/account/AccountActions';
+import { useBuddyLook } from '@/features/buddy/buddyLook';
+import { hairLabel } from '@/features/buddy/buddyModel';
 import { claudeConnectionView, calendarConnectionView } from '@/features/account/connectionsModel';
 import {
   appearanceValue,
@@ -149,6 +151,7 @@ function ConnectionsGroup({ profile, tokens }: { profile: Me; tokens: ReturnType
 
 function CoachGroup({ profile }: { profile: Me }) {
   const chosen = useCoachVoice();
+  const look = useBuddyLook();
   // Demo repository / AI off: the iPhone voice is what plays.
   const voice = useRepository().synthesizeSpeech ? chosen : 'device';
   return (
@@ -157,6 +160,7 @@ function CoachGroup({ profile }: { profile: Me }) {
       rows={[
         { icon: 'sunrise', title: 'Rutina de la mañana', value: morningValue(profile.notificationPrefs), href: '/settings/morning' },
         { icon: 'speaker', title: 'Voz', value: coachVoiceName(voice), href: '/settings/voice' },
+        { icon: 'edit', title: 'Aspecto', value: hairLabel(look), href: '/settings/coach-look' },
         { icon: 'waveform', title: 'Respiración', href: BREATHING_PATH },
         { icon: 'lightbulb', title: 'Notas', value: String(noteLines(profile.coachNotes).length), href: '/settings/coach-notes' },
       ]}

@@ -84,6 +84,8 @@ Every rule here exists because the athlete noticed its absence.
 - **`Sheet`**: the backdrop fades while the panel slides (they are separate), it follows the finger
   when dragged down from the header and closes past 25 % or with a flick.
 - Skeletons are static blocks (no shimmer). Spinner only after 300 ms.
+- **One exception: the coach figure** (§8) breathes and blinks inside its bubble. The bubble itself only
+  moves with the finger.
 - Reduce Motion: everything instant.
 
 ## 5. Copy (Spanish of Spain, tú)
@@ -174,6 +176,12 @@ what changes («mar: Series → Rodaje 40'»), «Aplicar» and «Ver».
 Five tabs: Hoy, Plan, Juntos, Progreso, Tú. Pushed screens use the native header with a back arrow. Quick tasks
 are `modal` page sheets that close with a swipe. From code, switch tabs with `router.navigate`, never `push`.
 Every screen must be reachable. Avisos (`/notifications`) is the inbox: things to answer first, then news.
+
+**Coach figure** (`src/features/buddy`, mounted in the root layout): a 64 pt bubble in the day's sport `tint`
+over every signed-in screen except onboarding and `/talk`. Big head, small body, dressed for the next session
+of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; cap and whistle on rest days). Tap =
+`/talk`. Drag = move, it rests on the nearest side; past an edge = pushed aside, a tap brings it back. It is
+never closed. Man or woman, skin and hair in Tú › Aspecto, saved on the device. iOS sheets cover it while open.
 
 ## 9. Light, dark, accessibility
 
