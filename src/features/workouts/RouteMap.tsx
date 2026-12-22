@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { decodePolyline, routeDrawing } from '@/domain/route';
 import type { Sport } from '@/domain/types';
-import { radius, useTheme } from '@/ui';
+import { useChartWidth } from '@/features/progress/useChartWidth';
+import { Text, radius, useTheme } from '@/ui';
 
-const WIDTH = 320;
-const HEIGHT = 180;
+const ASPECT = 16 / 9;
+/** OpenStreetMap's own tile server: free, no key; its usage policy asks for attribution and an app-identifying User-Agent. */
+const TILE_URL = 'https://tile.openstreetmap.org';
+const TILE_HEADERS = { 'User-Agent': 'RoadToIronman (https://roadtoironman.app)' };
 
 export interface RouteMapProps {
   /** Encoded polyline (`workout_routes`); nothing is drawn without one. */
@@ -16,25 +19,54 @@ export interface RouteMapProps {
 }
 
 /**
- * The trace of the route in the sport's colour: hollow dot at the start, filled at the end.
- * No base map: no tiles, no key, no cost, the same on iOS and web.
+ * The route over a street map: OpenStreetMap tiles as plain images with the trace on top in the
+ * sport's colour (hollow dot at the start, filled at the end). A still image, like the map of a
+ * feed card: no map library, no native module, the same on iOS and web. Without connection the
+ * trace stays on a plain background.
  */
 export function RouteMap({ polyline, sport }: RouteMapProps) {
   const theme = useTheme();
-  const drawing = useMemo(() => (polyline ? routeDrawing(decodePolyline(polyline), WIDTH, HEIGHT, 16) : null), [polyline]);
-  if (!drawing) return null;
-  const color = theme.sport(sport).base;
+  const { width, onLayout } = useChartWidth();
+  const points = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
+  const height = Math.round(width / ASPECT);
+  const drawing = useMemo(() => (width > 0 ? routeDrawing(points, width, height, 24) : null), [points, width, height]);
+  if (points.length < 2) return null;
+  const color = theme.sport(sport).deep;
   return (
-    <View style={[styles.box, { backgroundColor: theme.colors.surfaceAlt }]} accessible accessibilityRole="image" accessibilityLabel="Mapa del recorrido" testID="route-map">
-      <Svg width="100%" height="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-        <Path d={drawing.d} stroke={color} strokeWidth={3} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-        <Circle cx={drawing.start.x} cy={drawing.start.y} r={4} fill={theme.colors.surfaceAlt} stroke={color} strokeWidth={2} />
-        <Circle cx={drawing.end.x} cy={drawing.end.y} r={4.5} fill={color} />
-      </Svg>
+    <View
+      onLayout={onLayout}
+      style={[styles.box, { backgroundColor: theme.colors.surfaceAlt }]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="Mapa del recorrido">
+      {drawing ? (
+        <>
+          {drawing.tiles.map((t) => (
+            <Image
+              key={`${t.z}/${t.x}/${t.y}/${t.left}`}
+              source={{ uri: `${TILE_URL}/${t.z}/${t.x}/${t.y}.png`, headers: TILE_HEADERS }}
+              style={{ position: 'absolute', left: t.left, top: t.top, width: drawing.tileSize, height: drawing.tileSize }}
+            />
+          ))}
+          <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+            <Path d={drawing.d} stroke="#FFFFFF" strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            <Path d={drawing.d} stroke={color} strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            <Circle cx={drawing.start.x} cy={drawing.start.y} r={5} fill="#FFFFFF" stroke={color} strokeWidth={2.5} />
+            <Circle cx={drawing.end.x} cy={drawing.end.y} r={5.5} fill={color} stroke="#FFFFFF" strokeWidth={1.5} />
+          </Svg>
+          <View style={styles.credit}>
+            <Text variant="caption" style={styles.creditText}>
+              © OpenStreetMap
+            </Text>
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { aspectRatio: WIDTH / HEIGHT, borderRadius: radius.md, overflow: 'hidden' },
+  box: { aspectRatio: ASPECT, borderRadius: radius.md, overflow: 'hidden' },
+  credit: { position: 'absolute', right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.75)', paddingHorizontal: 4, borderTopLeftRadius: 4 },
+  creditText: { color: '#333333', fontSize: 9, lineHeight: 12 },
 });
