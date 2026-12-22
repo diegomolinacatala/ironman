@@ -58,7 +58,7 @@ export function BuddyLookPicker() {
   return (
     <>
       <View style={[styles.preview, { backgroundColor: theme.sport(sport).tint }]}>
-        <CoachFigure sport={sport} look={look} size={PREVIEW} alive />
+        <CoachFigure sport={sport} look={look} size={PREVIEW} />
       </View>
       <View style={styles.kits}>
         {KITS.map((kit) => (

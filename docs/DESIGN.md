@@ -84,8 +84,6 @@ Every rule here exists because the athlete noticed its absence.
 - **`Sheet`**: the backdrop fades while the panel slides (they are separate), it follows the finger
   when dragged down from the header and closes past 25 % or with a flick.
 - Skeletons are static blocks (no shimmer). Spinner only after 300 ms.
-- **One exception: the coach figure** (§8) breathes and blinks inside its bubble. The bubble itself only
-  moves with the finger.
 - Reduce Motion: everything instant.
 
 ## 5. Copy (Spanish of Spain, tú)

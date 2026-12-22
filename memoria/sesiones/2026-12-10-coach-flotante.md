@@ -8,7 +8,7 @@
 
 - **`src/features/buddy/` (nuevo).**
   - `buddyModel.ts`: reglas puras. Posición (lado + altura como proporción, apartado o no), deporte del día (`buddySport`: la siguiente sesión por hacer, si no la ya hecha, si no descanso), equipación por deporte (`gearFor`) y aspecto (piel, peinado, color de pelo).
-  - `CoachFigure.tsx`: el muñeco en SVG. Natación = gorro y gafas; bici y brick = casco y gafas de sol; carrera = cinta; fuerza = cinta y mancuerna; descanso, movilidad y otros = gorra de coach y silbato. La camiseta y las zapatillas llevan el color del deporte. Parpadea.
+  - `CoachFigure.tsx`: el muñeco en SVG. Natación = gorro y gafas; bici y brick = casco y gafas de sol; carrera = cinta; fuerza = cinta y mancuerna; descanso, movilidad y otros = gorra de coach y silbato. La camiseta y las zapatillas llevan el color del deporte.
   - `CoachBuddy.tsx`: la burbuja flotante, montada en `src/app/_layout.tsx` después del navegador. Toque = abre `/talk` (el chat de voz y texto que ya existía). Arrastrar = se mueve y al soltar se pega al lado más cercano con muelle. Sacarlo por un borde = queda apartado asomando; un toque lo trae de vuelta. La posición se recuerda (`rti.coachBuddy.place.v1`).
   - `BuddyLookPicker.tsx` + ruta `/settings/coach-look`: «Aspecto del coach», con vista previa en las cinco equipaciones. Se guarda en el dispositivo (`rti.coachBuddy.look.v1`).
 - **Tú › Tu coach:** fila nueva «Aspecto del coach» junto a «Voz del coach».
@@ -38,7 +38,7 @@
 La rama se ha puesto al día con `main` (`18de5f5`), que traía el rediseño v5. Lo escrito arriba sobre muelles, sombra, `HubSections` y «Tú › Tu coach» ya no vale.
 
 - **Diseño:** burbuja lisa con el `tint` del deporte, sin borde ni sombra. Gorra de descanso en tinta. La pantalla «Aspecto» usa `Section` y no lleva textos explicativos. La fila está en Tú › Coach › Aspecto, con el peinado como valor.
-- **Movimiento:** la burbuja se desliza con `timing.sheetIn`, sin muelles, y ya no flota sola. Solo el muñeco respira y parpadea: es la única excepción a «quieto por defecto» y está escrita en `docs/DESIGN.md` §4 y §8. David pidió un muñeco animado; Diego debería saberlo al revisar.
+- **Movimiento:** la burbuja se desliza con `timing.sheetIn`, sin muelles. El muñeco no se mueve solo: David quitó la respiración y el parpadeo para cumplir «quieto por defecto» (`docs/DESIGN.md` §4).
 - **Fallo corregido:** en web, soltar el muñeco tras arrastrarlo contaba como toque y abría el chat.
 - **Carpeta:** el trabajo está en `.claude/worktrees/coach-flotante`, porque otra sesión usa la carpeta principal con `feat/juntos-nota-ranking`. Desde ahí Jest y Metro necesitan una configuración temporal, porque ignoran las rutas con `.claude`.
 - **Hombre y mujer (pedido por David):** `BuddyLook.body` (`man | woman`, los aspectos ya guardados quedan en `man`). En natación, él va sin camiseta con bañador triangular de competición y ella con bañador de una pieza de competición; los dos descalzos. Ella tiene cintura en todas las equipaciones y pestañas cuando no lleva gafas. Peinado nuevo: «Coleta».

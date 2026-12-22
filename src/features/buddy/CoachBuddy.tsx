@@ -134,7 +134,7 @@ function FloatingBuddy() {
           onPressOut={press.onPressOut}>
           <Animated.View
             style={[styles.bubble, { backgroundColor: theme.sport(sport).tint }, press.animatedStyle]}>
-            <CoachFigure sport={sport} look={look} size={BUDDY_SIZE} alive />
+            <CoachFigure sport={sport} look={look} size={BUDDY_SIZE} />
           </Animated.View>
         </Pressable>
       </Animated.View>

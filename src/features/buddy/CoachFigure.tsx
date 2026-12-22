@@ -1,6 +1,4 @@
-import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
 import type { Sport } from '@/domain/types';
@@ -100,17 +98,14 @@ export interface CoachFigureProps {
   sport: Sport;
   look: BuddyLook;
   size: number;
-  /** Breathes and blinks. Off for the small samples, so only one figure moves at a time. */
-  alive?: boolean;
 }
 
 /**
  * The coach as a big-headed figure dressed for today's sport. Decorative: whoever places it
- * gives it a label. When `alive` it breathes and blinks, unless the system asks for reduced motion.
+ * gives it a label. It never moves by itself (docs/DESIGN.md §4).
  */
-export function CoachFigure({ sport, look, size, alive = false }: CoachFigureProps) {
+export function CoachFigure({ sport, look, size }: CoachFigureProps) {
   const theme = useTheme();
-  const reduced = useReducedMotion();
   const { base: kit, deep } = theme.sport(sport);
   const gear = gearFor(sport);
   const skin = (SKIN_TONES[look.skin] ?? SKIN_TONES[0]).color;
@@ -119,23 +114,8 @@ export function CoachFigure({ sport, look, size, alive = false }: CoachFigurePro
   const top = gear === 'swim' ? skin : kit;
   const hairOnTop = look.hair !== 'none' && !HIDES_HAIR[gear];
 
-  const still = reduced || !alive;
-  const breath = useSharedValue(1);
-  const lid = useSharedValue(1);
-  useEffect(() => {
-    if (still) return undefined;
-    breath.value = withRepeat(withTiming(1.03, { duration: 1600, easing: Easing.inOut(Easing.quad) }), -1, true);
-    lid.value = withRepeat(withSequence(withDelay(3200, withTiming(0.1, { duration: 80 })), withTiming(1, { duration: 120 })), -1);
-    return () => {
-      cancelAnimation(breath);
-      cancelAnimation(lid);
-    };
-  }, [still, breath, lid]);
-  const breathing = useAnimatedStyle(() => ({ transform: [{ scaleY: breath.value }] }));
-  const blink = useAnimatedStyle(() => ({ transform: [{ scaleY: lid.value }] }));
-
   return (
-    <Animated.View style={[{ width: size, height: size, transformOrigin: '50% 95%' }, breathing]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={size} height={size} viewBox={GRID}>
         {look.hair === 'long' ? <Rect x={9.5} y={14} width={45} height={30} rx={10} fill={hair} /> : null}
         {look.hair === 'ponytail' && gear !== 'swim' ? <Path d={PONYTAIL} fill={hair} /> : null}
@@ -164,21 +144,15 @@ export function CoachFigure({ sport, look, size, alive = false }: CoachFigurePro
         <Circle cx={19.5} cy={30.5} r={2.3} fill="#E0705A" fillOpacity={0.3} />
         <Circle cx={44.5} cy={30.5} r={2.3} fill="#E0705A" fillOpacity={0.3} />
         <Path d="M29 31.2 Q32 33.8 35 31.2" stroke={INK} strokeWidth={1.5} strokeLinecap="round" fill="none" />
-      </Svg>
-      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: `50% ${(EYE_Y / 64) * 100}%` }, blink]}>
-        <Svg width={size} height={size} viewBox={GRID}>
-          <Circle cx={24.5} cy={EYE_Y} r={2.8} fill={INK} />
-          <Circle cx={39.5} cy={EYE_Y} r={2.8} fill={INK} />
-          {look.body === 'woman' && gear !== 'swim' && gear !== 'bike' ? (
-            <Path d="M22.2 23.6 L19.8 22.4 M22.9 22.6 L21.2 20.6 M41.8 23.6 L44.2 22.4 M41.1 22.6 L42.8 20.6" stroke={INK} strokeWidth={1.1} strokeLinecap="round" />
-          ) : null}
-          <Circle cx={25.5} cy={EYE_Y - 1} r={0.9} fill="#FFFFFF" />
-          <Circle cx={40.5} cy={EYE_Y - 1} r={0.9} fill="#FFFFFF" />
-        </Svg>
-      </Animated.View>
-      <Svg width={size} height={size} viewBox={GRID} style={StyleSheet.absoluteFill}>
+        <Circle cx={24.5} cy={EYE_Y} r={2.8} fill={INK} />
+        <Circle cx={39.5} cy={EYE_Y} r={2.8} fill={INK} />
+        {look.body === 'woman' && gear !== 'swim' && gear !== 'bike' ? (
+          <Path d="M22.2 23.6 L19.8 22.4 M22.9 22.6 L21.2 20.6 M41.8 23.6 L44.2 22.4 M41.1 22.6 L42.8 20.6" stroke={INK} strokeWidth={1.1} strokeLinecap="round" />
+        ) : null}
+        <Circle cx={25.5} cy={EYE_Y - 1} r={0.9} fill="#FFFFFF" />
+        <Circle cx={40.5} cy={EYE_Y - 1} r={0.9} fill="#FFFFFF" />
         <Gear gear={gear} kit={kit} accent={theme.colors.accent} accentDark={theme.colors.accentPressed} text={theme.colors.text} />
       </Svg>
-    </Animated.View>
+    </View>
   );
 }
