@@ -123,7 +123,7 @@ const YOUR_CHOICES: PrivacySectionContent = {
     {
       icon: 'trash',
       title: 'Borrar todo',
-      text: 'En Tú › Cuenta › Borrar cuenta eliminas tu cuenta y tus datos al momento. Las claves de Garmin se borran al desconectar.',
+      text: 'En Tú › Cuenta › Eliminar cuenta eliminas tu cuenta y tus datos al momento. Las claves de Garmin se borran al desconectar.',
     },
     {
       icon: 'mail',

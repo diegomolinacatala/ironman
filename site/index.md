@@ -13,7 +13,7 @@ huecos que compartes con tus amigos y quedar a entrenar.
 ¿Algo no funciona o tienes una duda? Escríbenos a
 [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) y te contestamos en menos de 48 horas.
 
-- **Borrar tu cuenta:** en la app, *Tú › Borrar cuenta*. Se borra todo al momento.
+- **Borrar tu cuenta:** en la app, *Tú › Cuenta › Eliminar cuenta*. Se borra todo al momento.
 - **Denunciar o bloquear a alguien:** en su pantalla (⋯), en su solicitud o manteniendo pulsado su
   mensaje. Revisamos cada denuncia en menos de 24 horas.
 - **Tu reloj:** Garmin o COROS, a través de Apple Salud. La guía está en la app, en *Tú › Conexiones*.

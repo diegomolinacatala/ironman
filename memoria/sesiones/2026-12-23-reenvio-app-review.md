@@ -11,4 +11,9 @@
 - El consentimiento de la IA nombra los modelos actuales y los planes importados. `docs/PRIVACY.md` y el resumen de la app, al día (recorridos y ciudad).
 - La guía de COROS ya no dice que se pulse «Permitir». El aviso de fallo ya no nombra a Diego: remite al correo de soporte.
 
+- **Rechazo del 18-11 (build 18) que no estaba apuntado:** «loaded indefinitely after the onboarding steps» (2.1(a)). El último paso esperaba a la IA hasta 130 s por semana sin salida. Ahora a los 15 s aparece «Entrar mientras se prepara» y el plan se termina por detrás (`PlanStep.tsx`).
+- Las notas de revisión describen el alta actual (3 pasos) y el botón «Eliminar cuenta».
+- App Store Connect: etiqueta de privacidad publicada con ubicación exacta, aproximada y contactos (10 tipos).
+- `app-store-connect.mjs` pone en cada ejecución «sin contenido de terceros», y la app usa mapas de OpenStreetMap y el tiempo de MET Norway: se corrige a mano en la web después del workflow.
+
 **Pendiente.** El vídeo con iPhone y reloj reales que pidió Apple (guion en `docs/APP_STORE.md`): sin él no se envía. Después: enlace en `review.demoVideoUrl`, workflow App Store con *submit* y respuesta al mensaje de Apple.
