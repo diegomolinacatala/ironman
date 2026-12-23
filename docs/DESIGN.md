@@ -141,6 +141,11 @@ habits as chips that toggle on (off = no). Button «Listo» pinned at the bottom
 Saving swaps the content (one 160 ms fade) for the result: ring, one word, one sentence, the day's session as
 `SessionHero`, and «Empezar el día». The report fills its line when it arrives; nobody waits for it.
 
+### Onboarding
+Five steps with a segmented bar on top, which moves with every answer, and one pinned button. Everything is a tap except
+the name. «¿Qué conectamos?» is one list of switches, all off: its second lines say what each one is for, the one place
+where a row may (App Review asks for the reason next to the switch).
+
 ### «Sobre ti» (`/about-you`)
 Full screen, opens by itself on every entry while a required question is unanswered; the same screen is a step of the
 onboarding. One question per screen as the `display` title, answered with one tap on a chip, and «Ahora no» pinned at
@@ -172,7 +177,9 @@ lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nut
 
 ### Tú
 iOS Settings: name and username, then `List`s with every row visible and its value at the right. No folds, no
-subtitles. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta.
+subtitles. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta. In a new account the rows of the later phases are
+behind «Ver todo · 9 más» for up to three days (`features/guide/stage.ts`): too much at once was the first thing people
+noticed. Guía is the index: titles only, except a gesture, which no screen explains.
 
 ### Coach
 A chat. Messages, composer, nothing else. Three short example prompts when empty. A proposal is one card with

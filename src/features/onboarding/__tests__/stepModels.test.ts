@@ -51,22 +51,24 @@ describe('goal', () => {
     expect(goal.race).toEqual({ name: 'Valencia', date: '2027-04-18', distance: 'olympic' });
   });
 
-  test('without races or profile: the purpose is asked, triathlon sports', () => {
-    const goal = initialGoal(null, [], TODAY);
-    expect(goal).toMatchObject({ purpose: null, raceId: null, sports: ['swim', 'bike', 'run'] });
+  test('a new account: the purpose is asked, and the default sports of the profile are nobody’s choice', () => {
+    const goal = initialGoal(profile, [], TODAY);
+    expect(profile.sports.length).toBeGreaterThan(0);
+    expect(goal).toMatchObject({ purpose: null, raceId: null, sports: [] });
     expect(goalError(goal, TODAY)).toBe('Elige para qué quieres usar la app');
+    expect(initialGoal(null, [], TODAY).sports).toEqual([]);
   });
 
   test('coming back keeps the chosen purpose; with another one a race already saved is left alone', () => {
     const chosen = { ...profile, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'friends' as const } };
     const goal = initialGoal(chosen, [race({})], TODAY);
-    expect(goal).toMatchObject({ purpose: 'friends', raceId: 'r1' });
+    expect(goal).toMatchObject({ purpose: 'friends', raceId: 'r1', sports: profile.sports });
     expect(goalError({ ...goal, race: { ...goal.race, name: '' } }, TODAY)).toBeNull();
     expect(raceNeedsSave({ ...goal, race: { ...goal.race, name: 'Otra' } }, [race({})])).toBe(false);
   });
 
   test('validation: sports, then the race only when preparing one', () => {
-    const base: GoalInput = { ...initialGoal(profile, [], TODAY), purpose: 'race' };
+    const base: GoalInput = { ...initialGoal(profile, [], TODAY), purpose: 'race', sports: ['run'] };
     expect(goalError({ ...base, sports: [] }, TODAY)).toBe('Elige al menos un deporte');
     expect(goalError({ ...base, race: { ...base.race, date: '2027-06-01' } }, TODAY)).toBe('Ponle un nombre a la carrera');
     expect(goalError({ ...base, race: { ...base.race, name: 'X' } }, TODAY)).toMatch(/^Elige la fecha de la carrera/);
@@ -77,7 +79,7 @@ describe('goal', () => {
   });
 
   test('preparing a race without knowing which one yet: nothing to fill in, no race saved', () => {
-    const blank: GoalInput = { ...initialGoal(profile, [], TODAY), purpose: 'race' };
+    const blank: GoalInput = { ...initialGoal(profile, [], TODAY), purpose: 'race', sports: ['run'] };
     expect(goalError(blank, TODAY)).toBeNull();
     expect(raceNeedsSave(blank, [])).toBe(false);
     // One already saved cannot be blanked by mistake.

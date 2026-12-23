@@ -254,7 +254,7 @@ describe('Tu contexto screen', () => {
     expect(screen.getByText('En natación, ¿qué buscas?')).toBeTruthy();
     await fireEvent.press(screen.getByText('Saltar'));
     await waitFor(() => expect(savedContext().answered).toEqual(['purpose', 'level', 'days', 'limitations', 'time', 'swim_bg', 'swim_goal']));
-    expect(screen.getByText('¿Y en bici? ¿Cuánto llevas?')).toBeTruthy();
+    expect(screen.getByText('¿Cuánto llevas montando en bici?')).toBeTruthy();
   });
 
   test('a row of the summary is one question: with the optional ones still open, it goes straight back', async () => {
@@ -347,7 +347,7 @@ describe('Tu contexto screen', () => {
     await render(<AthleteContextScreen />);
     expect(screen.getByTestId('context-summary')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Carga. Alta'));
-    expect(screen.getByText('¿Cuánta carga te supone normalmente?')).toBeTruthy();
+    expect(screen.getByText('¿Qué carga te dan los estudios o el trabajo?')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Media'));
     await waitFor(() => expect(savedContext().load).toBe('medium'));
     expect(screen.getByLabelText('Carga. Media')).toBeTruthy();

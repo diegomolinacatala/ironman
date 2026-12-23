@@ -66,6 +66,7 @@ const mockMorningRitual = jest.fn();
 jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (input: unknown) => mockMorningRitual(input) }));
 // The questions of «Sobre ti» open by themselves too: covered in context/__tests__/contextPrompt.test.tsx.
 jest.mock('@/features/context/useContextPrompt', () => ({ useContextPrompt: () => false }));
+jest.mock('@/features/guide/guideStore', () => ({ useGuideState: () => null }));
 // Monday's podium opens by itself from Hoy: covered in social/__tests__/mondayRanking.test.tsx.
 jest.mock('@/features/social/LeagueSection', () => ({ useMondayRanking: () => undefined }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
@@ -96,7 +97,7 @@ function data(overrides: Partial<TodayData> = {}): TodayData {
     racesReady: true,
     phase: null,
     checkinDone: false,
-    checkinsLately: true,
+    lastCheckin: '2026-10-24',
     checkinsReady: true,
     unread: 0,
     isLoading: false,
@@ -340,7 +341,7 @@ describe('Hoy', () => {
   test('asks the morning ritual to open once the check-in is known', async () => {
     mockData = data({ checkinDone: false, checkinsReady: true });
     await render(<TodayScreen />);
-    expect(mockMorningRitual).toHaveBeenCalledWith({ today: '2026-10-25', ready: true, checkinDone: false, usedLately: true });
+    expect(mockMorningRitual).toHaveBeenCalledWith({ today: '2026-10-25', ready: true, checkinDone: false, lastCheckin: '2026-10-24', newHere: false });
   });
 
   test('race countdown opens the races list', async () => {

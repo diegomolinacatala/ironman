@@ -8,6 +8,8 @@ import CoachNotesScreen from '@/app/settings/coach-notes';
 import MorningRoutineScreen from '@/app/settings/morning';
 import { addDays, todayISO } from '@/domain/dates';
 import type { IntegrationStatus, PersonalToken, Profile, Race } from '@/domain/types';
+import { startState } from '@/features/guide/guideModel';
+import { resetGuide } from '@/features/guide/guideStore';
 import { getMyWhooshEnabled, MYWHOOSH_STORAGE_KEY, resetMyWhooshForTests } from '@/features/workouts/myWhooshSetting';
 import { getAppearancePreference, resetAppearanceForTests } from '@/ui/appearance';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -168,6 +170,21 @@ describe('Tú', () => {
     expect(screen.getAllByText('Sin conectar')).toHaveLength(2);
     expect(screen.getAllByText('Automático').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  test('whoever has just signed up starts with the basics; «Ver todo» brings the rest for good', async () => {
+    resetGuide(startState(todayISO()), 'u1');
+    await render(<MeScreen />);
+    // What friends see and what the coach notes down are never out of sight.
+    for (const title of ['Carreras', 'Horarios', 'Perfil y zonas', 'Sobre ti', 'Reloj', 'Calendario', 'Claude', 'Notas', 'Notificaciones', 'Privacidad', 'Guía']) {
+      expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
+    }
+    const later = ['Preferencias', 'Sitios y tiempo', 'Importar plan', 'MyWhoosh', 'Rutina de la mañana', 'Voz', 'Aspecto', 'Respiración', 'Apariencia'];
+    for (const title of later) expect(screen.queryByText(title)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: `Ver todo. ${later.length} más` }));
+    for (const title of later) expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.queryByText('Ver todo')).toBeNull();
+    resetGuide(null, 'u1');
   });
 
   test('rows open their screens', async () => {

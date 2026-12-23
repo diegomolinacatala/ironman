@@ -1,4 +1,4 @@
-/** The morning check-in opens by itself for who uses it, and never as the second thing of the same entry. */
+/** The morning check-in opens by itself, for a new account only while it answers it, and never as the second thing of the same entry. */
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -47,7 +47,7 @@ async function enter(): Promise<void> {
 
 test('waits its turn: with the entry taken by «Sobre ti» it opens on the next one, once that day', async () => {
   claimEntry();
-  await renderHook(() => useMorningRitual({ today: '2026-12-24', ready: true, checkinDone: false, usedLately: true }));
+  await renderHook(() => useMorningRitual({ today: '2026-12-24', ready: true, checkinDone: false, lastCheckin: null, newHere: false }));
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(mockPush).not.toHaveBeenCalled();
   await enter();
@@ -56,8 +56,8 @@ test('waits its turn: with the entry taken by «Sobre ti» it opens on the next 
   expect(mockPush).toHaveBeenCalledTimes(1);
 });
 
-test('never by itself for who has not answered it lately', async () => {
-  await renderHook(() => useMorningRitual({ today: '2026-12-24', ready: true, checkinDone: false, usedLately: false }));
+test('never by itself for a new account that has not answered it yet', async () => {
+  await renderHook(() => useMorningRitual({ today: '2026-12-24', ready: true, checkinDone: false, lastCheckin: null, newHere: true }));
   await enter();
   expect(mockPush).not.toHaveBeenCalled();
 });

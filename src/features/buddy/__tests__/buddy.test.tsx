@@ -26,6 +26,7 @@ const mockRouter = { push: jest.fn() };
 let mockPathname = '/today';
 let mockSession: object | null = { userId: 'u1' };
 let mockWorkouts: Partial<Workout>[] = [];
+let mockProfile: { onboardedAt: string | null } | undefined = { onboardedAt: '2026-12-01' };
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -34,7 +35,7 @@ jest.mock('expo-router', () => ({
   usePathname: () => mockPathname,
 }));
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: mockSession, isLoading: false }) }));
-jest.mock('@/data/queries', () => ({ useWorkouts: () => ({ data: mockWorkouts }) }));
+jest.mock('@/data/queries', () => ({ useWorkouts: () => ({ data: mockWorkouts }), useProfile: () => ({ data: mockProfile }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 50, bottom: 30, left: 0, right: 0 }) }));
 
 const bounds = { width: 400, height: 800, top: 50, bottom: 30 };
@@ -129,6 +130,14 @@ describe('CoachBuddy', () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(await screen.findByRole('button', { name: 'Habla con tu coach' })).toBeTruthy();
     expect(JSON.parse((await AsyncStorage.getItem(BUDDY_PLACE_STORAGE_KEY)) ?? '{}')).toEqual({ side: 'left', y: 0.5, tucked: false });
+  });
+
+  test('waits for the sign-up to end: its connections open screens where it would show', async () => {
+    mockPathname = '/settings/claude';
+    mockProfile = { onboardedAt: null };
+    await render(<CoachBuddy />);
+    expect(screen.queryByTestId('coach-buddy')).toBeNull();
+    mockProfile = { onboardedAt: '2026-12-01' };
   });
 
   test('renders nothing on the chat screen', async () => {

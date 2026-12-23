@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import OnboardingScreen from '@/app/onboarding';
+import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
 import { addDays, todayISO } from '@/domain/dates';
 import { weeksToPlan } from '@/features/onboarding/planSummary';
 import type { Profile } from '@/domain/types';
@@ -28,6 +29,11 @@ const mockDevice = { sources: ['COROS'], calendarAnswer: 'granted' as 'granted' 
 const mockHealthConnect = jest.fn(async () => ({ activitiesFound: 12, sleepNights: 26, sources: mockDevice.sources }));
 const mockSetSelected = jest.fn(async (_ids: string[]) => undefined);
 const mockEnable = jest.fn(async () => true);
+const mockAlarm = jest.fn(async (_minutes: number) => undefined);
+const mockCalendars = [
+  { id: 'work', title: 'Trabajo' },
+  { id: 'bday', title: 'Cumpleaños' },
+];
 
 const mockUpdateProfile = jest.fn(async (patch: Partial<Profile>) => {
   if (mockState.profile) mockProfileStore.set({ ...mockState.profile, ...patch });
@@ -120,6 +126,7 @@ jest.mock('@/integrations/hooks', () => {
       const [selectedIds, setSelectedIds] = useState<string[]>([]);
       return {
         permission,
+        calendars: permission === 'granted' ? mockCalendars : [],
         selectedIds,
         request: async () => setPermission(mockDevice.calendarAnswer),
         setSelected: async (ids: string[]) => {
@@ -145,13 +152,10 @@ jest.mock('@/integrations/hooks', () => {
 });
 jest.mock('@/integrations/calendar', () => ({
   getCalendarPermission: async () => mockDevice.calendarAnswer,
-  listDeviceCalendars: async () => [
-    { id: 'work', title: 'Trabajo' },
-    { id: 'bday', title: 'Cumpleaños' },
-  ],
+  listDeviceCalendars: async () => mockCalendars,
 }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
-  useTrainingCalendar: () => ({ enabled: false, error: null, enable: mockEnable, disable: async () => undefined }),
+  useTrainingCalendar: () => ({ enabled: false, error: null, enable: mockEnable, setAlarmMinutes: mockAlarm, disable: async () => undefined }),
 }));
 
 jest.setTimeout(30000);
@@ -170,9 +174,9 @@ function baseProfile(patch: Partial<Profile> = {}): Profile {
     notificationPrefs: {
       workoutReminders: true,
       reminderMinutesBefore: 30,
-      morningSummary: false,
+      morningSummary: true,
       morningTime: '07:30',
-      eveningCheckin: false,
+      eveningCheckin: true,
       eveningTime: '21:30',
       weeklyPlanReminder: true,
       social: true,
@@ -218,6 +222,10 @@ describe('onboarding', () => {
     expect(await screen.findByText('Elige para qué quieres usar la app')).toBeTruthy();
     expect(mockUpdateProfile).not.toHaveBeenCalled();
     await press('Entrenar con amigos');
+    // Nobody is given sports they did not choose.
+    await press('Continuar');
+    expect(await screen.findByText('Elige al menos un deporte')).toBeTruthy();
+    await press('Carrera');
     await press('Continuar');
     // Five questions, one tap each: a longer sign-up is a decision, not an accident.
     for (const [question, tap] of [
@@ -246,14 +254,29 @@ describe('onboarding', () => {
     expect(mockApply).toHaveBeenCalledWith({ changes: expect.any(Array), proposalId: 'p1' });
     await press('Empezar');
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/today'));
-    expect(mockUpdateProfile).toHaveBeenLastCalledWith({ onboardedAt: expect.any(String) });
+    // Only what «Avisos» says: the reminder before each session and the news of the friends.
+    expect(mockUpdateProfile).toHaveBeenLastCalledWith({
+      onboardedAt: expect.any(String),
+      notificationPrefs: expect.objectContaining({
+        workoutReminders: true,
+        social: true,
+        morningSummary: false,
+        eveningCheckin: false,
+        weeklyPlanReminder: false,
+        bedtimeReminder: false,
+      }),
+    });
+    expect(mockState.profile?.sports).toEqual(['run']);
     expect(mockState.stored[KEY]).toBeUndefined();
+    // Whoever signs up here gets the guide.
+    expect(mockState.stored['rti.guide.v1.user.u1']).toMatchObject({ startedOn: todayISO(), ended: false });
   });
 
   test('preparing a race without knowing which one yet does not stop the sign-up', async () => {
     mockState.stored[KEY] = { version: 2, step: 'goal' };
     await render(<OnboardingScreen />);
     await press('Preparar una carrera');
+    await press('Carrera');
     // Nothing to fill in until the athlete says they have one.
     expect(screen.queryByText('Nombre de la carrera')).toBeNull();
     await press('Añadir carrera (opcional)');
@@ -267,6 +290,7 @@ describe('onboarding', () => {
     mockState.stored[KEY] = { version: 2, step: 'goal' };
     await render(<OnboardingScreen />);
     await press('Preparar una carrera');
+    await press('Carrera');
     await press('Continuar');
     await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
     await press('Principiante');
@@ -280,6 +304,65 @@ describe('onboarding', () => {
     await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
     await press('Atrás');
     expect(await screen.findByRole('header', { name: '¿Para qué quieres usar la app?' })).toBeTruthy();
+  });
+
+  const ANSWERED = { ...EMPTY_ATHLETE_CONTEXT, purpose: 'fitness' as const, answered: ['purpose', 'level', 'aim', 'days', 'limitations', 'time'] };
+
+  test('«Atrás» from the connections opens the last question again', async () => {
+    mockState.profile = baseProfile({ athleteContext: ANSWERED });
+    mockState.stored[KEY] = { version: 2, step: 'connect' };
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Atrás');
+    expect(await screen.findByRole('header', { name: '¿Cuándo prefieres entrenar?' })).toBeTruthy();
+    await press('Por la tarde-noche');
+    expect(await screen.findByRole('header', { name: '¿Qué conectamos?' })).toBeTruthy();
+  });
+
+  test('without a level the first plan is a beginner’s; one answered is kept', async () => {
+    mockState.profile = baseProfile({ athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'fitness', answered: ['purpose'] } });
+    mockState.stored[KEY] = { version: 2, step: 'context' };
+    const { unmount } = await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    expect(mockUpdateProfile.mock.calls).toEqual([[{ level: 'beginner' }]]);
+    await unmount();
+
+    mockUpdateProfile.mockClear();
+    mockState.profile = baseProfile({ level: 'advanced', athleteContext: { ...ANSWERED, answered: ['purpose', 'level'] } });
+    mockState.stored[KEY] = { version: 2, step: 'context' };
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Cuánto quieres mejorar?' });
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+  });
+
+  test('an answer that is stored late never takes the athlete back: the plan is made once', async () => {
+    mockState.profile = baseProfile({ athleteContext: { ...ANSWERED, answered: ANSWERED.answered.filter((id) => id !== 'time') } });
+    mockState.stored[KEY] = { version: 2, step: 'context' };
+    let store: () => void = () => undefined;
+    const saveNow = mockUpdateProfile.getMockImplementation()!;
+    mockUpdateProfile.mockImplementationOnce(async (patch) => {
+      await new Promise<void>((resolve) => {
+        store = resolve;
+      });
+      return saveNow(patch);
+    });
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Cuándo prefieres entrenar?' });
+    await press('Me da igual');
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Continuar');
+    await screen.findByRole('header', { name: 'Tu plan' });
+    await act(async () => {
+      store();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByRole('header', { name: 'Tu plan' })).toBeTruthy();
+    expect(new Set(mockCoach.mock.calls.map((c) => c[0]?.weekStart)).size).toBe(mockCoach.mock.calls.length);
   });
 
   test('weeks already planned are never generated or applied again (restart on the plan step)', async () => {
@@ -329,7 +412,13 @@ describe('¿Qué conectamos?', () => {
     expect(mockEnable).toHaveBeenCalledTimes(1);
     await flip('Avisos');
     await waitFor(() => expect(screen.getAllByRole('switch').map((s) => s.props.value)).toEqual([true, true, true]));
-    expect(mockUpdateProfile).toHaveBeenCalledWith({ notificationPrefs: expect.objectContaining({ workoutReminders: true, morningSummary: false, eveningCheckin: false }) });
+    // One alarm is enough: the calendar gets none of its own.
+    expect(mockAlarm).toHaveBeenCalledWith(0);
+    // Which calendars are read is in sight, and each one can be left out.
+    await press('Cumpleaños');
+    await waitFor(() => expect(mockSetSelected).toHaveBeenLastCalledWith(['work', 'bday']));
+    await press('Trabajo');
+    await waitFor(() => expect(mockSetSelected).toHaveBeenLastCalledWith(['bday']));
     await press(/^Claude/);
     expect(mockRouter.push).toHaveBeenCalledWith('/settings/claude');
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
@@ -341,10 +430,10 @@ describe('¿Qué conectamos?', () => {
     await render(<OnboardingScreen />);
     await screen.findByRole('header', { name: '¿Qué conectamos?' });
     await flip('Calendario');
-    await screen.findByText('Sin permiso. Dáselo en Ajustes');
+    await screen.findByText('Sin permiso. Actívalo en Ajustes');
     expect(mockEnable).not.toHaveBeenCalled();
     await flip('Avisos');
-    expect(await screen.findAllByText('Sin permiso. Dáselo en Ajustes')).toHaveLength(2);
+    expect(await screen.findAllByText('Sin permiso. Actívalo en Ajustes')).toHaveLength(2);
     // iOS does not ask twice: from then on the switch opens Ajustes.
     await flip('Calendario');
     await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
@@ -362,7 +451,7 @@ describe('¿Qué conectamos?', () => {
     await flip('Reloj');
     expect(await screen.findByText('No se pudo pedir acceso a Apple Salud.')).toBeTruthy();
     await flip('Reloj');
-    expect(await screen.findByText('Nada todavía. Actívalo en la app de tu reloj')).toBeTruthy();
+    expect(await screen.findByText('No llegan datos. Revisa Apple Salud en la app de tu reloj')).toBeTruthy();
     expect(mockUpdateProfile).not.toHaveBeenCalled();
     warn.mockRestore();
   });

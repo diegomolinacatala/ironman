@@ -1,5 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 
+import { addDays } from '@/domain/dates';
 import type { DailyMetrics } from '@/domain/types';
 
 import { isMorning, localNight, shouldOpenMorning } from '../morningModel';
@@ -35,14 +36,22 @@ describe('when the ritual opens by itself', () => {
     expect(isMorning(at(4))).toBe(true);
     expect(isMorning(at(13))).toBe(true);
     expect(isMorning(at(14))).toBe(false);
-    const base = { now: at(8), today: TODAY, checkinDone: false, usedLately: true, lastShown: null };
+    const base = { now: at(8), today: TODAY, checkinDone: false, lastCheckin: null, newHere: false, lastShown: null };
     expect(shouldOpenMorning(base)).toBe(true);
     expect(shouldOpenMorning({ ...base, checkinDone: true })).toBe(false);
     expect(shouldOpenMorning({ ...base, lastShown: TODAY })).toBe(false);
     expect(shouldOpenMorning({ ...base, lastShown: '2026-12-01' })).toBe(true);
     expect(shouldOpenMorning({ ...base, now: at(19) })).toBe(false);
-    // Someone new, or who has left it unanswered for days: Hoy still offers it, but it does not open by itself.
-    expect(shouldOpenMorning({ ...base, usedLately: false })).toBe(false);
+  });
+
+  test('in a new account it has to earn its place: only while it is being answered', () => {
+    const base = { now: at(8), today: TODAY, checkinDone: false, newHere: true };
+    const [yesterday, before] = [addDays(TODAY, -1), addDays(TODAY, -2)];
+    expect(shouldOpenMorning({ ...base, lastCheckin: null, lastShown: null })).toBe(false);
+    expect(shouldOpenMorning({ ...base, lastCheckin: yesterday, lastShown: null })).toBe(true);
+    expect(shouldOpenMorning({ ...base, lastCheckin: yesterday, lastShown: yesterday })).toBe(true);
+    // Closed yesterday without answering: it does not come back until it is answered by hand.
+    expect(shouldOpenMorning({ ...base, lastCheckin: before, lastShown: yesterday })).toBe(false);
   });
 });
 

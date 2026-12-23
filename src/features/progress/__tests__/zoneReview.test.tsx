@@ -13,6 +13,8 @@ import type { ProgressData } from '@/features/progress/useProgressData';
 import { isSnoozed, snoozeUntil, ZONE_REVIEW_SNOOZE_KEY } from '@/features/progress/zoneReviewSnooze';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() };
+// Everything in sight: the phases of whoever has just signed up have their own test (guide/stage).
+jest.mock('@/features/guide/stage', () => ({ useInSight: () => () => true, useNewcomer: () => false }));
 jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
