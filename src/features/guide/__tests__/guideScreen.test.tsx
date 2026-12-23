@@ -30,7 +30,7 @@ test('everything the app does, by phases, with what was tried and not what was c
 test('a gesture says how, and what is done outside the app opens nothing', async () => {
   resetGuide(null, 'u1');
   await render(<GuideScreen />);
-  expect(screen.getByRole('button', { name: 'Cambia un entreno de día. En Plan, mantén pulsado un entreno y elige otro día.' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Cambia un entreno de día. ¿Otro día te va mejor? En Plan, mantén pulsado el entreno.' })).toBeTruthy();
   expect(screen.getByText('Pon el widget')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Pon el widget/ })).toBeNull();
   expect(screen.queryByText('Visto')).toBeNull();
