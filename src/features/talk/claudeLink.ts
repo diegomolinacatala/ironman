@@ -1,6 +1,6 @@
 /**
  * "Háblalo con tu Claude": opens a new chat in the athlete's own Claude (their Pro plan), which
- * reaches Road to Ironman through the personal connector. Long reviews and multi-week planning
+ * reaches RoadTo through the personal connector. Long reviews and multi-week planning
  * go there; the in-app coach stays for quick questions.
  *
  * With a conversation open, the link carries the athlete's last question (only what they wrote,
@@ -11,7 +11,7 @@ import { Linking } from 'react-native';
 import { logger } from '@/lib/logger';
 
 export const CLAUDE_NEW_CHAT_URL = 'https://claude.ai/new';
-export const CLAUDE_STARTER_PROMPT = 'Usa Road to Ironman: revisa cómo voy esta semana frente al plan y dime qué ajustarías y por qué.';
+export const CLAUDE_STARTER_PROMPT = 'Usa RoadTo: revisa cómo voy esta semana frente al plan y dime qué ajustarías y por qué.';
 /** Longest piece of the athlete's own words that travels in the link (the whole URL stays well under 2.000 characters). */
 export const MAX_QUESTION_LENGTH = 280;
 
@@ -28,7 +28,7 @@ export function clipQuestion(text: string, max: number = MAX_QUESTION_LENGTH): s
 export function conversationPrompt(lastQuestion: string | null | undefined): string {
   const question = clipQuestion(lastQuestion ?? '');
   if (!question) return CLAUDE_STARTER_PROMPT;
-  return `Usa Road to Ironman. Lee get_coach_conversation para ver lo que hablé con mi coach de la app. Mi última pregunta: «${question}»`;
+  return `Usa RoadTo. Lee get_coach_conversation para ver lo que hablé con mi coach de la app. Mi última pregunta: «${question}»`;
 }
 
 /** New-chat link with the prompt prefilled (`q`). */

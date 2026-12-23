@@ -12,7 +12,7 @@ import { confirmAction } from '../settings/confirm';
 
 /** App Store guideline 1.4.1: training guidance, not medical advice. */
 export const HEALTH_DISCLAIMER =
-  'Road to Ironman te ayuda a organizar tu entrenamiento; no es consejo médico. Antes de empezar un plan exigente, o si tienes dolor o síntomas, consulta a un profesional sanitario.';
+  'RoadTo te ayuda a organizar tu entrenamiento; no es consejo médico. Antes de empezar un plan exigente, o si tienes dolor o síntomas, consulta a un profesional sanitario.';
 
 function appVersion(): string {
   const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '1.0.0';
@@ -98,7 +98,7 @@ export function AccountActions({ isDemo }: { isDemo: boolean }) {
       </Section>
       <View style={styles.footnote}>
         <Text variant="caption" color="textMuted">
-          {`Road to Ironman ${appVersion()}${isDemo ? ' · demo' : ''}. ${HEALTH_DISCLAIMER}`}
+          {`RoadTo ${appVersion()}${isDemo ? ' · demo' : ''}. ${HEALTH_DISCLAIMER}`}
         </Text>
       </View>
     </>

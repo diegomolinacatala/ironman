@@ -98,7 +98,7 @@ function blockJson(block: StepBlock, order: number, ctx: StepContext): Record<st
 }
 
 function workoutDescription(w: Workout, leg: DeviceLeg): string {
-  const footer = `Road to Ironman · ${intensityLabel(w.intensity)} · ${formatDuration(leg.durationMin)}`;
+  const footer = `RoadTo · ${intensityLabel(w.intensity)} · ${formatDuration(leg.durationMin)}`;
   return [w.coaching?.objective, w.description, footer].filter(Boolean).join('\n').slice(0, 1000);
 }
 
@@ -110,7 +110,7 @@ function garminWorkout(ctx: StepContext): Record<string, unknown> {
     workoutName: `${w.title}${leg.suffix}`.slice(0, 60),
     description: workoutDescription(w, leg),
     sport,
-    workoutProvider: 'Road to Ironman',
+    workoutProvider: 'RoadTo',
     workoutSourceId: w.id,
     estimatedDurationInSecs: seconds,
     segments: [{ segmentOrder: 1, sport, estimatedDurationInSecs: seconds, steps: groupSteps(leg.steps).map((b, i) => blockJson(b, i + 1, ctx)) }],

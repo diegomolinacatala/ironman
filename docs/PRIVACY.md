@@ -1,4 +1,4 @@
-# Política de privacidad de Road to Ironman
+# Política de privacidad de RoadTo
 
 **Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 26 de noviembre de 2026
 
@@ -12,7 +12,7 @@
 | Datos de salud de **Apple Salud** (entrenos, sueño, frecuencia cardiaca, respiración durante el sueño, VFC, pasos) | Apple Salud, solo con tu permiso | Marcar entrenos como hechos, estimar tu recuperación y avisarte si la noche apunta a que te estás poniendo malo |
 | Métricas de **Garmin** (sueño, VFC, respiración y pulso durante el sueño, Body Battery, actividades) | Tu clave personal de Garmin, solo si la conectas | Lo mismo que el anterior |
 | Horas ocupadas de tu **calendario** (inicio y fin; el título solo lo ves tú) | Calendario del iPhone, solo con tu permiso | Encontrar huecos para entrenar |
-| Tus entrenos, escritos en un calendario «Road to Ironman» de tu iPhone | La app, solo si lo activas | Que veas tus sesiones en tu calendario con un aviso antes |
+| Tus entrenos, escritos en un calendario «RoadTo» de tu iPhone | La app, solo si lo activas | Que veas tus sesiones en tu calendario con un aviso antes |
 | Lo que le dices o escribes a tu coach (la voz se convierte en texto **en el iPhone**) | Tú | Entender lesiones, cambios de planes y preferencias, y ajustar tu plan |
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
@@ -26,7 +26,7 @@
 
 ## Con quién se comparten
 
-- **Tus amigos en Road to Ironman**, solo lo que elijas en *Privacidad* (todo, resumen sin títulos o solo
+- **Tus amigos en RoadTo**, solo lo que elijas en *Privacidad* (todo, resumen sin títulos o solo
   ocupado). Nunca ven tus datos de salud, tus lesiones ni los títulos de tus eventos de calendario.
 - **Encargados del tratamiento** que hacen funcionar el servicio:
   - Supabase (base de datos y autenticación, servidores en la UE).
@@ -69,4 +69,4 @@ Si no estás conforme, puedes reclamar ante la Agencia Española de Protección 
 
 ## Menores
 
-Road to Ironman no está dirigida a menores de 16 años.
+RoadTo no está dirigida a menores de 16 años.

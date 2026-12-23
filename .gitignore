@@ -42,7 +42,7 @@ example
 /ios
 /android
 
-# Road to Ironman
+# RoadTo
 coverage/
 supabase/.temp/
 supabase/.branches/

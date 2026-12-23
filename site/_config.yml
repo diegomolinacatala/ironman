@@ -1,6 +1,6 @@
-# Road to Ironman — public pages (GitHub Pages): support, privacy policy and terms.
+# RoadTo — public pages (GitHub Pages): support, privacy policy and terms.
 # privacy.md and terms.md are copied from docs/PRIVACY.md and docs/TERMS.md by .github/workflows/pages.yml.
-title: Road to Ironman
+title: RoadTo
 lang: es
 markdown: kramdown
 kramdown:

@@ -1,4 +1,4 @@
-# Edge Functions de Road to Ironman
+# Edge Functions de RoadTo
 
 Funciones de Supabase (Deno 2) que dan servicio a la app. Toda la lógica vive en módulos puros de
 `_shared/**` (sin globals de Deno, probados con `node --test`); cada `index.ts` solo lee el entorno,

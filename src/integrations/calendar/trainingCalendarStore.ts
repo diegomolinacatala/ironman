@@ -11,7 +11,8 @@ import { readJson, writeJson } from '@/lib/storage';
 
 import { readUserJson, removeUserKey, userIdsWithKey, writeUserJson } from '../deviceState';
 
-export const TRAINING_CALENDAR_TITLE = 'Road to Ironman';
+export { TRAINING_CALENDAR_TITLE } from './trainingCalendarTitle';
+
 /**
  * Brand blue, mid-tone between the light (navy) and dark (sky) accents so it reads in Calendar on
  * both themes. Only applied to calendars this app creates; existing ones keep their colour.

@@ -75,9 +75,9 @@ test('feed: VTIMEZONE, stable UIDs, timed and all-day events, partners, CRLF', (
   assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'));
   assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
   assert.ok(!/[^\r]\n/.test(ics), 'only CRLF line breaks');
-  assert.match(ics, /X-WR-CALNAME:Road to Ironman\r\n/);
-  assert.match(ics, /PRODID:-\/\/Road to Ironman\/\/Plan de entrenamiento\/\/ES\r\n/);
-  assert.match(ics, /Plan de Road to Ironman/);
+  assert.match(ics, /X-WR-CALNAME:RoadTo\r\n/);
+  assert.match(ics, /PRODID:-\/\/RoadTo\/\/Plan de entrenamiento\/\/ES\r\n/);
+  assert.match(ics, /Plan de RoadTo/);
   assert.match(ics, /BEGIN:VTIMEZONE\r\nTZID:Europe\/Madrid/);
   assert.match(ics, /UID:workout-w1@roadtoironman\.app/);
   assert.match(ics, /DTSTART;TZID=Europe\/Madrid:20261027T070000\r\nDTEND;TZID=Europe\/Madrid:20261027T075000/);

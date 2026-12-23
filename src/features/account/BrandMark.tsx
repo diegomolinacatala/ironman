@@ -21,7 +21,7 @@ export interface BrandMarkProps {
 }
 
 /**
- * The Road to Ironman mark: a road converging to the horizon under a rising sun, on navy.
+ * The RoadTo mark: a road converging to the horizon under a rising sun, on navy.
  * Flat version of the app icon (no gradients) for in-app use. Decorative: the wordmark next to
  * it carries the name for VoiceOver.
  */

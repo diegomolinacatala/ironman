@@ -10,7 +10,7 @@ import { Text, radius, useTheme } from '@/ui';
 const ASPECT = 16 / 9;
 /** OpenStreetMap's own tile server: free, no key; its usage policy asks for attribution and an app-identifying User-Agent. */
 const TILE_URL = 'https://tile.openstreetmap.org';
-const TILE_HEADERS = { 'User-Agent': 'RoadToIronman (https://roadtoironman.app)' };
+const TILE_HEADERS = { 'User-Agent': 'RoadTo/1.0 (+https://diegomolinacatala.github.io/ironman/)' };
 
 export interface RouteMapProps {
   /** Encoded polyline (`workout_routes`); nothing is drawn without one. */

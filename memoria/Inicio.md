@@ -1,4 +1,4 @@
-# Road to Ironman · memoria del equipo
+# RoadTo · memoria del equipo
 
 Para preparar una carrera, cada deportista necesita saber qué le toca. Para entrenar juntos, dos personas necesitan además encontrar una sesión compatible, un hueco real y una manera de comprometerse. Ese segundo recorrido une el plan personal con la red de amigos.
 

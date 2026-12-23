@@ -243,7 +243,7 @@ describe('Conecta tu Claude', () => {
   test('with the AI coach off there is no comparison with it and no Anthropic consent link', async () => {
     await render(<ConnectClaudeScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Crear mi enlace' }));
-    expect(await screen.findByText(/Nombre «Road to Ironman»/)).toBeTruthy();
+    expect(await screen.findByText(/Nombre «RoadTo»/)).toBeTruthy();
     expect(screen.queryByText(/Coach IA/)).toBeNull();
     expect(screen.queryByText(/Anthropic/)).toBeNull();
   });
@@ -324,7 +324,7 @@ describe('Conexiones', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Ya tengo la clave copiada' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Usar una clave de prueba (demo)' }));
     await waitFor(() => expect(mockConnectGarmin).toHaveBeenCalledTimes(1));
-    expect(mockConnectGarmin.mock.calls[0]?.[0]?.apiKey).toBe('demo-personal-api-key-road-to-ironman');
+    expect(mockConnectGarmin.mock.calls[0]?.[0]?.apiKey).toBe('demo-personal-api-key-roadto');
   });
 });
 
@@ -399,9 +399,9 @@ describe('Tu reloj › COROS', () => {
       expect(screen.getByText(title)).toBeTruthy();
     }
     expect(screen.getByText(/Perfil › Biblioteca de entrenamientos › «\+»/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: /^Copiar: Guarda en Road to Ironman mi sueño, VFC y recuperación de COROS/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /^Copiar: Guarda en RoadTo mi sueño, VFC y recuperación de COROS/ }));
     await waitFor(() =>
-      expect(mockSetString).toHaveBeenCalledWith('Guarda en Road to Ironman mi sueño, VFC y recuperación de COROS de anoche'),
+      expect(mockSetString).toHaveBeenCalledWith('Guarda en RoadTo mi sueño, VFC y recuperación de COROS de anoche'),
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Copiar Europa: https://mcpeu.coros.com/mcp' }));
     await waitFor(() => expect(mockSetString).toHaveBeenLastCalledWith('https://mcpeu.coros.com/mcp'));
@@ -414,7 +414,7 @@ describe('Tu reloj › COROS', () => {
     mockState.tokens = [{ ...createdToken('mcp').token, lastUsedAt: new Date().toISOString() }];
     await render(<ConnectClaudeScreen />);
     expect(screen.getByText('Añade también COROS a tu Claude')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Copiar: Planifica mi semana en Road to Ironman con mis datos de COROS/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Copiar: Planifica mi semana en RoadTo con mis datos de COROS/ })).toBeTruthy();
     expect(screen.queryByText(/Body Battery/)).toBeNull();
   });
 });

@@ -97,6 +97,9 @@ jest.mock('expo-calendar', () => {
       kit.events.push(event);
       return event;
     }
+    async update(details: { title: string }) {
+      this.title = details.title;
+    }
     async delete() {
       // EventKit deletes a calendar together with its events.
       kit.calendars = kit.calendars.filter((c) => c !== this);
@@ -178,7 +181,7 @@ describe('syncWorkoutsToCalendar (iOS)', () => {
 
     expect(result).toEqual({ created: 2, updated: 0, deleted: 0 });
     expect(kit.createdIn).toEqual(['src-icloud']);
-    expect(kit.calendars.map((c) => c.title)).toEqual(['Road to Ironman']);
+    expect(kit.calendars.map((c) => c.title)).toEqual(['RoadTo']);
     const timed = kit.events.find((e) => e.url === 'roadtoironman://workout/w1');
     expect(timed).toEqual(
       expect.objectContaining({ title: "🏃 Rodaje suave · 50'", alarms: [{ relativeOffset: -30 }], allDay: false }),
@@ -228,6 +231,28 @@ describe('syncWorkoutsToCalendar (iOS)', () => {
     expect(kit.calendars).toHaveLength(1);
   });
 
+  test('renames the calendar that still has the earlier app name, keeping its events', async () => {
+    await enableFor(USER);
+    const w1 = workout({ id: 'w1', date: TODAY, userId: USER, startTime: '07:00' });
+    await syncWorkoutsToCalendar([w1], TODAY, CONTEXT);
+    kit.calendars[0]!.title = 'Road to Ironman';
+
+    expect(await syncWorkoutsToCalendar([w1], TODAY, CONTEXT)).toEqual({ created: 0, updated: 0, deleted: 0 });
+    expect(kit.calendars.map((c) => c.title)).toEqual(['RoadTo']);
+    expect(kit.events).toHaveLength(1);
+  });
+
+  test('keeps the name the user gave to the calendar', async () => {
+    await enableFor(USER);
+    await syncWorkoutsToCalendar([], TODAY, CONTEXT);
+    const w1 = workout({ id: 'w1', date: TODAY, userId: USER, startTime: '07:00' });
+    await syncWorkoutsToCalendar([w1], TODAY, CONTEXT);
+    kit.calendars[0]!.title = 'Entrenos';
+
+    await syncWorkoutsToCalendar([w1], TODAY, CONTEXT);
+    expect(kit.calendars.map((c) => c.title)).toEqual(['Entrenos']);
+  });
+
   test('our calendar never shows up among the calendars read as busy time', async () => {
     await enableFor(USER);
     await syncWorkoutsToCalendar([workout({ id: 'w1', date: TODAY, userId: USER })], TODAY, CONTEXT);
@@ -265,7 +290,7 @@ describe('syncWorkoutsToCalendar (iOS)', () => {
 
 describe("a user's own calendars are never at risk", () => {
   test("a same-titled calendar with someone else's events is not adopted (we create our own)", async () => {
-    kit.addCalendar('user-cal', 'Road to Ironman');
+    kit.addCalendar('user-cal', 'RoadTo');
     kit.addEvent({ id: 'dinner', calendarId: 'user-cal', title: 'Cena', startDate: at(21) });
     await enableFor(USER);
     await syncWorkoutsToCalendar([workout({ id: 'w1', date: TODAY, userId: USER })], TODAY, CONTEXT);
@@ -280,7 +305,7 @@ describe("a user's own calendars are never at risk", () => {
   });
 
   test('a same-titled calendar holding only our events is reused but never deleted', async () => {
-    kit.addCalendar('old', 'Road to Ironman');
+    kit.addCalendar('old', 'RoadTo');
     kit.addEvent({ id: 'o1', calendarId: 'old', title: '🏃 Viejo', startDate: at(8), url: 'roadtoironman://workout/w9' });
     await enableFor(USER);
     await syncWorkoutsToCalendar([workout({ id: 'w1', date: TODAY, userId: USER })], TODAY, CONTEXT);

@@ -9,7 +9,7 @@ import { PromptList } from './PromptList';
 import { useCopy } from './useCopy';
 
 export interface CorosClaudeCardProps {
-  /** Example prompts (once Road to Ironman is connected to Claude). */
+  /** Example prompts (once RoadTo is connected to Claude). */
   showPrompts?: boolean;
 }
 

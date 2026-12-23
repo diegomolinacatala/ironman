@@ -15,7 +15,7 @@ export const MESSAGES = {
   notAuthenticated: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
   rateLimited: 'Demasiados intentos. Espera un momento y vuelve a probar.',
   unavailable: 'El servicio no está disponible ahora mismo. Inténtalo más tarde.',
-  outdatedServer: 'El servidor no está actualizado. Avisa a quien gestiona Road to Ironman.',
+  outdatedServer: 'El servidor no está actualizado. Avisa a quien gestiona RoadTo.',
   unknown: 'Algo ha fallado. Inténtalo de nuevo.',
 } as const;
 

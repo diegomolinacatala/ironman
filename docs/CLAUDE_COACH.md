@@ -32,7 +32,7 @@ Si la petición es larga o la IA de la app no responde, la app ofrece «Pregunt�
 
 ## Prompts del conector
 
-En Claude, al escribir `/` (o en el menú de adjuntos) aparecen cuatro atajos de Road to Ironman:
+En Claude, al escribir `/` (o en el menú de adjuntos) aparecen cuatro atajos de RoadTo:
 
 | Prompt | Para qué | Argumento |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ Ninguno aplica nada: simulan con `dry_run` y proponen.
 ## Configurarlo (cada uno de los cuatro)
 
 1. **Conecta tu Claude**: en la app, Tú › Conexiones › Claude. Pega el enlace personal en claude.ai › Ajustes › Conectores.
-2. **Charlas largas**: en el chat del coach, sin conversación abierta, toca «Abrir en Claude». Se abre un chat nuevo con este mensaje ya escrito: «Usa Road to Ironman: revisa cómo voy esta semana…». En la app de Claude también puedes usar el modo voz.
+2. **Charlas largas**: en el chat del coach, sin conversación abierta, toca «Abrir en Claude». Se abre un chat nuevo con este mensaje ya escrito: «Usa RoadTo: revisa cómo voy esta semana…». En la app de Claude también puedes usar el modo voz.
 3. **Informe de la mañana con tu Claude**. Elige una de estas opciones:
    - **Tarea programada** en la app de escritorio de Claude (tareas programadas). Ponla cada día a las 7:00 con el texto de abajo. Solo se ejecuta si el ordenador está encendido a esa hora.
    - **A mano**: cada mañana, en la app de Claude del móvil, di «prepárame el informe de hoy».
@@ -56,7 +56,7 @@ Ninguno aplica nada: simulan con `dry_run` y proponen.
 Es el prompt «Mi informe de hoy»; si prefieres la tarea programada, pega esto:
 
 ```
-Usa Road to Ironman. Prepárame el informe de hoy:
+Usa RoadTo. Prepárame el informe de hoy:
 1. get_planning_context: lee `agenda` primero, luego `trends` (cómo he dormido frente a mi media), `proposals` (qué hay pendiente) y cómo fue ayer (planVsDone).
 2. Si tienes el conector de Garmin o COROS, lee mi sueño, VFC y FC en reposo de anoche y la actividad de ayer, y guárdalos con log_daily_metrics y log_completed_activity.
 3. Guarda el informe con save_briefing para hoy: cercano pero técnico, con el porqué de la sesión, una cifra que mande y una sensación.
