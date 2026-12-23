@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { injuryToCheck } from '@/domain/injuryCheck';
+import { useNewcomer } from '@/features/guide/stage';
 import { useTodayQuestion, type TodayQuestion } from '@/features/weekQuestions/TodayQuestions';
 import { minutesNow } from '@/features/week/usePlanWeek';
 import { useWeekData, type WeekData } from '@/features/week/useWeekData';
@@ -35,6 +36,7 @@ export function usePending(data: TodayData): PendingState {
     [data.weekStart, week.profile, week.workouts, week.lifeEvents, week.busyBlocks, week.jointSessions, week.races, week.weekPlan, week.stressSleep, week.checkinStress, week.isLoading, week.today],
   );
   const flags = usePendingFlags();
+  const newcomer = useNewcomer();
   const injury = flags ? injuryToCheck(week.lifeEvents, data.today, flags.injuryAsked ?? {}) : null;
   const settled = !data.isLoading;
   const items = settled
@@ -43,7 +45,8 @@ export function usePending(data: TodayData): PendingState {
         proposals: data.proposals,
         injury,
         relief: reliefDue,
-        adapt: Boolean(adapt.nudge || adapt.message),
+        // Whoever has just arrived does not know yet that a session is marked as done: it would only scold.
+        adapt: !newcomer && Boolean(adapt.nudge || adapt.message),
         question: question?.kind ?? null,
       })
     : [];

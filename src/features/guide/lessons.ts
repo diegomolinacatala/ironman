@@ -4,6 +4,8 @@
  */
 import type { AppPurpose } from '@/domain/types';
 
+import { LAST_STEP, isDone, isPast, type GuideState } from './guideModel';
+
 export const PHASES = ['basics', 'fit', 'others', 'more'] as const;
 export type Phase = (typeof PHASES)[number];
 
@@ -14,206 +16,231 @@ export const PHASE_TITLE: Readonly<Record<Phase, string>> = {
   more: 'Para afinar',
 };
 
-/** What is already true about the athlete and the moment. */
+/** What is already true about the athlete. */
 export interface GuideFacts {
   purpose: AppPurpose | null;
   /** Id of the next session still to do this week. */
   nextWorkoutId: string | null;
-  /** There is a session to do today. */
-  trainsToday: boolean;
+  /** The last session of this week, today's included, that nobody has marked. */
+  dueWorkoutId: string | null;
+  /** A session trained since the sign-up. */
   hasCompleted: boolean;
+  hasRace: boolean;
+  /** Sessions are marked by themselves. */
   watchOn: boolean;
-  calendarOn: boolean;
-  alertsOn: boolean;
-  /** Calendar and alerts exist only on the iPhone. */
-  native: boolean;
   friends: number;
 }
+
+/** Before knowing anything (or without connection): the index works the same. */
+export const NO_FACTS: GuideFacts = {
+  purpose: null,
+  nextWorkoutId: null,
+  dueWorkoutId: null,
+  hasCompleted: false,
+  hasRace: false,
+  watchOn: false,
+  friends: 0,
+};
 
 export interface Lesson {
   id: string;
   phase: Phase;
-  /** In the list: what to do. */
   title: string;
-  /** What the coach says: one sentence, for what it is worth. */
   tip: string;
   action: string;
-  href: (facts: GuideFacts) => string;
-  /** Opening this screen by any way is having learnt it. Absent: a hidden gesture, which visiting the screen does not teach. */
+  /** Absent: it is done outside the app. */
+  href?: (facts: GuideFacts) => string;
+  /** Opening this screen by any way is having learnt it. Absent: a gesture, which visiting the screen does not teach. */
   screen?: RegExp;
   /** Already true: nothing to teach. */
   done?: (facts: GuideFacts) => boolean;
   /** It only makes sense now if… */
   when?: (facts: GuideFacts) => boolean;
+  /** Only in Tú › Guía: the sign-up already offered it, or it asks for a permission. Nobody is asked twice. */
+  indexOnly?: true;
 }
 
-const nextWorkout = (f: GuideFacts): string => (f.nextWorkoutId ? `/workout/${f.nextWorkoutId}` : '/week');
+const workoutHref = (id: string | null): string => (id ? `/workout/${id}` : '/week');
 
-/** In the order they are taught: each part of the app once, then the detail. */
+/** In the order they are taught. */
 export const LESSONS: readonly Lesson[] = [
   {
     id: 'workout',
     phase: 'basics',
     title: 'Abre un entreno',
-    tip: 'Cada entreno trae sus pasos y sus ritmos.',
+    tip: 'Cada paso dice cuánto apretar: de Z1, muy suave, a Z5, a tope.',
     action: 'Ver',
-    href: nextWorkout,
+    href: (f) => workoutHref(f.nextWorkoutId),
     screen: /^\/workout\/(?!edit)/,
     when: (f) => f.nextWorkoutId !== null,
   },
   {
+    id: 'done',
+    phase: 'basics',
+    title: 'Marca un entreno',
+    tip: 'Al terminar, ábrelo y pulsa «Hecho».',
+    action: 'Abrir',
+    href: (f) => workoutHref(f.dueWorkoutId ?? f.nextWorkoutId),
+    done: (f) => f.hasCompleted || f.watchOn,
+    when: (f) => f.dueWorkoutId !== null,
+  },
+  {
     id: 'talk',
     phase: 'basics',
-    title: 'Habla con tu coach',
-    tip: 'Si un día no puedes entrenar, dímelo y lo cambiamos.',
+    title: 'Prueba a tu coach',
+    tip: 'Si un día no puedes entrenar, díselo y lo cambia.',
     action: 'Hablar',
     href: () => '/talk',
     screen: /^\/talk/,
   },
   {
-    id: 'season',
-    phase: 'fit',
-    title: 'Mira tu temporada',
-    tip: 'En Temporada ves las semanas de apretar y las de descansar.',
-    action: 'Ver',
-    href: () => '/week?view=general',
-    screen: /^\/week\?view=general/,
-  },
-  {
-    id: 'friend',
-    phase: 'others',
-    title: 'Añade a un amigo',
-    tip: 'Con un amigo comparas semanas y ves cuándo quedar.',
-    action: 'Añadir',
-    href: () => '/friends/add',
-    screen: /^\/friends\/add/,
-    done: (f) => f.friends > 0,
-  },
-  {
-    id: 'done',
-    phase: 'basics',
-    title: 'Marca «Hecho» al terminar',
-    tip: 'Sin reloj, marca «Hecho» al terminar cada entreno.',
-    action: 'Ver',
-    href: nextWorkout,
-    // With a watch the session is marked by itself.
-    done: (f) => f.hasCompleted || f.watchOn,
-    when: (f) => f.trainsToday,
-  },
-  {
-    id: 'watch',
-    phase: 'fit',
-    title: 'Conecta tu reloj',
-    tip: 'Con tu reloj conectado, los entrenos se marcan solos.',
-    action: 'Conectar',
-    href: () => '/settings/integrations',
-    screen: /^\/settings\/integrations/,
-    done: (f) => f.watchOn,
-  },
-  {
     id: 'move',
     phase: 'basics',
     title: 'Cambia un entreno de día',
-    tip: 'En Plan, mantén pulsado un entreno para moverlo de día.',
+    tip: 'En Plan, mantén pulsado un entreno y elige otro día.',
     action: 'Ver plan',
     href: () => '/week',
     when: (f) => f.nextWorkoutId !== null,
   },
   {
-    id: 'alerts',
+    id: 'season',
     phase: 'fit',
-    title: 'Activa los avisos',
-    tip: 'Puedo avisarte 30 min antes de cada entreno.',
-    action: 'Activar',
-    href: () => '/settings/notifications',
-    screen: /^\/settings\/notifications/,
-    done: (f) => f.alertsOn,
-    when: (f) => f.native,
-  },
-  {
-    id: 'calendar',
-    phase: 'fit',
-    title: 'Conecta tu calendario',
-    tip: 'Con tu calendario, pongo los entrenos en tus huecos.',
-    action: 'Conectar',
-    href: () => '/settings/calendar',
-    screen: /^\/settings\/calendar$/,
-    done: (f) => f.calendarOn,
-    when: (f) => f.native,
+    title: 'Mira tu temporada',
+    tip: 'Semana a semana hasta tu carrera: cuáles cargan y cuáles descargan.',
+    action: 'Ver',
+    href: () => '/week?view=general',
+    screen: /^\/week\?view=general/,
+    when: (f) => f.hasRace,
   },
   {
     id: 'progress',
     phase: 'fit',
     title: 'Mira tu progreso',
-    tip: 'Ya tienes entrenos hechos: en Progreso ves cómo vas.',
+    tip: 'Horas, forma y recuperación, semana a semana.',
     action: 'Ver',
     href: () => '/progress',
     screen: /^\/progress/,
     when: (f) => f.hasCompleted,
   },
   {
-    id: 'meal',
-    phase: 'more',
-    title: 'Haz una foto a tu comida',
-    tip: 'Con una foto de tu plato estimo lo que comes.',
-    action: 'Probar',
-    href: () => '/meal',
-    screen: /^\/meal/,
-  },
-  {
-    id: 'report',
-    phase: 'more',
-    title: 'Recibe tu informe al despertar',
-    tip: 'Tu informe del día, listo a la hora que digas.',
-    action: 'Elegir hora',
-    href: () => '/settings/morning',
-    screen: /^\/settings\/morning/,
-    when: (f) => f.native,
+    id: 'friend',
+    phase: 'others',
+    title: 'Añade a un amigo',
+    tip: 'Veréis vuestras semanas lado a lado y cuándo quedar.',
+    action: 'Añadir',
+    href: () => '/friends/add',
+    screen: /^\/friends\/add/,
+    done: (f) => f.friends > 0,
   },
   {
     id: 'meetup',
     phase: 'others',
     title: 'Propón una quedada',
-    tip: 'Propón una quedada y busco un hueco para los dos.',
+    tip: 'Elige día y le llega la invitación.',
     action: 'Proponer',
     href: () => '/joint/new',
     screen: /^\/joint\/new/,
     when: (f) => f.friends > 0,
   },
   {
+    id: 'meal',
+    phase: 'more',
+    title: 'Haz una foto a tu comida',
+    tip: 'Con la foto se estima lo que comes.',
+    action: 'Probar',
+    href: () => '/meal',
+    screen: /^\/meal/,
+  },
+  {
+    id: 'watch',
+    phase: 'fit',
+    title: 'Conecta tu reloj',
+    tip: 'Los entrenos se marcan solos.',
+    action: 'Conectar',
+    href: () => '/settings/integrations',
+    screen: /^\/settings\/integrations/,
+    indexOnly: true,
+  },
+  {
+    id: 'calendar',
+    phase: 'fit',
+    title: 'Conecta tu calendario',
+    tip: 'Los entrenos van a tus huecos.',
+    action: 'Conectar',
+    href: () => '/settings/calendar',
+    screen: /^\/settings\/calendar$/,
+    indexOnly: true,
+  },
+  {
+    id: 'alerts',
+    phase: 'fit',
+    title: 'Elige tus avisos',
+    tip: 'Antes de cada entreno, de tus amigos o por la noche.',
+    action: 'Elegir',
+    href: () => '/settings/notifications',
+    screen: /^\/settings\/notifications/,
+    indexOnly: true,
+  },
+  {
+    id: 'widget',
+    phase: 'more',
+    title: 'Pon el widget',
+    tip: 'Mantén pulsada la pantalla de bloqueo, toca «Añadir widgets» y elige RoadTo.',
+    action: '',
+    indexOnly: true,
+  },
+  {
+    id: 'report',
+    phase: 'more',
+    title: 'Recibe tu informe al despertar',
+    tip: 'A la hora que digas.',
+    action: 'Elegir hora',
+    href: () => '/settings/morning',
+    screen: /^\/settings\/morning/,
+    indexOnly: true,
+  },
+  {
     id: 'claude',
     phase: 'more',
     title: 'Habla de tu plan desde Claude',
-    tip: 'Si usas Claude, también puede leer y cambiar tu plan.',
+    tip: 'Lee tus datos y te propone cambios.',
     action: 'Conectar',
     href: () => '/settings/claude',
     screen: /^\/settings\/claude/,
+    indexOnly: true,
   },
 ];
 
-/** Who came to train with friends meets that part first of all. */
-export function lessonsFor(purpose: AppPurpose | null): Lesson[] {
-  if (purpose !== 'friends') return [...LESSONS];
-  return [...LESSONS.filter((l) => l.phase === 'others'), ...LESSONS.filter((l) => l.phase !== 'others')];
+/** The goodbye, on the last day. */
+export const LAST_LESSON: Lesson = {
+  id: LAST_STEP,
+  phase: 'more',
+  title: 'Ya conoces lo básico',
+  tip: 'El resto está en Tú, en Guía.',
+  action: 'Ver',
+  href: () => '/guide',
+};
+
+/** Who came to train with friends meets that part from the first day. */
+export function phaseOrder(purpose: AppPurpose | null): readonly Phase[] {
+  return purpose === 'friends' ? ['basics', 'others', 'fit', 'more'] : PHASES;
 }
 
 export function lessonById(id: string): Lesson | null {
-  return LESSONS.find((l) => l.id === id) ?? null;
+  return id === LAST_STEP ? LAST_LESSON : (LESSONS.find((l) => l.id === id) ?? null);
 }
 
-/** Learnt, closed or already true. */
-export function isPast(lesson: Lesson, facts: GuideFacts, past: readonly string[]): boolean {
-  return past.includes(lesson.id) || lesson.done?.(facts) === true;
+/** Tried, or already true. */
+export function isLearnt(lesson: Lesson, facts: GuideFacts, state: GuideState): boolean {
+  return isDone(state, lesson.id) || lesson.done?.(facts) === true;
 }
 
-/** The lessons that can be offered now, in order. */
-export function openLessons(facts: GuideFacts, past: readonly string[]): Lesson[] {
-  return lessonsFor(facts.purpose).filter((l) => !isPast(l, facts, past) && (l.when?.(facts) ?? true));
-}
-
-/** Nothing left to teach. */
-export function allPast(facts: GuideFacts, past: readonly string[]): boolean {
-  return LESSONS.every((l) => isPast(l, facts, past));
+/** The lessons that can be offered now, in order: only of the `phases` in sight. */
+export function openLessons(facts: GuideFacts, state: GuideState, phases: readonly Phase[]): Lesson[] {
+  const open = LESSONS.filter(
+    (l) => !l.indexOnly && phases.includes(l.phase) && !isPast(state, l.id) && !isLearnt(l, facts, state) && (l.when?.(facts) ?? true),
+  );
+  return facts.purpose === 'friends' ? [...open.filter((l) => l.phase === 'others'), ...open.filter((l) => l.phase !== 'others')] : open;
 }
 
 /** The lesson taught by opening `path` (with its `?view=`), if any. */

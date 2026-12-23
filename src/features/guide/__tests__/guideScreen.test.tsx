@@ -3,44 +3,41 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import GuideScreen from '@/app/guide';
 
-import { startState } from '../guideModel';
+import { learn, settle, startState } from '../guideModel';
 import { resetGuide } from '../guideStore';
 
-const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href) } }));
+const mockOpen = jest.fn();
+let mockFacts: object | null = null;
+jest.mock('expo-router', () => ({ router: {} }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'u1' } }) }));
-jest.mock('../useGuide', () => ({
-  useGuideFacts: () => ({
-    purpose: 'fitness',
-    nextWorkoutId: 'w1',
-    trainsToday: true,
-    hasCompleted: false,
-    watchOn: true,
-    calendarOn: false,
-    alertsOn: false,
-    native: true,
-    friends: 0,
-  }),
-}));
+jest.mock('../useGuide', () => ({ openHref: (href: string) => mockOpen(href), useGuideFacts: () => mockFacts }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFacts = { purpose: 'fitness', nextWorkoutId: 'w1', dueWorkoutId: null, hasCompleted: false, hasRace: false, watchOn: false, friends: 0 };
 });
 
-test('everything the app does, by phases, with what is already seen', async () => {
-  resetGuide({ ...startState('2026-12-23'), past: ['workout'] }, 'u1');
+test('everything the app does, by phases, with what was tried and not what was closed', async () => {
+  resetGuide(settle(learn(startState('2026-12-23'), 'workout'), 'talk', false), 'u1');
   await render(<GuideScreen />);
   for (const phase of ['Lo básico', 'A tu medida', 'Con amigos', 'Para afinar']) expect(screen.getByText(phase)).toBeTruthy();
-  expect(screen.getByRole('button', { name: /^Abre un entreno.*Visto$/ })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /^Conecta tu reloj.*Visto$/ })).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: /^Habla con tu coach/ }));
-  expect(mockPush).toHaveBeenCalledWith('/talk');
+  expect(screen.getByRole('button', { name: 'Abre un entreno. Visto' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Prueba a tu coach' }));
+  expect(mockOpen).toHaveBeenCalledWith('/talk');
 });
 
-test('without a guide it is a plain index of the app', async () => {
+test('a gesture says how, and what is done outside the app opens nothing', async () => {
   resetGuide(null, 'u1');
   await render(<GuideScreen />);
+  expect(screen.getByRole('button', { name: 'Cambia un entreno de día. En Plan, mantén pulsado un entreno y elige otro día.' })).toBeTruthy();
+  expect(screen.getByText('Pon el widget')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Pon el widget/ })).toBeNull();
   expect(screen.queryByText('Visto')).toBeNull();
-  expect(screen.getByRole('button', { name: /^Mira tu temporada/ })).toBeTruthy();
+});
+
+test('before the data arrives (or without connection) the index is already there', async () => {
+  mockFacts = null;
+  await render(<GuideScreen />);
+  expect(screen.getByRole('button', { name: 'Haz una foto a tu comida' })).toBeTruthy();
 });

@@ -6,6 +6,7 @@ import type { ISODate, Workout } from '@/domain/types';
 import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { useContextPrompt } from '@/features/context/useContextPrompt';
+import { useGuideState } from '@/features/guide/guideStore';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
 import { useMondayRanking } from '@/features/social/LeagueSection';
@@ -48,7 +49,15 @@ export default function TodayScreen() {
   const first = pending.items[0];
   const more = moreLabel(pending.items.length);
   const asking = useContextPrompt();
-  useMorningRitual({ today, ready: data.checkinsReady && !asking, checkinDone: data.checkinDone, usedLately: data.checkinsLately });
+  // Null = whoever was already here: nothing changes for them.
+  const guide = useGuideState();
+  useMorningRitual({
+    today,
+    ready: data.checkinsReady && !asking && guide !== undefined,
+    checkinDone: data.checkinDone,
+    lastCheckin: data.lastCheckin,
+    newHere: guide != null,
+  });
   useMondayRanking(today);
 
   const openMore = (workout: Workout) =>

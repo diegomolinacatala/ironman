@@ -6,7 +6,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useShare
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/data/context';
-import { useWorkouts } from '@/data/queries';
+import { useProfile, useWorkouts } from '@/data/queries';
 import { sportLabel } from '@/domain/labels';
 import { openTalk } from '@/features/accessory/coachActions';
 import { useToday } from '@/lib/useToday';
@@ -28,7 +28,9 @@ const DRAG_SLOP = 4;
 export function CoachBuddy() {
   const { session } = useAuth();
   const pathname = usePathname();
-  if (buddyHidden(pathname, Boolean(session))) return null;
+  const profile = useProfile().data;
+  // Until the sign-up ends there is no plan to talk about (its connections open screens where the figure would show).
+  if (buddyHidden(pathname, Boolean(session)) || (profile && !profile.onboardedAt)) return null;
   return <FloatingBuddy />;
 }
 

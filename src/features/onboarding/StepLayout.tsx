@@ -22,6 +22,8 @@ export interface StepNav {
   step: OnboardingStep;
   index: number;
   total: number;
+  /** How much of this step is done (0..1), when it takes several screens. */
+  part?: number;
   next: () => void;
   /** Undefined where going back is not offered (first step, plan step). */
   back?: () => void;
@@ -63,7 +65,7 @@ export function StepLayout({ nav, busy = false, primary, secondary, title, child
         <View style={styles.backSlot}>
           {onBack ? <IconButton icon="chevronLeft" variant="filled" size={44} accessibilityLabel="Atrás" onPress={onBack} /> : null}
         </View>
-        <Progress index={nav.index} total={nav.total} />
+        <StepProgress index={nav.index} total={nav.total} part={nav.part} />
       </View>
       <ScrollView
         key={nav.step.id}
@@ -86,8 +88,8 @@ export function StepLayout({ nav, busy = false, primary, secondary, title, child
   );
 }
 
-/** Segmented bar: done and current steps in the brand colour, the rest as hairline tracks. */
-function Progress({ index, total }: { index: number; total: number }) {
+/** Segmented bar: done and current steps in the brand colour (the current one up to `part`), the rest as hairline tracks. */
+export function StepProgress({ index, total, part = 1 }: { index: number; total: number; part?: number }) {
   const { colors } = useTheme();
   return (
     <View style={styles.progressWrap}>
@@ -98,10 +100,9 @@ function Progress({ index, total }: { index: number; total: number }) {
         accessibilityLabel={`Paso ${index + 1} de ${total}`}
         accessibilityValue={{ min: 1, max: total, now: index + 1 }}>
         {Array.from({ length: total }, (_, i) => (
-          <View
-            key={i}
-            style={[styles.segment, { backgroundColor: i <= index ? colors.accent : colors.border }]}
-          />
+          <View key={i} style={[styles.segment, { backgroundColor: colors.border }]}>
+            {i <= index ? <View style={[styles.fill, { width: `${(i < index ? 1 : part) * 100}%`, backgroundColor: colors.accent }]} /> : null}
+          </View>
         ))}
       </View>
     </View>
@@ -139,7 +140,8 @@ const styles = StyleSheet.create({
   backSlot: { width: 44, height: 44, justifyContent: 'center' },
   progressWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   progress: { flex: 1, flexDirection: 'row', gap: 4 },
-  segment: { flex: 1, height: 4, borderRadius: 2 },
+  segment: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 2 },
   scroll: {
     paddingHorizontal: space.lg,
     paddingTop: space.lg,

@@ -23,7 +23,13 @@ export function ClaudeConnectPanel({ claude, isDemo }: { claude: ClaudeConnect; 
     return claude.error ? (
       <ErrorNotice message={claude.error} onRetry={() => void claude.create()} />
     ) : (
-      <Button label="Crear mi enlace" icon="link" size="lg" fullWidth onPress={() => void claude.create()} />
+      <View style={styles.wrapLg}>
+        <Text variant="callout" color="textMuted">
+          Claude, de Anthropic, podrá leer tu plan, entrenos, sueño, pulso, comidas, lesiones, lo que cuentas en «Sobre ti» y tu chat con el coach, y
+          proponerte cambios. Lo desconectas aquí cuando quieras.
+        </Text>
+        <Button label="Crear mi enlace" icon="link" size="lg" fullWidth onPress={() => void claude.create()} />
+      </View>
     );
   }
   return (

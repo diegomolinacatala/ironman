@@ -21,7 +21,8 @@ export interface BuddyPlace {
   tucked: boolean;
 }
 
-export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 0.8, tucked: false };
+/** Right over the tabs, where it covers less of the screen. */
+export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 0.92, tucked: false };
 
 /** Window size and safe-area insets. */
 export interface BuddyBounds {

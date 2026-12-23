@@ -8,7 +8,7 @@ import type { Profile } from '@/domain/types';
 import { startGuide } from '@/features/guide/guideStore';
 import { Loading, Screen, haptics } from '@/ui';
 
-import { emptyProgress, nextStepId, prevStepId, stepIndexOf, visibleSteps, type StoredProgress } from './onboardingModel';
+import { calmPrefs, emptyProgress, nextStepId, prevStepId, stepIndexOf, visibleSteps, type OnboardingStepId, type StoredProgress } from './onboardingModel';
 import type { StepNav } from './StepLayout';
 import { ConnectStep } from './steps/ConnectStep';
 import { ContextStep } from './steps/ContextStep';
@@ -31,6 +31,7 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
   const updateProfile = useUpdateProfile();
   const [state, setState] = useState<StoredProgress | null>(null);
   const stateRef = useRef<StoredProgress | null>(null);
+  const [cameBack, setCameBack] = useState(false);
   const steps = useMemo(() => visibleSteps(Platform.OS, isDemo), [isDemo]);
 
   useEffect(() => {
@@ -57,11 +58,11 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
     onFinishing();
     // Before the sign-up counts as done: with a guide, iOS is not asked for the alerts out of the blue (AppEffects).
     await startGuide(userId, todayISO());
-    await updateProfile.mutateAsync({ onboardedAt: new Date().toISOString() });
+    await updateProfile.mutateAsync({ onboardedAt: new Date().toISOString(), notificationPrefs: calmPrefs(profile.notificationPrefs) });
     await progress.clear();
     haptics.success();
     router.replace('/today');
-  }, [onFinishing, updateProfile, progress, userId]);
+  }, [onFinishing, updateProfile, progress, userId, profile.notificationPrefs]);
 
   if (!state) {
     return (
@@ -75,12 +76,18 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
   if (!step) return null;
   const next = nextStepId(steps, step.id);
   const prev = prevStepId(steps, step.id);
+  const go = (to: OnboardingStepId | null, back: boolean) => {
+    // An answer still being saved may ask to go on when this step is already behind: the plan would be made twice.
+    if (!to || stateRef.current?.step !== step.id) return;
+    setCameBack(back);
+    persist({ step: to });
+  };
   const nav: StepNav = {
     step,
     index: stepIndexOf(steps, step.id),
     total: steps.length,
-    next: () => (next ? persist({ step: next }) : undefined),
-    back: prev ? () => persist({ step: prev }) : undefined,
+    next: () => go(next, false),
+    back: prev ? () => go(prev, true) : undefined,
   };
 
   switch (step.id) {
@@ -89,7 +96,7 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
     case 'goal':
       return <GoalStep nav={nav} profile={profile} />;
     case 'context':
-      return <ContextStep nav={nav} />;
+      return <ContextStep nav={nav} cameBack={cameBack} />;
     case 'connect':
       return <ConnectStep nav={nav} profile={profile} />;
     case 'plan':

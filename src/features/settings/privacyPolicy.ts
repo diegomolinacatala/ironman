@@ -69,7 +69,7 @@ const USES: PrivacySectionContent = {
     {
       icon: 'week',
       title: 'Tu entreno',
-      text: 'Perfil deportivo, entrenos, carreras, imprevistos, check-ins y nutrición, para planificar tu semana.',
+      text: 'Perfil deportivo, entrenos, carreras, imprevistos, check-ins, nutrición y lo que cuentes en «Sobre ti» (objetivo, lesiones, estudios o trabajo y horarios), para planificar tu semana.',
     },
     {
       icon: 'health',
@@ -79,7 +79,7 @@ const USES: PrivacySectionContent = {
     {
       icon: 'calendarBadge',
       title: 'Tu calendario',
-      text: 'Solo las horas ocupadas, para encontrar huecos. Los títulos de tus eventos solo los ves tú.',
+      text: 'Cuándo estás ocupado, para encontrar huecos. Los títulos de tus eventos se guardan en tu cuenta y solo los ves tú.',
     },
     {
       icon: 'location',

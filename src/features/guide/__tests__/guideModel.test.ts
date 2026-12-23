@@ -2,85 +2,125 @@ import { describe, expect, test } from '@jest/globals';
 
 import { addDays } from '@/domain/dates';
 
-import { GUIDE_DAYS, MAX_CLOSED, close, learn, offer, parseGuideState, startState, stepsInOrder, type GuideState } from '../guideModel';
+import {
+  GUIDE_DAYS,
+  LAST_STEP,
+  MAX_CLOSED,
+  PER_DAY,
+  close,
+  isActive,
+  isDone,
+  isPast,
+  learn,
+  offer,
+  parseGuideState,
+  pastQuestions,
+  settle,
+  showAll,
+  startState,
+  type GuideState,
+} from '../guideModel';
 
 const DAY = '2026-12-23';
-const STEPS = ['a', 'b', 'c', 'd', 'e'];
+const LESSONS = ['a', 'b', 'c', 'd', 'e', 'f'];
 const at = (n: number) => addDays(DAY, n);
+const enter = (s: GuideState, n: number, question: string | null = null, lessons: readonly string[] = LESSONS) => offer(s, { lessons, question }, at(n));
 
 describe('pace of the guide', () => {
-  test('one thing at a time, and learning it brings the next on the following entry', () => {
-    let s = offer(startState(DAY), STEPS, DAY);
-    expect(s.current?.id).toBe('a');
-    expect(offer(s, STEPS, DAY)).toBe(s);
+  test('one thing at a time: it stays all day, and tried it gives way to the next', () => {
+    let s = enter(startState(DAY), 0);
+    expect(s.current).toEqual({ id: 'a', on: DAY });
+    expect(enter(s, 0)).toBe(s);
     s = learn(s, 'a');
     expect(s.current).toBeNull();
-    expect(offer(s, STEPS, DAY).current?.id).toBe('b');
+    expect(enter(s, 0).current?.id).toBe('b');
   });
 
-  test('closing one rests until tomorrow, and it never comes back', () => {
-    const s = close(offer(startState(DAY), STEPS, DAY), DAY);
-    expect(offer(s, STEPS, DAY).current).toBeNull();
-    expect(offer(s, STEPS, at(1)).current?.id).toBe('b');
+  test('two new things a day at most, however many times the app is entered', () => {
+    let s = startState(DAY);
+    for (let i = 0; i < 8; i++) {
+      s = enter(s, 0);
+      if (s.current) s = learn(s, s.current.id);
+    }
+    expect(s.past).toHaveLength(PER_DAY);
+    expect(enter(s, 1).current?.id).toBe('c');
+  });
+
+  test('whoever only reads gets something different every day, and nothing twice', () => {
+    let s = startState(DAY);
+    const seen = [0, 1, 2, 3].map((n) => {
+      s = enter(s, n, 'occupation');
+      return s.current?.id;
+    });
+    expect(seen).toEqual(['a', 'b', 'q:occupation', 'c']);
+    // Read is not tried: the list does not tick it.
+    expect(isPast(s, 'a')).toBe(true);
+    expect(isDone(s, 'a')).toBe(false);
+  });
+
+  test('closing one means nothing else until tomorrow, and it never comes back', () => {
+    const s = close(enter(startState(DAY), 0), DAY);
+    expect(enter(s, 0).current).toBeNull();
+    expect(enter(s, 1).current?.id).toBe('b');
   });
 
   test('three closed in a row end it; trying one starts the count again', () => {
     let s = startState(DAY);
-    for (let i = 0; i < MAX_CLOSED; i++) s = close(offer(s, STEPS, at(i)), at(i));
+    for (let i = 0; i < MAX_CLOSED; i++) s = close(enter(s, i), at(i));
     expect(s.ended).toBe(true);
-    expect(offer(s, STEPS, at(3)).current).toBeNull();
 
-    let kept = close(offer(startState(DAY), STEPS, DAY), DAY);
-    kept = close(offer(kept, STEPS, at(1)), at(1));
-    kept = learn(offer(kept, STEPS, at(2)), 'c');
-    kept = close(offer(kept, STEPS, at(2)), at(2));
+    let kept = close(enter(startState(DAY), 0), DAY);
+    kept = close(enter(kept, 1), at(1));
+    kept = learn(enter(kept, 2), 'c');
+    kept = close(enter(kept, 2), at(2));
     expect(kept.ended).toBe(false);
   });
 
-  test('ignored for two days counts as closed', () => {
-    let s = offer(startState(DAY), STEPS, DAY);
-    s = offer(s, STEPS, at(1));
-    expect(s.current).toEqual({ id: 'a', days: [DAY, at(1)] });
-    s = offer(s, STEPS, at(2));
-    expect(s).toMatchObject({ past: ['a'], current: null, closed: 1, restUntil: at(3) });
-  });
-
-  test('never longer than five days, whatever is left', () => {
+  test('five days, whatever is left', () => {
     const s = startState(DAY);
-    expect(GUIDE_DAYS).toBeLessThanOrEqual(5);
-    expect(offer(s, STEPS, at(4)).current?.id).toBe('a');
-    expect(offer(s, STEPS, at(5))).toMatchObject({ ended: true, current: null });
+    expect(GUIDE_DAYS).toBe(5);
+    expect(isActive(s, at(4))).toBe(true);
+    expect(isActive(s, at(5))).toBe(false);
   });
 
-  test('ends when nothing is left to teach', () => {
-    expect(offer(startState(DAY), [], DAY, true).ended).toBe(true);
+  test('the goodbye, tried or closed, is the last thing', () => {
+    expect(learn(enter(startState(DAY), 4, null, [LAST_STEP]), LAST_STEP).ended).toBe(true);
+    expect(close(enter(startState(DAY), 4, null, [LAST_STEP]), at(4)).ended).toBe(true);
   });
 
-  test('what stops making sense leaves, and the next takes its place', () => {
-    const s = offer(startState(DAY), STEPS, DAY);
-    expect(offer(s, ['b', 'c'], DAY).current?.id).toBe('b');
-    expect(offer(s, [], DAY).current).toBeNull();
+  test('what stops making sense leaves, and may come back', () => {
+    const s = enter(startState(DAY), 0);
+    const other = enter(s, 0, null, ['b']);
+    expect(other.current?.id).toBe('b');
+    expect(isPast(other, 'a')).toBe(false);
+  });
+
+  test('found alone after closing it, it counts as tried', () => {
+    const s = learn(settle(startState(DAY), 'a', false), 'a');
+    expect(s.past).toEqual([{ id: 'a', done: true }]);
+  });
+
+  test('«Ver todo» does not end it', () => {
+    const s = showAll(enter(startState(DAY), 0));
+    expect(s).toMatchObject({ all: true, ended: false, current: { id: 'a' } });
+    expect(showAll(s)).toBe(s);
   });
 });
 
 describe('questions among the lessons', () => {
-  const past = (ids: string[]): GuideState => ({ ...startState(DAY), past: ids });
-
-  test('one every two lessons', () => {
-    expect(stepsInOrder(past([]), ['a', 'b'], 'occupation', at(1))).toEqual(['a', 'b', 'q:occupation']);
-    expect(stepsInOrder(past(['x', 'y']), ['a', 'b'], 'occupation', at(1))).toEqual(['q:occupation', 'a', 'b']);
-    expect(stepsInOrder(past(['x', 'y', 'q:occupation', 'a']), ['b'], 'load', at(1))).toEqual(['b', 'q:load']);
-  });
-
-  test('none on the day of the sign-up, nor when none is left', () => {
-    expect(stepsInOrder(past(['x', 'y']), ['a'], 'occupation', DAY)).toEqual(['a']);
-    expect(stepsInOrder(past(['x', 'y']), ['a'], null, at(1))).toEqual(['a']);
+  test('one every two lessons, never on the day of the sign-up', () => {
+    const two = learn(learn(startState(DAY), 'a'), 'b');
+    expect(enter(two, 0, 'occupation').current?.id).toBe('c');
+    expect(enter(two, 1, 'occupation').current?.id).toBe('q:occupation');
+    const answered = learn(enter(two, 1, 'occupation'), 'q:occupation');
+    expect(enter(answered, 1, 'schedule').current?.id).toBe('c');
+    expect(pastQuestions(answered)).toEqual(['occupation']);
   });
 });
 
 describe('what is stored', () => {
   test('reads back what it writes', () => {
-    const s = close(offer(startState(DAY), STEPS, DAY), DAY);
+    const s = showAll(close(learn(enter(startState(DAY), 0), 'a'), DAY));
     expect(parseGuideState(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
 
@@ -89,6 +129,7 @@ describe('what is stored', () => {
   });
 
   test('repairs what does not make sense', () => {
-    expect(parseGuideState({ startedOn: DAY, past: ['a', 4], current: { id: 2 }, closed: -1, ended: 'si' })).toEqual({ ...startState(DAY), past: ['a'] });
+    const raw = { startedOn: DAY, past: [{ id: 'a', done: 'si' }, 4, 'b'], current: { id: 2 }, offered: 7, closed: 'x', ended: 'si' };
+    expect(parseGuideState(raw)).toEqual({ ...startState(DAY), past: [{ id: 'a', done: false }] });
   });
 });

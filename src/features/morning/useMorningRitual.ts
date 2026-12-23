@@ -36,21 +36,21 @@ export interface MorningRitualInput {
   /** Today's check-in query has answered (never decide on a cold cache). */
   ready: boolean;
   checkinDone: boolean;
-  usedLately: boolean;
+  lastCheckin: ISODate | null;
+  newHere: boolean;
 }
 
 /**
- * Opens the morning ritual the first time the app is entered in the morning (on Hoy), for whoever has been
- * answering it. Marked as shown when it opens, so "Ahora no" is respected for the rest of the day; Hoy keeps
+ * Opens the morning ritual the first time the app is entered in the morning (on Hoy). Marked as shown when it opens, so "Ahora no" is respected for the rest of the day; Hoy keeps
  * a button to start it by hand.
  */
-export function useMorningRitual({ today, ready, checkinDone, usedLately }: MorningRitualInput): void {
+export function useMorningRitual({ today, ready, checkinDone, lastCheckin, newHere }: MorningRitualInput): void {
   const opening = useRef(false);
   // Only over Hoy itself: a widget or notification that opened another screen wins.
   const pathname = usePathname();
   const entry = useEntry();
-  const latest = useRef({ today, ready, checkinDone, usedLately, pathname });
-  latest.current = { today, ready, checkinDone, usedLately, pathname };
+  const latest = useRef({ today, ready, checkinDone, lastCheckin, newHere, pathname });
+  latest.current = { today, ready, checkinDone, lastCheckin, newHere, pathname };
 
   const check = useCallback(async () => {
     const input = latest.current;

@@ -1,103 +1,114 @@
 /**
- * How the guide paces itself (pure): one thing on offer at a time, the next one only on another entry of the app, a rest
- * when the athlete closes it and an end date. It exists only for who signs up on this device: without a stored state
- * (everyone who was already here, a new phone) the app is simply the app.
+ * How the guide paces itself (pure): one thing on offer at a time, two new ones a day at most, and an end date. It
+ * exists only for who signs up on this device: without a stored state (everyone who was already here, a new phone) the
+ * app is simply the app.
  */
-import { addDays, diffDays } from '@/domain/dates';
+import { diffDays } from '@/domain/dates';
 import type { ISODate } from '@/domain/types';
 
 /** The guide never lasts longer, counting the day of the sign-up. Whatever is left untaught by then stays in Tú › Guía. */
 export const GUIDE_DAYS = 5;
-/** Days the same thing stays on offer without an answer; then it counts as closed. */
-export const MAX_DAYS_SHOWN = 2;
+/** New things a day, however many times the app is entered. */
+export const PER_DAY = 2;
 /** Closed in a row without trying any: the athlete would rather find things alone, and the guide is over. */
 export const MAX_CLOSED = 3;
 /** Lessons between two questions about the athlete. */
 const LESSONS_PER_QUESTION = 2;
 const QUESTION_PREFIX = 'q:';
+/** The goodbye: after it there is nothing else to say. */
+export const LAST_STEP = 'guide';
 
 export interface GuideState {
   startedOn: ISODate;
-  /** What was learnt, answered or closed, in order: never offered again. */
-  past: string[];
-  /** What is on offer and the days it has been seen. */
-  current: { id: string; days: ISODate[] } | null;
-  /** Nothing new before this day. */
-  restUntil: ISODate;
+  /** What was already on offer or found alone, in order: never offered again. `done`: tried or answered, not just read or closed. */
+  past: { id: string; done: boolean }[];
+  /** What is on offer, and since when. */
+  current: { id: string; on: ISODate } | null;
+  /** New things offered on the last day there was any. */
+  offered: { on: ISODate; count: number };
   /** Closed in a row, without trying any. */
   closed: number;
-  /** The guide is over: the app in full, with nothing else to say. */
+  /** «Ver todo»: every phase in sight before its day (`stage.ts`). */
+  all: boolean;
   ended: boolean;
 }
 
 export function startState(today: ISODate): GuideState {
-  return { startedOn: today, past: [], current: null, restUntil: today, closed: 0, ended: false };
+  return { startedOn: today, past: [], current: null, offered: { on: today, count: 0 }, closed: 0, all: false, ended: false };
 }
 
 const isDate = (v: unknown): v is ISODate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const record = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {});
 
 /** What was stored on the device, or null when there is none or it makes no sense (= no guide). */
 export function parseGuideState(value: unknown): GuideState | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const v = value as Partial<Record<keyof GuideState, unknown>>;
+  const v = record(value);
   if (!isDate(v.startedOn)) return null;
-  const current = v.current as { id?: unknown; days?: unknown } | null | undefined;
+  const current = record(v.current);
+  const offered = record(v.offered);
   return {
     startedOn: v.startedOn,
-    past: strings(v.past),
-    current: typeof current?.id === 'string' ? { id: current.id, days: strings(current.days).filter(isDate) } : null,
-    restUntil: isDate(v.restUntil) ? v.restUntil : v.startedOn,
-    closed: typeof v.closed === 'number' && v.closed > 0 ? Math.floor(v.closed) : 0,
+    past: Array.isArray(v.past) ? v.past.map(record).flatMap((p) => (typeof p.id === 'string' ? [{ id: p.id, done: p.done === true }] : [])) : [],
+    current: typeof current.id === 'string' && isDate(current.on) ? { id: current.id, on: current.on } : null,
+    offered: { on: isDate(offered.on) ? offered.on : v.startedOn, count: typeof offered.count === 'number' ? offered.count : 0 },
+    closed: typeof v.closed === 'number' ? v.closed : 0,
+    all: v.all === true,
     ended: v.ended === true,
   };
 }
 
-export const questionStep = (questionId: string): string => `${QUESTION_PREFIX}${questionId}`;
-export const questionOf = (step: string): string | null => (step.startsWith(QUESTION_PREFIX) ? step.slice(QUESTION_PREFIX.length) : null);
+/** Days since the sign-up (0 = that very day). */
+export const dayOf = (state: GuideState, today: ISODate): number => diffDays(today, state.startedOn);
+export const isActive = (state: GuideState, today: ISODate): boolean => !state.ended && dayOf(state, today) < GUIDE_DAYS;
+export const isPast = (state: GuideState, id: string): boolean => state.past.some((p) => p.id === id);
+export const isDone = (state: GuideState, id: string): boolean => state.past.some((p) => p.id === id && p.done);
 
-/** The order of what can be offered now: every two lessons a question about the athlete, never on the day of the sign-up, which has its own. */
-export function stepsInOrder(state: GuideState, lessons: readonly string[], question: string | null, today: ISODate): string[] {
+export const questionStep = (questionId: string): string => `${QUESTION_PREFIX}${questionId}`;
+const isQuestion = (id: string): boolean => id.startsWith(QUESTION_PREFIX);
+/** Questions already asked in the guide, answered or not. */
+export const pastQuestions = (state: GuideState): string[] =>
+  state.past.filter((p) => isQuestion(p.id)).map((p) => p.id.slice(QUESTION_PREFIX.length));
+export const lessonsDone = (state: GuideState): number => state.past.filter((p) => p.done && !isQuestion(p.id)).length;
+
+/** Every two lessons a question about the athlete, never on the day of the sign-up, which has its own. */
+function inOrder(state: GuideState, lessons: readonly string[], question: string | null, today: ISODate): string[] {
   if (!question || today <= state.startedOn) return [...lessons];
-  const lastQuestion = state.past.map((id) => questionOf(id) !== null).lastIndexOf(true);
-  const sinceQuestion = state.past.length - 1 - lastQuestion;
+  const sinceQuestion = state.past.length - 1 - state.past.map((p) => isQuestion(p.id)).lastIndexOf(true);
   return sinceQuestion >= LESSONS_PER_QUESTION ? [questionStep(question), ...lessons] : [...lessons, questionStep(question)];
 }
 
-/**
- * On entering the app: what is on offer stays until it is answered or its days run out; otherwise the next one, if it
- * is not resting. `finished`: there is nothing left to teach.
- */
-export function offer(state: GuideState, steps: readonly string[], today: ISODate, finished = false): GuideState {
-  if (state.ended) return state;
-  if (finished || diffDays(today, state.startedOn) >= GUIDE_DAYS) return { ...state, current: null, ended: true };
+/** Out of the way for good. */
+export function settle(state: GuideState, id: string, done: boolean): GuideState {
+  const past = isPast(state, id) ? state.past.map((p) => (p.id === id ? { id, done: done || p.done } : p)) : [...state.past, { id, done }];
+  return { ...state, past, current: state.current?.id === id ? null : state.current, ended: state.ended || id === LAST_STEP };
+}
+
+/** On entering the app: what is on offer stays for the day; read and left there, another day brings another thing. */
+export function offer(state: GuideState, options: { lessons: readonly string[]; question: string | null }, today: ISODate): GuideState {
   const { current } = state;
-  if (current && steps.includes(current.id)) {
-    if (current.days.includes(today)) return state;
-    if (current.days.length < MAX_DAYS_SHOWN) return { ...state, current: { ...current, days: [...current.days, today] } };
-    return close(state, today);
-  }
-  const next = today >= state.restUntil ? steps.find((id) => !state.past.includes(id)) : undefined;
-  if (next) return { ...state, current: { id: next, days: [today] } };
-  return current ? { ...state, current: null } : state;
+  const s = current && current.on < today ? settle(state, current.id, false) : state;
+  const steps = inOrder(s, options.lessons, options.question, today);
+  if (s.current && steps.includes(s.current.id)) return s;
+  const count = s.offered.on === today ? s.offered.count : 0;
+  const next = count < PER_DAY ? steps.find((id) => !isPast(s, id)) : undefined;
+  if (next) return { ...s, current: { id: next, on: today }, offered: { on: today, count: count + 1 } };
+  return s.current ? { ...s, current: null } : s;
 }
 
-/** Tried or answered. */
+/** Tried, answered or found alone. */
 export function learn(state: GuideState, id: string): GuideState {
-  if (state.ended || state.past.includes(id)) return state;
-  return { ...state, past: [...state.past, id], current: state.current?.id === id ? null : state.current, closed: 0 };
+  return isDone(state, id) ? state : { ...settle(state, id, true), closed: 0 };
 }
 
-/** Closed (or ignored until its days ran out): it does not come back, and the next one waits for tomorrow. */
+/** Closed: it does not come back, and nothing else is offered until tomorrow. */
 export function close(state: GuideState, today: ISODate): GuideState {
   if (!state.current) return state;
   const closed = state.closed + 1;
-  return {
-    ...state,
-    past: [...state.past, state.current.id],
-    current: null,
-    closed,
-    restUntil: addDays(today, 1),
-    ended: closed >= MAX_CLOSED,
-  };
+  const s = settle(state, state.current.id, false);
+  return { ...s, offered: { on: today, count: PER_DAY }, closed, ended: s.ended || closed >= MAX_CLOSED };
+}
+
+/** «Ver todo»: the whole app in sight; the guide goes on. */
+export function showAll(state: GuideState): GuideState {
+  return state.all ? state : { ...state, all: true };
 }

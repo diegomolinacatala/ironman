@@ -3,7 +3,7 @@
  * keeps the current step id, persists it per user (resume) and asks this module
  * where to go next/back.
  */
-import type { Profile, ProfilePatch, TrainableSport } from '@/domain/types';
+import type { NotificationPrefs, Profile, ProfilePatch, TrainableSport } from '@/domain/types';
 import { usernameSchema } from '@/domain/validation';
 
 import { suggestUsername } from '../settings/format';
@@ -109,6 +109,11 @@ export function welcomePatches(profile: Pick<Profile, 'displayName' | 'username'
   const canRename = isGeneratedUsername(profile.username) && usernameSchema.safeParse(suggested).success;
   if (canRename) return [{ displayName, username: suggested }, { displayName }];
   return displayName === profile.displayName ? [] : [{ displayName }];
+}
+
+/** A new account starts with the reminder before each session and the news of its friends. The rest is turned on in Tú. */
+export function calmPrefs(prefs: NotificationPrefs): NotificationPrefs {
+  return { ...prefs, morningSummary: false, eveningCheckin: false, weeklyPlanReminder: false, bedtimeReminder: false };
 }
 
 export function toggleSport(sports: readonly TrainableSport[], sport: TrainableSport): TrainableSport[] {

@@ -1,5 +1,5 @@
-import { useEffect, useImperativeHandle, useMemo, useState, type Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { useMetrics } from '@/data/queries';
 import { addDays, todayISO } from '@/domain/dates';
@@ -57,8 +57,16 @@ export interface ContextFlowProps {
   profile: Profile;
   /** Sign-up and the full-screen prompt: only the required questions still unanswered, then this instead of the summary. */
   onDone?: () => void;
-  /** Sign-up: goes back one question (one tap answers, so a wrong one is easy); false = this is the first. */
-  backRef?: Ref<() => boolean>;
+  /** Sign-up, coming back from a later step: opens on the last answer instead of going straight on. */
+  reopen?: boolean;
+  flowRef?: Ref<ContextFlowHandle>;
+}
+
+export interface ContextFlowHandle {
+  /** Goes back one question (one tap answers, so a wrong one is easy); false = this is the first. */
+  back: () => boolean;
+  /** The level is answered, even if it is still being saved. */
+  knowsLevel: () => boolean;
 }
 
 /**
@@ -66,9 +74,12 @@ export interface ContextFlowProps {
  * Tú then shows what the coach knows, each row editable; from there the athlete can also answer the optional
  * questions in a row, ending with «¿Algo más que deba saber?» with the coach.
  */
-export function ContextFlow({ profile, onDone, backRef }: ContextFlowProps) {
+export function ContextFlow({ profile, onDone, reopen = false, flowRef }: ContextFlowProps) {
   const sports = profile.sports;
-  const [ctx, setCtx] = useState<AthleteContext>(() => startContext(profile.athleteContext));
+  const [ctx, setCtx] = useState<AthleteContext>(() => {
+    const stored = startContext(profile.athleteContext);
+    return (reopen ? reopenLast(stored, sports) : null) ?? stored;
+  });
   const [mode, setMode] = useState<Mode>(() => (onDone || nextQuestion(ctx, sports, true) ? 'interview' : 'summary'));
   const [editing, setEditing] = useState<string | null>(null);
   // «Contestar lo que falta», in the summary.
@@ -93,12 +104,23 @@ export function ContextFlow({ profile, onDone, backRef }: ContextFlowProps) {
     if (!current) onDone?.();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useImperativeHandle(backRef, () => () => {
-    const previous = reopenLast(ctx, sports);
-    // Not while an answer is being stored: the last one leaves this step.
-    if (previous && !saving) setCtx(previous);
-    return previous !== null;
-  });
+  // The question changes in place: VoiceOver is told (the first one is read as the title of the screen).
+  const prompt = current?.prompt ?? null;
+  const read = useRef(prompt);
+  useEffect(() => {
+    if (prompt && prompt !== read.current) AccessibilityInfo.announceForAccessibility?.(prompt);
+    read.current = prompt;
+  }, [prompt]);
+
+  useImperativeHandle(flowRef, () => ({
+    back: () => {
+      const previous = reopenLast(ctx, sports);
+      // Not while an answer is being stored: the last one leaves this step.
+      if (previous && !saving) setCtx(previous);
+      return previous !== null;
+    },
+    knowsLevel: () => ctx.answered.includes('level'),
+  }));
 
   const afterAnswer = (next: AthleteContext, answeredId: string): void => {
     // Editing from the summary: that question, then the follow-ups it opened (occupation → load…), then back.

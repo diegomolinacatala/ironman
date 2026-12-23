@@ -86,7 +86,7 @@ const options = <T extends string>(values: readonly T[], labels: Readonly<Record
 
 const SPORT_PROMPT: Readonly<Record<ContextSport, { bg: string; goal: string }>> = {
   swim: { bg: '¿Cuánto llevas nadando?', goal: 'En natación, ¿qué buscas?' },
-  bike: { bg: '¿Y en bici? ¿Cuánto llevas?', goal: 'En bici, ¿qué buscas?' },
+  bike: { bg: '¿Cuánto llevas montando en bici?', goal: 'En bici, ¿qué buscas?' },
   run: { bg: '¿Cuánto llevas corriendo?', goal: 'En carrera a pie, ¿qué buscas?' },
 };
 
@@ -184,7 +184,7 @@ export const QUESTIONS: readonly Question[] = [
     id: 'load',
     section: 'life',
     kind: 'choice',
-    prompt: '¿Cuánta carga te supone normalmente?',
+    prompt: '¿Qué carga te dan los estudios o el trabajo?',
     hint: 'Con carga alta, cada semana te preguntaré si quieres que el plan pida algo menos de horas.',
     options: options(LIFE_LOADS, LIFE_LOAD_LABEL),
   },
@@ -192,7 +192,7 @@ export const QUESTIONS: readonly Question[] = [
     id: 'schedule',
     section: 'life',
     kind: 'choice',
-    prompt: '¿Cómo es tu horario típico?',
+    prompt: '¿Qué horario tienes en los estudios o el trabajo?',
     options: options(WORK_SCHEDULES, WORK_SCHEDULE_LABEL),
   },
   {
@@ -310,13 +310,19 @@ export function nextQuestion(ctx: AthleteContext, sports: readonly TrainableSpor
   return questionsFor(ctx, sports).find((q) => (q.required || !requiredOnly) && !ctx.answered.includes(q.id)) ?? null;
 }
 
-/** Optional questions that one tap answers, the ones that change the plan first: what the guide asks on its own. */
-const ONE_TAP = ['occupation', 'load', 'schedule', 'weekend', 'swim_bg', 'bike_bg', 'run_bg', 'races'] as const;
+/** Optional questions that one tap answers: what the guide asks on its own. Not `load`, which opens a weekly question. */
+const ONE_TAP = ['occupation', 'schedule', 'weekend', 'swim_bg', 'bike_bg', 'run_bg', 'races'] as const;
 
 /** The next of them still unanswered; `closed`: the ones the athlete did not want to answer in the guide. */
 export function nextOneTap(ctx: AthleteContext, sports: readonly TrainableSport[], closed: readonly string[] = []): ChoiceQuestion | null {
   const open = questionsFor(ctx, sports).filter((q): q is ChoiceQuestion => q.kind === 'choice' && !ctx.answered.includes(q.id));
   return ONE_TAP.filter((id) => !closed.includes(id)).flatMap((id) => open.find((q) => q.id === id) ?? [])[0] ?? null;
+}
+
+/** Sign-up: how much of its questions is done, the one on the screen included (0..1). */
+export function requiredProgress(ctx: AthleteContext, sports: readonly TrainableSport[]): number {
+  const list = questionsFor(ctx, sports).filter((q) => q.required && q.id !== 'purpose');
+  return (list.filter((q) => ctx.answered.includes(q.id)).length + 1) / (list.length + 1);
 }
 
 /** «Atrás» at sign-up: the last required answer, to be asked again; null = none but the purpose, which is the step before. */

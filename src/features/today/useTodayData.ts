@@ -51,8 +51,8 @@ export interface TodayData {
   phase: PhaseInfo | null;
   /** Today's check-in is already saved. */
   checkinDone: boolean;
-  /** There is a check-in from the last few days (the morning one opens by itself). */
-  checkinsLately: boolean;
+  /** The last check-in of the previous days, if any. */
+  lastCheckin: ISODate | null;
   /** Today's check-in query has answered once (the morning ritual never decides on a cold cache). */
   checkinsReady: boolean;
   unread: number;
@@ -125,7 +125,7 @@ export function useTodayData(): TodayData {
     racesReady: !races.isLoading,
     phase: raceList.length > 0 ? phaseFor(today, raceList, { level: profile.data?.level, recentWeeklyMinutes: fitness }) : null,
     checkinDone: checkinFor(checkins.data, today) != null,
-    checkinsLately: (checkins.data ?? []).some((c) => c.date < today),
+    lastCheckin: (checkins.data ?? []).map((c) => c.date).filter((date) => date < today).sort().at(-1) ?? null,
     checkinsReady: checkins.isFetched && !checkins.isError,
     unread: unreadCount(notifications.data),
     // Only the plan itself blocks its section; secondary cards degrade gracefully.

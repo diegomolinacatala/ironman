@@ -2,7 +2,7 @@ import { useProfile } from '@/data/queries';
 import { applyAnswer, startContext } from '@/features/context/interviewModel';
 import { useContextSave } from '@/features/context/useContextSave';
 import { AnswerChips, SaveFailed } from '@/features/weekQuestions/QuestionCard';
-import { Chip } from '@/ui';
+import { Chip, Text } from '@/ui';
 
 import type { GuideStep } from './useGuide';
 
@@ -22,7 +22,13 @@ export function QuestionChips({ step }: { step: Extract<GuideStep, { kind: 'ques
           <Chip key={o.value} label={o.label} disabled={saving || profile.isFetching} onPress={() => void answer(o.value)} />
         ))}
       </AnswerChips>
-      {error ? <SaveFailed /> : null}
+      {error ? (
+        <SaveFailed />
+      ) : (
+        <Text variant="caption" color="textMuted">
+          Se guarda en Tú › Sobre ti
+        </Text>
+      )}
     </>
   );
 }
