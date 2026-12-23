@@ -13,7 +13,7 @@ import { isTabPath } from '@/features/social/notificationModel';
 import { useHealthIntegration } from '@/integrations/hooks';
 import { useEntry } from '@/lib/entry';
 
-import { GUIDE_DAYS, LAST_STEP, close, dayOf, isActive, learn, offer, pastQuestions, questionStep, settle } from './guideModel';
+import { GUIDE_DAYS, LAST_STEP, close, dayOf, isActive, learn, offer, pastQuestions, questionStep, settle, upToDate } from './guideModel';
 import { updateGuide, useGuideState } from './guideStore';
 import { lessonAt, lessonById, openLessons, type GuideFacts, type Lesson } from './lessons';
 import { openPhases } from './stage';
@@ -79,7 +79,7 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
   const profile = profileQuery.data;
   // Only with Hoy in front: offered under another screen it would be spent without being seen.
   const onHoy = usePathname() === '/today';
-  const active = state && isActive(state, today) ? state : null;
+  const active = useMemo(() => (state && isActive(state, today) ? upToDate(state, today) : null), [state, today]);
   const last = active !== null && dayOf(active, today) === GUIDE_DAYS - 1;
   const context = startContext(profile?.athleteContext);
   // The required questions have their own screen every time the app is entered: meanwhile nothing else is asked.
@@ -100,8 +100,7 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
     updateGuide((s) => offer(s, { lessons, question: questionId }, today));
   }, [ready, untouched, lessons, questionId, today, entry]);
 
-  // Left there another day: it gives way to the next thing, which `offer` picks as soon as everything is loaded.
-  const id = active?.current?.on === today ? active.current.id : null;
+  const id = active?.current?.id ?? null;
   if (quiet || !id || !facts || !lessons) return null;
   const dismiss = () => updateGuide((s) => close(s, today));
   if (question && id === questionStep(question.id)) {

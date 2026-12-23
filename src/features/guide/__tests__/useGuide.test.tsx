@@ -107,6 +107,15 @@ describe('useGuide', () => {
     expect(result.current).toMatchObject({ kind: 'question', question: { id: 'occupation' } });
   });
 
+  test('a question left there yesterday gives way at once, not on the second visit', async () => {
+    await act(async () => ['workout', 'talk', 'move', 'friend', 'meal'].forEach((id) => updateGuide((s) => learn(s, id))));
+    const { result, rerender } = await renderHook((day: string) => useGuide(day, false), { initialProps: addDays(DAY, 1) });
+    expect(lessonId(result.current)).toBe('q:occupation');
+    mockEntry += 1;
+    await rerender(addDays(DAY, 2));
+    expect(result.current).toMatchObject({ kind: 'question', question: { id: 'weekend' } });
+  });
+
   test('with the required questions put off it still teaches, but asks nothing else', async () => {
     mockProfile = { ...mockProfile, athleteContext: { ...mockProfile.athleteContext, answered: ['purpose'] } };
     await act(async () => ['workout', 'talk'].forEach((id) => updateGuide((s) => learn(s, id))));
