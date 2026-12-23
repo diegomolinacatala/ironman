@@ -25,8 +25,9 @@ export function ClaudeConnectPanel({ claude, isDemo }: { claude: ClaudeConnect; 
     ) : (
       <View style={styles.wrapLg}>
         <Text variant="callout" color="textMuted">
-          Claude, de Anthropic, podrá leer tu plan, entrenos, sueño, pulso, comidas, lesiones, lo que cuentas en «Sobre ti» y tu chat con el coach, y
-          proponerte cambios. Lo desconectas aquí cuando quieras.
+          Claude, de Anthropic, podrá leer tu plan, entrenos, sueño, pulso, comidas, lesiones, horas ocupadas, lo que cuentas en «Sobre ti», tu chat
+          con el coach y la semana que tus amigos comparten contigo. Puede proponerte cambios y, si se lo pides, hacerlos. Lo desconectas aquí cuando
+          quieras.
         </Text>
         <Button label="Crear mi enlace" icon="link" size="lg" fullWidth onPress={() => void claude.create()} />
       </View>

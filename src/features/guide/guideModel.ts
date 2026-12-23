@@ -10,7 +10,7 @@ import type { ISODate } from '@/domain/types';
 export const GUIDE_DAYS = 5;
 /** New things a day, however many times the app is entered. */
 export const PER_DAY = 2;
-/** Closed in a row without trying any: the athlete would rather find things alone, and the guide is over. */
+/** Closed in a row without trying any: the athlete would rather find things alone, and nothing else is offered. */
 export const MAX_CLOSED = 3;
 /** Lessons between two questions about the athlete. */
 const LESSONS_PER_QUESTION = 2;
@@ -62,7 +62,10 @@ export function parseGuideState(value: unknown): GuideState | null {
 
 /** Days since the sign-up (0 = that very day). */
 export const dayOf = (state: GuideState, today: ISODate): number => diffDays(today, state.startedOn);
-export const isActive = (state: GuideState, today: ISODate): boolean => !state.ended && dayOf(state, today) < GUIDE_DAYS;
+/** Less than five days here. A sign-up in the future (the clock of the phone was ahead) is over: it could last for months. */
+export const isNew = (state: GuideState, today: ISODate): boolean => dayOf(state, today) >= 0 && dayOf(state, today) < GUIDE_DAYS;
+/** It still has something to say. */
+export const isActive = (state: GuideState, today: ISODate): boolean => isNew(state, today) && !state.ended && state.closed < MAX_CLOSED;
 export const isPast = (state: GuideState, id: string): boolean => state.past.some((p) => p.id === id);
 export const isDone = (state: GuideState, id: string): boolean => state.past.some((p) => p.id === id && p.done);
 
@@ -101,15 +104,15 @@ export function offer(state: GuideState, options: { lessons: readonly string[]; 
 
 /** Tried, answered or found alone. */
 export function learn(state: GuideState, id: string): GuideState {
-  return isDone(state, id) ? state : { ...settle(state, id, true), closed: 0 };
+  if (isDone(state, id)) return state;
+  // Whoever closed three in a row is not asked again for finding something alone.
+  return { ...settle(state, id, true), closed: state.closed < MAX_CLOSED ? 0 : state.closed };
 }
 
 /** Closed: it does not come back, and nothing else is offered until tomorrow. */
 export function close(state: GuideState, today: ISODate): GuideState {
   if (!state.current) return state;
-  const closed = state.closed + 1;
-  const s = settle(state, state.current.id, false);
-  return { ...s, offered: { on: today, count: PER_DAY }, closed, ended: s.ended || closed >= MAX_CLOSED };
+  return { ...settle(state, state.current.id, false), offered: { on: today, count: PER_DAY }, closed: state.closed + 1 };
 }
 
 /** «Ver todo»: the whole app in sight; the guide goes on. */

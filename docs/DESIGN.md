@@ -178,7 +178,7 @@ lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nut
 ### Tú
 iOS Settings: name and username, then `List`s with every row visible and its value at the right. No folds, no
 subtitles. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta. In a new account the rows of the later phases are
-behind «Ver todo · 9 más» for up to three days (`features/guide/stage.ts`): too much at once was the first thing people
+behind «Ver todo · 9 más» for up to two days (`features/guide/stage.ts`): too much at once was the first thing people
 noticed. Guía is the index: titles only, except a gesture, which no screen explains.
 
 ### Coach

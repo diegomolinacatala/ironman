@@ -10,6 +10,7 @@ import {
   close,
   isActive,
   isDone,
+  isNew,
   isPast,
   learn,
   offer,
@@ -64,16 +65,19 @@ describe('pace of the guide', () => {
     expect(enter(s, 1).current?.id).toBe('b');
   });
 
-  test('three closed in a row end it; trying one starts the count again', () => {
+  test('three closed in a row silence it for good, but whoever has just arrived still is; trying one starts the count again', () => {
     let s = startState(DAY);
     for (let i = 0; i < MAX_CLOSED; i++) s = close(enter(s, i), at(i));
-    expect(s.ended).toBe(true);
+    expect(isActive(s, at(3))).toBe(false);
+    expect(isNew(s, at(3))).toBe(true);
+    // Finding something alone is no reason to come back.
+    expect(isActive(learn(s, 'e'), at(3))).toBe(false);
 
     let kept = close(enter(startState(DAY), 0), DAY);
     kept = close(enter(kept, 1), at(1));
     kept = learn(enter(kept, 2), 'c');
     kept = close(enter(kept, 2), at(2));
-    expect(kept.ended).toBe(false);
+    expect(isActive(kept, at(3))).toBe(true);
   });
 
   test('five days, whatever is left', () => {
@@ -81,6 +85,8 @@ describe('pace of the guide', () => {
     expect(GUIDE_DAYS).toBe(5);
     expect(isActive(s, at(4))).toBe(true);
     expect(isActive(s, at(5))).toBe(false);
+    // The clock of the phone was ahead when signing up: not a guide for months.
+    expect(isNew(s, at(-1))).toBe(false);
   });
 
   test('the goodbye, tried or closed, is the last thing', () => {

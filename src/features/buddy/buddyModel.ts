@@ -8,6 +8,8 @@ export const BUDDY_SIZE = 64;
 export const BUDDY_MARGIN = 8;
 /** Part of the bubble that stays on screen when it is pushed aside (enough to peek with one eye). */
 export const BUDDY_PEEK = 30;
+/** Height the tab bar takes over the safe area (the floating one of iOS 26 included): the figure never rests on it. */
+const TAB_BAR = 64;
 /** How far ahead a flick is projected to decide where the figure lands. */
 const FLING_MS = 150;
 
@@ -22,7 +24,7 @@ export interface BuddyPlace {
 }
 
 /** Right over the tabs, where it covers less of the screen. */
-export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 0.92, tucked: false };
+export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 1, tucked: false };
 
 /** Window size and safe-area insets. */
 export interface BuddyBounds {
@@ -41,7 +43,7 @@ const clamp = (value: number, min: number, max: number): number => Math.min(Math
 
 function yRange(bounds: BuddyBounds): { min: number; max: number } {
   const min = bounds.top + BUDDY_MARGIN;
-  return { min, max: Math.max(min, bounds.height - bounds.bottom - BUDDY_SIZE - BUDDY_MARGIN) };
+  return { min, max: Math.max(min, bounds.height - bounds.bottom - TAB_BAR - BUDDY_SIZE - BUDDY_MARGIN) };
 }
 
 /** While dragged the figure may leave the screen sideways, but a sliver always stays reachable. */

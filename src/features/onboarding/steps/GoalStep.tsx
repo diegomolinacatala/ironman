@@ -57,8 +57,11 @@ function GoalForm({ nav, profile, races }: GoalStepProps & { races: Race[] }) {
   const [raceOpen, setRaceOpen] = useState(goal.raceId !== null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const set = (patch: Partial<GoalInput>) => setGoal((prev) => ({ ...prev, ...patch }));
-  const setRace = (patch: Partial<GoalInput['race']>) => setGoal((prev) => ({ ...prev, race: { ...prev.race, ...patch } }));
+  const set = (patch: Partial<GoalInput>) => {
+    setError(null);
+    setGoal((prev) => ({ ...prev, ...patch }));
+  };
+  const setRace = (patch: Partial<GoalInput['race']>) => set({ race: { ...goal.race, ...patch } });
 
   const onNext = async () => {
     if (saving) return;
@@ -88,30 +91,13 @@ function GoalForm({ nav, profile, races }: GoalStepProps & { races: Race[] }) {
   };
 
   return (
-    <StepLayout nav={nav} busy={saving} primary={{ label: 'Continuar', onPress: () => void onNext(), loading: saving }}>
+    <StepLayout nav={nav} busy={saving} error={error} primary={{ label: 'Continuar', onPress: () => void onNext(), loading: saving }}>
       <View style={styles.block}>
         <View style={styles.chips}>
           {PURPOSES.map((purpose) => (
             <Chip key={purpose} label={PURPOSE_LABEL[purpose]} selected={goal.purpose === purpose} onPress={() => set({ purpose })} />
           ))}
         </View>
-        {goal.purpose === 'race' && !raceOpen ? (
-          <Button label="Añadir carrera (opcional)" icon="add" variant="secondary" onPress={() => setRaceOpen(true)} />
-        ) : null}
-        {goal.purpose === 'race' && raceOpen ? (
-          <View style={styles.block}>
-            <TextField
-              label="Nombre de la carrera"
-              value={goal.race.name}
-              placeholder="Triatlón de Valencia"
-              autoCapitalize="words"
-              maxLength={80}
-              onChangeText={(name) => setRace({ name })}
-            />
-            <RaceDateField value={goal.race.date} onChange={(date) => setRace({ date })} />
-            <DistancePicker value={goal.race.distance} onChange={(distance) => setRace({ distance })} />
-          </View>
-        ) : null}
       </View>
       <View style={styles.block}>
         <Text variant="heading" accessibilityRole="header">
@@ -129,7 +115,23 @@ function GoalForm({ nav, profile, races }: GoalStepProps & { races: Race[] }) {
           ))}
         </View>
       </View>
-      {error ? <ErrorNotice message={error} /> : null}
+      {goal.purpose === 'race' && !raceOpen ? (
+        <Button label="Añadir carrera (opcional)" icon="add" variant="secondary" onPress={() => setRaceOpen(true)} />
+      ) : null}
+      {goal.purpose === 'race' && raceOpen ? (
+        <View style={styles.block}>
+          <TextField
+            label="Nombre de la carrera"
+            value={goal.race.name}
+            placeholder="Triatlón de Valencia"
+            autoCapitalize="words"
+            maxLength={80}
+            onChangeText={(name) => setRace({ name })}
+          />
+          <RaceDateField value={goal.race.date} onChange={(date) => setRace({ date })} />
+          <DistancePicker value={goal.race.distance} onChange={(distance) => setRace({ distance })} />
+        </View>
+      ) : null}
     </StepLayout>
   );
 }

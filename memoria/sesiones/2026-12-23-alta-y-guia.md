@@ -5,11 +5,11 @@
 **Objetivo.** Acordado por David y Diego: un alta rápida, con botones y sin rellenar nada, que además conecte con todo; enseñar primero lo básico y el resto conforme se usa, en pocos días; preguntar cosas muy sencillas más adelante; y no ser pesados, porque lo que sale en cada entrada se cierra sin leer. David puso el tope: **cinco días como máximo**.
 
 **Cambios comunes.**
-- **Alta en cinco pasos**: nombre, para qué y deportes, las preguntas de un toque, «¿Qué conectamos?» y el plan. Unas 9 pantallas, de 11 a 13 toques y solo el nombre por escribir. Ningún deporte viene marcado, la barra avanza con cada respuesta y «Atrás» reabre la última pregunta. Quien las deja con «Ahora no» sin decir su nivel empieza con un plan de principiante.
+- **Alta en cinco pasos**: nombre, para qué y deportes, las preguntas de un toque, «¿Qué conectamos?» y el plan. Unas 9 pantallas, de 11 a 13 toques y solo el nombre por escribir. Ningún deporte viene marcado (el aviso, si falta, sale junto al botón), la barra avanza con cada respuesta y «Atrás» reabre la última pregunta. Quien las deja con «Ahora no» sin decir su nivel empieza con un plan de principiante.
 - **«¿Qué conectamos?»**: reloj (Apple Salud, valga para la marca que valga), calendario (con sus calendarios a la vista, para quitar los que no se quieran leer), avisos y Claude, todo apagado y opcional. Al encender uno sale el aviso de iOS, sin pantalla nuestra en medio. Sustituye a los pasos guiados de Garmin, COROS, Claude, calendario e informe, que estaban detrás de «Conectar primero». La clave de Garmin y el enlace de Claude siguen en Tú, y Claude dice ahora qué va a leer.
 - **Avisos tranquilos en una cuenta nueva**: el recordatorio antes de cada entreno y las novedades de los amigos. El informe, la pregunta de la noche, el recordatorio del domingo y el de acostarse se encienden en Tú. El permiso ya no sale de golpe al acabar el alta.
 - **Una cosa como mucho se abre sola en cada entrada** (`src/lib/entry.ts`): «Sobre ti», la hoja de la mañana o el ranking del lunes. En una cuenta nueva, la hoja de la mañana solo se abre mientras se conteste.
-- **La app se abre por fases** (`guide/stage.ts`): el primer día, lo básico; una fase más cada día, o antes si se usa; todo al cuarto. No se bloquea nada y Tú › «Ver todo» lo abre al momento.
+- **La app se abre por fases** (`guide/stage.ts`): el primer día, lo básico; una fase más cada día, o antes si se usa; todo al tercero. No se bloquea nada y Tú › «Ver todo» lo abre al momento.
 - **La guía** (`src/features/guide`): catálogo de funciones, una frase y un botón cada una; se aprende al abrir la pantalla, por el camino que sea. Una cosa por entrada y dos al día. Desde el segundo día, una pregunta opcional de «Sobre ti» al día como mucho. El quinto se despide. Tú › Guía es el índice de todo.
 - **Durante esos cinco días Hoy no riñe** por sesiones perdidas: nadie ha aprendido aún a marcarlas.
 - **Tú › Reloj** dice de dónde llegan los datos de verdad. Antes ponía «Garmin» sin nada conectado.
@@ -17,6 +17,6 @@
 
 **Decisiones y por qué.**
 - Lo que ha visto cada uno se guarda solo en su teléfono (`rti.guide.v1`): no hay migración, no sale nada de uso y al borrar la cuenta se borra. Quien ya tenía cuenta no ve ninguna guía.
-- Quien ya tenía cuenta no nota nada: ve toda la app, como siempre, y conserva su hoja de la mañana. Solo cambian dos cosas para todos: el ranking del lunes espera a la siguiente entrada si ya se ha abierto algo, y la figura del coach descansa más abajo si nunca se ha movido.
+- Quien ya tenía cuenta no nota nada: ve toda la app, como siempre, y conserva su hoja de la mañana. Solo cambian dos cosas para todos: el ranking del lunes espera a la siguiente entrada si ya se ha abierto algo, y la figura del coach descansa justo encima de las pestañas, sin taparlas; Hoy deja sitio debajo para poder apartar lo que cubra.
 - No se vuelve a ofrecer lo que ya se ofreció en el alta (reloj, calendario, avisos, Claude): solo está en Tú › Guía. Además evita el patrón que Apple rechazó (una tarjeta con «Ahora no» antes de un permiso).
 - Sin tutorial de pantallas al entrar, sin ventanas encima y sin avisos push para enseñar funciones.

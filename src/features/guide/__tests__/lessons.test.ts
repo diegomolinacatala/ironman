@@ -4,7 +4,7 @@ import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
 import { applyAnswer, nextOneTap, requiredProgress } from '@/features/context/interviewModel';
 
 import { learn, settle, startState, type GuideState } from '../guideModel';
-import { LAST_LESSON, LESSONS, NO_FACTS, PHASES, isLearnt, lessonAt, openLessons, phaseOrder, type GuideFacts, type Phase } from '../lessons';
+import { LAST_LESSON, LESSONS, NO_FACTS, PHASES, isLearnt, lessonAt, openLessons, type GuideFacts, type Phase } from '../lessons';
 
 const FACTS: GuideFacts = { ...NO_FACTS, purpose: 'fitness', nextWorkoutId: 'w1' };
 const START = startState('2026-12-23');
@@ -23,12 +23,11 @@ describe('lessons', () => {
   });
 
   test('the basics first, and only what is in sight', () => {
-    expect(ids({})).toEqual(['workout', 'talk', 'move', 'friend', 'meal']);
+    expect(ids({ aiReady: true })).toEqual(['workout', 'talk', 'move', 'friend', 'meal']);
     expect(ids({}, START, ['basics'])).toEqual(['workout', 'talk', 'move']);
   });
 
-  test('who came to train with friends meets that part first, from the first day', () => {
-    expect(phaseOrder('friends').slice(0, 2)).toEqual(['basics', 'others']);
+  test('who came to train with friends meets that part first', () => {
     expect(ids({ purpose: 'friends' })[0]).toBe('friend');
   });
 
@@ -41,6 +40,8 @@ describe('lessons', () => {
 
   test('nothing impossible, tried or without use: the season needs a race', () => {
     expect(ids({ hasRace: true })).toContain('season');
+    // Without the permission of the AI the photo comes back blank.
+    expect(ids({})).not.toContain('meal');
     expect(ids({})).not.toContain('season');
     expect(ids({ nextWorkoutId: null })[0]).toBe('talk');
     expect(ids({ friends: 1 })).toEqual(expect.arrayContaining(['meetup']));

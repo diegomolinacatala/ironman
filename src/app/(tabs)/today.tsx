@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { ISODate, Workout } from '@/domain/types';
 import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
+import { BUDDY_MARGIN, BUDDY_SIZE } from '@/features/buddy/buddyModel';
 import { useContextPrompt } from '@/features/context/useContextPrompt';
 import { useGuideState } from '@/features/guide/guideStore';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
@@ -38,7 +39,7 @@ export default function TodayScreen() {
   const pending = usePending(data);
   const actions = useWorkoutActions();
   const sheet = useActionSheet();
-  const bottomPadding = useTabBottomPadding();
+  const bottomPadding = useTabBottomPadding(BUDDY_SIZE + BUDDY_MARGIN);
   const completing = useSheetTarget<Workout>();
   const moving = useSheetTarget<Workout>();
   const { today } = data;

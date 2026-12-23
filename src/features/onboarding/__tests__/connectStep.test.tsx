@@ -67,6 +67,8 @@ test('the time iOS takes to ask does not count: the plan waits for the four week
   await pass(PROMPT_MS + 1_000);
   expect(screen.getByText(READING)).toBeTruthy();
   expect(held()).toBe(true);
+  // The other rows do not wait for it.
+  expect(screen.getByRole('switch', { name: 'Avisos' }).props.accessibilityState?.disabled).not.toBe(true);
   await pass(8_000);
   expect(screen.queryByText(READING)).toBeNull();
   expect(held()).toBe(false);

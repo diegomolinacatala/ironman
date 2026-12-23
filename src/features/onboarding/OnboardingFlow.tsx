@@ -54,6 +54,13 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
     [progress],
   );
 
+  const prepare = useCallback(async () => {
+    if (!stateRef.current?.gentle) return;
+    // The default level of a profile is higher, and starting too hard puts people off. It is still asked later.
+    await updateProfile.mutateAsync({ level: 'beginner' });
+    persist({ gentle: false });
+  }, [updateProfile, persist]);
+
   const finish = useCallback(async () => {
     onFinishing();
     // Before the sign-up counts as done: with a guide, iOS is not asked for the alerts out of the blue (AppEffects).
@@ -76,11 +83,11 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
   if (!step) return null;
   const next = nextStepId(steps, step.id);
   const prev = prevStepId(steps, step.id);
-  const go = (to: OnboardingStepId | null, back: boolean) => {
+  const go = (to: OnboardingStepId | null, back: boolean, patch: Partial<Pick<StoredProgress, 'gentle'>> = {}) => {
     // An answer still being saved may ask to go on when this step is already behind: the plan would be made twice.
     if (!to || stateRef.current?.step !== step.id) return;
     setCameBack(back);
-    persist({ step: to });
+    persist({ step: to, ...patch });
   };
   const nav: StepNav = {
     step,
@@ -96,7 +103,7 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
     case 'goal':
       return <GoalStep nav={nav} profile={profile} />;
     case 'context':
-      return <ContextStep nav={nav} cameBack={cameBack} />;
+      return <ContextStep nav={nav} cameBack={cameBack} onLeave={(knowsLevel) => go(next, false, { gentle: !knowsLevel })} />;
     case 'connect':
       return <ConnectStep nav={nav} profile={profile} />;
     case 'plan':
@@ -105,6 +112,7 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
           nav={nav}
           plannedWeeks={state.plannedWeeks}
           onWeekPlanned={(week) => persist({ plannedWeeks: [...(stateRef.current?.plannedWeeks ?? []), week] })}
+          prepare={prepare}
           onFinish={finish}
         />
       );

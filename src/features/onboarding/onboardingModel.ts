@@ -59,10 +59,12 @@ export interface StoredProgress {
   step: OnboardingStepId;
   /** Mondays whose first plan was already generated and applied (never applied twice). */
   plannedWeeks: string[];
+  /** The questions were put off before saying the level: the first plan is a beginner's. */
+  gentle: boolean;
 }
 
 export function emptyProgress(step: OnboardingStepId): StoredProgress {
-  return { version: PROGRESS_VERSION, step, plannedWeeks: [] };
+  return { version: PROGRESS_VERSION, step, plannedWeeks: [], gentle: false };
 }
 
 export function parseStoredProgress(value: unknown): StoredProgress | null {
@@ -74,6 +76,7 @@ export function parseStoredProgress(value: unknown): StoredProgress | null {
     // A step that no longer exists (the four connection ones) resumes at the questions, which skip what is answered.
     step: isOnboardingStepId(record.step) ? record.step : 'context',
     plannedWeeks: Array.isArray(record.plannedWeeks) ? record.plannedWeeks.filter((w): w is string => typeof w === 'string') : [],
+    gentle: record.gentle === true,
   };
 }
 

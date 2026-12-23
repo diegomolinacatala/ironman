@@ -15,6 +15,7 @@ let mockPath = '/today';
 let mockParams: { view?: string } = {};
 const mockPush = jest.fn();
 const mockNavigate = jest.fn();
+const mockRange = jest.fn();
 const mockWorkouts = [{ id: 'w1', status: 'planned', sport: 'run', date: '2026-12-26', startTime: '18:00' }];
 const REQUIRED = ['purpose', 'level', 'aim', 'days', 'limitations', 'time'];
 let mockProfile = { sports: ['run'], athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'fitness', answered: REQUIRED } };
@@ -26,13 +27,16 @@ jest.mock('expo-router', () => ({
   useGlobalSearchParams: () => mockParams,
 }));
 jest.mock('@/lib/entry', () => ({ useEntry: () => mockEntry }));
-jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'u1' } }) }));
+jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'u1' }, mode: 'demo' }) }));
 jest.mock('@/data/queries', () => {
   const query = <T,>(data: T, isError = false) => ({ data, isFetching: false, isError });
   const none: unknown[] = [];
   return {
     useProfile: () => query(mockProfile),
-    useWorkouts: () => query(mockWorkouts),
+    useWorkouts: (range: { from: string }) => {
+      mockRange(range.from);
+      return query(mockWorkouts);
+    },
     useRaces: () => query(none),
     useIntegrations: () => query(none),
     // A list that cannot be read never silences the guide.
@@ -116,6 +120,29 @@ describe('useGuide', () => {
     expect((await stored())?.current).toBeNull();
     await rerender(false);
     expect(lessonId(result.current)).toBe('workout');
+  });
+
+  test('nothing is spent under another screen: it waits for Hoy to be in front', async () => {
+    mockPath = '/workout/w1';
+    const { result, rerender } = await renderHook(() => useGuide(DAY, false));
+    expect(result.current).toBeNull();
+    expect((await stored())?.current).toBeNull();
+    mockPath = '/today';
+    await rerender(undefined);
+    expect(lessonId(result.current)).toBe('workout');
+  });
+
+  test('a second account signed up in the same visit has its guide too', async () => {
+    const { result } = await renderHook(() => useGuide(DAY, false));
+    expect(lessonId(result.current)).toBe('workout');
+    await act(async () => startGuide('u1', DAY));
+    expect(lessonId(result.current)).toBe('workout');
+  });
+
+  test('what was trained since the sign-up still counts on Monday', async () => {
+    await startGuide('u1', '2026-12-26');
+    await renderHook(() => useGuide('2026-12-28', false));
+    expect(mockRange).toHaveBeenLastCalledWith('2026-12-26');
   });
 
   test('the last day says goodbye and points at the rest; the sixth, nothing', async () => {
