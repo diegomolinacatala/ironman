@@ -1,0 +1,31 @@
+import { describe, expect, jest, test } from '@jest/globals';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+
+import { GLOSSARY } from '@/domain/glossary';
+
+import { InfoButton } from '../InfoButton';
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
+);
+
+describe('InfoButton', () => {
+  test('opens the meaning of its term and closes it again', async () => {
+    await render(<InfoButton term="ftp" />);
+    expect(screen.queryByText(GLOSSARY.ftp.text)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Información sobre FTP' }));
+    expect(screen.getByRole('header', { name: 'FTP' })).toBeTruthy();
+    expect(screen.getByText(GLOSSARY.ftp.text)).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Cerrar' }).at(-1)!);
+    expect(screen.queryByText(GLOSSARY.ftp.text)).toBeNull();
+  });
+
+  test('has 44 pt to touch and takes only its glyph in the row', async () => {
+    await render(<InfoButton term="hrv" />);
+    const { width, height, margin } = StyleSheet.flatten(screen.getByRole('button', { name: 'Información sobre VFC' }).props.style);
+    expect([width, height]).toEqual([44, 44]);
+    expect(Number(width) + 2 * Number(margin)).toBe(16);
+  });
+});

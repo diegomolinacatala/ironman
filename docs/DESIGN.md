@@ -22,7 +22,7 @@ The athlete said: functional, but unpleasant to open every day. Observed causes:
 - **Show the thing, not a door to the thing.** A chart, a session, a number. Never a closed row that
   describes what is inside.
 - **Ink chrome, sport colour.** The interface is black, white and grey. Colour comes from the sport.
-- **Say less.** See §5. It is a hard rule, checked in review.
+- **Say less.** See §5. It is a hard rule, checked in review. The one exception is the «i» of technical words (§5).
 - **Still by default.** Movement only answers a finger. See §4.
 
 ## 2. Colour (`colors.*`, `theme.sport(s)`)
@@ -99,6 +99,10 @@ Every rule here exists because the athlete noticed its absence.
 - Empty state: one line and one button. Error: what failed and «Reintentar».
 - Coach-written text (briefing, verdicts) shows its first sentence; the rest after «Leer más».
 - No exclamation marks, no em dashes, no emoji, no uppercase labels. The one exception is the six feed stickers (`features/social/stickers.ts`): there the emoji is the content, not copy. Likewise gold, silver and bronze exist only on the medals of Monday's podium (`features/social/Podium.tsx`).
+- **Technical words carry an «i»** (`InfoButton`, 2026-12-23): sport and food words that somebody without training would not
+  know (FTP, VFC, Carga, Afinamiento…) are explained in a small sheet, never on the screen itself. Texts live in
+  `domain/glossary.ts`: two or three sentences with what it is, what it is for and why it matters. One «i» per word and screen,
+  beside the word; everyday words (sueño, distancia, ritmo) and what the screen already says get none.
 - Accessibility labels may say more than the screen does.
 - Legal, health and AI-consent texts keep their meaning in full: shorten their surroundings, not them.
 
@@ -111,6 +115,7 @@ Every rule here exists because the athlete noticed its absence.
 | `List` + `ListRow` | `surface`, radius 16, hairlines. Row: optional bare glyph, title, `value` at the right, chevron. 52 pt min |
 | `Metric` | number + unit + small label, tabular |
 | `Sheet` | the only bottom sheet |
+| `InfoButton` | «i» in a circle, 16 pt in `textFaint` with 44 pt to touch, opens the word's meaning in a `Sheet`. Prop `info` of `Section`, `Metric` and `TextField`; on a card, in its top right corner. Never inside something that is itself pressed or read as one |
 | `Button` | `primary` ink, `secondary` `surfaceAlt` without border, `ghost` text link |
 | `Segmented` | `surfaceAlt` track, `surface` thumb that slides 200 ms |
 | `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport and time, title in `display`, step graph in white, duration / distance / zone |
