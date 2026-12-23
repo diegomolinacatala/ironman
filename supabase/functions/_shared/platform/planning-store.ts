@@ -9,6 +9,7 @@ import {
   mapLifeEvent,
   mapMetrics,
   mapNutrition,
+  mapNutritionProfile,
   mapProfile,
   mapRace,
   mapWeekPlan,
@@ -263,6 +264,13 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
         'nutrition',
       );
       return rows.map(mapNutrition);
+    },
+    async getNutritionProfile(userId) {
+      const { data, error } = await db.from('nutrition_profiles').select('weight_kg,diet,allergens,dislikes').eq('user_id', userId).maybeSingle();
+      // Before 20261224000100_nutrition.sql: the coach answers without it.
+      if (error && ['42P01', 'PGRST205'].includes(error.code)) return null;
+      if (error) throw new Error(`nutrition profile: ${error.message}`);
+      return data ? mapNutritionProfile(data) : null;
     },
     listJointSessions: (userId, from, to) => listJointSessions(db, userId, from, to),
     async updateCoachNotes(userId, notes) {

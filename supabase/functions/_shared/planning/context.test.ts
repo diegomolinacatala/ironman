@@ -165,3 +165,16 @@ test('recentSessions carry what was really done, next to the plan comparison', a
   assert.equal(ctx.recentSessions?.[0].doneSummary, "70' · 12,4 km · 5:39 /km · FC media 148 ppm");
   assert.ok(ctx.recentSessions?.[0].planVsDone, 'planVsDone is unchanged');
 });
+
+test('food: Claude gets the diet and the targets of the days it can see; without a profile there is none', async () => {
+  const state = seeded();
+  const options = { userId: USER, now: NOW, detail: 'concise' as const };
+  assert.equal((await buildPlanningContext(fakeStore(state), options)).food, undefined);
+  state.nutritionProfiles.set(USER, { weightKg: 70, diet: 'vegan', allergens: ['gluten'], dislikes: [] });
+  const { food } = await buildPlanningContext(fakeStore(state), options);
+  assert.equal(food?.diet, 'Vegana');
+  assert.deepEqual(food?.allergies, ['Gluten']);
+  assert.deepEqual(food?.targets.map((t) => t.date), ['2026-10-24', '2026-10-25'], 'today to the end of the week read');
+  state.nutritionProfiles.set(USER, { weightKg: null, diet: 'vegan', allergens: [], dislikes: [] });
+  assert.deepEqual((await buildPlanningContext(fakeStore(state), options)).food?.targets, []);
+});

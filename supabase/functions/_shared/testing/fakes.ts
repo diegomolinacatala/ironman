@@ -23,6 +23,7 @@ import type {
   JointSession,
   LifeEvent,
   NutritionLog,
+  NutritionProfile,
   PlanChange,
   Profile,
   ProposalDraft,
@@ -116,6 +117,7 @@ export interface FakeState {
   checkins: (DailyCheckin & { userId: UUID })[];
   metrics: (DailyMetrics & { userId: UUID })[];
   nutrition: (NutritionLog & { userId: UUID })[];
+  nutritionProfiles: Map<UUID, NutritionProfile>;
   joint: JointSession[];
   friends: Map<UUID, FriendSummary[]>;
   friendWeeks: Map<UUID, FriendWeekItem[]>;
@@ -137,6 +139,7 @@ export function emptyState(): FakeState {
     checkins: [],
     metrics: [],
     nutrition: [],
+    nutritionProfiles: new Map(),
     joint: [],
     friends: new Map(),
     friendWeeks: new Map(),
@@ -199,6 +202,7 @@ export function fakeStore(state: FakeState, applyResult?: ApplyChangesResult): P
     listCheckins: async (userId, from, to) => state.checkins.filter((c) => c.userId === userId && inRange(c.date, from, to)),
     listMetrics: async (userId, from, to) => state.metrics.filter((m) => m.userId === userId && inRange(m.date, from, to)),
     listNutrition: async (userId, from, to) => state.nutrition.filter((n) => n.userId === userId && inRange(n.date, from, to)),
+    getNutritionProfile: async (userId) => state.nutritionProfiles.get(userId) ?? null,
     listJointSessions: async (userId, from, to) =>
       state.joint.filter((s) => inRange(s.date, from, to) && (s.organizerId === userId || s.participants.some((p) => p.userId === userId))),
     listFriends: async (userId) => state.friends.get(userId) ?? [],

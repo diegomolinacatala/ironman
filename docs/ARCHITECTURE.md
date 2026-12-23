@@ -301,7 +301,8 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `coach` (`?mode&weekStart&lifeEventId&message`) | ui-coach | v1 links; prepares the request and hands over to `/talk` |
 | `proposal/[id]` | ui-coach | diff review, apply selected / all / discard (modal) |
 | `races/index`, `races/edit` (`?id`) | ui-coach | races list / form |
-| `nutrition` (`?date`) | ui-coach | nutrition log + fueling tips |
+| `nutrition` (`?date`) | ui-coach | nutrition log against the day's range (§35) |
+| `recipes`, `recipes/[id]`, `shopping`, `settings/nutrition` | ui-coach | recipes, one recipe, the week's shopping list, «Tu alimentación» (§35) |
 | `friends/add` | ui-together | search username, share invite (modal) |
 | `friends/[id]` (`?week`) | ui-together | full week compare + huecos + oportunidades |
 | `joint/new` (`?friendId&friendIds&date&sport&startTime&durationMin&fromWorkoutId&title&intensity&location&open`) | ui-together | propose quedada (modal) |
@@ -1201,3 +1202,28 @@ Migration `20261222000200_workout_routes.sql` (deploy before the `garmin` functi
 - Repository, GitHub Pages URLs, Supabase project and applied migrations.
 
 The device calendar "Road to Ironman" is still recognised as ours (`integrations/calendar/trainingCalendarTitle.ts`) and renamed on the next sync. Athletes who connected Claude before keep the old connector name; the MCP instructions say both are the same.
+
+## 35. Food next to training (2026-12-23)
+
+Migration `20261224000100_nutrition.sql` (deploy before the functions and the app). Tests: `supabase/tests/nutrition.test.ts`,
+`domain/__tests__/{nutritionPlan,recipes}.test.ts`, `features/meal/__tests__/mealQueue.test.ts`, `features/food/__tests__/foodScreens.test.tsx`.
+
+- **A photo and nothing else** — `useMealFlow` keeps the photo on the phone (`keepMealPhoto`), queues it (`features/meal/mealQueue.ts`,
+  AsyncStorage, per account) and closes the screen. `integrations/effects/useMealQueue.ts` analyses and saves one at a time, on start,
+  on coming back to the app and on a timer. The photo id is the row id, so a lost answer never saves a meal twice. Without connection or AI quota
+  the photo waits; a photo without food, or one that keeps failing, stays in `/nutrition` to be written by hand. A low-confidence
+  estimate is saved with `needs_review` («Por revisar»), and opening it offers half, one, one and a half and double portions. The AI permission is asked before the first photo.
+- **Usual meals** — `frequentMeals.ts`: the same meal twice in the last weeks (compared by word stems: the AI never words it twice alike) is offered as a row that logs it again. No AI.
+- **The day's range** — `domain/nutritionTargets.ts` (mirrored): carbohydrate and protein per kg from the hardest thing of the day
+  (`FUEL_LEVELS`), shown as a range. It is guidance for healthy adults, not a weight-loss
+  plan, and on the longest days it can still fall short of what was spent. Race day has its own minimum. Without a weight there is no target.
+- **Recipes** — `domain/{foods,recipes}.ts`: a catalogue written by us, macros and allergens summed from each food. `recipeMatch.ts`
+  filters by diet, allergens and dislikes and ranks by what the athlete usually eats and by the day. Foods that usually carry an allergen
+  in shops (muesli, stock, bread, hummus) are marked with it. The app always says to read the label.
+- **Menu and shopping** — `domain/menuPlan.ts`, stored in `meal_plans` (one row per week). Pressing «Preparar» is the opt-in and it is
+  not offered until «Tu alimentación» is saved. Each day keeps the level it was built for: when training or weight changes, `outdatedDays` offers
+  «Ajustar» and touches only those days. An allergy added later hides the unsafe dishes at once (`fitPlan`) in Menu, Compra and Hoy.
+- **Coach and Claude** — diet and allergies are in every dossier when there is something to respect; weight, targets and meals only
+  when the question is about eating (`food` topic in `coach/topics.ts`). `get_planning_context` always includes `food`. Prompts are unchanged.
+- **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
+- **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.

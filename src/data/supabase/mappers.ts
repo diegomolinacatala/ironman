@@ -36,6 +36,7 @@ import {
   type MetricsDraft,
   type NutritionDraft,
   type NutritionLog,
+  type NutritionPatch,
   type PlanProposal,
   type Profile,
   type ProfilePatch,
@@ -627,6 +628,8 @@ export function rowToNutrition(row: NutritionRow): NutritionLog {
     carbsG: asNumber(row.carbs_g),
     proteinG: asNumber(row.protein_g),
     fatG: asNumber(row.fat_g),
+    ...(row.needs_review ? { needsReview: true } : {}),
+    ...(row.recipe_id ? { recipeId: row.recipe_id } : {}),
     createdAt: row.created_at,
   };
 }
@@ -642,6 +645,8 @@ export function nutritionToRow(n: NutritionLog): NutritionRow {
     carbs_g: n.carbsG,
     protein_g: n.proteinG,
     fat_g: n.fatG,
+    ...(n.needsReview ? { needs_review: true } : {}),
+    ...(n.recipeId ? { recipe_id: n.recipeId } : {}),
     created_at: n.createdAt,
   };
 }
@@ -652,6 +657,10 @@ function roundOrNull(value: number | null | undefined): number | null {
 
 export function nutritionDraftToInsert(draft: NutritionDraft, userId: string): Row {
   return {
+    ...(draft.id ? { id: draft.id } : {}),
+    // Only when they say something: a database without the nutrition migration still takes a plain meal.
+    ...(draft.needsReview ? { needs_review: true } : {}),
+    ...(draft.recipeId ? { recipe_id: draft.recipeId } : {}),
     user_id: userId,
     date: draft.date,
     meal: draft.meal,
@@ -661,6 +670,20 @@ export function nutritionDraftToInsert(draft: NutritionDraft, userId: string): R
     protein_g: roundOrNull(draft.proteinG),
     fat_g: roundOrNull(draft.fatG),
   };
+}
+
+/** Only the fields of the patch. */
+export function nutritionPatchToRow(patch: NutritionPatch): Row {
+  const row: Row = {};
+  if (patch.date !== undefined) row.date = patch.date;
+  if (patch.meal !== undefined) row.meal = patch.meal;
+  if (patch.description !== undefined) row.description = patch.description.trim();
+  if (patch.kcal !== undefined) row.kcal = roundOrNull(patch.kcal);
+  if (patch.carbsG !== undefined) row.carbs_g = roundOrNull(patch.carbsG);
+  if (patch.proteinG !== undefined) row.protein_g = roundOrNull(patch.proteinG);
+  if (patch.fatG !== undefined) row.fat_g = roundOrNull(patch.fatG);
+  if (patch.needsReview !== undefined) row.needs_review = patch.needsReview;
+  return row;
 }
 
 // ---------------------------------------------------------------------------

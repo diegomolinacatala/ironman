@@ -132,7 +132,9 @@ Bell at the right. Then, in order:
    weekly questions, ride companion, context): the first one only, with its one or two actions, and
    «2 más» → `/notifications`.
 5. **Coach bar**: one line that looks like a text field, «Habla con tu coach», mic and camera.
-No meals, no folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
+6. **Meals line** (only today, 2026-12-23): one row, «Comidas», with what was eaten against the day's range or the next dish of
+   the menu → `/nutrition`. Numbers only, never red, never «te has pasado».
+No folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
 
 ### Morning check-in (`/morning`)
 One sheet, one screen, no steps, no transitions. «Buenos días, Diego». Illness question first when there is
@@ -142,7 +144,7 @@ Saving swaps the content (one 160 ms fade) for the result: ring, one word, one s
 `SessionHero`, and «Empezar el día». The report fills its line when it arrives; nobody waits for it.
 
 ### Plan
-Title «Plan», segmented Semana / Temporada. Week row: «14-20 dic» with arrows, hours done / planned, and one
+Title «Plan», segmented Semana / Temporada / Comidas (the week's menu; `features/food/MenuView.tsx`). Week row: «14-20 dic» with arrows, hours done / planned, and one
 thin bar split by sport. Then the **agenda**: seven days, day at the left, `SessionRow`s at the right, star
 on key sessions, one line for rest days and life events. The whole week fits on one screen. The hour grid
 stays as the second view behind a header icon. «+» menu: Entreno, Imprevisto, Planificar semana, Importar plan.

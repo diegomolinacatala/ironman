@@ -563,6 +563,8 @@ export interface MealAnalysis {
   /** One short tip related to today's training, or null. */
   tip: string | null;
   engine: 'ai' | 'rules';
+  /** Why the AI did not answer (`engine: 'rules'` only): its error code, 'disabled', 'timeout'… */
+  fallbackReason?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -619,10 +621,18 @@ export interface NutritionLog {
   carbsG: number | null;
   proteinG: number | null;
   fatG: number | null;
+  /** Saved by itself from a photo the AI was not sure about: the athlete has not looked at it yet. */
+  needsReview?: boolean;
+  /** Recipe of the catalogue it was logged from (domain/recipes.ts); absent = none. */
+  recipeId?: string | null;
   createdAt: ISODateTime;
 }
 
 export interface NutritionDraft {
+  /** Chosen by the app when a retry must not write the meal twice (photo queue). */
+  id?: UUID;
+  needsReview?: boolean;
+  recipeId?: string | null;
   date: ISODate;
   meal: MealSlot;
   description: string;
@@ -630,6 +640,56 @@ export interface NutritionDraft {
   carbsG?: number | null;
   proteinG?: number | null;
   fatG?: number | null;
+}
+
+export type NutritionPatch = Partial<Omit<NutritionDraft, 'id' | 'recipeId'>>;
+
+export const DIETS = ['omnivore', 'pescatarian', 'vegetarian', 'vegan'] as const;
+export type Diet = (typeof DIETS)[number];
+
+/** The 14 allergens of EU regulation 1169/2011. */
+export const ALLERGENS = [
+  'gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk',
+  'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+
+/** «Tu alimentación» (`nutrition_profiles`): private to the athlete, never part of the public profile. */
+export interface NutritionProfile {
+  /** Null = not told: no daily target and menu portions of one serving. */
+  weightKg: number | null;
+  diet: Diet;
+  allergens: Allergen[];
+  /** Foods the athlete does not eat, free words («champiñones»). */
+  dislikes: string[];
+  /** Wants a weekly menu and its shopping list. */
+  /** People the shopping list is for (1–8). */
+  servings: number;
+}
+
+/** How much a day's training asks for (domain/nutritionTargets.ts), least first. */
+export const FUEL_LEVELS = ['rest', 'easy', 'moderate', 'long', 'very_long', 'load'] as const;
+export type FuelLevel = (typeof FUEL_LEVELS)[number];
+
+export const MENU_SLOTS = ['breakfast', 'lunch', 'snack', 'dinner'] as const;
+export type MenuSlot = (typeof MENU_SLOTS)[number];
+
+export interface MenuMeal {
+  date: ISODate;
+  slot: MenuSlot;
+  recipeId: string;
+  /** Servings for the athlete, in quarters (0.75 = three quarters of the recipe). */
+  portion: number;
+}
+
+/** The menu of one week (`meal_plans`), with what is already in the basket. */
+export interface MealPlan {
+  weekStart: ISODate;
+  meals: MenuMeal[];
+  /** Fuel level each day was planned for: when the training changes, the menu can be adjusted. */
+  levels: Record<ISODate, FuelLevel>;
+  /** Grams already bought, by food id. */
+  bought: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------

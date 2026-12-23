@@ -129,6 +129,28 @@ describe('Supabase planning & wellness', () => {
     expect((await repo.createNutrition({ date: '2026-10-25', meal: 'lunch', description: 'Arroz', kcal: 700 })).carbsG).toBe(90);
     await expect(repo.createNutrition({ date: '2026-10-25', meal: 'lunch', description: '  ' })).rejects.toMatchObject({ code: 'validation' });
   });
+
+  it('a meal whose answer was lost is found by its id instead of saved twice', async () => {
+    const row = { id: 'photo-1', user_id: 'me', date: '2026-10-25', meal: 'lunch', description: 'Arroz', kcal: 700, created_at: ISO };
+    const { repo } = repoWith({ nutrition_logs: [{ data: null, error: { code: '23505', message: 'duplicate' } }, { data: row, error: null }] });
+    expect((await repo.createNutrition({ id: 'photo-1', date: '2026-10-25', meal: 'lunch', description: 'Arroz', kcal: 700 })).id).toBe('photo-1');
+  });
+
+  it('without the nutrition migration meals are still saved and the profile reads as not filled in', async () => {
+    const row = { id: 'n', user_id: 'me', date: '2026-10-25', meal: 'lunch', description: 'Arroz', kcal: 700, created_at: ISO };
+    const missingTable = { data: null, error: { code: 'PGRST205', message: 'missing' } };
+    const { repo, calls } = repoWith({
+      nutrition_logs: [{ data: null, error: { code: 'PGRST204', message: "Could not find the 'needs_review' column" } }, { data: row, error: null }],
+      nutrition_profiles: missingTable,
+      meal_plans: missingTable,
+    });
+    await repo.createNutrition({ date: '2026-10-25', meal: 'lunch', description: 'Arroz', kcal: 700, needsReview: true, recipeId: 'x' });
+    const retry = chainArgs(calls.filter((c) => c.target === 'nutrition_logs')[1], 'insert')?.[0] as Record<string, unknown>;
+    expect('needs_review' in retry || 'recipe_id' in retry).toBe(false);
+    expect(await repo.getNutritionProfile()).toBeNull();
+    expect(await repo.getMealPlan('2026-10-26')).toBeNull();
+    await expect(repo.saveNutritionProfile({ weightKg: 70, diet: 'omnivore', allergens: [], dislikes: [], servings: 1 })).rejects.toMatchObject({ code: 'unavailable' });
+  });
 });
 
 describe('Supabase inbox & social RPCs', () => {

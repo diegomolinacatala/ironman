@@ -58,6 +58,10 @@ jest.mock('../ReadinessLine', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { ReadinessLine: () => <Text>línea de disposición</Text> };
 });
+jest.mock('../FoodRow', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { FoodRow: () => <Text>línea de comidas</Text> };
+});
 jest.mock('@/features/workouts/useWorkoutActions', () => ({ useWorkoutActions: () => mockActions }));
 jest.mock('@/features/workouts/coachAdapters', () => ({
   easierPatch: (w: Workout, t: Thresholds | null) => mockEasierPatch(w, t),

@@ -7,6 +7,7 @@
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  Allergen,
   AthleteContext,
   AthleteLevel,
   BodyArea,
@@ -14,6 +15,8 @@ export type {
   ContextHabits,
   ContextPeriod,
   ContextSport,
+  Diet,
+  FuelLevel,
   LifeLoad,
   Occupation,
   SportBackground,
