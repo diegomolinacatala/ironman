@@ -47,10 +47,12 @@
   - **Nominatim (OpenStreetMap)** recibe el texto que escribes al buscar tu ciudad. Guardamos las
     búsquedas (sin saber quién las hizo) 30 días para no repetirlas.
   Puedes quitar tu ciudad cuando quieras en *Tú › Entrenamiento › Tu ciudad para el tiempo*.
-- **OpenStreetMap (mapa del recorrido).** Al abrir una sesión con recorrido, la app descarga de los
-  servidores de la Fundación OpenStreetMap las imágenes del mapa de esa zona. OpenStreetMap recibe tu
-  dirección IP y qué zona del mapa se pide, nunca el recorrido, tu nombre ni tu cuenta. Los datos del
-  mapa son © colaboradores de OpenStreetMap (licencia ODbL).
+- **Mapa del recorrido.** Al abrir una sesión con recorrido, el mapa de esa zona se pide desde tu
+  dispositivo. Quien lo sirve recibe tu dirección IP y qué zona del mapa se pide, nunca el recorrido,
+  tu nombre ni tu cuenta. La app no usa ni pide tu ubicación:
+  - **Apple (Apple Maps)**, en el iPhone con iOS 17 o posterior.
+  - **OpenStreetMap** (Fundación OpenStreetMap), en la versión web y en iPhone con iOS anterior. Los
+    datos del mapa son © colaboradores de OpenStreetMap (licencia ODbL).
 - **Tu propio Claude**, solo si tú creas el conector: lo que tu Claude lea o escriba en la app queda
   sujeto también a tu relación con Anthropic. La app no envía nada a Anthropic por su cuenta.
 
