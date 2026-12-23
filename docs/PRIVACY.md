@@ -58,7 +58,7 @@ los encargados anteriores para prestarte el servicio. Puedes retirar el permiso 
 
 ## Conservación y borrado
 
-Conservamos tus datos mientras tengas cuenta. En **Tú > Borrar cuenta** eliminas tu cuenta y todos tus
+Conservamos tus datos mientras tengas cuenta. En **Tú > Cuenta > Eliminar cuenta** eliminas tu cuenta y todos tus
 datos de forma inmediata e irreversible (si entraste con Apple, también revocamos el acceso de la app a
 tu Apple ID). Las claves de Garmin se guardan cifradas y se borran al desconectar.
 

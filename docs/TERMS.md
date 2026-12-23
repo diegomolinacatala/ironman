@@ -32,7 +32,7 @@ expulsamos a quien lo publicó.
 
 ## Tu cuenta
 
-Puedes borrar tu cuenta y todos tus datos cuando quieras en *Tú › Borrar cuenta*. Podemos cerrar cuentas
+Puedes borrar tu cuenta y todos tus datos cuando quieras en *Tú › Cuenta › Eliminar cuenta*. Podemos cerrar cuentas
 que incumplan estas normas.
 
 ## Servicio
