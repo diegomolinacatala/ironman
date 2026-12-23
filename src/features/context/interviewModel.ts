@@ -310,6 +310,13 @@ export function nextQuestion(ctx: AthleteContext, sports: readonly TrainableSpor
   return questionsFor(ctx, sports).find((q) => (q.required || !requiredOnly) && !ctx.answered.includes(q.id)) ?? null;
 }
 
+/** The next optional question that one tap answers: what the guide asks on its own, a day here and there. */
+export function nextOptionalChoice(ctx: AthleteContext, sports: readonly TrainableSport[]): ChoiceQuestion | null {
+  return (
+    questionsFor(ctx, sports).find((q): q is ChoiceQuestion => q.kind === 'choice' && !q.required && !ctx.answered.includes(q.id)) ?? null
+  );
+}
+
 /** «Atrás» at sign-up: the last required answer, to be asked again; null = none but the purpose, which is the step before. */
 export function reopenLast(ctx: AthleteContext, sports: readonly TrainableSport[]): AthleteContext | null {
   const last = questionsFor(ctx, sports).filter((q) => q.required && ctx.answered.includes(q.id)).at(-1);

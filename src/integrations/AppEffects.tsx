@@ -25,6 +25,7 @@ import { useAuth, useRepository } from '@/data/context';
 import { useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { maxDate, minDate, todayISO } from '@/domain/dates';
 import type { DateRange, ISODate } from '@/domain/types';
+import { useGuideState } from '@/features/guide/guideStore';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
 import { useWeatherChecks } from '@/features/weather/useWeatherChecks';
 
@@ -85,7 +86,9 @@ export function AppEffects(): null {
     void removeLegacyDeviceKeys();
   }, []);
 
-  usePushRegistration(ready, userId, repo);
+  // Whoever signed up on this device was offered the alerts there, and the guide offers them again: iOS never asks out of the blue.
+  const guide = useGuideState();
+  usePushRegistration(ready, userId, repo, guide === undefined ? null : guide === null);
   useNotificationRouting(ready);
   useForegroundSync(ready, repo, userId, onActive);
   useGarminForegroundSync(signedInAndOnboarded && isGarminWatch(profile), repo, userId);

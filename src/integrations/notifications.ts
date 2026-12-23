@@ -106,8 +106,8 @@ export function apnsTokenFrom(deviceToken: Notifications.DevicePushToken): strin
 
 /**
  * Gets this iPhone's raw APNs device token (the `push-dispatch` function sends
- * straight to Apple, no Expo push service) and stores it server-side. Asks for
- * permission only when it was never asked. Returns null (without throwing) on
+ * straight to Apple, no Expo push service) and stores it server-side. With `ask`,
+ * asks for permission when it was never asked. Returns null (without throwing) on
  * web, Android, simulators, denied permission, an unexpected token or network
  * errors.
  *
@@ -115,11 +115,11 @@ export function apnsTokenFrom(deviceToken: Notifications.DevicePushToken): strin
  * data layer can always unregister it on sign-out / account deletion (deleting
  * a token that never got registered is a harmless no-op).
  */
-export async function registerForPush(repo: Repository): Promise<string | null> {
+export async function registerForPush(repo: Repository, ask = true): Promise<string | null> {
   if (Platform.OS !== 'ios' || !Device.isDevice) return null;
   try {
     let status = await getNotificationPermission();
-    if (status === 'undetermined') status = (await requestNotificationPermission()) ? 'granted' : 'denied';
+    if (status === 'undetermined' && ask) status = (await requestNotificationPermission()) ? 'granted' : 'denied';
     if (status !== 'granted') return null;
     const token = apnsTokenFrom(await Notifications.getDevicePushTokenAsync());
     if (!token) {

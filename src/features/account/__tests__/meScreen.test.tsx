@@ -160,12 +160,12 @@ describe('Tú', () => {
     for (const title of ['Carreras', 'Horarios', 'Preferencias', 'Perfil y zonas', 'Sobre ti', 'Sitios y tiempo', 'Importar plan']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
     }
-    for (const title of ['Reloj', 'Calendario', 'Claude', 'Rutina de la mañana', 'Voz', 'Aspecto', 'Respiración', 'Notas', 'Apariencia', 'Notificaciones', 'Privacidad']) {
+    for (const title of ['Reloj', 'Calendario', 'Claude', 'Rutina de la mañana', 'Voz', 'Aspecto', 'Respiración', 'Notas', 'Apariencia', 'Notificaciones', 'Privacidad', 'Guía']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
     }
     expect(screen.getByText('128 días')).toBeTruthy();
-    expect(screen.getByText('Garmin')).toBeTruthy();
-    expect(screen.getByText('Sin conectar')).toBeTruthy();
+    // Neither the watch nor Claude: the brand chosen is not a connection.
+    expect(screen.getAllByText('Sin conectar')).toHaveLength(2);
     expect(screen.getAllByText('Automático').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('2')).toBeTruthy();
   });
@@ -198,6 +198,7 @@ describe('Tú', () => {
   test('connection values follow the live state', async () => {
     mockData.profile = profile({ watchBrand: 'coros' });
     mockData.calendarEnabled = true;
+    mockHealth.enabled = true;
     mockData.tokens = [
       { id: 't', scope: 'mcp', label: 'Claude', prefix: 'rb', createdAt: '2026-10-01T00:00:00Z', lastUsedAt: '2026-10-26T10:00:00Z', revokedAt: null },
     ];

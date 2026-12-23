@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useUpdateProfile } from '@/data/queries';
+import { todayISO } from '@/domain/dates';
 import type { Profile } from '@/domain/types';
+import { startGuide } from '@/features/guide/guideStore';
 import { Loading, Screen, haptics } from '@/ui';
 
 import { emptyProgress, nextStepId, prevStepId, stepIndexOf, visibleSteps, type StoredProgress } from './onboardingModel';
@@ -53,11 +55,13 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
 
   const finish = useCallback(async () => {
     onFinishing();
+    // Before the sign-up counts as done: with a guide, iOS is not asked for the alerts out of the blue (AppEffects).
+    await startGuide(userId, todayISO());
     await updateProfile.mutateAsync({ onboardedAt: new Date().toISOString() });
     await progress.clear();
     haptics.success();
     router.replace('/today');
-  }, [onFinishing, updateProfile, progress]);
+  }, [onFinishing, updateProfile, progress, userId]);
 
   if (!state) {
     return (

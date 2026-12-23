@@ -102,6 +102,7 @@ function RootNavigator() {
         <Stack.Screen name="settings/calendar" options={{ ...header, title: 'Calendario' }} />
         <Stack.Screen name="stats/[section]" options={{ ...header, title: '' }} />
         <Stack.Screen name="privacy" options={{ ...header, title: 'Privacidad' }} />
+        <Stack.Screen name="guide" options={{ ...header, title: 'Guía' }} />
         <Stack.Screen name="plan-import" options={{ ...modal, title: 'Importar un plan' }} />
       </Stack>
     </ThemeProvider>

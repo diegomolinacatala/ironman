@@ -7,7 +7,7 @@ import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { AccountActions } from '@/features/account/AccountActions';
 import { useBuddyLook } from '@/features/buddy/buddyLook';
 import { hairLabel } from '@/features/buddy/buddyModel';
-import { claudeConnectionView, calendarConnectionView } from '@/features/account/connectionsModel';
+import { claudeConnectionView, calendarConnectionView, watchValue } from '@/features/account/connectionsModel';
 import {
   appearanceValue,
   availabilityValue,
@@ -21,10 +21,10 @@ import {
 import { noteLines } from '@/features/account/coachNotesModel';
 import { BREATHING_PATH } from '@/features/stress/breathingModel';
 import { SwitchRow } from '@/features/settings/SwitchRow';
-import { watchBrandOf, watchName } from '@/features/settings/watchBrand';
 import { setMyWhooshEnabled, useMyWhooshEnabled } from '@/features/workouts/myWhooshSetting';
 import { coachVoiceName, useCoachVoice } from '@/integrations/speech/coachVoice';
 import { useTrainingCalendar } from '@/integrations/calendar/trainingCalendar';
+import { useHealthIntegration } from '@/integrations/hooks';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
 import {
@@ -106,7 +106,7 @@ export default function MeScreen() {
         </Text>
       </View>
       <TrainingGroup profile={me} races={races.data} />
-      <ConnectionsGroup profile={me} tokens={tokens.data} />
+      <ConnectionsGroup profile={me} tokens={tokens.data} integrations={integrations.data} />
       <CoachGroup profile={me} />
       <AppGroup />
       <AccountActions isDemo={isDemo} />
@@ -134,13 +134,22 @@ function TrainingGroup({ profile, races }: { profile: Me; races: ReturnType<type
   );
 }
 
-function ConnectionsGroup({ profile, tokens }: { profile: Me; tokens: ReturnType<typeof useTokens>['data'] }) {
+function ConnectionsGroup({
+  profile,
+  tokens,
+  integrations,
+}: {
+  profile: Me;
+  tokens: ReturnType<typeof useTokens>['data'];
+  integrations: ReturnType<typeof useIntegrations>['data'];
+}) {
   const calendar = useTrainingCalendar();
+  const health = useHealthIntegration();
   const myWhoosh = useMyWhooshEnabled();
   return (
     <Section title="Conexiones">
       <List inset={54}>
-        <ListRow icon="watch" title="Reloj" value={watchName(watchBrandOf(profile))} onPress={() => router.push('/settings/integrations')} />
+        <ListRow icon="watch" title="Reloj" value={watchValue(profile, integrations, health.enabled)} onPress={() => router.push('/settings/integrations')} />
         <ListRow icon="calendarCheck" title="Calendario" value={calendarConnectionView(calendar).status} onPress={() => router.push('/settings/calendar')} />
         <ListRow icon="link" title="Claude" value={claudeConnectionView(tokens).status} onPress={() => router.push('/settings/claude')} />
         <SwitchRow icon="bike" title="MyWhoosh" value={myWhoosh} onChange={(on) => void setMyWhooshEnabled(on)} />
@@ -177,6 +186,7 @@ function AppGroup() {
         { icon: 'appearance', title: 'Apariencia', value: appearanceValue(appearance), href: '/settings/appearance' },
         { icon: 'bell', title: 'Notificaciones', href: '/settings/notifications' },
         { icon: 'lock', title: 'Privacidad', href: '/privacy' },
+        { icon: 'book', title: 'Guía', href: '/guide' },
       ]}
     />
   );

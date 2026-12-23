@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useAuth } from '@/data/context';
+import { useGuideVisits } from '@/features/guide/useGuide';
 import { useTheme } from '@/ui/theme';
 
 /** A sheet opened from a notification or a widget closes onto Hoy, not onto the first route by name (`me`). */
@@ -11,6 +12,7 @@ export const unstable_settings = { anchor: 'today' };
 export default function TabsLayout() {
   const { colors } = useTheme();
   const { session, isLoading } = useAuth();
+  useGuideVisits();
   if (!isLoading && !session) return <Redirect href="/" />;
   return (
     <NativeTabs

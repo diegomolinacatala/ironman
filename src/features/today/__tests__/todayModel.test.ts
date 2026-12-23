@@ -67,7 +67,12 @@ describe('refreshSyncFor (pull-to-refresh)', () => {
   test('Garmin athletes pull Garmin when connected', () => {
     expect(refreshSyncFor({ watchBrand: 'garmin', garminConnected: true, healthReady: true })).toBe('garmin');
     expect(refreshSyncFor({ watchBrand: null, garminConnected: true, healthReady: false })).toBe('garmin');
-    expect(refreshSyncFor({ watchBrand: undefined, garminConnected: false, healthReady: true })).toBeNull();
+    expect(refreshSyncFor({ watchBrand: undefined, garminConnected: false, healthReady: false })).toBeNull();
+  });
+
+  test('any watch whose data comes through Apple Salud pulls it from there', () => {
+    expect(refreshSyncFor({ watchBrand: undefined, garminConnected: false, healthReady: true })).toBe('health');
+    expect(refreshSyncFor({ watchBrand: 'garmin', garminConnected: false, healthReady: true })).toBe('health');
   });
 
   test('COROS athletes pull Apple Salud when it is ready', () => {
