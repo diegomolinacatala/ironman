@@ -9,6 +9,7 @@ import { addDays, formatDuration, formatTime, startOfWeek } from '@/domain/dates
 import { intensityLabel, sportLabel } from '@/domain/labels';
 import { BEDTIME, clockOf } from '@/domain/stressSleep';
 import type { ISODate, NotificationPrefs, Profile, RaceDistance, Thresholds, Workout } from '@/domain/types';
+import { weekendQuestionOn } from '@/domain/whereabouts';
 import { mainTargetLine } from '@/features/coach/prescriptionContext';
 
 import { atLocal, parseTimeMinutes } from '../time';
@@ -62,7 +63,7 @@ export interface ScheduleInput {
    */
   serverWake?: boolean;
   /**
-   * The Sunday/Wednesday questions are on (Tú › Mis sitios): a reminder at 19:00 on Sunday
+   * The Sunday or the Wednesday question is on (Tú › Sitios y tiempo): a reminder at 19:00 on Sunday
    * («Tu semana», instead of «Planifica tu semana») and, with a second place, on Wednesday,
    * unless already answered. Null/absent = off.
    */
@@ -77,6 +78,8 @@ export interface ScheduleInput {
 }
 
 export interface WeekQuestionReminders {
+  /** The Sunday question is on. */
+  sunday: boolean;
   /** The other place ("Castellón"), null without one (no Wednesday reminder). */
   away: string | null;
   /** Mondays of the weeks whose Sunday / Wednesday question is already answered. */
@@ -331,9 +334,11 @@ function weeklyRankingReminders(today: ISODate, now: Date, count: number): Notif
 /** The reminders input of the profile's questions (null while off). */
 export function weekQuestionRemindersOf(profile: Pick<Profile, 'weekQuestions' | 'places'>): WeekQuestionReminders | null {
   const q = profile.weekQuestions;
-  if (!q?.enabled) return null;
+  const weekend = weekendQuestionOn(profile);
+  if (!q || (!q.enabled && !weekend)) return null;
   return {
-    away: profile.places?.away?.name ?? null,
+    sunday: q.enabled,
+    away: weekend ? (profile.places?.away?.name ?? null) : null,
     sundayDone: q.weeks.filter((w) => w.sundayDone).map((w) => w.weekStart),
     wednesdayDone: q.weeks.filter((w) => w.wednesdayDone).map((w) => w.weekStart),
   };
@@ -343,7 +348,7 @@ export function weekQuestionRemindersOf(profile: Pick<Profile, 'weekQuestions' |
 function weekQuestionReminders(today: ISODate, now: Date, q: WeekQuestionReminders): NotificationSpec[] {
   const monday = startOfWeek(today);
   const weeks = [monday, addDays(monday, 7)];
-  const sundays = weeks
+  const sundays = (q.sunday ? weeks : [])
     .map((week) => ({ day: addDays(week, 6), about: addDays(week, 7) }))
     .filter(({ about }) => !q.sundayDone.includes(about))
     .map(({ day }) => ({ day, id: `rti.weekq.sun.${day}`, title: 'Tu semana', body: '¿Cómo ves la semana que viene? Dos toques y la planifico contigo.' }));
@@ -399,7 +404,7 @@ export function buildSchedule(input: ScheduleInput): NotificationSpec[] {
   const repeating = prefs.eveningCheckin ? [eveningCheckin(eveningMin)] : [];
   // The Sunday question replaces «Planifica tu semana» (it leads to planning the week too).
   const questions = input.weekQuestions ? weekQuestionReminders(input.today, now, input.weekQuestions) : [];
-  const weekly = prefs.weeklyPlanReminder && !input.weekQuestions ? weeklyPlanReminders(input.today, now, WEEKLY_REMINDERS) : [];
+  const weekly = prefs.weeklyPlanReminder && !input.weekQuestions?.sunday ? weeklyPlanReminders(input.today, now, WEEKLY_REMINDERS) : [];
   // On by default (absent = on): it only exists on days the stress-and-sleep signal is on.
   const bedtime = input.bedtime && prefs.bedtimeReminder !== false ? [bedtimeReminderSpec(input.bedtime, now)] : [];
 

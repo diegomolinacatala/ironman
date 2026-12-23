@@ -756,10 +756,11 @@ describe('«Mis sitios» and the week questions (profiles.places, profiles.week_
     created_at: NOW,
   });
   const places: NonNullable<Profile['places']> = {
-    home: { name: 'Valencia', gear: { roadBike: false, trainer: true, pool: true, gym: true } },
-    away: { name: 'Castellón', gear: { roadBike: true, trainer: false, pool: false, gym: false } },
+    home: { name: 'Valencia', gear: { roadBike: false, trainer: true, pool: true, gym: true, run: true }, lat: 39.47, lon: -0.38 },
+    away: { name: 'Castellón', gear: { roadBike: true, trainer: false, pool: false, gym: false, run: false } },
+    here: { key: 'away', since: '2026-12-01' },
   };
-  const weekQuestions: NonNullable<Profile['weekQuestions']> = { enabled: true, weeks: [{ weekStart: '2026-11-30', load: 'busy', sundayDone: true }] };
+  const weekQuestions: NonNullable<Profile['weekQuestions']> = { enabled: true, weekend: false, weeks: [{ weekStart: '2026-11-30', load: 'busy', sundayDone: true }] };
 
   it('absent when not stored (or the columns not deployed yet)', () => {
     expect('places' in profile).toBe(false);

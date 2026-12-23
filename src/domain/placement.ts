@@ -313,7 +313,8 @@ function canPlace(s: State, ctx: PlacementContext, i: number, spec: SessionSpec,
   if (sport === 'swim' && !day.isPoolDay) return no;
   if (placedOn(s, i).some((p) => specClass(p.spec) === 'RACE')) return no;
   if ((cls === 'LONG' || cls === 'BRICK') && hasLongSession(s, i)) return no;
-  if (day.dayCapMin !== undefined && day.dayCapMin !== null && dayMinutes(s, i) + duration > day.dayCapMin) return no;
+  // The race lasts what it lasts.
+  if (cls !== 'RACE' && day.dayCapMin !== undefined && day.dayCapMin !== null && dayMinutes(s, i) + duration > day.dayCapMin) return no;
   const count = sessionCount(s, i);
   const light = spec.code === 'ST_MAINT' || spec.code === 'MOB';
   if (count >= 3 || (count >= 2 && !light)) return no;
@@ -503,7 +504,10 @@ function queueOrder(a: SessionSpec, b: SessionSpec): number {
 export function placeSessions(specs: readonly SessionSpec[], days: readonly DayState[], ctx: PlacementContext): PlacementResult {
   let state: State = { days: days.map((d) => ({ ...d, free: [...d.free] })), placed: days.map(() => []), bigWeekendUsed: false };
   const dropped: Dropped[] = [];
-  const queue = [...specs].sort(queueOrder);
+  // «Máximo por día» on every day: a session longer than the roomiest one is cut to it instead of left out.
+  const roomiest = Math.max(0, ...days.filter((d) => d.plannable).map((d) => d.dayCapMin ?? Infinity));
+  const fitted = specs.map((s) => (s.allowedDates || roomiest <= 0 || s.durationMin <= roomiest ? s : { ...s, durationMin: roomiest }));
+  const queue = fitted.sort(queueOrder);
   queue.forEach((spec, idx) => {
     const pendingBikeLong = queue.slice(idx + 1).some((x) => BIKE_LONGS.includes(x.code));
     const next = tryPlace(state, ctx, spec, pendingBikeLong);

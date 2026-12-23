@@ -2,7 +2,7 @@
  * "Tú y Álex": both agendas side by side, on the same hour axis, one day at a time (the day
  * strip shows the whole week at a glance). Tap one of your friend's sessions to propose doing it
  * together (the invite and its notification go out at once), one of yours to invite them, or a
- * "Libres los dos" band to propose a quedada there. Opportunities follow below.
+ * "Libres los dos" band to propose a quedada there. Opportunities follow below; their next races, on top.
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -18,6 +18,7 @@ import { DayStrip } from '@/features/together/DayStrip';
 import { DualDayTimeline } from '@/features/together/DualDayTimeline';
 import { canInviteToMine, canProposeFriendEntry, defaultDay } from '@/features/together/dualDayModel';
 import { prefillFromOpportunity, prefillFromSlot } from '@/features/together/jointForm';
+import { FriendRacesSection } from '@/features/together/JuntosSections';
 import { openJointNew, openWorkout, returnToTogether } from '@/features/together/navigation';
 import { OpportunityRow } from '@/features/together/OpportunityRow';
 import { ProposeSheet, type ProposeTarget } from '@/features/together/ProposeSheet';
@@ -69,11 +70,13 @@ interface WeekContentProps {
   friendId: UUID;
   friendName: string;
   myName: string | null;
+  myPhoto?: string | null;
+  friendPhoto?: string | null;
   today: ISODate;
   weekStart: ISODate;
 }
 
-function WeekContent({ data, friendId, friendName, myName, today, weekStart }: WeekContentProps) {
+function WeekContent({ data, friendId, friendName, myName, myPhoto, friendPhoto, today, weekStart }: WeekContentProps) {
   const [picked, setPicked] = useState<{ week: ISODate; date: ISODate } | null>(null);
   const proposing = useSheetTarget<ProposeTarget>();
   // A new week opens on its own default day (today, or the first day you both have free time).
@@ -88,6 +91,8 @@ function WeekContent({ data, friendId, friendName, myName, today, weekStart }: W
         <DualDayTimeline
           day={day}
           myName={me}
+          myPhoto={myPhoto}
+          friendPhoto={friendPhoto}
           friendName={friendName}
           isActionable={(entry, owner) =>
             owner === 'friend' ? canProposeFriendEntry(entry, day.date, today, nowTime()) : entry.workout !== null
@@ -201,6 +206,7 @@ export default function FriendWeekScreen() {
         />
       }>
       <Stack.Screen options={headerOptions} />
+      <FriendRacesSection friendId={friendId} today={today} />
       <WeekSwitcher weekStart={weekStart} today={today} onChange={(week) => router.setParams({ week })} />
       <VisibilityNotice friendName={name} visibility={data.visibility} />
       {data.isLoading ? <Loading label={`Comparando con ${name}`} /> : null}
@@ -214,6 +220,8 @@ export default function FriendWeekScreen() {
           friendId={friendId}
           friendName={name}
           myName={profile.data?.displayName ?? null}
+          myPhoto={profile.data?.avatarUrl}
+          friendPhoto={friend?.profile.avatarUrl}
           today={today}
           weekStart={weekStart}
         />

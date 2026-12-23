@@ -26,6 +26,7 @@ import {
   WORK_SCHEDULES,
 } from './athleteContext';
 import { PLACE_NAME_MAX } from './places';
+import { DAY_CAP_MAX, DAY_CAP_MIN } from './dayCap';
 import { PLANS_MAX, WEEK_ANSWERS_KEPT, WEEK_LOADS, WEEK_PRIORITIES, WEEK_RELIEFS } from './weekQuestions';
 import { FIXED_MAX_MINUTES, FIXED_MIN_MINUTES, FIXED_TITLE_MAX, INTENSITY_MODELS, MAX_FIXED_SESSIONS, MAX_SESSIONS } from './trainingPrefs';
 import {
@@ -285,6 +286,7 @@ export const availabilitySchema = z.object({
   longSessionDays: z.array(weekdaySchema).max(7),
   windows: z.array(windowSchema).max(28, { error: 'Demasiadas franjas' }),
   poolDays: z.array(weekdaySchema).max(7),
+  dayMaxMin: z.array(z.number().int().min(DAY_CAP_MIN).max(DAY_CAP_MAX).nullable()).length(7).optional(),
 });
 
 export const thresholdsSchema = z.object({
@@ -386,14 +388,20 @@ export const athleteContextSchema = z.object({
   completedAt: z.string().max(40).nullable(),
 });
 
-const placeGearSchema = z.object({ roadBike: z.boolean(), trainer: z.boolean(), pool: z.boolean(), gym: z.boolean() });
+const placeGearSchema = z.object({ roadBike: z.boolean(), trainer: z.boolean(), pool: z.boolean(), gym: z.boolean(), run: z.boolean().optional() });
 const trainingPlaceSchema = z.object({
   name: z.string().trim().min(1, { error: 'Pon el nombre de la ciudad' }).max(PLACE_NAME_MAX, { error: `Ciudad: máximo ${PLACE_NAME_MAX} caracteres` }),
   gear: placeGearSchema,
+  lat: z.number().min(-90).max(90).optional(),
+  lon: z.number().min(-180).max(180).optional(),
 });
 
 /** «Mis sitios» (profiles.places). */
-export const placesSchema = z.object({ home: trainingPlaceSchema, away: trainingPlaceSchema.nullable() });
+export const placesSchema = z.object({
+  home: trainingPlaceSchema,
+  away: trainingPlaceSchema.nullable(),
+  here: z.object({ key: z.enum(['home', 'away']), since: z.string().refine(isISODate, { error: 'Fecha no válida' }) }).optional(),
+});
 
 const weekAnswersSchema = z.object({
   weekStart: z.string().refine(isISODate, { error: 'Semana no válida' }),
@@ -409,13 +417,14 @@ const weekAnswersSchema = z.object({
 });
 
 /** The Sunday/Wednesday questions (profiles.week_questions). */
-export const weekQuestionsSchema = z.object({ enabled: z.boolean(), weeks: z.array(weekAnswersSchema).max(WEEK_ANSWERS_KEPT) });
+export const weekQuestionsSchema = z.object({ enabled: z.boolean(), weekend: z.boolean().optional(), weeks: z.array(weekAnswersSchema).max(WEEK_ANSWERS_KEPT) });
 
 export const profilePatchSchema = z
   .object({
     username: usernameSchema,
     displayName: requiredTitle('nombre', 60),
-    avatarUrl: z.string().max(500).nullable(),
+    /** Profile photo: a small JPEG data URL (integrations/camera/profilePhoto.ts). */
+    avatarUrl: z.string().max(20_000).nullable(),
     sports: z.array(z.enum(TRAINABLE_SPORTS, { error: 'Deporte no válido' })).min(1, { error: 'Elige al menos un deporte' }),
     level: z.enum(['beginner', 'intermediate', 'advanced'], { error: 'Elige tu nivel' }),
     thresholds: thresholdsSchema,

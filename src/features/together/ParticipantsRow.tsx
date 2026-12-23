@@ -29,7 +29,7 @@ export function ParticipantsRow({ participants, organizerId, myId }: Participant
             style={styles.person}
             accessible
             accessibilityLabel={`${p.displayName}${role ? `, ${role}` : ''}: ${copy.label}`}>
-            <Avatar name={p.displayName} size={48} />
+            <Avatar name={p.displayName} photo={p.avatarUrl} size={48} />
             <Text variant="caption" numberOfLines={1} style={styles.name}>
               {isMe ? 'Tú' : firstName(p.displayName)}
             </Text>

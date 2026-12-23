@@ -75,6 +75,7 @@ jest.mock('@/integrations/camera/mealPhoto', () => ({ mealPhotoUri: () => null }
 jest.mock('@/data/queries', () => ({
   useCompleteWorkout: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
   useBriefing: () => ({ data: null }),
+  useProfile: () => ({ data: null }),
   useWeather: () => ({ data: mockForecast }),
 }));
 
@@ -296,11 +297,11 @@ describe('Hoy · the session', () => {
 });
 
 describe('Hoy', () => {
-  test('shows the readiness line on today and the coach bar', async () => {
+  test('shows the readiness line on today, without a coach bar (the figure floats)', async () => {
     mockData = data();
     await render(<TodayScreen />);
     expect(screen.getByText('línea de disposición')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Habla con tu coach' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Habla con/ })).toBeNull();
   });
 
   test('tapping another day swaps the sessions and hides the readiness line', async () => {

@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { RepositoryProvider } from '@/data/RepositoryProvider';
+import { loadBuddyLook } from '@/features/buddy/buddyLook';
 import { CoachBuddy } from '@/features/buddy/CoachBuddy';
 import { AppEffects } from '@/integrations/AppEffects';
 import { loadAppearancePreference } from '@/ui/appearance';
@@ -120,7 +121,7 @@ export default function RootLayout() {
   // The stored light/dark choice is applied before the first frame (no flash of the other scheme).
   const [appearanceReady, setAppearanceReady] = useState(false);
   useEffect(() => {
-    void Promise.all([loadAppearancePreference(), loadDisclosureState()]).finally(() => setAppearanceReady(true));
+    void Promise.all([loadAppearancePreference(), loadDisclosureState(), loadBuddyLook()]).finally(() => setAppearanceReady(true));
   }, []);
 
   const ready = (loaded || Boolean(error)) && appearanceReady;

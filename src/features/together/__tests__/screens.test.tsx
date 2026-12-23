@@ -17,7 +17,7 @@ import { AuthContext, RepositoryContext } from '@/data/context';
 import type { Repository } from '@/data/repository';
 import { addDays, todayISO, weekdayOf } from '@/domain/dates';
 import { weekdayLabel } from '@/domain/labels';
-import type { JointSession, JointSessionDraft, Profile } from '@/domain/types';
+import type { FriendRace, Race, JointSession, JointSessionDraft, Profile } from '@/domain/types';
 import * as confirm from '@/features/social/confirm';
 
 import { ALEX, feedItem, friend, friendItem, jointSession, ME, notification, participant, workout } from './fixtures';
@@ -98,8 +98,8 @@ function makeRepo() {
       friend({ friendshipId: 'fs-marta', status: 'pending', direction: 'incoming' }, { id: 'u-marta', username: 'marta', displayName: 'Marta' }),
     ]),
     listOpenJointSessions: jest.fn(async (): Promise<JointSession[]> => []),
-    listRaces: jest.fn(async () => []),
-    listFriendRaces: jest.fn(async () => []),
+    listRaces: jest.fn(async (): Promise<Race[]> => []),
+    listFriendRaces: jest.fn(async (): Promise<FriendRace[]> => []),
     listFeed: jest.fn(async () => [feedItem()]),
     reactToFeedItem: jest.fn(async () => undefined),
     listWeekStandings: jest.fn(async () => []),
@@ -169,6 +169,20 @@ describe('Juntos', () => {
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(headers.filter((h) => h.length > 3 && h === h.toUpperCase())).toEqual([]);
+  });
+
+  test('my races live here, with the friend who also runs them; a friend’s own races only on their page', async () => {
+    const date = addDays(today, 157);
+    const race = (id: string, name: string, on: string) => ({ id, userId: ME, name, date: on, distance: 'half', priority: 'A', location: null, goal: null, notes: null, createdAt: '' }) as Race;
+    const theirs = (raceId: string, name: string, on: string) => ({ friendId: ALEX, displayName: 'Álex García', raceId, name, date: on, distance: 'half', priority: 'A' }) as FriendRace;
+    repo.listRaces.mockResolvedValue([race('r1', 'Medio Ironman', date)]);
+    repo.listFriendRaces.mockResolvedValue([theirs('f1', 'Medio Ironman', date), theirs('f2', 'Olímpico de Gandía', addDays(today, 60))]);
+    await render(<TogetherScreen />, { wrapper: Providers });
+    expect(await screen.findByText('Con Álex')).toBeTruthy();
+    expect(screen.getByText('157')).toBeTruthy();
+    expect(screen.queryByText('Olímpico de Gandía')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver todas' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/races');
   });
 
   test('«Ver más» expands the activity in place', async () => {

@@ -2,12 +2,11 @@
  * Tú › Conexiones: one calm line per connection with its live status and the
  * one-tap fix (pure view models).
  */
-import type { ISODate, PersonalToken, Race } from '@/domain/types';
+import type { PersonalToken } from '@/domain/types';
 
 import { alarmLabel } from '../onboarding/calendarModel';
 import { latestUsedClaudeToken } from '../onboarding/connectModel';
-import { nextRace } from '../onboarding/goalModel';
-import { daysUntil, formatRelativeTime } from '../settings/format';
+import { formatRelativeTime } from '../settings/format';
 import type { StatusTone } from '../settings/garminModel';
 
 export type ConnectionAction = { kind: 'sync' | 'open'; label: string } | null;
@@ -54,20 +53,4 @@ export function calendarConnectionView(calendar: TrainingCalendarLike): Connecti
     return { tone: 'warning', status: 'Sin permiso', detail: 'Dale acceso en Ajustes del iPhone.', action: OPEN('Arreglar') };
   }
   return { tone: 'muted', status: 'Desactivado', detail: 'Apunta tus entrenos con aviso antes de cada uno.', action: OPEN('Activar') };
-}
-
-export interface RaceCountdown {
-  days: number;
-  /** "128 días" / "1 día" / "Hoy". */
-  value: string;
-  name: string;
-}
-
-/** Countdown to the next race (A first, then the earliest), or null. */
-export function raceCountdown(races: readonly Race[] | undefined, today: ISODate): RaceCountdown | null {
-  const next = nextRace(races ?? [], today);
-  if (!next) return null;
-  const days = daysUntil(next.date, today);
-  const value = days === 0 ? 'Hoy' : days === 1 ? '1 día' : `${days} días`;
-  return { days, value, name: next.name };
 }

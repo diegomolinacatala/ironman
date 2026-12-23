@@ -44,6 +44,8 @@ export interface TalkDockProps {
   examples: readonly string[] | null;
   onExample: (text: string) => void;
   onMic: () => void;
+  /** Photo of a meal. */
+  onCamera: () => void;
   onDraft: (text: string) => void;
   onSendText: () => void;
   onMode: (mode: InputMode) => void;
@@ -84,7 +86,7 @@ function LiveField({ transcript, level }: { transcript: string; level: number })
   );
 }
 
-function Composer({ voice, draft, hint, onDraft, onSendText, onMic }: Pick<TalkDockProps, 'voice' | 'draft' | 'hint' | 'onDraft' | 'onSendText' | 'onMic'>) {
+function Composer({ voice, draft, hint, onDraft, onSendText, onMic, onCamera }: Pick<TalkDockProps, 'voice' | 'draft' | 'hint' | 'onDraft' | 'onSendText' | 'onMic' | 'onCamera'>) {
   const { colors } = useTheme();
   const live = isLive(voice.state);
   const canSend = draft.trim().length > 0 && !live;
@@ -112,6 +114,16 @@ function Composer({ voice, draft, hint, onDraft, onSendText, onMic }: Pick<TalkD
             maxFontSizeMultiplier={1.4}
             style={[styles.input, { color: colors.text }]}
           />
+        )}
+        {live || canSend ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Foto de tu comida"
+            onPress={onCamera}
+            hitSlop={4}
+            style={({ pressed }) => [styles.round, pressed && { backgroundColor: colors.surfacePressed }]}>
+            <Icon name="camera" size={20} color={colors.textMuted} />
+          </Pressable>
         )}
         {voice.available ? <MicButton voice={voice} onMic={onMic} /> : null}
         {canSend ? (

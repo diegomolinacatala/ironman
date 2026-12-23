@@ -56,6 +56,7 @@ function availabilityView(a: Availability, days: number | null, plan?: Availabil
   }
   return {
     mode: 'manual',
+    how: 'weeklyHoursTarget son las horas a la semana que puede entrenar como mucho: un máximo, no un objetivo.',
     ...volume,
     weeklyHoursTarget: a.weeklyHoursTarget,
     restDay: a.restDay == null ? null : WEEKDAYS_ES[a.restDay],

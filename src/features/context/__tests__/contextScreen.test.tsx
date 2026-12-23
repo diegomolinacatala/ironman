@@ -4,12 +4,14 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import AboutYouScreen from '@/app/about-you';
 import AthleteContextScreen from '@/app/settings/context';
 import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
+import { addDays, todayISO } from '@/domain/dates';
 import type { AthleteContext, CoachRequest, CoachResponse, LifeEventDraft, Profile } from '@/domain/types';
 import {
   addNote,
   applyAnswer,
   contextSubtitle,
   finish,
+  lessTimeInExams,
   followUps,
   nextQuestion,
   periodEventDraft,
@@ -83,8 +85,8 @@ jest.mock('@react-native-community/datetimepicker', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   return {
     __esModule: true,
-    default: (props: { onValueChange: (e: unknown, d: Date) => void }) =>
-      createElement(TextInput, { testID: 'date-picker', onChangeText: (t: string) => props.onValueChange({}, new Date(`${t}T12:00:00`)) }),
+    default: (props: { value: Date; onValueChange: (e: unknown, d: Date) => void }) =>
+      createElement(TextInput, { testID: 'date-picker', accessibilityLabel: props.value.toISOString().slice(0, 10), onChangeText: (t: string) => props.onValueChange({}, new Date(`${t}T12:00:00`)) }),
   };
 });
 jest.mock('@/features/coach/aiCoachFlag', () => ({ isAiCoachEnabled: () => mockState.ai }));
@@ -187,6 +189,18 @@ describe('interviewModel', () => {
     expect(contextSubtitle(null, SPORTS)).toBe('Cuéntale al coach cómo eres: 3 min');
   });
 
+  test('exams that change dates take their «menos tiempo» with them, and that question is open again', () => {
+    const exams = { kind: 'exams' as const, from: '2027-01-10', to: '2027-01-20', label: 'Exámenes', eventId: 'e1' };
+    const mine = { kind: 'busy' as const, from: '2027-03-01', to: '2027-03-05', label: 'Viaje', eventId: 'e3' };
+    let ctx = applyAnswer({ ...EMPTY_ATHLETE_CONTEXT, occupation: 'study' }, 'exams', { periods: [exams] });
+    ctx = applyAnswer(ctx, 'busy', { periods: [{ ...lessTimeInExams(exams), eventId: 'e2' }, mine] });
+    const same = applyAnswer(ctx, 'exams', { periods: [exams] });
+    expect([same.answered, same.periods.length]).toEqual([ctx.answered, 3]);
+    const moved = applyAnswer(ctx, 'exams', { periods: [{ ...exams, from: '2027-01-20', to: '2027-01-30', eventId: null }] });
+    expect(moved.periods.filter((p) => p.kind === 'busy')).toEqual([mine]);
+    expect(moved.answered).not.toContain('busy');
+  });
+
   test('answers in words, periods as life events, sleep from the watch', () => {
     let ctx = applyAnswer(EMPTY_ATHLETE_CONTEXT, 'limitations', { choice: 'none', text: '' });
     ctx = applyAnswer(ctx, 'races', { choice: 'some', text: 'un sprint' });
@@ -283,6 +297,29 @@ describe('Tu contexto screen', () => {
     await fireEvent.press(screen.getByText('Seguir'));
     await waitFor(() => expect(mockCreateEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'exam', startDate: '2027-01-12', endDate: '2027-01-30' })));
     await waitFor(() => expect(savedContext().periods).toEqual([{ kind: 'exams', from: '2027-01-12', to: '2027-01-30', label: 'Exámenes', eventId: 'ev-2027-01-12' }]));
+  });
+
+  test('with exams told, «menos tiempo» asks about those same dates and lets add another period', async () => {
+    const from = addDays(todayISO(), 10);
+    const exams = { kind: 'exams' as const, from, to: addDays(from, 14), label: 'Exámenes', eventId: 'ev-exams' };
+    mockState.profile = { ...mockProfile, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, occupation: 'study', periods: [exams], answered: [...START, 'occupation', 'exams'] } };
+    await render(<AthleteContextScreen />);
+    await fireEvent.press(screen.getByLabelText('Épocas con menos tiempo. Sin responder'));
+    expect(screen.getByText('¿Tendrás menos tiempo para entrenar en exámenes?')).toBeTruthy();
+    expect(screen.queryByText('Seguir')).toBeNull();
+    // The picker of another period opens on today.
+    await fireEvent.press(screen.getByText('Añadir otra época'));
+    await fireEvent.press(screen.getAllByText('Elegir fecha')[0]!);
+    expect(screen.getByTestId('date-picker').props.accessibilityLabel).toBe(todayISO());
+    await fireEvent.press(screen.getByLabelText('Sí'));
+    await fireEvent.press(screen.getByText('Seguir'));
+    await waitFor(() => expect(mockCreateEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'work', startDate: exams.from, endDate: exams.to })));
+    await waitFor(() => expect(savedContext().periods).toHaveLength(2));
+    // Changing to «No» drops it and keeps the exams.
+    await fireEvent.press(screen.getByLabelText(/^Épocas con menos tiempo/));
+    await fireEvent.press(screen.getByLabelText('No'));
+    await fireEvent.press(screen.getByText('Seguir'));
+    await waitFor(() => expect(savedContext().periods).toEqual([exams]));
   });
 
   test('a failed save keeps the ids of the events it created, so the retry does not duplicate them', async () => {

@@ -67,7 +67,7 @@ describe('Progreso tab', () => {
     await renderProgress();
     expect(screen.getByText('Progreso')).toBeTruthy();
     const labels = screen.getAllByRole('button').map((b) => String(b.props.accessibilityLabel ?? ''));
-    const order = [/para /, /^Esta semana\./, /^Forma\./, /^Recuperación\./, /^Nutrición/, /^Hábitos/, /^Carreras/];
+    const order = [/para /, /^Esta semana\./, /^Forma\./, /^Recuperación\./, /^Nutrición/, /^Hábitos/];
     const positions = order.map((pattern) => labels.findIndex((label) => pattern.test(label)));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
@@ -84,14 +84,12 @@ describe('Progreso tab', () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith('/stats/recovery');
   });
 
-  test('the list opens Nutrición, Hábitos and Carreras', async () => {
+  test('the list opens Nutrición and Hábitos', async () => {
     await renderProgress();
     await fireEvent.press(screen.getByRole('button', { name: /^Nutrición/ }));
     expect(mockRouter.push).toHaveBeenLastCalledWith('/nutrition');
     await fireEvent.press(screen.getByRole('button', { name: /^Hábitos/ }));
     expect(mockRouter.push).toHaveBeenLastCalledWith('/stats/habits');
-    await fireEvent.press(screen.getByRole('button', { name: /^Carreras/ }));
-    expect(mockRouter.push).toHaveBeenLastCalledWith('/races');
   });
 
   test('the race line opens Carreras', async () => {

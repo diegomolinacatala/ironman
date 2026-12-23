@@ -14,27 +14,32 @@ import { describeChange, narrateChanges } from './narrate.ts';
 import type { DroppedChange } from './narrate.ts';
 import type { Prepared } from './prepare.ts';
 
-const BLOCKING: readonly PlanWarningCode[] = ['run_cap', 'busy_clash', 'session_overlap'];
+const BLOCKING: readonly PlanWarningCode[] = ['run_cap', 'busy_clash', 'session_overlap', 'sport_unavailable'];
 const REASONS: Partial<Record<PlanWarningCode, string>> = {
   run_cap: 'con él te pasabas del tope de carrera a pie de la semana',
   busy_clash: 'caía en una hora ocupada de tu calendario',
   session_overlap: 'se solapaba con otra sesión tuya',
+  sport_unavailable: 'ese día estás en una ciudad donde no puedes entrenar ese deporte',
+  day_too_long: 'pasaba de tu máximo de ese día',
+  week_over_max: 'con él pasabas de tu máximo de horas a la semana',
   too_many_days: 'con él entrenabas más días a la semana de los que quieres',
 };
 const WARNING_WEIGHT = 1000;
 
-/** The days a week only block a week the coach plans: in the chat the athlete may be asking for that very day. */
+/** The days a week and the maximums of the day and the week only block a week the coach plans: in the chat the athlete may be asking for that very day. */
+const PLAN_ONLY: readonly PlanWarningCode[] = ['too_many_days', 'day_too_long', 'week_over_max'];
 const blocking = (check: PlanCheck | null, prep: Prepared): PlanWarning[] =>
-  (check?.warnings ?? []).filter((w) => (w.code === 'too_many_days' ? prep.mode === 'plan_week' : w.severity === 'fix' && BLOCKING.includes(w.code)));
+  (check?.warnings ?? []).filter((w) => (PLAN_ONLY.includes(w.code) ? prep.mode === 'plan_week' : w.severity === 'fix' && BLOCKING.includes(w.code)));
 
-/** How bad a version of the plan is: each blocking warning counts a lot, the run minutes over the cap and the sessions over the days a little. */
+/** How bad a version of the plan is: each blocking warning counts a lot, the run minutes over the cap the sessions over the days and the minutes over a maximum a little. */
 function score(check: PlanCheck | null, prep: Prepared): number {
   const bad = blocking(check, prep);
   if (!check || bad.length === 0) return 0;
   const { runMaxMinutes: cap, maxDays } = prep.context.phase;
   const over = bad.some((w) => w.code === 'run_cap') && cap !== null ? Math.max(0, weekRunMinutes(check.after, prep.context.weekStart) - cap) : 0;
   const days = bad.some((w) => w.code === 'too_many_days') && maxDays !== null ? check.weeks.reduce((n, w) => n + sessionsOverDays(check.after, w.weekStart, prep.now.date, maxDays), 0) : 0;
-  return bad.length * WARNING_WEIGHT + over + days;
+  const excess = bad.reduce((n, w) => n + (w.excess ?? 0), 0);
+  return bad.length * WARNING_WEIGHT + over + days + excess;
 }
 
 const checkOf = (changes: readonly PlanChange[], prep: Prepared): PlanCheck | null => (changes.length > 0 ? checkPlan(prep.workouts, changes, prep.context, prep.now) : null);

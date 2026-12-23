@@ -4,20 +4,14 @@
  */
 import { isAutoAvailability } from '@/domain/availability';
 import { levelLabel } from '@/domain/labels';
-import type { AthleteContext, Availability, ISODate, Profile, Race, TrainingPrefs } from '@/domain/types';
+import type { AthleteContext, Availability, Profile, TrainingPrefs } from '@/domain/types';
 import { isDefaultTrainingPrefs } from '@/domain/trainingPrefs';
 
 import { formatHours } from '../settings/availabilityModel';
-import { raceCountdown } from './connectionsModel';
 import type { AppearancePreference } from '@/ui';
 
-/** «168 días», «Hoy», or empty when there is no race. */
-export function raceValue(races: readonly Race[] | undefined, today: ISODate): string {
-  return raceCountdown(races, today)?.value ?? '';
-}
-
 export function availabilityValue(availability: Availability): string {
-  return isAutoAvailability(availability) ? 'Automático' : `${formatHours(availability.weeklyHoursTarget)}/sem`;
+  return isAutoAvailability(availability) ? 'Automático' : `Hasta ${formatHours(availability.weeklyHoursTarget)}/sem`;
 }
 
 export function trainingPrefsValue(prefs: TrainingPrefs | null | undefined): string {

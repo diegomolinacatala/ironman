@@ -101,7 +101,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-image-picker',
       {
         cameraPermission: 'RoadTo usa la cámara para que hagas una foto a tu comida y calcule lo que llevas.',
-        photosPermission: 'RoadTo abre tus fotos para que elijas la de tu comida y calcule lo que llevas.',
+        photosPermission: 'RoadTo abre tus fotos para que elijas la de tu perfil o la de tu comida.',
         microphonePermission: MICROPHONE_PERMISSION,
       },
     ],

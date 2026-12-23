@@ -20,6 +20,8 @@ export interface AthletePlace {
   lat: number;
   lon: number;
   timezone: string;
+  /** The city the athlete is in on a date, when they have told it («Sitios y tiempo»); null = this one. */
+  cityOn?: (date: string) => { name: string; lat: number; lon: number } | null;
 }
 
 export interface PlaceStore {

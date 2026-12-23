@@ -16,6 +16,7 @@
  */
 import { NOW_BUFFER_MIN, READINESS_EFFECTS, maxHardDays, type DistanceKind } from './constants';
 import { allocateWeek } from './allocation';
+import { dayCapOn } from './dayCap';
 import { addDays, daysInRange, formatDuration, maxDate, timeToMinutes, weekdayOf, weekRange } from './dates';
 import { distanceKindOf, phaseFor, racePrepOf, type PhaseInfo, type PhaseOptions } from './periodization';
 import { placeSessions, type Dropped, type Placed, type PlacementResult } from './placement';
@@ -233,7 +234,7 @@ export const AUTO_LONG_DAY_MAX_MIN = 330;
 export function freeTrainingMinutes(days: readonly DayState[]): number {
   return days
     .filter((d) => d.plannable)
-    .reduce((sum, d) => sum + Math.max(0, Math.min(rangesLength(d.free) - d.untimedMin, d.isLongDay ? AUTO_LONG_DAY_MAX_MIN : AUTO_DAY_MAX_MIN)), 0);
+    .reduce((sum, d) => sum + Math.max(0, Math.min(rangesLength(d.free) - d.untimedMin, d.isLongDay ? AUTO_LONG_DAY_MAX_MIN : AUTO_DAY_MAX_MIN, d.dayCapMin ?? Infinity)), 0);
 }
 
 interface BudgetContext {
@@ -249,6 +250,8 @@ interface BudgetContext {
   /** Automatic availability: the week never asks for more than the free time (`freeMinutes`). */
   auto: boolean;
   freeMinutes: number;
+  /** What the «máximo por día» of the plannable days adds up to (what is already there included); null = some day has no maximum. */
+  capMinutes: number | null;
   /** The week's override (Plan → General): explicit minutes or a semana libre skip the habitual floor. */
   weekPlan: WeekPlan | null;
   /** Exam week: the factor of the whole week (`examVolumeFactor`), else null. */
@@ -274,6 +277,15 @@ function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext)
   // Exams take the whole week down (not only the exam days), so their day factors are left out here.
   // «Tu semana» más libre: a bit more before the ramp cap below (which still applies).
   let target = weekMinutes * fraction * ctx.dayFactor * weekVolumeBoost(input.profile, input.weekStart);
+  if (!ctx.auto) {
+    // Manual hours are a maximum: also on a «más libre» week, and with what is already done counted.
+    const max = Math.max(weekMinutes, ctx.weeklyHours * 60);
+    const { from, to } = weekRange(input.weekStart);
+    const done = input.existing
+      .filter((w) => w.status === 'completed' && w.sport !== 'rest' && w.date >= from && w.date <= to && !ctx.plannable.includes(w.date))
+      .reduce((sum, w) => sum + (w.completed?.durationMin ?? w.durationMin), 0);
+    target = Math.min(target, max * fraction, Math.max(0, max - done));
+  }
   const readinessLevel = input.readiness?.level;
   if (readinessLevel === 'red') target *= READINESS_EFFECTS.plannerRedWeekFactor;
   if (readinessLevel === 'amber') target *= READINESS_EFFECTS.plannerAmberWeekFactor;
@@ -287,6 +299,10 @@ function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext)
   if (ctx.auto && target > ctx.freeMinutes + existingMin) {
     target = ctx.freeMinutes + existingMin;
     warnings.push('Tu calendario va lleno esta semana: he ajustado el volumen a tus huecos libres.');
+  }
+  if (ctx.capMinutes !== null && target > ctx.capMinutes) {
+    target = ctx.capMinutes;
+    warnings.push('He ajustado el volumen a tu máximo por día.');
   }
   const withoutExam = Math.max(0, Math.round(target));
   // A descarga is already lighter than the exam cut: it stays as it is (never higher, never cut twice).
@@ -674,7 +690,7 @@ function draftWeekDays(input: PlannerInput, ctx: WeekContext): DayState[] {
     today: today ?? undefined,
     nowMinutes: today ? input.nowMinutes : undefined,
     ...contextDayShape(ctx.athlete),
-  }).map((d) => ({ ...d, plannable: d.plannable && ctx.plannable.includes(d.date) }));
+  }).map((d) => ({ ...d, plannable: d.plannable && ctx.plannable.includes(d.date), dayCapMin: dayCapOn(profile.availability, d.date) }));
 }
 
 /** Dates of the week on the athlete's preferred days («Tu forma de entrenar»). */
@@ -882,6 +898,7 @@ export function planWeek(rawInput: PlannerInput): PlanWeekResult {
     weeklyHours: ctx.weeklyHours,
     auto: ctx.auto,
     freeMinutes: freeTrainingMinutes(draftDays),
+    capMinutes: draftDays.filter((d) => d.plannable).reduce<number | null>((sum, d) => (sum === null || d.dayCapMin == null || ctx.raceDates.includes(d.date) ? null : sum + d.dayCapMin), 0),
     weekPlan: ctx.weekPlan,
     examFactor: ctx.exam?.factor ?? null,
     dayFactor: ctx.dayFactor,

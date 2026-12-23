@@ -1,11 +1,11 @@
 /**
  * Juntos: who do I train with? Requests and invites to answer, friends, what is coming up,
- * races in common, on Mondays the way to last week's podium, and the latest activity (§7). No folds.
+ * my races (with the friends who also run them), on Mondays the way to last week's podium, and the latest activity (§7). No folds.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { useAuth } from '@/data/context';
-import { useFeed, useFriends, useJointSessions, useNotifications, useOpenJointSessions, useProfile } from '@/data/queries';
+import { useFeed, useFriendRaces, useFriends, useJointSessions, useNotifications, useOpenJointSessions, useProfile, useRaces } from '@/data/queries';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { FeedSection } from '@/features/social/FeedSection';
 import { FriendRequestRow } from '@/features/social/FriendRequestRow';
@@ -13,7 +13,7 @@ import { LeagueRow } from '@/features/social/LeagueSection';
 import { splitFriends } from '@/features/social/friendModel';
 import { NoFriendsState } from '@/features/social/NoFriendsState';
 import { NotificationsBell } from '@/features/social/NotificationsBell';
-import { FriendsRow, InvitesList, RacesSection, UpcomingSection, openRange, upcomingJointRange } from '@/features/together/JuntosSections';
+import { FriendsRow, InvitesList, MyRacesSection, UpcomingSection, openRange, upcomingJointRange } from '@/features/together/JuntosSections';
 import { splitSessions } from '@/features/together/jointModel';
 import { openJointNew } from '@/features/together/navigation';
 import { errorMessage } from '@/lib/logger';
@@ -41,12 +41,16 @@ export default function TogetherScreen() {
   const hasFriends = accepted.length > 0;
   const hasInvites = splitSessions(joint.data, myId, today).invites.length > 0;
 
+  const races = useRaces();
+  const friendRaces = useFriendRaces();
   const onRefresh = () => {
     void friends.refetch();
     void feed.refetch();
     void notifications.refetch();
     void joint.refetch();
     void open.refetch();
+    void races.refetch();
+    void friendRaces.refetch();
   };
 
   return (
@@ -92,7 +96,7 @@ export default function TogetherScreen() {
           onPropose={() => openJointNew(invitee ? { friendId: invitee.profile.id } : {})}
         />
       ) : null}
-      {hasFriends ? <RacesSection today={today} /> : null}
+      <MyRacesSection today={today} />
       {hasFriends ? <LeagueRow today={today} /> : null}
       {hasFriends ? <FeedSection myId={myId} today={today} /> : null}
     </Screen>

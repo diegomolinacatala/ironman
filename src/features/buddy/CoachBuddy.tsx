@@ -12,9 +12,10 @@ import { openTalk } from '@/features/accessory/coachActions';
 import { useToday } from '@/lib/useToday';
 import { haptics, timing, usePressMotion, useTheme } from '@/ui';
 
-import { loadBuddyLook, useBuddyLook } from './buddyLook';
+import { useBuddyLook } from './buddyLook';
 import { BUDDY_SIZE, buddyHidden, buddySport, clampPoint, parseBuddyPlace, placeToPoint, pointToPlace, type BuddyPlace } from './buddyModel';
 import { CoachFigure } from './CoachFigure';
+import { coachName, coachTitle } from './lookModel';
 
 export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v1';
 const DRAG_SLOP = 4;
@@ -46,7 +47,6 @@ function FloatingBuddy() {
   // Null until the remembered place is read, so the figure never jumps after appearing.
   const [place, setPlace] = useState<BuddyPlace | null>(null);
   useEffect(() => {
-    void loadBuddyLook();
     AsyncStorage.getItem(BUDDY_PLACE_STORAGE_KEY)
       .catch(() => null)
       .then((raw) => setPlace((chosen) => chosen ?? parseBuddyPlace(raw)));
@@ -117,7 +117,7 @@ function FloatingBuddy() {
         <Pressable
           testID="coach-buddy"
           accessibilityRole="button"
-          accessibilityLabel={tucked ? 'Coach apartado' : 'Habla con tu coach'}
+          accessibilityLabel={tucked ? `${coachTitle(look)}, apartado` : `Habla con ${coachName(look)}`}
           accessibilityHint={
             tucked ? 'Toca para traerlo de vuelta' : `Hoy toca ${sportLabel(sport).toLowerCase()}. Arrástralo para moverlo o sácalo por un lado para apartarlo`
           }

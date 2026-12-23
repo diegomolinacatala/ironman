@@ -381,7 +381,7 @@ export type AvailabilityMode = 'auto' | 'manual';
 export interface Availability {
   /** Absent = 'auto' (profiles stored before the mode existed are automatic). */
   mode?: AvailabilityMode;
-  /** Target training hours per (normal, non-recovery) week. Only used in 'manual' mode. */
+  /** Most training hours a week. Only used in 'manual' mode. */
   weeklyHoursTarget: number;
   /** Preferred full rest day, null = no fixed rest day. */
   restDay: Weekday | null;
@@ -391,6 +391,8 @@ export interface Availability {
   windows: TrainingWindow[];
   /** Days with pool access. Empty = any day. */
   poolDays: Weekday[];
+  /** Most minutes of training per weekday, Monday first (null = no limit), in both modes (domain/dayCap.ts); absent = none. */
+  dayMaxMin?: (number | null)[];
 }
 
 // ---------------------------------------------------------------------------
@@ -811,14 +813,20 @@ export interface AthleteContext {
 export interface PlaceGear {
   roadBike: boolean;
   trainer: boolean;
+  /** Swimming is possible (pool or open water). */
   pool: boolean;
   gym: boolean;
+  /** Running is possible (absent = yes: places saved before it existed). */
+  run?: boolean;
 }
 
 export interface TrainingPlace {
   /** "Valencia". */
   name: string;
   gear: PlaceGear;
+  /** Where it is, for the forecast (absent = not located yet). */
+  lat?: number;
+  lon?: number;
 }
 
 /**
@@ -829,6 +837,8 @@ export interface TrainingPlace {
 export interface TrainingPlaces {
   home: TrainingPlace;
   away: TrainingPlace | null;
+  /** The city chosen on Hoy and since when (domain/whereabouts.ts). */
+  here?: { key: 'home' | 'away'; since: ISODate };
 }
 
 /** «Tu semana» (Sunday): train with more people, when it suits me best, or a mix. */
@@ -863,9 +873,12 @@ export interface WeekAnswers {
   reliefUntil?: ISODate;
 }
 
-/** `profiles.week_questions`: the Sunday/Wednesday questions (off by default) and the recent answers. */
+/** `profiles.week_questions`: the Sunday and the Wednesday question (off by default) and the recent answers. */
 export interface WeekQuestions {
+  /** Sunday: how the coming week looks. */
   enabled: boolean;
+  /** Wednesday: where the weekend is (absent = same as `enabled`, from when they shared one switch). */
+  weekend?: boolean;
   /** Most recent weeks first, at most `WEEK_ANSWERS_KEPT`. */
   weeks: WeekAnswers[];
 }

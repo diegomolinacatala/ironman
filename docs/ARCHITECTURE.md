@@ -287,7 +287,7 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `(tabs)/today` | ui-plan | Hoy |
 | `(tabs)/week` (`?week=YYYY-MM-DD`) | ui-plan | Plan |
 | `(tabs)/together` (`?friend`) | ui-together | Juntos (tab): requests and invites, friends, upcoming quedadas, shared races, feed (the week compare is in `friends/[id]`) |
-| `(tabs)/progress` | ui-coach | Progreso (tab): race line, three charts (week, form, recovery), then Nutrición, Hábitos, Carreras |
+| `(tabs)/progress` | ui-coach | Progreso (tab): race line, three charts (week, form, recovery), then Nutrición, Hábitos |
 | `stats/[section]` (`week`, `form`, `recovery`, `habits`) | ui-coach | detail of a Progreso chart |
 | `(tabs)/me` | ui-account | Tú (tab): settings as iOS-style lists (Entrenamiento, Conexiones, Coach, App) |
 | `morning` | ui-today | the daily check-in as one sheet (illness question, Sueño, Piernas, habits) then the result; opens by itself the first time Hoy is seen between 04:00 and 14:00 |
@@ -841,8 +841,8 @@ Weather is a **separate layer that proposes changes to an existing week**; the p
 without the athlete reviewing a proposal.
 
 - **City, never the device location.** `profiles.weather_place / weather_lat / weather_lon` (all three or
-  none, client-updatable; `Profile.weatherPlace`). Picked in *Tú › Entrenamiento › Tu ciudad para el
-  tiempo* (`/settings/weather`, `WeatherPlaceSettings`): one search per tap on *Buscar*, never while typing.
+  none, client-updatable; `Profile.weatherPlace`). Nothing to switch on: it follows the cities of *Tú › Sitios y
+  tiempo* (`features/weather/useCityWeather.ts`, §35); one search per finished name, never while typing.
   (The old Plan hint for athletes without a city, `WeatherPlaceHint`, was removed in the 2026-12 redesign.)
 - **Providers (free, allowed in a free App Store app).** Forecast: **MET Norway Locationforecast 2.0**
   (`compact`; NLOD 2.0 / CC BY 4.0: credit «Datos del tiempo: MET Norway», linking to the licence, wherever a
@@ -991,8 +991,8 @@ checked by the database, every field by `athleteContextSchema`). Mirrored `domai
 ## 24. «Mis sitios», the Sunday/Wednesday questions and «¿Sales con alguien?» (2026-11-27)
 
 Migration `20261128000800_week_questions_places.sql`: `profiles.places` and `profiles.week_questions` (jsonb, own row
-only, outline + size checked; PGlite tests `supabase/tests/week-questions-places.test.ts`). App only for now: the edge
-functions do not read them.
+only, outline + size checked; PGlite tests `supabase/tests/week-questions-places.test.ts`). Which city counts each day,
+the two switches and what the server reads: §35.
 
 - **Mis sitios** (Tú › Entrenamiento › Mis sitios, `domain/places.ts`): main city + optional city of the weekends away,
   each with bici de carretera / rodillo / piscina / gimnasio. The athlete is at home every day except Saturday and
@@ -1214,10 +1214,38 @@ No migration: `purpose`, `aim` and `days` are new keys of `profiles.athlete_cont
 - **Purpose** (`AppPurpose`, `PURPOSES` in `domain/athleteContext.ts`): «Preparar una carrera», «Mejorar mi nivel», «Ponerme en forma», «Volver tras una lesión o un parón», «Complementar otro deporte», «Entrenar con amigos». One answer, first question of the interview. `athleteContextSummary` opens with «usa la app para …». It decides which questions come next; the plan follows the answers to those, not the purpose itself.
 - **Level, aim and days** — right after the purpose. «¿Qué nivel tienes ahora?» is saved in `profile.level` (the same as Tú › Perfil). «¿Cuánto quieres mejorar?» (`aim`: «Mantener», «Mejorar un poco», «Mejorar mucho») is asked once, or sport by sport (`<sport>_goal`) to prepare a race or improve and when it was already told that way. «¿Cuántos días a la semana quieres entrenar?» (`days`): 2 to 6, or «Decide tú» (null).
 - **What is asked at the start** — only what changes the first plan (`required` in `interviewModel.ts`): purpose, level, aim (not for a race or to improve: there it is told by sport, optional), days, injuries and time of day. One question per screen, one tap each, and no «Saltar»: every one has a neutral answer («Decide tú», «Ninguna», «Me da igual») and the app works the same with «Ahora no». The rest of the interview is optional, in Tú › Sobre ti (§23), and never opens by itself. A new question goes there.
-- **Onboarding** — the goal step asks the purpose and the sports. For «Preparar una carrera» the race form opens with «Añadir carrera (opcional)» (already open when a race is saved) and may be left blank (`knowsRace` in `goalModel.ts`): it is added any day in Plan › Temporada or Tú › Carreras. The step «Sobre ti» (`steps/ContextStep.tsx`) runs the required questions before the plan, which uses the answers; «Atrás» goes back one question (`reopenLast`). Short path: welcome → goal → context → plan, 7 or 8 screens in all. Guided path: after the connections.
+- **Onboarding** — the goal step asks the purpose and the sports. For «Preparar una carrera» the race form opens with «Añadir carrera (opcional)» (already open when a race is saved) and may be left blank (`knowsRace` in `goalModel.ts`): it is added any day in Plan › Temporada or Juntos › Mis carreras. The step «Sobre ti» (`steps/ContextStep.tsx`) runs the required questions before the plan, which uses the answers; «Atrás» goes back one question (`reopenLast`). Short path: welcome → goal → context → plan, 7 or 8 screens in all. Guided path: after the connections.
 - **Every entry until answered** — `features/context/useContextPrompt.ts` (mounted by Hoy) opens `/about-you` full screen 750 ms after the app is opened or comes back from the background, over any tab and never over another screen; the morning check-in waits behind it. «Ahora no» puts it off to the next entry (in memory: nothing is stored) and a swipe does not close it. Only the required questions open it. Athletes who finished the interview before this change are asked only what is new: purpose, level, aim (unless they told it by sport) and days. It replaces the card on Hoy and in Avisos: `promptDismissed` is gone and is ignored in the rows that still carry it.
 - **One interview, three places** — `ContextFlow` (`features/context/ContextScreen.tsx`) serves `settings/context` (summary, editable rows, optional questions and closing chat), the onboarding step and `/about-you` (both with `onDone`: only the required questions left, the question as the screen title, and the last answer waits for the save because the first plan reads it).
 - **Hours by days and aim** — `autoVolume(ctx)`: the automatic hours × days/6 × aim (mantener 0.8, mejorar un poco 0.9, mejorar mucho 1), and never less than 45' for each of the first three days (`minMinutes`, also in a descarga). `weeklyHoursFor`/`weekMinutesFor` apply it, so the planner, Plan › Temporada, the week view and the server show the same number. Manual hours stay as they are. Reference for a load week without a race, 3 days and no aim told: 2.3 h beginner, 3.2 h intermediate, 3.9 h advanced.
 - **Days in the rules planner** (`__tests__/trainingDays.test.ts`) — `days` is a maximum. `fitToDays` (allocation): one session per day, and up to two only when the week averages more than an hour a day; with more sports than days they take turns (the least trained lately first); strength shares a day and gives way when it would leave a sport under 30'. `trainingDays` (placement): no new day beyond the maximum, every day used before one is doubled, and days spread out. Sessions done or already there count, a missed one does not, and a started week gets its part. The race and its last easy sessions take their days first, and a race is never dropped. Strength as the only sport: the chosen days, or 3 sessions, instead of one of 30'.
 - **Days in the coach and Claude** — `phase.maxDays` in the planning context, the availability line of the dossier and the `too_many_days` warning of `checkPlan` (`docs/COACH.md` §4.2 and §4.9).
 - **Known limits** — moving a session because of rain (`weatherPlan.ts`) or because it was missed (`findMoveTarget`) does not count days; the athlete accepts each of those changes.
+
+## 35. Cities by day, maximums, my races and the profile photo (2026-12-23)
+
+Deploy `20261223000100_profile_photo.sql` and `20261223000200_week_answers_kept.sql`, then the functions, then the app.
+
+- **Where the athlete is** (`domain/whereabouts.ts`, mirrored): the city chosen on Hoy (`places.here = { key, since }`)
+  → the weekend answer → the main city. With the Wednesday question on, a choice lasts until that Friday or that
+  Sunday; with it off, until it is changed. `cityOn` gives the forecast city, `placeRestrictionOn` the sports that
+  cannot be trained (`gear.run` is new; absent = yes).
+- **Weather by itself**: `useCityWeather` locates the cities without coordinates and keeps `weatherPlace` on today's
+  city. The server (`weather/service.ts` › `hoursByCity`) gives each day the forecast of its city; a city that fails
+  leaves its days empty, never with the other one's weather.
+- **Two questions, two switches**: `week_questions.enabled` = Sunday, `weekend` = Wednesday (absent = same as `enabled`).
+  `answersFor` only gives the answers of the question that is on.
+- **Proposals**: the Wednesday answer and `CityPicker` (Hoy) run `usePlacesReplan` over the next seven days; the new
+  proposal replaces the previous one of its kind and the picker opens it. A quedada that does not fit is only told.
+- **Maximums**: manual hours are the most of a week (`weekMinutesFor`, `computeBudget`; minutes set for that very week may
+  go over). `availability.dayMaxMin` (`domain/dayCap.ts`, both modes) is `DayState.dayCapMin` for the planner and
+  `fitsDayCap` for the moves (re-planner and weather); a race ignores it. The suggestion is a quarter of what the usual
+  day leaves free between 07:00 and 22:00 [H].
+- **Coach and Claude**: `dayLimits` in the planning context (city, sports, only trainer, maximum), «LÍMITES POR DÍA» in the
+  dossier, and the warnings `sport_unavailable`, `day_too_long` and `week_over_max` of `checkPlan`. The first one always
+  blocks a change; the maximums only a week the coach plans (in the chat the athlete may be asking for it). The prompt is
+  the same.
+- **«¿Menos tiempo?»** asks first about the exam dates already told; changing those dates removes the period and opens the
+  question again.
+- **Profile photo**: a 160 px JPEG as a data URL in `profiles.avatar_url` (≤ 20 000 characters), so every RPC that returns the
+  profile already carries it. `Avatar` never loads a remote address.
