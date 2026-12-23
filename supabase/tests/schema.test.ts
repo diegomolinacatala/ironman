@@ -49,6 +49,21 @@ const AUTHENTICATED_RPCS = [
   'claim_wake_briefing',
   'apply_plan_import',
   'delete_plan_import',
+  'feed_page',
+  'get_feed_post',
+  'delete_feed_post',
+  'like_event',
+  'set_event_reaction',
+  'my_reaction_photos',
+  'save_reaction_photo',
+  'delete_reaction_photo',
+  'get_reaction_photo',
+  'list_event_comments',
+  'add_event_comment',
+  'delete_event_comment',
+  'like_event_comment',
+  'set_friend_muted',
+  'list_muted_friends',
 ];
 
 const SERVICE_RPCS = [
