@@ -4,7 +4,8 @@
  */
 import type { AppPurpose } from '@/domain/types';
 
-export type Phase = 'basics' | 'fit' | 'others' | 'more';
+export const PHASES = ['basics', 'fit', 'others', 'more'] as const;
+export type Phase = (typeof PHASES)[number];
 
 export const PHASE_TITLE: Readonly<Record<Phase, string>> = {
   basics: 'Lo básico',
@@ -48,6 +49,7 @@ export interface Lesson {
 
 const nextWorkout = (f: GuideFacts): string => (f.nextWorkoutId ? `/workout/${f.nextWorkoutId}` : '/week');
 
+/** In the order they are taught: each part of the app once, then the detail. */
 export const LESSONS: readonly Lesson[] = [
   {
     id: 'workout',
@@ -69,6 +71,25 @@ export const LESSONS: readonly Lesson[] = [
     screen: /^\/talk/,
   },
   {
+    id: 'season',
+    phase: 'fit',
+    title: 'Mira tu temporada',
+    tip: 'En Temporada ves las semanas de apretar y las de descansar.',
+    action: 'Ver',
+    href: () => '/week?view=general',
+    screen: /^\/week\?view=general/,
+  },
+  {
+    id: 'friend',
+    phase: 'others',
+    title: 'Añade a un amigo',
+    tip: 'Con un amigo comparas semanas y ves cuándo quedar.',
+    action: 'Añadir',
+    href: () => '/friends/add',
+    screen: /^\/friends\/add/,
+    done: (f) => f.friends > 0,
+  },
+  {
     id: 'done',
     phase: 'basics',
     title: 'Marca «Hecho» al terminar',
@@ -78,15 +99,6 @@ export const LESSONS: readonly Lesson[] = [
     // With a watch the session is marked by itself.
     done: (f) => f.hasCompleted || f.watchOn,
     when: (f) => f.trainsToday,
-  },
-  {
-    id: 'move',
-    phase: 'basics',
-    title: 'Cambia un entreno de día',
-    tip: 'En Plan, mantén pulsado un entreno para moverlo de día.',
-    action: 'Ver plan',
-    href: () => '/week',
-    when: (f) => f.nextWorkoutId !== null,
   },
   {
     id: 'watch',
@@ -99,15 +111,13 @@ export const LESSONS: readonly Lesson[] = [
     done: (f) => f.watchOn,
   },
   {
-    id: 'calendar',
-    phase: 'fit',
-    title: 'Conecta tu calendario',
-    tip: 'Con tu calendario, pongo los entrenos en tus huecos.',
-    action: 'Conectar',
-    href: () => '/settings/calendar',
-    screen: /^\/settings\/calendar$/,
-    done: (f) => f.calendarOn,
-    when: (f) => f.native,
+    id: 'move',
+    phase: 'basics',
+    title: 'Cambia un entreno de día',
+    tip: 'En Plan, mantén pulsado un entreno para moverlo de día.',
+    action: 'Ver plan',
+    href: () => '/week',
+    when: (f) => f.nextWorkoutId !== null,
   },
   {
     id: 'alerts',
@@ -121,13 +131,15 @@ export const LESSONS: readonly Lesson[] = [
     when: (f) => f.native,
   },
   {
-    id: 'season',
+    id: 'calendar',
     phase: 'fit',
-    title: 'Mira tu temporada',
-    tip: 'En Temporada ves las semanas de apretar y las de descansar.',
-    action: 'Ver',
-    href: () => '/week?view=general',
-    screen: /^\/week\?view=general/,
+    title: 'Conecta tu calendario',
+    tip: 'Con tu calendario, pongo los entrenos en tus huecos.',
+    action: 'Conectar',
+    href: () => '/settings/calendar',
+    screen: /^\/settings\/calendar$/,
+    done: (f) => f.calendarOn,
+    when: (f) => f.native,
   },
   {
     id: 'progress',
@@ -138,26 +150,6 @@ export const LESSONS: readonly Lesson[] = [
     href: () => '/progress',
     screen: /^\/progress/,
     when: (f) => f.hasCompleted,
-  },
-  {
-    id: 'friend',
-    phase: 'others',
-    title: 'Añade a un amigo',
-    tip: 'Con un amigo comparas semanas y ves cuándo quedar.',
-    action: 'Añadir',
-    href: () => '/friends/add',
-    screen: /^\/friends\/add/,
-    done: (f) => f.friends > 0,
-  },
-  {
-    id: 'meetup',
-    phase: 'others',
-    title: 'Propón una quedada',
-    tip: 'Propón una quedada y busco un hueco para los dos.',
-    action: 'Proponer',
-    href: () => '/joint/new',
-    screen: /^\/joint\/new/,
-    when: (f) => f.friends > 0,
   },
   {
     id: 'meal',
@@ -179,6 +171,16 @@ export const LESSONS: readonly Lesson[] = [
     when: (f) => f.native,
   },
   {
+    id: 'meetup',
+    phase: 'others',
+    title: 'Propón una quedada',
+    tip: 'Propón una quedada y busco un hueco para los dos.',
+    action: 'Proponer',
+    href: () => '/joint/new',
+    screen: /^\/joint\/new/,
+    when: (f) => f.friends > 0,
+  },
+  {
     id: 'claude',
     phase: 'more',
     title: 'Habla de tu plan desde Claude',
@@ -189,10 +191,10 @@ export const LESSONS: readonly Lesson[] = [
   },
 ];
 
-/** Who came to train with friends meets that part right after the basics. */
+/** Who came to train with friends meets that part first of all. */
 export function lessonsFor(purpose: AppPurpose | null): Lesson[] {
-  const phases: Phase[] = purpose === 'friends' ? ['basics', 'others', 'fit', 'more'] : ['basics', 'fit', 'others', 'more'];
-  return phases.flatMap((phase) => LESSONS.filter((l) => l.phase === phase));
+  if (purpose !== 'friends') return [...LESSONS];
+  return [...LESSONS.filter((l) => l.phase === 'others'), ...LESSONS.filter((l) => l.phase !== 'others')];
 }
 
 export function lessonById(id: string): Lesson | null {

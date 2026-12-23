@@ -29,12 +29,12 @@ describe('lessons', () => {
     }
   });
 
-  test('the basics go first', () => {
-    expect(ids({}).slice(0, 4)).toEqual(['workout', 'talk', 'done', 'move']);
+  test('each part of the app once, then the detail', () => {
+    expect(ids({}).slice(0, 5)).toEqual(['workout', 'talk', 'season', 'friend', 'done']);
   });
 
-  test('who came to train with friends meets that part right after the basics', () => {
-    expect(ids({ purpose: 'friends' }).slice(0, 5)).toEqual(['workout', 'talk', 'done', 'move', 'friend']);
+  test('who came to train with friends meets that part first', () => {
+    expect(ids({ purpose: 'friends' }).slice(0, 2)).toEqual(['friend', 'workout']);
   });
 
   test('nothing already true, impossible or tried', () => {
