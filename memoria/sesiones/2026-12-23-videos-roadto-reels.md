@@ -11,7 +11,7 @@
 - **Fábrica**: programa propio que convierte cada guion en un MP4. Los 154 salen en 35 minutos en un portátil.
 
 **Decisiones y por qué.**
-- **No se copia ningún guion ajeno**, aunque la petición hablaba de copiarlos con cambios: de los vídeos populares solo se aprende el tema, el gancho y la duración. Evita retiradas y bloqueos de cuenta, y deja una voz propia.
+- **No se copia ningún guion ajeno** (cambió por la tarde, ver abajo), aunque la petición hablaba de copiarlos con cambios: de los vídeos populares solo se aprende el tema, el gancho y la duración. Evita retiradas y bloqueos de cuenta, y deja una voz propia.
 - **El muñeco del coach es el protagonista** y se viste según el deporte, igual que en la app.
 - **Voz de ElevenLabs** (plan Starter, permite uso comercial). Cada voz se guarda y no se paga dos veces.
 - **Sin nube**: la captura propia es unas siete veces más rápida que la de HyperFrames, y con eso basta un portátil.
@@ -20,7 +20,27 @@
 **Comprobaciones.** `npm test` de RoadTo-reels, 161 de 161. Los 154 MP4 revisados con un programa (medidas, volumen, negros, silencios) y sin desfase entre voz e imagen en sus 751 escenas. Voces transcritas y comparadas con su guion. Capturas de todas las escenas miradas una a una. **Sin comprobar:** nadie ha visto los vídeos enteros con sonido.
 
 **Pendiente.**
-- Fusionar la PR 1 de RoadTo-reels.
 - Que alguien del equipo escuche los vídeos antes de publicarlos. Publicar se hace a mano.
 - Confirmar si RoadTo está ya en el App Store: hasta entonces ningún vídeo dice que se puede descargar.
 - Ponerle nombre al muñeco: el vídeo 086 se lo pregunta a la gente.
+
+## Por la tarde: embudo y siete vídeos de muestra
+
+Diego fusionó la PR 1. David corrigió el enfoque y hay una muestra en la [PR 2](https://github.com/diegomolinacatala/RoadTo-reels/pull/2), en borrador.
+
+**Qué cambió David.**
+- **Copiar la estructura** de vídeos populares vistos enteros (gancho, orden, ritmo y duración), con un guion parecido. Las frases, los chistes y las imágenes siguen siendo nuestros.
+- **Solo triatlón, correr, nadar y bici**, sobre entrenar, rendir, organizarse o quedar. Los retos quedan fuera porque no llevan a la app.
+- **Tres fases de embudo**: atraer (la app no se nombra), acercar (empieza como curiosidad y acaba pidiendo instalarla) y convencer (cómo funciona, casos y experiencias).
+- **Primero con voz gratuita**, que solo vale para borradores. La de ElevenLabs, para los que gusten.
+
+**Qué hay.** Siete vídeos (201-207), un formato nuevo con planos animados y pantallas reales de la app, las fichas de los originales vistos y un orden de subida: cada semana, 4 de atraer, 2 de acercar y 1 de convencer.
+
+**Las pantallas salen del modo demo**, con datos inventados. Si cambia el diseño de Hoy, Plan, Juntos, Progreso, el entreno o el coach, hay que repetir las capturas de `marca/pantallas/` de aquel repositorio.
+
+**Comprobaciones.** `npm test`, 170 de 170. Los siete MP4 revisados fotograma a fotograma y con el sonido medido. **Sin comprobar:** nadie los ha escuchado.
+
+**Pendiente.**
+- El visto bueno de David a la muestra. Después, el resto hasta 150.
+- Un enlace para instalar la app en el perfil de Instagram: sin él solo se publican los de atraer.
+- Experiencias reales de quien la usa, con su permiso. No se inventan.
