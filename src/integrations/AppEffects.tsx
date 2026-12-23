@@ -11,6 +11,7 @@
  *   "RoadTo" device calendar in sync with the plan,
  * - wake mode of "Tu informe de hoy" with Apple Salud: watches last night's sleep (also in
  *   the background) to notify at wake-up + delay (`useWakeBriefing`).
+ * - reads the meal photos that wait for the AI and saves each meal (`useMealQueue`, any platform),
  * - stores the nota of each session done (`useScoreSync`, any platform),
  * - with a city set, checks the weather (weekly and each morning) and leaves a
  *   proposal to review when an outdoor session falls in the rain (any platform).
@@ -35,6 +36,7 @@ import { removeLegacyDeviceKeys } from './deviceState';
 import { isCorosWatch, useCorosForegroundSync } from './effects/useCorosSync';
 import { useForegroundSync } from './effects/useForegroundSync';
 import { isGarminWatch, useGarminForegroundSync } from './effects/useGarminSync';
+import { useMealQueue } from './effects/useMealQueue';
 import { useNotificationRouting } from './effects/useNotificationRouting';
 import { usePlanMirrors } from './effects/usePlanMirrors';
 import { usePushRegistration } from './effects/usePushRegistration';
@@ -99,6 +101,8 @@ export function AppEffects(): null {
   const league = (friends ?? []).some((f) => f.status === 'accepted');
   usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime, league });
   useWakeBriefing(ready, repo, userId, profile?.notificationPrefs ?? null);
+  // Meal photos waiting for the AI (any platform).
+  useMealQueue(signedInAndOnboarded ? userId : null);
   useSignedOutCleanup(isLoading, userId);
   useTimezoneSync(signedInAndOnboarded, profile);
   // The nota of each session done, stored for the feed and the weekly league (any platform).

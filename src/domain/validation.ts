@@ -29,13 +29,18 @@ import { PLACE_NAME_MAX } from './places';
 import { DAY_CAP_MAX, DAY_CAP_MIN } from './dayCap';
 import { PLANS_MAX, WEEK_ANSWERS_KEPT, WEEK_LOADS, WEEK_PRIORITIES, WEEK_RELIEFS } from './weekQuestions';
 import { FIXED_MAX_MINUTES, FIXED_MIN_MINUTES, FIXED_TITLE_MAX, INTENSITY_MODELS, MAX_FIXED_SESSIONS, MAX_SESSIONS } from './trainingPrefs';
+import { WEIGHT_MAX_KG, WEIGHT_MIN_KG } from './nutritionTargets';
 import {
+  ALLERGENS,
   BODY_AREAS,
+  DIETS,
+  FUEL_LEVELS,
   ILLNESS_ANSWERS,
   HABIT_IDS,
   INTENSITIES,
   LIFE_EVENT_KINDS,
   MEAL_SLOTS,
+  MENU_SLOTS,
   RACE_DISTANCES,
   RACE_PREPS,
   SPORTS,
@@ -265,6 +270,34 @@ export const nutritionDraftSchema = z.object({
   carbsG: optionalInt(0, 2000, 'Hidratos'),
   proteinG: optionalInt(0, 1000, 'Proteína'),
   fatG: optionalInt(0, 1000, 'Grasa'),
+});
+
+export const nutritionProfileSchema = z.object({
+  weightKg: z
+    .number({ error: 'Peso: debe ser un número' })
+    .min(WEIGHT_MIN_KG, { error: `Peso: mínimo ${WEIGHT_MIN_KG} kg` })
+    .max(WEIGHT_MAX_KG, { error: `Peso: máximo ${WEIGHT_MAX_KG} kg` })
+    .nullable(),
+  diet: z.enum(DIETS, { error: 'Elige tu dieta' }),
+  allergens: z.array(z.enum(ALLERGENS)).max(ALLERGENS.length),
+  dislikes: z.array(z.string().trim().min(1).max(40, { error: 'Máximo 40 letras por alimento' })).max(30, { error: 'Máximo 30 alimentos' }),
+  servings: z.number().int().min(1).max(8),
+});
+
+export const mealPlanSchema = z.object({
+  weekStart: isoDateSchema.refine((d) => !isISODate(d) || weekdayOf(d) === 0, { error: 'El menú empieza en lunes.' }),
+  meals: z
+    .array(
+      z.object({
+        date: isoDateSchema,
+        slot: z.enum(MENU_SLOTS),
+        recipeId: z.string().min(1).max(80),
+        portion: z.number().min(0.25).max(4),
+      }),
+    )
+    .max(7 * MENU_SLOTS.length),
+  levels: z.record(isoDateSchema, z.enum(FUEL_LEVELS)),
+  bought: z.record(z.string().min(1).max(60), z.number().min(0).max(100_000)),
 });
 
 export const usernameSchema = z

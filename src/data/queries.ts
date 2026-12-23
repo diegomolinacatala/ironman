@@ -4,7 +4,7 @@
  * invalidation stay consistent.
  */
 import { onlineManager, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import type {
   BusyBlockDraft,
@@ -19,8 +19,11 @@ import type {
   JointSessionPatch,
   LifeEventDraft,
   MealAnalysisInput,
+  MealPlan,
   MetricsDraft,
   NutritionDraft,
+  NutritionPatch,
+  NutritionProfile,
   PlanChange,
   ProfilePatch,
   ProposalDraft,
@@ -37,16 +40,18 @@ import type {
 } from '@/domain/types';
 
 import { addDays, todayISO } from '@/domain/dates';
+import { DEFAULT_NUTRITION_PROFILE } from '@/domain/recipeMatch';
 import type { PlanImportDraft, PlanParseInput } from '@/domain/planImport';
 import { cityOn } from '@/domain/whereabouts';
 
 import { useAuth, useRepository } from './context';
 import { checkinKey, completeKey, getOfflineItems, removeOfflineKey, useOfflineItems, type OfflineItem } from './offline/offlineQueue';
+import { newId } from './demo/ids';
 import { assertCheckinDraft } from './demo/validation';
 import { validateCompleted } from './demo/workoutOps';
 import { checkinOf, completedWorkout, isRetryableError, saveOrQueue } from './offline/offlineSync';
 import { withPendingCheckins, withPendingCompletion, withPendingCompletions } from './offline/pendingOverlay';
-import type { ChangeTopic } from './repository';
+import { RepositoryError, type ChangeTopic } from './repository';
 
 // ---------------------------------------------------------------------------
 // Query keys
@@ -63,6 +68,8 @@ export const qk = {
   checkins: (r: DateRange) => ['checkins', r.from, r.to] as const,
   metrics: (r: DateRange) => ['metrics', r.from, r.to] as const,
   nutrition: (r: DateRange) => ['nutrition', r.from, r.to] as const,
+  nutritionProfile: ['nutrition_profile'] as const,
+  mealPlan: (weekStart: ISODate) => ['meal_plans', weekStart] as const,
   profileSearch: (q: string) => ['profile_search', q] as const,
   friends: ['friends'] as const,
   friendWeek: (friendId: UUID, r: DateRange) => ['friend_week', friendId, r.from, r.to] as const,
@@ -94,6 +101,8 @@ const TOPIC_KEYS: Record<ChangeTopic, readonly string[]> = {
   checkins: ['checkins'],
   metrics: ['metrics'],
   nutrition: ['nutrition'],
+  nutrition_profile: ['nutrition_profile'],
+  meal_plans: ['meal_plans'],
   friends: ['friends', 'friend_week', 'profile_search', 'feed', 'open_joint_sessions', 'friend_races', 'week_standings'],
   joint_sessions: ['joint_sessions', 'joint_session', 'workouts', 'workout', 'friend_week', 'open_joint_sessions', 'joint_comments'],
   feed: ['feed'],
@@ -544,12 +553,85 @@ export function useNutrition(range: DateRange) {
 
 export function useCreateNutrition() {
   const repo = useRepository();
-  return useRepoMutation((draft: NutritionDraft) => repo.createNutrition(draft), ['nutrition']);
+  // A retry of the same meal keeps its id: if only the answer was lost, it is not written twice.
+  const failed = useRef<{ key: string; id: UUID } | null>(null);
+  return useRepoMutation(
+    async (draft: NutritionDraft) => {
+      const key = JSON.stringify(draft);
+      const id = draft.id ?? (failed.current?.key === key ? failed.current.id : newId());
+      failed.current = { key, id };
+      const saved = await repo.createNutrition({ ...draft, id });
+      failed.current = null;
+      return saved;
+    },
+    ['nutrition'],
+  );
+}
+
+export function useUpdateNutrition() {
+  const repo = useRepository();
+  return useRepoMutation(({ id, patch }: { id: UUID; patch: NutritionPatch }) => repo.updateNutrition(id, patch), ['nutrition']);
 }
 
 export function useDeleteNutrition() {
   const repo = useRepository();
   return useRepoMutation((id: UUID) => repo.deleteNutrition(id), ['nutrition']);
+}
+
+/** «Tu alimentación» (weight, diet, allergens, menu); null = not told yet. */
+export function useNutritionProfile() {
+  const repo = useRepository();
+  return useQuery({ queryKey: qk.nutritionProfile, queryFn: () => repo.getNutritionProfile(), enabled: useSignedIn() });
+}
+
+/**
+ * Saves only what changed over the server's copy: an old screen must never erase an allergy
+ * added on another device. The answer shows at once, without waiting for a refetch.
+ */
+export function useSaveNutritionProfile() {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useMutation({
+    scope: { id: 'nutrition-profile' },
+    mutationFn: async (patch: Partial<NutritionProfile>) =>
+      repo.saveNutritionProfile({ ...((await repo.getNutritionProfile()) ?? DEFAULT_NUTRITION_PROFILE), ...patch }),
+    onSuccess: (saved) => client.setQueryData(qk.nutritionProfile, saved),
+  });
+}
+
+/** The menu of the week starting on `weekStart` (a Monday), or null. */
+export function useMealPlan(weekStart: ISODate) {
+  const repo = useRepository();
+  return useQuery({ queryKey: qk.mealPlan(weekStart), queryFn: () => repo.getMealPlan(weekStart), enabled: useSignedIn() });
+}
+
+/**
+ * Saves the whole menu. It shows at once (ticking the shopping list must not wait for the
+ * network) and saves run one after another, so an older one never lands last.
+ */
+export function useSaveMealPlan() {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: ['meal-plan'],
+    scope: { id: 'meal-plan' },
+    // Supermarkets have poor signal: keep trying for some minutes.
+    // shortcut: a tick is lost if the app is closed before the signal is back; persist it if that is noticed.
+    retry: (count, error) => count < 40 && error instanceof RepositoryError && error.code === 'network',
+    retryDelay: (count) => Math.min(15_000, 1000 * 2 ** count),
+    mutationFn: (plan: MealPlan) => repo.saveMealPlan(plan),
+    onMutate: async (plan) => {
+      await client.cancelQueries({ queryKey: qk.mealPlan(plan.weekStart) });
+      client.setQueryData(qk.mealPlan(plan.weekStart), plan);
+    },
+    // With another save waiting, that newer menu is the one on screen and it decides.
+    onSuccess: (_saved, plan) => {
+      if (client.isMutating({ mutationKey: ['meal-plan'] }) <= 1) client.setQueryData(qk.mealPlan(plan.weekStart), plan);
+    },
+    onError: (_error, plan) => {
+      if (client.isMutating({ mutationKey: ['meal-plan'] }) <= 1) void client.invalidateQueries({ queryKey: qk.mealPlan(plan.weekStart) });
+    },
+  });
 }
 
 /** Photo/description → estimated meal. Does not save anything: confirm, then `useCreateNutrition`. */

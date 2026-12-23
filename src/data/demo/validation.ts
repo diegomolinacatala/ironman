@@ -80,7 +80,7 @@ export function assertLifeEventDates(startDate: string, endDate: string): void {
   if (endDate < startDate) throw new RepositoryError('validation', 'La fecha de fin no puede ser anterior al inicio.');
 }
 
-export function assertNutrition(draft: NutritionDraft): void {
+export function assertNutrition(draft: Pick<NutritionDraft, 'description'>): void {
   if (draft.description.trim().length === 0) throw new RepositoryError('validation', 'Describe qué has comido.');
 }
 

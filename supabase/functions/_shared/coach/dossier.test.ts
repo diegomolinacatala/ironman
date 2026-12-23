@@ -71,3 +71,24 @@ test('a watch reading from days ago is dated, not called «anoche», and has no 
   assert.ok(!/anoche/.test(text));
   assert.ok(!/VFC:[^\n]*\(-\d/.test(text), 'no gap to the 14-day average for an old reading');
 });
+
+test('nutrition questions bring the meals logged and the target of the day; the allergies are always there', async () => {
+  const state = emptyState();
+  state.workouts.push(workout({ date: '2026-12-15', startTime: '18:30', sport: 'run', title: 'Rodaje', durationMin: 60, intensity: 'endurance' }));
+  state.nutrition.push({ userId: USER, date: '2026-12-15', meal: 'lunch', description: 'Lentejas con arroz', kcal: 640, carbsG: 95, proteinG: 28, fatG: 12 });
+  state.nutritionProfiles.set(USER, { weightKg: 70, diet: 'vegetarian', allergens: ['nuts', 'milk'], dislikes: ['cilantro'] });
+  const text = async (message: string) => {
+    const context = await buildPlanningContext(fakeStore(state), { userId: USER, weekStart: '2026-12-14', now: NOW, detail: 'concise', includeNextWeek: true, includeNutrition: true });
+    return messageText(buildCoachMessages({ mode: 'chat', weekStart: '2026-12-14', message }, context, {})[0]);
+  };
+  const food = await text('¿Qué ceno hoy?');
+  assert.match(food, /Lentejas con arroz · 640 kcal · 95 g de hidratos/);
+  assert.match(food, /ALERGIAS[^\n]*Lácteos, Frutos secos|ALERGIAS[^\n]*Frutos secos, Lácteos/);
+  assert.match(food, /Dieta: Vegetariana/);
+  assert.match(food, /Objetivo del 2026-12-15 \(Día medio\): 350-490 g de hidratos/);
+  const other = await text('¿Cómo voy de carga?');
+  assert.match(other, /ALERGIAS[^\n]*Frutos secos/, 'a food question may come in words nobody foresaw');
+  assert.ok(!other.includes('Lentejas') && !other.includes('Objetivo del'), 'meals and targets only when it is about food');
+  state.nutritionProfiles.set(USER, { weightKg: 70, diet: 'omnivore', allergens: [], dislikes: [] });
+  assert.ok(!(await text('¿Cómo voy de carga?')).includes('SI HABLÁIS DE COMIDA'), 'nothing to respect, nothing said');
+});

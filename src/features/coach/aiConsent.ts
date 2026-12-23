@@ -39,7 +39,7 @@ export const AI_SHARED_DATA: readonly SharedDataItem[] = [
   { icon: 'moon', label: 'Tus check-ins diarios' },
   { icon: 'health', label: 'Métricas de Apple Salud, Garmin y COROS: sueño, pulso, VFC…' },
   { icon: 'calendarBadge', label: 'Las horas ocupadas de tu calendario, SIN títulos' },
-  { icon: 'food', label: 'Tu registro de nutrición' },
+  { icon: 'food', label: 'Tus comidas, tu objetivo del día, tu dieta y tus alergias' },
   { icon: 'edit', label: 'Tus notas para el coach y lo que le digas o escribas' },
   { icon: 'camera', label: 'Las fotos de tus comidas, solo cuando las analizas' },
   { icon: 'week', label: 'El plan que importas (texto, foto o PDF), solo al importarlo' },

@@ -3,12 +3,15 @@
  * "Ironman"/"70.3"; TrainingPeaks metric names are not used in copy.
  */
 import type { Compliance } from './load';
+import { ALLERGEN_LABEL, DIET_LABEL } from './nutritionTargets';
 import type { Phase } from './periodization';
 import type { ReadinessLevel } from './readiness';
 import type {
+  Allergen,
   AthleteLevel,
   BodyArea,
   CalendarVisibility,
+  Diet,
   Intensity,
   JointStatus,
   LifeEventKind,
@@ -207,6 +210,14 @@ const MEAL_LABELS: Record<MealSlot, string> = {
   during: 'Durante el entreno',
   post: 'Después de entrenar',
 };
+
+export function dietLabel(d: Diet): string {
+  return DIET_LABEL[d];
+}
+
+export function allergenLabel(a: Allergen): string {
+  return ALLERGEN_LABEL[a];
+}
 
 export function mealLabel(m: MealSlot): string {
   return MEAL_LABELS[m] ?? 'Comida';

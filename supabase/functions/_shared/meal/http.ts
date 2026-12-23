@@ -1,6 +1,6 @@
 /**
  * `POST /meal` `{ date, time, imageBase64?, text? }` → `200 MealAnalysis`
- * (`engine: 'ai'`). User JWT verified in code; consent; 40 analyses / 24 h
+ * (`engine: 'ai'`). User JWT verified in code; consent; 15 analyses / 24 h
  * (atomic `ai_usage` reservation before the call, function 'meal'); vision model with effort low and a
  * structured output. Context sent: today's workouts only. Nothing is stored
  * except the usage row. Errors `{ error, message }`: 401, 400, 413 too_large,
@@ -22,7 +22,7 @@ import { MAX_BODY_BYTES, parseMealRequest } from './request.ts';
 import type { MealRequest } from './request.ts';
 
 export const MEAL_FUNCTION = 'meal';
-export const MEAL_DAILY_LIMIT = 40;
+export const MEAL_DAILY_LIMIT = 15;
 export const MEAL_MAX_TOKENS = 4000;
 export const MEAL_CLAUDE_TIMEOUT_MS = 60_000;
 

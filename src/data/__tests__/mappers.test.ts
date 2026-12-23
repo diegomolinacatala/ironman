@@ -295,6 +295,8 @@ describe('table mappers round-trip (domain → row → domain)', () => {
       createdAt: NOW,
     };
     expect(rowToNutrition(nutritionToRow(log))).toEqual(log);
+    const photo: NutritionLog = { ...log, needsReview: true, recipeId: 'gachas-avena-platano' };
+    expect(rowToNutrition(nutritionToRow(photo))).toEqual(photo);
   });
 
   it('notification', () => {

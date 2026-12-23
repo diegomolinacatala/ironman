@@ -96,17 +96,18 @@ export function parseWeekParam(value: unknown, fallback: ISODate): ISODate {
   return typeof value === 'string' && DATE_RE.test(value) ? value : fallback;
 }
 
-/** Plan tab views: the week (default) or the general overview (`?view=general`). */
-export type PlanView = 'week' | 'general';
+/** Plan tab views: the week (default), the general overview (`?view=general`) or the menu (`?view=meals`). */
+export type PlanView = 'week' | 'general' | 'meals';
 
 export const PLAN_VIEW_OPTIONS: { value: PlanView; label: string }[] = [
   { value: 'week', label: 'Semana' },
   { value: 'general', label: 'Temporada' },
+  { value: 'meals', label: 'Comidas' },
 ];
 
-/** Validates the `?view=` param: only "general" switches away from the week. */
+/** Validates the `?view=` param: only "general" and "meals" switch away from the week. */
 export function parsePlanView(value: unknown): PlanView {
-  return value === 'general' ? 'general' : 'week';
+  return value === 'general' || value === 'meals' ? value : 'week';
 }
 
 export interface WeekPhase {

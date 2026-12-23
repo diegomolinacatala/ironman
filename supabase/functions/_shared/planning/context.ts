@@ -7,11 +7,13 @@
  * workout, the main-set targets, the coach's prescription and plan vs done.
  */
 import { addDays, datesBetween, DEFAULT_TZ, localParts, startOfWeek, todayIn, weekdayOf, WEEKDAYS_ES, zonedToUtc } from '../dates.ts';
-import type { BusyBlock, DailyCheckin, ISODate, JointSession, LifeEvent, Profile, Race, Sport, UUID, WeekPlan, Workout } from '../types.ts';
+import type { BusyBlock, DailyCheckin, ISODate, JointSession, LifeEvent, NutritionProfile, Profile, Race, Sport, UUID, WeekPlan, Workout } from '../types.ts';
 import { buildAgenda } from './agenda.ts';
 import { personName } from './person-name.ts';
 import type { AgendaDay, LocalNow } from './agenda.ts';
 import { athleteView } from './athlete-view.ts';
+import { foodView } from './food.ts';
+import type { FoodView } from './food.ts';
 import { lifeEventLabel, raceDistanceLabel } from './labels.ts';
 import { fitnessWeeklyMinutesOf, weeklyLoadHistory, weekTotals } from './load.ts';
 import type { WeeklyLoad, WeekTotals } from './load.ts';
@@ -54,6 +56,8 @@ export interface ContextOptions {
   detail: Detail;
   /** Include the following week too (coach, replans near the weekend). */
   includeNextWeek?: boolean;
+  /** Meals also in a concise context (the coach's chat). */
+  includeNutrition?: boolean;
 }
 
 export interface BusyView {
@@ -134,6 +138,8 @@ export interface PlanningContext {
   /** Done or skipped sessions of the last 14 days before this week (today included), compact. Always present from v6. */
   recentSessions?: WorkoutView[];
   nutrition?: Record<string, unknown>[];
+  /** Only when the athlete has filled in «Tu alimentación». */
+  food?: FoodView;
   friends: { friendId: UUID; name: string; username: string }[];
   notes: string[];
 }
@@ -241,6 +247,7 @@ interface RawContext {
   metrics: Awaited<ReturnType<PlanningReader['listMetrics']>>;
   nutrition: Awaited<ReturnType<PlanningReader['listNutrition']>>;
   joint: JointSession[];
+  nutritionProfile: NutritionProfile | null;
   friends: Awaited<ReturnType<PlanningReader['listFriends']>>;
   weekPlans: WeekPlan[];
   proposals: StoredProposal[];
@@ -251,6 +258,8 @@ interface RawContext {
 /** Resolved proposals stay visible this long (docs/COACH.md §4.3). */
 const PROPOSAL_DAYS = 3;
 const MS_PER_DAY = 86_400_000;
+
+const wantsNutrition = (opts: ContextOptions): boolean => opts.detail === 'detailed' || opts.includeNutrition === true;
 
 async function loadRaw(reader: PlanningReader, opts: ContextOptions): Promise<RawContext> {
   const profile = await reader.getProfile(opts.userId);
@@ -263,7 +272,7 @@ async function loadRaw(reader: PlanningReader, opts: ContextOptions): Promise<Ra
   const thisMonday = startOfWeek(today);
   const plansFrom = weekStart < thisMonday ? weekStart : thisMonday;
   const proposalsSince = new Date(opts.now.getTime() - PROPOSAL_DAYS * MS_PER_DAY).toISOString();
-  const [workouts, races, events, busy, checkins, metrics, nutrition, joint, friends, weekPlans, proposals, turns] = await Promise.all([
+  const [workouts, races, events, busy, checkins, metrics, nutrition, nutritionProfile, joint, friends, weekPlans, proposals, turns] = await Promise.all([
     reader.listWorkouts(opts.userId, historyFrom, windowEnd),
     reader.listRaces(opts.userId),
     reader.listLifeEvents(opts.userId, historyFrom, windowEnd),
@@ -271,14 +280,16 @@ async function loadRaw(reader: PlanningReader, opts: ContextOptions): Promise<Ra
     reader.listCheckins(opts.userId, addDays(today, -13), today),
     // 28 nights back: the illness signal's baseline (the rest of the wellness block reads the last 14 days).
     reader.listMetrics(opts.userId, addDays(today, -ILLNESS_BASELINE_DAYS), today),
-    opts.detail === 'detailed' ? reader.listNutrition(opts.userId, addDays(today, -2), today) : Promise.resolve([]),
+    wantsNutrition(opts) ? reader.listNutrition(opts.userId, addDays(today, -2), today) : Promise.resolve([]),
+    // Always: nobody should suggest food without knowing the allergies.
+    reader.getNutritionProfile(opts.userId),
     reader.listJointSessions(opts.userId, weekStart, windowEnd),
     reader.listFriends(opts.userId),
     reader.listWeekPlans(opts.userId, plansFrom, addDays(thisMonday, WEEK_PLAN_LOOKAHEAD_DAYS)),
     reader.listRecentProposals(opts.userId, proposalsSince),
     reader.listCoachTurns(opts.userId, proposalsSince),
   ]);
-  return { profile, tz, today, weekStart, windowEnd, workouts, races, events, busy, checkins, metrics, nutrition, joint, friends, weekPlans, proposals, turns };
+  return { profile, tz, today, weekStart, windowEnd, workouts, races, events, busy, checkins, metrics, nutrition, nutritionProfile, joint, friends, weekPlans, proposals, turns };
 }
 
 function weekBlock(raw: RawContext, view: ViewContext, from: ISODate, to: ISODate): { totals: WeekTotals; workouts: WorkoutView[] } {
@@ -339,6 +350,7 @@ const NOTES = [
   'wellness.illness: si outcome=possible_illness, díselo con tacto usando su message («Puede que estés empezando a ponerte malo…»), propón suavizar la sesión dura de hoy (nunca la cambies sin que acepte) y no lo plantees como diagnóstico; si outcome=explained, explica la causa probable sin alarmar; si fine, mantén el plan.',
   'wellness.stressSleep (estrés del reloj, del check-in o exámenes que le está quitando sueño frente a su media): dilo con su cifra usando su message, pregúntale si quiere suavizar los próximos easeDays días (menos intensidad y volumen, manteniendo la sesión clave si se puede; en exámenes, más), sugiere acostarse sobre suggestedBedtime y unos minutos de respiración lenta (en la app: Tú › Tu coach › Respiración guiada). Es una propuesta: el atleta decide.',
   'relief (¿bajo la carga?): los exámenes, el estrés, el estrés que quita sueño, los picos de trabajo y la carga de estudios o trabajo NUNCA bajan la carga por sí solos. decision=null con reasons: planifica la carga normal (phase.targetMinutes) y pregúntale, con la cifra de cada reason, si quiere que la bajes (exámenes: -30 % y sin series el día antes ni el día del examen; estrés o sueño: -10-15 % y subir más despacio); solo si dice que sí, propón la semana más ligera. decision=reduce: aplica esos recortes. decision=keep: carga normal y no vuelvas a preguntar esa semana. En la app el atleta lo responde en Hoy o en el plan.',
+  'food (si está): dieta, alergias y objetivo de cada día en hidratos, proteína y kcal, un rango calculado con su peso y su entreno. Nunca recomiendes nada con algo de food.allergies ni fuera de su dieta, y nunca propongas comer por debajo del rango.',
   'Ante dolor, lesión o enfermedad: prioriza la seguridad y recomienda consultar a un profesional sanitario.',
 ];
 
@@ -423,7 +435,8 @@ async function buildBaseContext(reader: PlanningReader, opts: ContextOptions): P
     ),
     loadHistory: weeklyLoadHistory(raw.workouts, raw.events, raw.weekStart, 6),
     recentSessions: recentBlock(raw, view),
-    ...(opts.detail === 'detailed' ? { nutrition: raw.nutrition.map((n) => ({ ...n })) } : {}),
+    ...(wantsNutrition(opts) ? { nutrition: raw.nutrition.map((n) => ({ ...n })) } : {}),
+    ...(raw.nutritionProfile ? { food: foodView(raw.nutritionProfile, raw.today, raw.windowEnd, raw.workouts, raw.races) } : {}),
     friends: raw.friends.map((f) => ({ friendId: f.friendId, name: personName(f.displayName), username: f.username })),
     ...(dayLimits.length > 0 ? { dayLimits } : {}),
     notes: dayLimits.length > 0 ? [...NOTES, DAY_LIMITS_NOTE] : NOTES,

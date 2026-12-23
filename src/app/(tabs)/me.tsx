@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth, useRepository } from '@/data/context';
-import { useIntegrations, useProfile, useTokens } from '@/data/queries';
+import { useIntegrations, useNutritionProfile, useProfile, useTokens } from '@/data/queries';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { AccountActions } from '@/features/account/AccountActions';
 import { ProfilePhoto } from '@/features/account/ProfilePhoto';
@@ -14,6 +14,7 @@ import {
   availabilityValue,
   contextValue,
   morningValue,
+  nutritionValue,
   placesValue,
   profileValue,
   trainingPrefsValue,
@@ -112,6 +113,7 @@ export default function MeScreen() {
 type Me = NonNullable<ReturnType<typeof useProfile>['data']>;
 
 function TrainingGroup({ profile }: { profile: Me }) {
+  const nutrition = useNutritionProfile();
   return (
     <Group
       title="Entrenamiento"
@@ -120,6 +122,7 @@ function TrainingGroup({ profile }: { profile: Me }) {
         { icon: 'target', title: 'Preferencias', value: trainingPrefsValue(profile.trainingPrefs), href: '/settings/training' },
         { icon: 'profile', title: 'Perfil y zonas', value: profileValue(profile), href: '/settings/profile' },
         { icon: 'brain', title: 'Sobre ti', value: contextValue(profile.athleteContext), href: '/settings/context' },
+        { icon: 'food', title: 'Tu alimentación', value: nutritionValue(nutrition.data), href: '/settings/nutrition' },
         { icon: 'location', title: 'Sitios y tiempo', value: placesValue(profile), href: '/settings/places' },
         { icon: 'clipboard', title: 'Importar plan', href: '/plan-import' },
       ]}

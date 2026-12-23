@@ -110,7 +110,7 @@ Métodos nuevos de `PlanningReader`: `listRecentProposals(userId, sinceIso)` y `
 
 `resolveDates(message, today): { text: string; date: ISODate; endDate?: ISODate }[]` entiende hoy, mañana, pasado (mañana), ayer, días de la semana («el jueves» = el próximo, o hoy si es hoy; con un verbo en pasado en su misma frase, el anterior; el pasado se decide por frase, no por mensaje, y si una frase admite las dos lecturas o «el jueves que viene» puede ser esta semana o la otra, la fecha no se resuelve), «de esta semana», «el jueves 24», «este finde» y «el finde que viene», «la semana que viene», «en dos semanas», «el 20», «el día 20», «el 20 de diciembre» (o «dic»), «20/12/2027». No confunde «mañana» (día) con «por la mañana».
 
-`topicsOf(message, context): Set<'change' | 'health' | 'friends' | 'weather' | 'season' | 'status' | 'nutrition'>` decide qué bloques de reglas viajan. Ante la duda, incluye el bloque.
+`topicsOf(message, context): Set<'change' | 'health' | 'friends' | 'weather' | 'season' | 'status' | 'nutrition'>` decide qué bloques de reglas viajan. Ante la duda, incluye el bloque. El tema `food` no elige reglas: decide si viajan los datos de alimentación del deportista (objetivo de hoy y mañana y comidas de los últimos días). La dieta y las alergias van siempre que haya algo que respetar (`dietSection`). Es más estricto que `nutrition`, que también salta con «¿cómo…?».
 
 ### 4.5 `coach/dossier.ts` (sesión «cerebro»)
 

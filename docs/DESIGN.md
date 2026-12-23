@@ -131,9 +131,11 @@ Bell at the right. Then, in order:
 4. **One pending thing** (`pending.ts`, one ranked list: invite, plan proposal, plan relief, adapt nudge,
    weekly questions, ride companion): the first one only, with its one or two actions, and
    «2 más» → `/notifications`.
+5. **Meals line** (only today, 2026-12-23): one row, «Comidas», with what was eaten against the day's range or the next dish of
+   the menu → `/nutrition`. Numbers only, never red, never «te has pasado».
 No coach bar: the figure is the way to the coach. With a second city, the header has one more `callout` line with
 the city that counts now and a chevron: tap = choose the other one.
-No meals, no folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
+No folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
 
 ### Morning check-in (`/morning`)
 One sheet, one screen, no steps, no transitions. «Buenos días, Diego». Illness question first when there is
@@ -149,7 +151,7 @@ the bottom. No bar, no «Saltar», no cross, no swipe. The optional questions ar
 «Contestar lo que falta», with a thin progress bar and «Saltar».
 
 ### Plan
-Title «Plan», segmented Semana / Temporada. Week row: «14-20 dic» with arrows, hours done / planned, and one
+Title «Plan», segmented Semana / Temporada / Comidas (the week's menu; `features/food/MenuView.tsx`). Week row: «14-20 dic» with arrows, hours done / planned, and one
 thin bar split by sport. Then the **agenda**: seven days, day at the left, `SessionRow`s at the right, star
 on key sessions, one line for rest days and life events. The whole week fits on one screen. The hour grid
 stays as the second view behind a header icon. «+» menu: Entreno, Imprevisto, Planificar semana, Importar plan.

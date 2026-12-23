@@ -4,7 +4,7 @@ import { Segmented } from '@/ui';
 
 import { PLAN_VIEW_OPTIONS, type PlanView } from './weekModel';
 
-/** "Semana | Temporada" under the Plan title; the choice lives in the URL (`?view=`), so links and back work. */
+/** "Semana | Temporada | Comidas" under the Plan title; the choice lives in the URL (`?view=`), so links and back work. */
 export function PlanViewSwitch({ value }: { value: PlanView }) {
   return (
     <Segmented<PlanView>

@@ -100,6 +100,7 @@ jest.mock('@/data/queries', () => {
   const query = <T,>(data: T) => ({ data, isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(async () => undefined) });
   return {
     useProfile: () => query(mockData.profile),
+    useNutritionProfile: () => query(null),
     useIntegrations: () => query(mockData.integrations),
     useTokens: () => query(mockData.tokens),
     useUpdateProfile: () => ({ mutateAsync: mockUpdateProfile, isPending: false }),
@@ -162,7 +163,7 @@ describe('Tú', () => {
     await render(<MeScreen />);
     expect(screen.getByText('Diego')).toBeTruthy();
     expect(screen.getByText('@diego')).toBeTruthy();
-    for (const title of ['Horarios', 'Preferencias', 'Perfil y zonas', 'Sobre ti', 'Sitios y tiempo', 'Importar plan']) {
+    for (const title of ['Horarios', 'Preferencias', 'Perfil y zonas', 'Sobre ti', 'Tu alimentación', 'Sitios y tiempo', 'Importar plan']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
     }
     for (const title of ['Reloj', 'Calendario', 'Claude', 'Rutina de la mañana', 'Voz', 'Aspecto', 'Respiración', 'Notas', 'Apariencia', 'Notificaciones', 'Privacidad']) {
@@ -184,6 +185,7 @@ describe('Tú', () => {
     await open('Preferencias', '/settings/training');
     await open('Perfil y zonas', '/settings/profile');
     await open('Sobre ti', '/settings/context');
+    await open('Tu alimentación', '/settings/nutrition');
     await open('Sitios y tiempo', '/settings/places');
     await open('Importar plan', '/plan-import');
     await open('Reloj', '/settings/integrations');

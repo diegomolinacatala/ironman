@@ -205,6 +205,8 @@ export interface ListRowProps {
   onPress?: () => void;
   showChevron?: boolean;
   destructive?: boolean;
+  /** A row that is ticked and unticked (shopping list): read as a checkbox. */
+  checked?: boolean;
 }
 
 /** 52 pt minimum. Pressed = `surfacePressed` background. */
@@ -219,6 +221,7 @@ export function ListRow({
   onPress,
   showChevron,
   destructive,
+  checked,
 }: ListRowProps) {
   const { colors } = useTheme();
   const glyph = iconColor ?? (destructive ? colors.danger : colors.textMuted);
@@ -248,7 +251,8 @@ export function ListRow({
   const label = [title, subtitle, value].filter(Boolean).join('. ');
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? 'button' : 'checkbox'}
+      accessibilityState={checked === undefined ? undefined : { checked }}
       accessibilityLabel={label}
       onPress={() => {
         haptics.tap();

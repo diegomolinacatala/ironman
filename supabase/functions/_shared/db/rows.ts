@@ -9,7 +9,9 @@ import { parseTrainingPrefs } from '../planning/domain/trainingPrefs.ts';
 import { parseAthleteContext } from '../planning/domain/athleteContext.ts';
 import { cleanHabitAnswers } from '../planning/domain/habitCatalog.ts';
 import {
+  ALLERGENS,
   BODY_AREAS,
+  DIETS,
   ILLNESS_ANSWERS,
   INTENSITIES,
   LIFE_EVENT_KINDS,
@@ -36,6 +38,7 @@ import type {
   JointSession,
   LifeEvent,
   NutritionLog,
+  NutritionProfile,
   Profile,
   Race,
   RacePrep,
@@ -210,6 +213,17 @@ export function mapMetrics(raw: unknown): DailyMetrics {
     sleepEnd: instantOrNull(r.sleep_end),
     sleepRespiration: numOrNull(r.sleep_respiration),
     sleepAvgHr: numOrNull(r.sleep_avg_hr),
+  };
+}
+
+export function mapNutritionProfile(raw: unknown): NutritionProfile {
+  const r = asRow(raw);
+  const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  return {
+    weightKg: numOrNull(r.weight_kg),
+    diet: DIETS.find((d) => d === r.diet) ?? 'omnivore',
+    allergens: ALLERGENS.filter((a) => list(r.allergens).includes(a)),
+    dislikes: list(r.dislikes).filter((d): d is string => typeof d === 'string'),
   };
 }
 

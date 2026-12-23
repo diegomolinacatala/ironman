@@ -76,6 +76,9 @@ function RootNavigator() {
         <Stack.Screen name="races/index" options={{ ...header, title: 'Carreras' }} />
         <Stack.Screen name="races/edit" options={{ ...modal, title: 'Carrera' }} />
         <Stack.Screen name="nutrition" options={{ ...header, title: 'Nutrición' }} />
+        <Stack.Screen name="recipes/index" options={{ ...header, title: 'Recetas' }} />
+        <Stack.Screen name="recipes/[id]" options={{ ...header, title: '' }} />
+        <Stack.Screen name="shopping" options={{ ...header, title: 'Compra' }} />
 
         <Stack.Screen name="friends/add" options={{ ...modal, title: 'Añadir amigo' }} />
         <Stack.Screen name="friends/[id]" options={{ ...header, title: 'Juntos' }} />
@@ -87,6 +90,7 @@ function RootNavigator() {
         <Stack.Screen name="settings/availability" options={{ ...header, title: 'Horarios' }} />
         <Stack.Screen name="settings/training" options={{ ...header, title: 'Preferencias' }} />
         <Stack.Screen name="settings/context" options={{ ...header, title: 'Sobre ti' }} />
+        <Stack.Screen name="settings/nutrition" options={{ ...header, title: 'Tu alimentación' }} />
         <Stack.Screen name="settings/notifications" options={{ ...header, title: 'Notificaciones' }} />
         <Stack.Screen name="settings/voice" options={{ ...header, title: 'Voz' }} />
         <Stack.Screen name="settings/coach-look" options={{ ...header, title: 'Aspecto' }} />

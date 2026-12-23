@@ -182,6 +182,9 @@ export interface NutritionRow {
   carbs_g: number | null;
   protein_g: number | null;
   fat_g: number | null;
+  /** `20261224000100_nutrition.sql`. */
+  needs_review?: boolean;
+  recipe_id?: string | null;
   created_at: string;
 }
 
