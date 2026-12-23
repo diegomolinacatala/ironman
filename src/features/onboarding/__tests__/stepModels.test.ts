@@ -11,11 +11,8 @@ import {
   claudeLinkState,
   demoSafeKey,
   garminErrorMessage,
-  importSummary,
-  importSummaryLine,
   joinEs,
   latestUsedClaudeToken,
-  reusableClaudeTokenForOnboarding,
   reusableClaudeTokenForSettings,
   tokensToRevokeBeforeCreate,
 } from '../connectModel';
@@ -126,28 +123,6 @@ describe('Garmin', () => {
     expect(demoSafeKey(' abcdefghijklmnopqr ')).toBe('abcdefghijklmnopqr');
   });
 
-  test('import summary counts Garmin days, kinds and activities', () => {
-    const metric = (date: string, patch: Partial<DailyMetrics>): DailyMetrics =>
-      ({ userId: 'u1', date, source: 'garmin', hrvMs: null, restingHr: null, sleepHours: null, sleepScore: null, bodyBattery: null, ...patch }) as DailyMetrics;
-    const metrics = [
-      metric('2026-10-25', { sleepHours: 7, hrvMs: 60 }),
-      metric('2026-10-26', { sleepHours: 6.5, restingHr: 48 }),
-      metric('2026-10-26', { source: 'healthkit', bodyBattery: 50 }),
-      metric('2026-10-27', {}),
-    ];
-    const workouts = [
-      { source: 'garmin', completed: null, externalId: null },
-      { source: 'manual', completed: { source: 'garmin' }, externalId: null },
-      { source: 'rules', completed: null, externalId: 'garmin:123' },
-      { source: 'rules', completed: null, externalId: null },
-    ] as unknown as Workout[];
-    const summary = importSummary(metrics, workouts);
-    expect(summary).toEqual({ days: 2, activities: 3, kinds: ['sueño', 'VFC', 'pulso en reposo'] });
-    expect(importSummaryLine(summary)).toBe('2 días de sueño, VFC y pulso en reposo · 3 actividades');
-    expect(importSummaryLine({ days: 0, activities: 0, kinds: [] })).toMatch(/irán llegando/);
-    expect(importSummaryLine({ days: 1, activities: 1, kinds: ['sueño'] })).toBe('1 día de sueño · 1 actividad');
-  });
-
   test('joinEs', () => {
     expect(joinEs([])).toBe('');
     expect(joinEs(['a'])).toBe('a');
@@ -196,17 +171,6 @@ describe('Claude', () => {
     expect(reusableClaudeTokenForSettings([t('2'), t('3')])?.id).toBe('3');
     expect(reusableClaudeTokenForSettings([t('1', { lastUsedAt: '2026-10-26T10:00:00Z' }), t('3')])).toBeNull();
     expect(reusableClaudeTokenForSettings([])).toBeNull();
-  });
-
-  test('onboarding reuses only its own stored link, unused and younger than 10 minutes', () => {
-    const now = new Date('2026-10-27T10:00:00Z');
-    const fresh = t('7', { createdAt: '2026-10-27T09:55:00Z' });
-    const old = t('8', { createdAt: '2026-10-27T09:45:00Z' });
-    expect(reusableClaudeTokenForOnboarding([fresh, old], '7', now)?.id).toBe('7');
-    expect(reusableClaudeTokenForOnboarding([fresh, old], '8', now)).toBeNull();
-    expect(reusableClaudeTokenForOnboarding([fresh], null, now)).toBeNull();
-    expect(reusableClaudeTokenForOnboarding([{ ...fresh, lastUsedAt: '2026-10-27T09:58:00Z' }], '7', now)).toBeNull();
-    expect(reusableClaudeTokenForOnboarding([{ ...fresh, revokedAt: '2026-10-27T09:58:00Z' }], '7', now)).toBeNull();
   });
 });
 

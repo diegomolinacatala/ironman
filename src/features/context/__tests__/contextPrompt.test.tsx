@@ -5,9 +5,10 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
 import type { AthleteContext } from '@/domain/types';
+import { claimEntry } from '@/lib/entry';
 
 import { applyAnswer, finish, questionsFor } from '../interviewModel';
-import { postponeContext, useContextPrompt } from '../useContextPrompt';
+import { useContextPrompt } from '../useContextPrompt';
 
 const SPORTS = ['swim', 'bike', 'run'] as const;
 const ONBOARDED = '2026-10-01T10:00:00.000Z';
@@ -87,7 +88,7 @@ describe('useContextPrompt', () => {
   });
 
   test('«Ahora no» at sign-up lasts until the next entry', async () => {
-    postponeContext();
+    claimEntry();
     await mount();
     await act(async () => jest.runAllTimers());
     expect(mockPush).not.toHaveBeenCalled();

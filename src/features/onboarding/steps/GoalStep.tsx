@@ -25,8 +25,6 @@ import { StepLayout, type StepNav } from '../StepLayout';
 export interface GoalStepProps {
   nav: StepNav;
   profile: Profile;
-  onContinue: () => void;
-  onConnect: () => void;
 }
 
 /** Step 2: what the app is for (the race only when preparing one) and sports; the weekly hours come from the calendar. */
@@ -49,7 +47,7 @@ export function GoalStep(props: GoalStepProps) {
   return <GoalForm {...props} races={races.data ?? []} />;
 }
 
-function GoalForm({ nav, profile, onContinue, onConnect, races }: GoalStepProps & { races: Race[] }) {
+function GoalForm({ nav, profile, races }: GoalStepProps & { races: Race[] }) {
   const today = todayISO();
   const updateProfile = useUpdateProfile();
   const createRace = useCreateRace();
@@ -62,7 +60,7 @@ function GoalForm({ nav, profile, onContinue, onConnect, races }: GoalStepProps 
   const set = (patch: Partial<GoalInput>) => setGoal((prev) => ({ ...prev, ...patch }));
   const setRace = (patch: Partial<GoalInput['race']>) => setGoal((prev) => ({ ...prev, race: { ...prev.race, ...patch } }));
 
-  const onNext = async (afterSave: () => void) => {
+  const onNext = async () => {
     if (saving) return;
     const problem = goalError(goal, today);
     if (problem) {
@@ -79,7 +77,7 @@ function GoalForm({ nav, profile, onContinue, onConnect, races }: GoalStepProps 
         if (goal.raceId) await updateRace.mutateAsync({ id: goal.raceId, patch: draft });
         else await createRace.mutateAsync(draft);
       }
-      afterSave();
+      nav.next();
     } catch (err) {
       logger.warn('onboarding: save goal failed', err);
       haptics.warning();
@@ -90,11 +88,7 @@ function GoalForm({ nav, profile, onContinue, onConnect, races }: GoalStepProps 
   };
 
   return (
-    <StepLayout
-      nav={nav}
-      busy={saving}
-      primary={{ label: 'Continuar', onPress: () => void onNext(onContinue), loading: saving }}
-      secondary={{ label: 'Conectar primero', onPress: () => void onNext(onConnect), disabled: saving }}>
+    <StepLayout nav={nav} busy={saving} primary={{ label: 'Continuar', onPress: () => void onNext(), loading: saving }}>
       <View style={styles.block}>
         <View style={styles.chips}>
           {PURPOSES.map((purpose) => (

@@ -47,8 +47,8 @@ export default function TodayScreen() {
   const countdown = data.racesReady ? raceCountdownLine(data.race, today) : null;
   const first = pending.items[0];
   const more = moreLabel(pending.items.length);
-  useContextPrompt();
-  useMorningRitual({ today, ready: data.checkinsReady, checkinDone: data.checkinDone });
+  const asking = useContextPrompt();
+  useMorningRitual({ today, ready: data.checkinsReady && !asking, checkinDone: data.checkinDone, usedLately: data.checkinsLately });
   useMondayRanking(today);
 
   const openMore = (workout: Workout) =>

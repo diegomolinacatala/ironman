@@ -2,7 +2,7 @@ import { useRef } from 'react';
 
 import { useProfile } from '@/data/queries';
 import { ContextFlow } from '@/features/context/ContextScreen';
-import { postponeContext } from '@/features/context/useContextPrompt';
+import { claimEntry } from '@/lib/entry';
 import { Button, Loading } from '@/ui';
 
 import { StepLayout, type StepNav } from '../StepLayout';
@@ -16,7 +16,7 @@ export function ContextStep({ nav }: { nav: StepNav }) {
     if (!flowBack.current?.()) nav.back?.();
   };
   const later = () => {
-    postponeContext();
+    claimEntry();
     nav.next();
   };
   return (

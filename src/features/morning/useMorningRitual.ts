@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
 
 import type { ISODate } from '@/domain/types';
+import { claimEntry, useEntry } from '@/lib/entry';
 import { logger } from '@/lib/logger';
 
 import { shouldOpenMorning } from './morningModel';
@@ -36,19 +36,21 @@ export interface MorningRitualInput {
   /** Today's check-in query has answered (never decide on a cold cache). */
   ready: boolean;
   checkinDone: boolean;
+  usedLately: boolean;
 }
 
 /**
- * Opens the morning ritual the first time the app is opened in the morning (on Hoy, at launch
- * and when the app comes back to the foreground). Marked as shown when it opens, so "Ahora no"
- * is respected for the rest of the day; Hoy keeps a card to start it by hand.
+ * Opens the morning ritual the first time the app is entered in the morning (on Hoy), for whoever has been
+ * answering it. Marked as shown when it opens, so "Ahora no" is respected for the rest of the day; Hoy keeps
+ * a button to start it by hand.
  */
-export function useMorningRitual({ today, ready, checkinDone }: MorningRitualInput): void {
+export function useMorningRitual({ today, ready, checkinDone, usedLately }: MorningRitualInput): void {
   const opening = useRef(false);
   // Only over Hoy itself: a widget or notification that opened another screen wins.
   const pathname = usePathname();
-  const latest = useRef({ today, ready, checkinDone, pathname });
-  latest.current = { today, ready, checkinDone, pathname };
+  const entry = useEntry();
+  const latest = useRef({ today, ready, checkinDone, usedLately, pathname });
+  latest.current = { today, ready, checkinDone, usedLately, pathname };
 
   const check = useCallback(async () => {
     const input = latest.current;
@@ -56,9 +58,9 @@ export function useMorningRitual({ today, ready, checkinDone }: MorningRitualInp
     opening.current = true;
     try {
       const lastShown = await readLastShown();
-      if (!shouldOpenMorning({ now: new Date(), today: input.today, checkinDone: input.checkinDone, lastShown })) return;
+      if (!shouldOpenMorning({ now: new Date(), ...input, lastShown })) return;
       await new Promise((resolve) => setTimeout(resolve, OPEN_DELAY_MS));
-      if (latest.current.pathname !== HOME_PATH) return;
+      if (latest.current.pathname !== HOME_PATH || !claimEntry()) return;
       await markShown(input.today);
       router.push(MORNING_ROUTE);
     } finally {
@@ -68,12 +70,5 @@ export function useMorningRitual({ today, ready, checkinDone }: MorningRitualInp
 
   useEffect(() => {
     if (ready) void check();
-  }, [ready, today, pathname, check]);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void check();
-    });
-    return () => sub.remove();
-  }, [check]);
+  }, [ready, today, pathname, entry, check]);
 }

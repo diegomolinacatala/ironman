@@ -36,49 +36,10 @@ export function demoSafeKey(key: string): string {
   return trimmed.length >= 16 && !/\s/.test(trimmed) ? trimmed : DEMO_GARMIN_KEY;
 }
 
-export interface ImportSummary {
-  /** Days with at least one Garmin wellness value. */
-  days: number;
-  activities: number;
-  /** What came in, in reading order ("sueño", "VFC"…). */
-  kinds: string[];
-}
-
-const KIND_FIELDS: readonly { label: string; has: (m: DailyMetrics) => boolean }[] = [
-  { label: 'sueño', has: (m) => m.sleepHours != null || m.sleepScore != null },
-  { label: 'VFC', has: (m) => m.hrvMs != null },
-  { label: 'pulso en reposo', has: (m) => m.restingHr != null },
-  { label: 'Body Battery', has: (m) => m.bodyBattery != null },
-];
-
-function isGarminWorkout(w: Workout): boolean {
-  return w.source === 'garmin' || w.completed?.source === 'garmin' || (w.externalId ?? '').startsWith('garmin:');
-}
-
-export function importSummary(metrics: readonly DailyMetrics[], workouts: readonly Workout[]): ImportSummary {
-  const garmin = metrics.filter((m) => m.source === 'garmin' && KIND_FIELDS.some((k) => k.has(m)));
-  return {
-    days: new Set(garmin.map((m) => m.date)).size,
-    activities: workouts.filter(isGarminWorkout).length,
-    kinds: KIND_FIELDS.filter((k) => garmin.some(k.has)).map((k) => k.label),
-  };
-}
-
 /** "uno, dos y tres". */
 export function joinEs(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? '';
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
-}
-
-/** "28 días de sueño, VFC y pulso en reposo · 9 actividades". */
-export function importSummaryLine(summary: ImportSummary): string {
-  const parts: string[] = [];
-  if (summary.days > 0) {
-    const days = summary.days === 1 ? '1 día' : `${summary.days} días`;
-    parts.push(summary.kinds.length ? `${days} de ${joinEs(summary.kinds)}` : days);
-  }
-  if (summary.activities > 0) parts.push(summary.activities === 1 ? '1 actividad' : `${summary.activities} actividades`);
-  return parts.length ? parts.join(' · ') : 'Tus datos irán llegando en unos minutos.';
 }
 
 // ---------------------------------------------------------------------------
@@ -87,7 +48,6 @@ export function importSummaryLine(summary: ImportSummary): string {
 
 export const CLAUDE_TOKEN_LABEL = 'Claude';
 export const CLAUDE_POLL_MS = 3000;
-export const CLAUDE_SKIP_AFTER_MS = 45_000;
 
 export type ClaudeLink = 'connected' | 'waiting' | 'none';
 
@@ -135,20 +95,4 @@ export function reusableClaudeTokenForSettings(tokens: readonly PersonalToken[])
   if (latestUsedClaudeToken(tokens)) return null;
   const unused = unusedClaudeTokens(tokens);
   return unused[unused.length - 1] ?? null;
-}
-
-/** An unused link younger than this is reused by the onboarding (e.g. after the app was killed). */
-export const CLAUDE_REUSE_WINDOW_MS = 10 * 60_000;
-
-/** Onboarding: the link it created (stored id), still unused and recent enough to keep waiting on. */
-export function reusableClaudeTokenForOnboarding(
-  tokens: readonly PersonalToken[],
-  storedId: UUID | null,
-  now: Date = new Date(),
-): PersonalToken | null {
-  if (!storedId) return null;
-  const token = unusedClaudeTokens(tokens).find((t) => t.id === storedId);
-  if (!token) return null;
-  const age = now.getTime() - new Date(token.createdAt).getTime();
-  return Number.isFinite(age) && age >= 0 && age < CLAUDE_REUSE_WINDOW_MS ? token : null;
 }

@@ -30,17 +30,19 @@ function metrics(date: string, patch: Partial<DailyMetrics> = {}): DailyMetrics 
 }
 
 describe('when the ritual opens by itself', () => {
-  test('only in the morning, without today’s check-in, once per day', () => {
+  test('only in the morning, without today’s check-in, once per day, and for who uses it', () => {
     expect(isMorning(at(3))).toBe(false);
     expect(isMorning(at(4))).toBe(true);
     expect(isMorning(at(13))).toBe(true);
     expect(isMorning(at(14))).toBe(false);
-    const base = { now: at(8), today: TODAY, checkinDone: false, lastShown: null };
+    const base = { now: at(8), today: TODAY, checkinDone: false, usedLately: true, lastShown: null };
     expect(shouldOpenMorning(base)).toBe(true);
     expect(shouldOpenMorning({ ...base, checkinDone: true })).toBe(false);
     expect(shouldOpenMorning({ ...base, lastShown: TODAY })).toBe(false);
     expect(shouldOpenMorning({ ...base, lastShown: '2026-12-01' })).toBe(true);
     expect(shouldOpenMorning({ ...base, now: at(19) })).toBe(false);
+    // Someone new, or who has left it unanswered for days: Hoy still offers it, but it does not open by itself.
+    expect(shouldOpenMorning({ ...base, usedLately: false })).toBe(false);
   });
 });
 
