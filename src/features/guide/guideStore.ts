@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { useAuth } from '@/data/context';
 import type { ISODate } from '@/domain/types';
-import { readUserJson, writeUserJson } from '@/integrations/deviceState';
+import { readUserJson, removeUserKey, writeUserJson } from '@/integrations/deviceState';
 
 import { parseGuideState, startState, type GuideState } from './guideModel';
 
@@ -37,6 +37,11 @@ export async function startGuide(userId: string, today: ISODate): Promise<void> 
   const state = startState(today);
   publish({ userId, state });
   await writeUserJson('guide', userId, state);
+}
+
+/** The account was deleted: nothing of it stays on the device. */
+export async function forgetGuide(userId: string): Promise<void> {
+  await removeUserKey('guide', userId);
 }
 
 export function updateGuide(change: (state: GuideState) => GuideState): void {
