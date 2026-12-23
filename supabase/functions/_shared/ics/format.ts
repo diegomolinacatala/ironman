@@ -131,11 +131,11 @@ export function buildCalendar(events: readonly IcsEvent[], name: string, tz: str
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Road to Ironman//Plan de entrenamiento//ES',
+    'PRODID:-//RoadTo//Plan de entrenamiento//ES',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeText(name)}`,
-    `X-WR-CALDESC:${escapeText('Tus entrenos y quedadas planificados en Road to Ironman')}`,
+    `X-WR-CALDESC:${escapeText('Tus entrenos y quedadas planificados en RoadTo')}`,
     `X-WR-TIMEZONE:${tz}`,
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
     'X-PUBLISHED-TTL:PT1H',

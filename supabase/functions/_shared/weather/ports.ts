@@ -11,7 +11,7 @@ import type { UUID } from '../types.ts';
  * Identifies the app to MET Norway and Nominatim (both require an app name plus a way to reach
  * the developer): the public support page, which has the contact (docs/APP_STORE.md).
  */
-export const WEATHER_USER_AGENT = 'RoadToIronman/1.0 (+https://diegomolinacatala.github.io/ironman/)';
+export const WEATHER_USER_AGENT = 'RoadTo/1.0 (+https://diegomolinacatala.github.io/ironman/)';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 

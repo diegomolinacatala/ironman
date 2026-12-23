@@ -2,8 +2,7 @@
  * Calendar step (pure): which device calendars to read as busy time by default.
  */
 
-/** Title of the calendar where we WRITE the workouts (never read back as busy time). */
-export const TRAINING_CALENDAR_TITLE = 'Road to Ironman';
+import { isTrainingCalendarTitle } from '@/integrations/calendar/trainingCalendarTitle';
 
 /** Calendars that are noise for planning: birthdays, holidays, Siri suggestions. */
 const NOISE_RE = /cumplea|birthday|festiv|holiday|feriado|vacaciones escolares|siri/i;
@@ -14,12 +13,8 @@ export interface NamedCalendar {
 }
 
 /** Every calendar except birthdays/holidays and our own training calendar. */
-export function defaultReadCalendarIds(
-  calendars: readonly NamedCalendar[],
-  ownTitle: string = TRAINING_CALENDAR_TITLE,
-): string[] {
-  const own = ownTitle.trim().toLowerCase();
-  return calendars.filter((c) => c.title.trim().toLowerCase() !== own && !NOISE_RE.test(c.title)).map((c) => c.id);
+export function defaultReadCalendarIds(calendars: readonly NamedCalendar[]): string[] {
+  return calendars.filter((c) => !isTrainingCalendarTitle(c.title) && !NOISE_RE.test(c.title)).map((c) => c.id);
 }
 
 /** Alarm options for the training calendar (minutes before; 0 = none). */

@@ -82,7 +82,7 @@ export async function registerClient(fetchFn: FetchLike, endpoints: CorosEndpoin
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
-      client_name: 'Road to Ironman',
+      client_name: 'RoadTo',
       redirect_uris: [redirectUri],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],

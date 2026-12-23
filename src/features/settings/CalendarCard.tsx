@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { isTrainingCalendarTitle } from '@/integrations/calendar/trainingCalendarTitle';
 import { useCalendarIntegration } from '@/integrations/hooks';
 import { errorMessage, logger } from '@/lib/logger';
 import { Button, ErrorNotice, Icon, Text, haptics, radius, space, useTheme } from '@/ui';
@@ -8,7 +9,6 @@ import { Button, ErrorNotice, Icon, Text, haptics, radius, space, useTheme } fro
 import { formatRelativeTime } from './format';
 import { IntegrationCard } from './IntegrationCard';
 import { toPermissionState } from './PermissionRow';
-import { TRAINING_CALENDAR_TITLE } from '../onboarding/calendarModel';
 import { calendarPrivacyNote } from './privacyPolicy';
 
 interface DeviceCalendar {
@@ -107,7 +107,7 @@ export interface CalendarListProps {
 export function CalendarList({ calendars: all, selectedIds, onToggle }: CalendarListProps) {
   const { colors } = useTheme();
   // Our own training calendar is written by us, never read back as busy time.
-  const calendars = all.filter((c) => c.title !== TRAINING_CALENDAR_TITLE);
+  const calendars = all.filter((c) => !isTrainingCalendarTitle(c.title));
   if (calendars.length === 0) {
     return (
       <Text variant="caption" color="textMuted">

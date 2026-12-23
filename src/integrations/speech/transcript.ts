@@ -132,7 +132,7 @@ export const VOICE_CONTEXTUAL_STRINGS: readonly string[] = [
   'hidratos',
   'isotónico',
   'descanso',
-  'Road to Ironman',
+  'RoadTo',
 ];
 
 /** Most phrases sent to the recogniser (base vocabulary + names). */
@@ -153,7 +153,7 @@ export function voiceVocabulary(extra: readonly string[] = []): string[] {
 }
 
 const PERMISSION_MESSAGE =
-  'Sin acceso al micrófono o al reconocimiento de voz. Actívalo en Ajustes > Apps > Road to Ironman, o escríbelo con el teclado.';
+  'Sin acceso al micrófono o al reconocimiento de voz. Actívalo en Ajustes > Apps > RoadTo, o escríbelo con el teclado.';
 
 export const VOICE_MESSAGES = {
   permission: PERMISSION_MESSAGE,

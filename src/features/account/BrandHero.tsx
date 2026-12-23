@@ -30,7 +30,7 @@ export function BrandHero({ topInset }: BrandHeroProps) {
       <View style={styles.inner}>
         <BrandMark size={MARK_SIZE} />
         <Text variant="display" accessibilityRole="header" maxFontSizeMultiplier={1.2} style={{ color: HERO.text }}>
-          Road to Ironman
+          RoadTo
         </Text>
       </View>
     </View>

@@ -1,4 +1,4 @@
-# Road to Ironman — producto (resumen de la investigación y alcance del MVP)
+# RoadTo — producto (resumen de la investigación y alcance del MVP)
 
 Resumen ejecutivo de `docs/research/01..05`. Fecha: 25-oct-2026.
 
@@ -29,9 +29,8 @@ Resumen ejecutivo de `docs/research/01..05`. Fecha: 25-oct-2026.
 
 ## 3. Decisiones clave
 
-- **Nombre**: *Road to Ironman* (elegido el 26-oct-2026; antes "Rebufo"). "IRONMAN" es una marca
-  registrada que su dueño defiende: válido para uso privado en TestFlight; si se publica en la App
-  Store podría haber que cambiarlo. Bundle id neutro (`io.github.diegomolinacatala.ironman`).
+- **Nombre**: *RoadTo* (elegido el 22-dic-2026; antes "Road to Ironman" y "Rebufo"). Corto, vale para
+  cualquier meta y no lleva la marca registrada "IRONMAN". Bundle id neutro (`io.github.diegomolinacatala.ironman`).
 - **Claude**: Anthropic no permite que apps de terceros usen el login de tu suscripción. Por eso:
   (a) **Conecta tu Claude** = la app expone un servidor MCP personal que añades en claude.ai (usa tu
   suscripción); (b) **motor de reglas** que funciona siempre, sin conexión. El **Coach IA** dentro de

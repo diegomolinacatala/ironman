@@ -2,7 +2,7 @@
  * Device calendar (EventKit) → busy blocks. Uses the SDK 58 object API of
  * expo-calendar (legacy `*Async` functions would throw). Web: no-op.
  * The calendar selection is per account (see `./deviceState`).
- * Our own "Road to Ironman" calendar (the workouts we write, see
+ * Our own "RoadTo" calendar (the workouts we write, see
  * `calendar/trainingCalendar.ts`) is never listed nor read as busy time.
  */
 import * as Calendar from 'expo-calendar';

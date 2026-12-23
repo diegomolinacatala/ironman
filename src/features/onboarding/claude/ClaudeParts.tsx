@@ -13,8 +13,8 @@ const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-
 export const CLAUDE_GUIDE: readonly GuideItem[] = [
   { text: 'Abre Claude e inicia sesión' },
   { text: 'Conectores, «Añadir conector personalizado»' },
-  { text: 'Nombre «Road to Ironman» y pega la URL', detail: 'Ya está copiada.' },
-  { text: 'En un chat, pulsa «+» y activa Road to Ironman' },
+  { text: 'Nombre «RoadTo» y pega la URL', detail: 'Ya está copiada.' },
+  { text: 'En un chat, pulsa «+» y activa RoadTo' },
 ];
 
 /** (a) Consent before anything reaches the AI provider (names it, the data and how to withdraw it). */

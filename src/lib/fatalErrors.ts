@@ -50,6 +50,6 @@ export function installFatalErrorAlert(
     logger.error('fatal JS error', error);
     if (shown) return;
     shown = true;
-    Alert.alert('Road to Ironman ha fallado', `${describeFatal(error)}\n\nHaz una captura y envíasela a Diego.`);
+    Alert.alert('RoadTo ha fallado', `${describeFatal(error)}\n\nHaz una captura y envíasela a Diego.`);
   });
 }

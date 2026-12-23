@@ -67,7 +67,7 @@ describe('format helpers', () => {
   });
 
   test('isPlausibleEmail', () => {
-    expect(isPlausibleEmail('diego@roadtoironman.app')).toBe(true);
+    expect(isPlausibleEmail('diego@roadto.app')).toBe(true);
     expect(isPlausibleEmail('diego@roadtoironman')).toBe(false);
     expect(isPlausibleEmail('di ego@x.com')).toBe(false);
   });

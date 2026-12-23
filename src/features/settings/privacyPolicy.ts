@@ -93,7 +93,7 @@ const FRIENDS_POINT: PrivacyPoint = {
 
 const OPERATORS_POINT: PrivacyPoint = {
   icon: 'lock',
-  title: 'Quien hace funcionar Road to Ironman',
+  title: 'Quien hace funcionar RoadTo',
   text: 'Supabase (base de datos y acceso, en la UE) y Expo (notificaciones). No vendemos datos ni hay publicidad.',
 };
 
@@ -108,8 +108,8 @@ const OWN_CLAUDE_POINT: PrivacyPoint = {
   icon: 'link',
   title: 'Tu propio Claude',
   text:
-    'Si conectas tu Claude, lo que lea o escriba en Road to Ironman queda también sujeto a tu relación con Anthropic. Si le ' +
-    'añades el conector de COROS, tus datos de COROS llegan a Anthropic a través de tu Claude, no de Road to Ironman.',
+    'Si conectas tu Claude, lo que lea o escriba en RoadTo queda también sujeto a tu relación con Anthropic. Si le ' +
+    'añades el conector de COROS, tus datos de COROS llegan a Anthropic a través de tu Claude, no de RoadTo.',
 };
 
 const YOUR_CHOICES: PrivacySectionContent = {

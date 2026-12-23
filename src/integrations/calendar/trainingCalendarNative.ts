@@ -1,10 +1,10 @@
 /**
  * EventKit side of the training calendar (expo-calendar 58 object API, iOS only):
- * find / create the dedicated "Road to Ironman" calendar, apply a sync plan, remove our data.
+ * find / create the dedicated "RoadTo" calendar, apply a sync plan, remove our data.
  *
  * Safety rules (a user's own calendar is never at risk):
  * - We write to: the stored calendar → one this app created on this device → a calendar
- *   titled "Road to Ironman" that holds nothing but our events (or nothing) → a new one.
+ *   titled "RoadTo" (or its earlier name, which we then update) that holds nothing but our events (or nothing) → a new one.
  *   A same-titled calendar with someone else's events is never adopted.
  * - A calendar is only ever deleted when this app created it AND it holds no events but
  *   ours; otherwise only our events go (matched by the mapping or our workout URL).
@@ -28,6 +28,7 @@ import {
   TRAINING_CALENDAR_COLOR,
   TRAINING_CALENDAR_TITLE,
 } from './trainingCalendarStore';
+import { isLegacyTrainingCalendarTitle, isTrainingCalendarTitle } from './trainingCalendarTitle';
 import { workoutIdFromUrl, type CalendarSyncPlan, type TrainingEventDetails } from './trainingEvents';
 
 export type DeviceCalendarHandle = Calendar.ExpoCalendar;
@@ -72,7 +73,7 @@ async function holdsOnlyOurEvents(calendar: DeviceCalendarHandle, knownEventIds:
 async function adoptableByTitle(knownEventIds: ReadonlySet<string>): Promise<DeviceCalendarHandle | null> {
   const calendars = await Calendar.getCalendars(Calendar.EntityTypes.EVENT);
   for (const calendar of calendars) {
-    if (calendar.title !== TRAINING_CALENDAR_TITLE || !calendar.allowsModifications) continue;
+    if (!isTrainingCalendarTitle(calendar.title) || !calendar.allowsModifications) continue;
     if (await holdsOnlyOurEvents(calendar, knownEventIds).catch(() => false)) return calendar;
   }
   return null;
@@ -113,8 +114,15 @@ async function createTrainingCalendar(): Promise<DeviceCalendarHandle> {
   return Calendar.createCalendar(base);
 }
 
+/** Gives a calendar that still has the app's earlier name the current one. A name the user chose stays. */
+async function renameLegacyCalendar(calendar: DeviceCalendarHandle): Promise<void> {
+  if (!isLegacyTrainingCalendarTitle(calendar.title)) return;
+  await tryStep('rename calendar', () => calendar.update({ title: TRAINING_CALENDAR_TITLE }));
+}
+
 async function remember(calendar: DeviceCalendarHandle, createdByApp: boolean): Promise<TrainingCalendarHandle> {
   await rememberTrainingCalendarId(calendar.id, { createdByApp });
+  await renameLegacyCalendar(calendar);
   return { calendar, createdByApp };
 }
 

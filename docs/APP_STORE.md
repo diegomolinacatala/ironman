@@ -1,4 +1,4 @@
-# Publicar Road to Ironman en la App Store
+# Publicar RoadTo en la App Store
 
 Casi todo está automatizado:
 
@@ -84,7 +84,7 @@ Apple tarda de 1 a 3 días. Si la rechaza, copia el mensaje del *Centro de resol
 
 **Vídeo (2-3 min, grabado con otro móvil para que se vean a la vez el iPhone y el reloj):**
 
-1. iPhone y reloj Garmin en plano. Abre Road to Ironman (build nueva) e inicia sesión.
+1. iPhone y reloj Garmin en plano. Abre RoadTo (build nueva) e inicia sesión.
 2. Onboarding › *Tu reloj* › Garmin: «Abrir Garmin Connect», copiar la clave personal, pegarla, «Garmin conectado».
 3. Di o rotula: *no hay emparejamiento Bluetooth; los datos llegan desde Garmin Connect*.
 4. Termina una actividad corta en el reloj (o enseña una reciente), sincroniza con Garmin Connect y muestra en
@@ -98,16 +98,15 @@ workflow con *submit* y responde en el Centro de resoluciones:
 > Hello, thank you for the review. We have addressed all three issues in build 20:
 > 5.1.1(iv): the screen before the calendar (and every other) permission request now has a single "Continuar" (Continue) button that always shows the system prompt; there is no "Permitir" or "Ahora no" before it.
 > 2.5.4: the "audio" value has been removed from UIBackgroundModes.
-> 2.1: Road to Ironman does not pair with any hardware (no Bluetooth or accessories). A watch is optional: Garmin data arrives from Garmin's cloud with the user's Garmin Connect personal key, and COROS data through Apple Health. The demo video is linked in the App Review Information notes: <ENLACE>. Without a watch, tap «Seguir sin reloj» on the watch step.
+> 2.1: RoadTo does not pair with any hardware (no Bluetooth or accessories). A watch is optional: Garmin data arrives from Garmin's cloud with the user's Garmin Connect personal key, and COROS data through Apple Health. The demo video is linked in the App Review Information notes: <ENLACE>. Without a watch, tap «Seguir sin reloj» on the watch step.
 > Thank you!
 
 ---
 
 ## Notas
 
-- **El nombre:** "Ironman" es una marca registrada (World Triathlon Corporation). Apple puede pedir un
-  cambio (guideline 5.2.1). Si pasa, cambia `APP_NAME` en `app.config.ts` y `appInfo.name` en
-  `store/listing.json`.
+- **El nombre:** RoadTo desde el 22-12-2026 (antes Road to Ironman, con una marca registrada de World
+  Triathlon Corporation). Está en `APP_NAME` (`app.config.ts`) y en `appInfo.name` (`store/listing.json`).
 - **Cuenta del revisor:** el código es su contraseña y solo tiene 6 dígitos. Cámbialo después de cada
   aprobación ejecutando otra vez `node scripts/review-account.mjs`, y relanza el workflow antes de la
   siguiente revisión.

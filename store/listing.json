@@ -6,13 +6,13 @@
   "primaryCategory": "HEALTH_AND_FITNESS",
   "secondaryCategory": "SPORTS",
   "appInfo": {
-    "name": "Road to Ironman",
+    "name": "RoadTo",
     "subtitle": "Triatlón con tu coach y amigos",
     "privacyPolicyUrl": "https://diegomolinacatala.github.io/ironman/privacy/"
   },
   "version_localization": {
     "promotionalText": "Tu plan de triatlón con objetivos de verdad, un informe cada mañana y Juntos: mira los huecos que compartes con tus amigos y quedad para entrenar.",
-    "description": "Road to Ironman es tu entrenador de triatlón de bolsillo, pensado para entrenar con tus amigos.\n\nPLAN CON OBJETIVOS DE VERDAD\nCada sesión de natación, bici, carrera y fuerza llega con su estructura (calentamiento, series, vuelta a la calma) y sus cifras: pulsaciones, ritmo, vatios y sensaciones calculados con tus umbrales. Sabes para qué sirve cada entreno, qué claves cuidar y qué hacer si no es tu día.\n\nHOY\nUn informe cada mañana con cómo has dormido y lo que te toca. Si tienes un imprevisto (trabajo, pádel, una molestia), cuéntaselo al coach y reorganiza tu semana.\n\nJUNTOS\nAñade a tus amigos por su @usuario, mira vuestras semanas lado a lado, encuentra los huecos comunes y propón una quedada. Tú decides qué ven: todo, un resumen u \"ocupado\".\n\nTU RELOJ\nCon Apple Salud se marcan solos los entrenos hechos de tu Garmin o COROS, con tu sueño, VFC y pulso en reposo.\n\nPLAN GENERAL\nLas semanas que quedan hasta tu carrera: carga, descarga, afinamiento y carrera.\n\nGratis, sin anuncios. Tus datos de salud no se venden ni se usan para publicidad.\n\nRoad to Ironman te ayuda a organizar tu entrenamiento; no es consejo médico.",
+    "description": "RoadTo es tu entrenador de triatlón de bolsillo, pensado para entrenar con tus amigos.\n\nPLAN CON OBJETIVOS DE VERDAD\nCada sesión de natación, bici, carrera y fuerza llega con su estructura (calentamiento, series, vuelta a la calma) y sus cifras: pulsaciones, ritmo, vatios y sensaciones calculados con tus umbrales. Sabes para qué sirve cada entreno, qué claves cuidar y qué hacer si no es tu día.\n\nHOY\nUn informe cada mañana con cómo has dormido y lo que te toca. Si tienes un imprevisto (trabajo, pádel, una molestia), cuéntaselo al coach y reorganiza tu semana.\n\nJUNTOS\nAñade a tus amigos por su @usuario, mira vuestras semanas lado a lado, encuentra los huecos comunes y propón una quedada. Tú decides qué ven: todo, un resumen u \"ocupado\".\n\nTU RELOJ\nCon Apple Salud se marcan solos los entrenos hechos de tu Garmin o COROS, con tu sueño, VFC y pulso en reposo.\n\nPLAN GENERAL\nLas semanas que quedan hasta tu carrera: carga, descarga, afinamiento y carrera.\n\nGratis, sin anuncios. Tus datos de salud no se venden ni se usan para publicidad.\n\nRoadTo te ayuda a organizar tu entrenamiento; no es consejo médico.",
     "keywords": "triatlon,entrenamiento,plan,triatleta,correr,ciclismo,natacion,maraton,amigos,coach,running,fc,zonas",
     "supportUrl": "https://diegomolinacatala.github.io/ironman/",
     "marketingUrl": "https://diegomolinacatala.github.io/ironman/"

@@ -509,7 +509,7 @@ describe('Tu reloj › COROS', () => {
     await press('Conectar Apple Salud');
     expect(await screen.findByText('Aún no vemos datos de COROS')).toBeTruthy();
     expect(screen.getByText(/Salud › tu foto › Apps › COROS/)).toBeTruthy();
-    expect(screen.getByText(/Salud › tu foto › Apps › Road to Ironman/)).toBeTruthy();
+    expect(screen.getByText(/Salud › tu foto › Apps › RoadTo/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
     await press('Comprobar otra vez');
     await waitFor(() => expect(mockHealth.syncNow).toHaveBeenCalledWith({ days: 28 }));
@@ -538,7 +538,7 @@ describe('Tu reloj › COROS', () => {
   test('a failed COROS connection still offers «Seguir sin reloj»', async () => {
     mockState.profile = baseProfile({ watchBrand: 'coros' });
     mockState.stored[KEY] = { version: 2, step: 'garmin', claudeDone: false };
-    mockHealth.connect.mockRejectedValueOnce(new Error('No se pudo pedir acceso a Apple Salud. Revisa Ajustes > Salud > Road to Ironman.'));
+    mockHealth.connect.mockRejectedValueOnce(new Error('No se pudo pedir acceso a Apple Salud. Revisa Ajustes > Salud > RoadTo.'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await render(<OnboardingScreen />);
     await press('Conectar Apple Salud');

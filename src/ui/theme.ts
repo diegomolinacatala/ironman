@@ -1,5 +1,5 @@
 /**
- * Road to Ironman design tokens, contract v5 «tinta y deporte» (docs/DESIGN.md).
+ * RoadTo design tokens, contract v5 «tinta y deporte» (docs/DESIGN.md).
  *
  * - Ink chrome: black, white and grey. The primary action, the selected state and the today marker
  *   are `accent` (ink). `accentInk` (blue) is only for text links and text actions.

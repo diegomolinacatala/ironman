@@ -296,7 +296,7 @@ export default createWidget<TodayWidgetProps>(
     allDoneToday: false,
     week: [],
     weekPercent: 0,
-    weekSummary: 'Abre Road to Ironman para cargar tu semana',
+    weekSummary: 'Abre RoadTo para cargar tu semana',
     linkBase: 'roadtoironman://',
   }),
 );

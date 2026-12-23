@@ -1,4 +1,4 @@
-# Road to Ironman: design contract (v5, «tinta y deporte», 2026-12-15)
+# RoadTo: design contract (v5, «tinta y deporte», 2026-12-15)
 
 Source of truth for how the app looks, moves, reads and is navigated. It replaces every earlier
 version (navy chrome, folds everywhere, card stacks). If code and this file disagree, this file wins.

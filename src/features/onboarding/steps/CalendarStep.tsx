@@ -97,7 +97,7 @@ function DeniedCard() {
   return (
     <View style={styles.block}>
       <Text variant="callout" color="textMuted">
-        Sin acceso al calendario. Puedes darlo en Ajustes › Road to Ironman › Calendarios.
+        Sin acceso al calendario. Puedes darlo en Ajustes › RoadTo › Calendarios.
       </Text>
       <Button label="Abrir Ajustes" variant="secondary" onPress={() => void Linking.openSettings()} />
     </View>

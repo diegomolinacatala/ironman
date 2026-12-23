@@ -1,4 +1,4 @@
-/** The 13 Road to Ironman MCP tools, in a stable order (better client and prompt caching; new tools go last). */
+/** The 13 RoadTo MCP tools, in a stable order (better client and prompt caching; new tools go last). */
 import { createRegistry } from '../tool.ts';
 import type { ToolRegistry } from '../tool.ts';
 import { getCoachConversationTool } from './coach-conversation.ts';

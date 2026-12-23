@@ -15,8 +15,8 @@ const mockRouter = {
 
 const mockAuth = {
   sendEmailCode: jest.fn(async (_email: string) => undefined),
-  verifyEmailCode: jest.fn(async (_email: string, _code: string) => ({ userId: 'u1', email: 'demo@roadtoironman.app' })),
-  completeEmailLink: jest.fn(async (_code: string) => ({ userId: 'u1', email: 'demo@roadtoironman.app' })),
+  verifyEmailCode: jest.fn(async (_email: string, _code: string) => ({ userId: 'u1', email: 'demo@roadto.app' })),
+  completeEmailLink: jest.fn(async (_code: string) => ({ userId: 'u1', email: 'demo@roadto.app' })),
   signInWithApple: jest.fn(async () => ({ userId: 'u1', email: null })),
 };
 
@@ -25,7 +25,7 @@ jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
-  useLocalSearchParams: () => ({ email: 'diego@roadtoironman.app' }),
+  useLocalSearchParams: () => ({ email: 'diego@roadto.app' }),
 }));
 
 jest.mock(
@@ -44,7 +44,7 @@ beforeEach(() => {
 describe('sign-in', () => {
   test('shows the brand hero: mark and wordmark, then the legal line', async () => {
     await render(<SignInScreen />);
-    expect(screen.getByRole('header', { name: 'Road to Ironman' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'RoadTo' })).toBeTruthy();
     expect(screen.getByTestId('brand-mark', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText(/tolerancia cero con el acoso/)).toBeTruthy();
     expect(screen.queryByText('Le hablas y se adapta')).toBeNull();
@@ -55,25 +55,25 @@ describe('sign-in', () => {
 
   test('sends the email code and navigates to verify', async () => {
     await render(<SignInScreen />);
-    await fireEvent.changeText(screen.getByPlaceholderText('tu@email.com'), ' Diego@RoadToIronman.app ');
+    await fireEvent.changeText(screen.getByPlaceholderText('tu@email.com'), ' Diego@RoadTo.app ');
     await fireEvent.press(screen.getByRole('button', { name: 'Recibir código' }));
-    await waitFor(() => expect(mockAuth.sendEmailCode).toHaveBeenCalledWith('diego@roadtoironman.app'));
+    await waitFor(() => expect(mockAuth.sendEmailCode).toHaveBeenCalledWith('diego@roadto.app'));
     await waitFor(() =>
-      expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/verify', params: { email: 'diego@roadtoironman.app' } }),
+      expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/verify', params: { email: 'diego@roadto.app' } }),
     );
   });
 
   test('demo mode enters with the demo credentials', async () => {
     await render(<SignInScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Entrar en modo demo' }));
-    await waitFor(() => expect(mockAuth.verifyEmailCode).toHaveBeenCalledWith('demo@roadtoironman.app', '000000'));
+    await waitFor(() => expect(mockAuth.verifyEmailCode).toHaveBeenCalledWith('demo@roadto.app', '000000'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   });
 
   test('shows an inline error when sending fails', async () => {
     mockAuth.sendEmailCode.mockRejectedValueOnce(new Error('Servidor caído'));
     await render(<SignInScreen />);
-    await fireEvent.changeText(screen.getByPlaceholderText('tu@email.com'), 'diego@roadtoironman.app');
+    await fireEvent.changeText(screen.getByPlaceholderText('tu@email.com'), 'diego@roadto.app');
     await fireEvent.press(screen.getByRole('button', { name: 'Recibir código' }));
     expect(await screen.findByText('Servidor caído')).toBeTruthy();
     expect(mockRouter.push).not.toHaveBeenCalled();
@@ -84,7 +84,7 @@ describe('verify', () => {
   test('auto-submits when six digits are typed', async () => {
     await render(<VerifyScreen />);
     await fireEvent.changeText(screen.getByLabelText('Código de 6 dígitos'), '12a3456');
-    await waitFor(() => expect(mockAuth.verifyEmailCode).toHaveBeenCalledWith('diego@roadtoironman.app', '123456'));
+    await waitFor(() => expect(mockAuth.verifyEmailCode).toHaveBeenCalledWith('diego@roadto.app', '123456'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   });
 

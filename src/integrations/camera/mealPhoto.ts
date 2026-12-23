@@ -36,7 +36,7 @@ const JPEG_COMPRESS = 0.7;
 const MEALS_DIR = 'meals';
 const isWeb = Platform.OS === 'web';
 
-const CAMERA_DENIED = 'Sin acceso a la cámara. Actívalo en Ajustes > Apps > Road to Ironman > Cámara.';
+const CAMERA_DENIED = 'Sin acceso a la cámara. Actívalo en Ajustes > Apps > RoadTo > Cámara.';
 const PICK_FAILED = 'No se pudo abrir la cámara. Prueba a elegir la foto de tu galería.';
 const LIBRARY_FAILED = 'No se pudieron abrir tus fotos. Inténtalo de nuevo.';
 const PROCESS_FAILED = 'No se pudo preparar la foto. Prueba con otra.';

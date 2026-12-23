@@ -44,14 +44,14 @@ export async function handleIcsHttp(req: Request, deps: IcsDeps): Promise<Respon
     ]);
     // Thresholds and the target race distance turn each workout's notes into its prescription with numbers.
     const prescription = { thresholds: profile?.thresholds ?? null, raceDistance: nextRace(races, today)?.distance ?? null };
-    const body = buildIcsFeed({ userId, workouts, jointSessions, now, calendarName: 'Road to Ironman', timezone: profile?.timezone ?? DEFAULT_TZ, ...prescription });
+    const body = buildIcsFeed({ userId, workouts, jointSessions, now, calendarName: 'RoadTo', timezone: profile?.timezone ?? DEFAULT_TZ, ...prescription });
     deps.logger.info('ics served', { events: workouts.length });
     return new Response(req.method === 'HEAD' ? null : body, {
       status: 200,
       headers: {
         'Content-Type': 'text/calendar; charset=utf-8',
         'Cache-Control': 'private, max-age=300',
-        'Content-Disposition': 'inline; filename="road-to-ironman.ics"',
+        'Content-Disposition': 'inline; filename="roadto.ics"',
       },
     });
   } catch (error) {

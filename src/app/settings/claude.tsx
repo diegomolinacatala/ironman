@@ -42,7 +42,7 @@ export default function ConnectClaudeScreen() {
         <TokenList
           scope="mcp"
           emptyText="Sin enlaces."
-          revokeMessage="Tu Claude dejará de poder acceder a Road to Ironman con este enlace. Tendrás que crear otro y cambiarlo en el conector."
+          revokeMessage="Tu Claude dejará de poder acceder a RoadTo con este enlace. Tendrás que crear otro y cambiarlo en el conector."
         />
       </Section>
     </Screen>

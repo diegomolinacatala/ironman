@@ -94,7 +94,7 @@ export const logDailyMetricsTool: RegisteredTool = defineTool({
   name: 'log_daily_metrics',
   title: TITLE,
   description: [
-    'Guarda en Road to Ironman un resumen diario de bienestar leído del reloj del usuario con su conector de Garmin o de COROS (VFC/HRV en ms, FC en reposo en ppm, horas, puntuación, fases (profundo, ligero, REM, despierto en minutos) e inicio/fin del sueño, respiración y FC media durante el sueño, Body Battery, disposición para entrenar o recuperación, VO2max, pasos, estrés medio, estado de entrenamiento).',
+    'Guarda en RoadTo un resumen diario de bienestar leído del reloj del usuario con su conector de Garmin o de COROS (VFC/HRV en ms, FC en reposo en ppm, horas, puntuación, fases (profundo, ligero, REM, despierto en minutos) e inicio/fin del sueño, respiración y FC media durante el sueño, Body Battery, disposición para entrenar o recuperación, VO2max, pasos, estrés medio, estado de entrenamiento).',
     'La respiración y la FC durante el sueño sirven para avisar de un posible resfriado: guárdalas cuando el conector las dé.',
     'source dice de qué reloj vienen (por defecto, el del perfil). Se fusiona con lo que ya hubiera para ese día: los campos que no envíes se conservan. Úsala solo con datos reales del conector; no inventes valores.',
     'Hasta 31 días por llamada; fechas de los últimos 365 días.',

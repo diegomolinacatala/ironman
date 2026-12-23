@@ -15,7 +15,7 @@ import { StepLayout, type StepNav } from '../StepLayout';
 const WIDGET_GUIDE: readonly GuideItem[] = [
   { icon: 'lock', text: 'Mantén pulsada la pantalla de bloqueo', detail: 'Y toca «Personalizar».' },
   { icon: 'add', text: 'Toca «Añadir widgets»' },
-  { icon: 'sunrise', text: 'Elige Road to Ironman · Informe de hoy', detail: 'Verás el resumen sin desbloquear el móvil.' },
+  { icon: 'sunrise', text: 'Elige RoadTo · Informe de hoy', detail: 'Verás el resumen sin desbloquear el móvil.' },
 ];
 
 export function initialMorningTime(profile: Profile): ISOTime {
@@ -66,7 +66,7 @@ export function MorningStep({ nav, profile }: { nav: StepNav; profile: Profile }
         <StatusLine
           icon="warning"
           tone="warning"
-          text="Tienes los avisos desactivados en Ajustes › Road to Ironman. El widget funcionará igualmente."
+          text="Tienes los avisos desactivados en Ajustes › RoadTo. El widget funcionará igualmente."
         />
       ) : null}
       <View style={styles.block}>

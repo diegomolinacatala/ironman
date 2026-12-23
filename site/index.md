@@ -4,7 +4,7 @@ layout: default
 
 # Planifica tu triatlón y entrena con tus amigos
 
-Road to Ironman es tu entrenador de bolsillo: un plan semanal con objetivos de verdad (pulsaciones, ritmo,
+RoadTo es tu entrenador de bolsillo: un plan semanal con objetivos de verdad (pulsaciones, ritmo,
 vatios y sensaciones), un informe cada mañana con tu sueño y lo que te toca, y **Juntos**, para ver los
 huecos que compartes con tus amigos y quedar a entrenar.
 

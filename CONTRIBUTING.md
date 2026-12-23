@@ -1,4 +1,4 @@
-# Cómo contribuir a Road to Ironman
+# Cómo contribuir a RoadTo
 
 Somos un equipo pequeño (Diego, David, Nico y Darius) y trabajamos como una startup: todo cambio entra en `main` por una pull request, con la CI en verde. Cada persona fusiona sus propias PR; no hace falta esperar a nadie salvo en las rutas protegidas (ver más abajo).
 

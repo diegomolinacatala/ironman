@@ -1,4 +1,4 @@
-# Road to Ironman — Architecture & build contract
+# RoadTo — Architecture & build contract
 
 > Formerly "Rebufo" (renamed 2026-10-26; see §13).
 > iOS app (Expo SDK 58 / React Native 0.88 / React 19.3, Expo Router) + Supabase backend.
@@ -554,7 +554,7 @@ Widget deep links: `rebufo://workout/<id>`, `rebufo://today`, `rebufo://together
 - Web preview must work (demo mode): guard native-only APIs with `Platform.OS`.
 - **Trademarks:** TSS/CTL/ATL/TSB/IF are TrainingPeaks terms. Code may use them internally, but the
   UI says **Carga** (load), **Forma física** (fitness/CTL), **Fatiga** (ATL), **Frescura** (form/TSB).
-  "Ironman" appears only in the app name ("Road to Ironman", owner's decision, private TestFlight use);
+  "Ironman" is not in the app name since the 2026-12-22 rename to RoadTo (§33);
   race distances stay generic ("Media distancia", "Distancia completa"), never "70.3" or the M-Dot logo.
 
 ---
@@ -606,7 +606,7 @@ Widget deep links: `rebufo://workout/<id>`, `rebufo://today`, `rebufo://together
 
 ## 13. Changes on 2026-10-26 (rename, no AI coach, no EAS)
 
-- **Name:** "Road to Ironman"; bundle id `io.github.diegomolinacatala.ironman`, App Group
+- **Name:** "Road to Ironman" (RoadTo since 2026-12-22, §33); bundle id `io.github.diegomolinacatala.ironman`, App Group
   `group.io.github.diegomolinacatala.ironman`, widget extension `….ExpoWidgetsTarget`, URL scheme
   `roadtoironman://`. Internal storage/notification ids use the `rti.` prefix.
 - **In-app AI coach off:** `env.aiCoachEnabled` (EXPO_PUBLIC_AI_COACH=1) gates every AI path. Off:
@@ -684,7 +684,7 @@ The product contract is `docs/V2.md`; this section lists what changed in the arc
   es-ES) and text-to-speech (`useSpeaker`: natural Aura-2 voice first — `speechText.ts` prepares the text for the ear and cuts it in sentences, `neuralSpeech.ts` plays them with expo-audio and caches them in `Paths.cache/speech`, voice picked in Tú → Tu coach → Voz (`coachVoice.ts`, stored on the device); any failure hands the rest to expo-speech with the best installed Spanish voice; audio background mode). expo-audio is used WITHOUT its config plugin: the plugin would overwrite the Spanish `NSMicrophoneUsageDescription`; meal
   photos (`integrations/camera/mealPhoto`, downscaled JPEG, private copy in the app's documents); the
   **training calendar** (`integrations/calendar/trainingCalendar`): planned workouts of [today − 1, today + 21]
-  written to a "Road to Ironman" calendar with an alarm, never read back as busy time; the
+  written to a "RoadTo" calendar with an alarm, never read back as busy time; the
   `BriefingWidget` lock-screen widget → `roadtoironman://briefing?play=1`; the morning notification opens
   `/briefing?play=1`; foreground Garmin sync when the last one is older than 60 min.
 - **Tests:** `jest.setup.ts` replaces `react-native-reanimated` with `src/test/reanimatedMock.tsx` (its own
@@ -1190,3 +1190,14 @@ Migration `20261222000200_workout_routes.sql` (deploy before the `garmin` functi
 - **Drawing** — `src/domain/route.ts` (`decodePolyline`, `routeDrawing`: Web Mercator, north up, the track fitted in the box plus the z/x/y tiles behind it, drawn between half and full size so the map stays sharp) and `features/workouts/RouteMap.tsx`: OpenStreetMap tiles as plain `Image`s with the trace on top (`react-native-svg`, the sport's `deep` colour over a white casing, hollow dot at the start and filled at the end), above the numbers in `/activity/[id]` and under the hero in `/workout/[id]` (`useWorkoutRoute` → `Repository.getWorkoutRoute`). A still image like the map of a feed card: no map library, no native module, no key, no cost, the same on iOS and web; ≤ 12 tiles per map. Offline the trace stays on a plain background.
 - **Tiles** — `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, straight from the device, with «© OpenStreetMap» on the map and an app `User-Agent` (their tile usage policy: attribution, identification, no bulk download; there is no SLA, so heavy use would need another provider). The device's IP and the area requested reach the OpenStreetMap Foundation: declared in `docs/PRIVACY.md`.
 - **Demo** — `data/demo/socialOps.ts` `demoRouteFor`: every completed run or ride shows the same example loop.
+
+## 33. The app is called RoadTo (2026-12-22)
+
+"Road to Ironman" became **RoadTo** : short, valid for any goal and without a registered trademark. Changed everywhere the athlete, Claude or the store sees it. Kept on purpose, because installed apps and outside services depend on them:
+
+- URL scheme `roadtoironman://` (Supabase redirect list, COROS return, widgets, events already written), bundle id, App Group, slug, `rti.` storage prefix.
+- iCalendar UID domain `roadtoironman.app`: another one would duplicate every event in subscribed calendars.
+- Review account `revision@roadtoironman.app`: it is a real user in Supabase.
+- Repository, GitHub Pages URLs, Supabase project and applied migrations.
+
+The device calendar "Road to Ironman" is still recognised as ours (`integrations/calendar/trainingCalendarTitle.ts`) and renamed on the next sync. Athletes who connected Claude before keep the old connector name; the MCP instructions say both are the same.

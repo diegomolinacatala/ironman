@@ -36,7 +36,7 @@ describe('watch brand', () => {
     const coros = claudePrompts('coros');
     expect(coros.join(' ')).not.toMatch(/Garmin/);
     expect(coros).toEqual(expect.arrayContaining([...COROS_CLAUDE_PROMPTS]));
-    expect(coros).toContain('Pasa a mi calendario de COROS los entrenos de carrera y bici de esta semana de Road to Ironman');
+    expect(coros).toContain('Pasa a mi calendario de COROS los entrenos de carrera y bici de esta semana de RoadTo');
   });
 });
 
