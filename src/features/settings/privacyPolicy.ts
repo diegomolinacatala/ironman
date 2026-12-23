@@ -81,6 +81,11 @@ const USES: PrivacySectionContent = {
       title: 'Tu calendario',
       text: 'Solo las horas ocupadas, para encontrar huecos. Los títulos de tus eventos solo los ves tú.',
     },
+    {
+      icon: 'location',
+      title: 'Mapas y tiempo',
+      text: 'El recorrido de tus entrenos con Garmin y la ciudad que elijas para el tiempo. Nunca pedimos la ubicación del iPhone.',
+    },
     { icon: 'bell', title: 'Notificaciones', text: 'El token de notificaciones de tu iPhone, para enviarte avisos.' },
   ],
 };
@@ -94,7 +99,7 @@ const FRIENDS_POINT: PrivacyPoint = {
 const OPERATORS_POINT: PrivacyPoint = {
   icon: 'lock',
   title: 'Quien hace funcionar RoadTo',
-  text: 'Supabase (base de datos y acceso, en la UE) y Expo (notificaciones). No vendemos datos ni hay publicidad.',
+  text: 'Supabase (base de datos y acceso, en la UE) y Apple (notificaciones). No vendemos datos ni hay publicidad.',
 };
 
 /** Only listed when the in-app AI coach is switched on. */

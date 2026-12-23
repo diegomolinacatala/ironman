@@ -48,12 +48,17 @@ https://diegomolinacatala.github.io/ironman/privacy/ · normas https://diegomoli
    | Contenido del usuario | Otro contenido del usuario |
    | Identificadores | ID de usuario |
    | Datos de uso | Interacción con el producto |
-   | Ubicación | Ubicación aproximada |
+   | Ubicación | Ubicación exacta · Ubicación aproximada |
+   | Contactos | Contactos (la red de amigos) |
 
    *Ubicación aproximada* (desde el 26-11-2026): la ciudad que el atleta elige para el tiempo (*Tú ›
    Entrenamiento › Tu ciudad para el tiempo*) se guarda con sus coordenadas en el perfil. Nunca se pide
    la ubicación del iPhone (no hay permiso de ubicación) y las coordenadas solo salen del servidor hacia
    MET Norway, redondeadas a unos 1 km. Rastreo **no**, fin **Funcionalidad de la app**.
+
+   *Ubicación exacta* (desde el 23-12-2026): el recorrido GPS de los entrenos que llegan de Garmin
+   (`workout_routes`), que los amigos pueden ver en el mapa de la actividad. *Contactos*: Apple incluye
+   aquí la red social del usuario; no se lee la agenda del iPhone.
 
    Después pulsa **Publicar**.
 
@@ -95,7 +100,7 @@ Súbelo a YouTube como **oculto** (no privado), pon el enlace en `review.demoVid
 `store/listing.json` (o en el secreto `ASC_DEMO_VIDEO_URL`), lanza una build nueva, ejecuta el
 workflow con *submit* y responde en el Centro de resoluciones:
 
-> Hello, thank you for the review. We have addressed all three issues in build 20:
+> Hello, thank you for the review. We have addressed all three issues in the new build. The app has also been renamed from Road to Ironman to RoadTo:
 > 5.1.1(iv): the screen before the calendar (and every other) permission request now has a single "Continuar" (Continue) button that always shows the system prompt; there is no "Permitir" or "Ahora no" before it.
 > 2.5.4: the "audio" value has been removed from UIBackgroundModes.
 > 2.1: RoadTo does not pair with any hardware (no Bluetooth or accessories). A watch is optional: Garmin data arrives from Garmin's cloud with the user's Garmin Connect personal key, and COROS data through Apple Health. The demo video is linked in the App Review Information notes: <ENLACE>. Without a watch, tap «Seguir sin reloj» on the watch step.

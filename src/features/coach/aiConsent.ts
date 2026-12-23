@@ -1,8 +1,8 @@
 /**
  * Consent to send the athlete's context to the AI provider for the Coach IA (pure).
  *
- * v2: the provider is Cloudflare Workers AI (free tier, open models such as Llama and
- * Nemotron) through our worker; keep these texts in sync with the server's provider.
+ * v2: the provider is Cloudflare Workers AI (free tier, open models such as Gemma,
+ * Qwen and Llama) through our worker; keep these texts in sync with the server's provider.
  *
  * Only the Supabase backend calls the AI. The demo runs the rules engine on
  * the phone, so it needs no consent. Without consent the coach function
@@ -16,7 +16,7 @@ export type AiConsentState = 'not_needed' | 'needed' | 'given';
 export const AI_PROVIDER = 'Cloudflare';
 
 /** How the provider is introduced in consent texts. */
-export const AI_PROVIDER_DETAIL = 'Cloudflare (su servicio Workers AI, con modelos abiertos como Llama y Nemotron)';
+export const AI_PROVIDER_DETAIL = 'Cloudflare (su servicio Workers AI, con modelos abiertos como Gemma, Qwen y Llama)';
 
 export function aiConsentState(
   mode: 'supabase' | 'demo',
@@ -42,6 +42,7 @@ export const AI_SHARED_DATA: readonly SharedDataItem[] = [
   { icon: 'food', label: 'Tu registro de nutrición' },
   { icon: 'edit', label: 'Tus notas para el coach y lo que le digas o escribas' },
   { icon: 'camera', label: 'Las fotos de tus comidas, solo cuando las analizas' },
+  { icon: 'week', label: 'El plan que importas (texto, foto o PDF), solo al importarlo' },
 ];
 
 export const AI_NEVER_SHARED = 'Nunca enviamos los títulos de tus eventos del calendario.';

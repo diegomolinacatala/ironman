@@ -50,9 +50,17 @@ async function enterDemo(page) {
   }
 }
 
+/** Hoy opens the morning check-in sheet by itself the first time: close it, the shot is the tab behind. */
+async function closeMorningSheet(page) {
+  if (!new URL(page.url()).pathname.startsWith('/morning')) return;
+  await page.getByRole('button', { name: 'Ahora no' }).first().click();
+  await settle(page);
+}
+
 async function openShot(page, shot) {
   await page.goto(`${BASE}${shot.path}`);
   await settle(page);
+  await closeMorningSheet(page);
   if (!shot.click) return;
   await page.getByRole('button', { name: shot.click }).first().click();
   await settle(page);
