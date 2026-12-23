@@ -90,10 +90,14 @@ export function settle(state: GuideState, id: string, done: boolean): GuideState
   return { ...state, past, current: state.current?.id === id ? null : state.current, ended: state.ended || id === LAST_STEP };
 }
 
-/** On entering the app: what is on offer stays for the day; read and left there, another day brings another thing. */
+/** What was read and left there another day is over: today brings another thing. */
+export function upToDate(state: GuideState, today: ISODate): GuideState {
+  return state.current && state.current.on < today ? settle(state, state.current.id, false) : state;
+}
+
+/** On entering the app: what is on offer stays for the day. */
 export function offer(state: GuideState, options: { lessons: readonly string[]; question: string | null }, today: ISODate): GuideState {
-  const { current } = state;
-  const s = current && current.on < today ? settle(state, current.id, false) : state;
+  const s = upToDate(state, today);
   const steps = inOrder(s, options.lessons, options.question, today);
   if (s.current && steps.includes(s.current.id)) return s;
   const count = s.offered.on === today ? s.offered.count : 0;
