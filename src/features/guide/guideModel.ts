@@ -26,6 +26,8 @@ export interface GuideState {
   current: { id: string; on: ISODate } | null;
   /** New things offered on the last day there was any. */
   offered: { on: ISODate; count: number };
+  /** The last day a question was asked: one a day at most. */
+  asked: ISODate | null;
   /** Closed in a row, without trying any. */
   closed: number;
   /** «Ver todo»: every phase in sight before its day (`stage.ts`). */
@@ -34,7 +36,7 @@ export interface GuideState {
 }
 
 export function startState(today: ISODate): GuideState {
-  return { startedOn: today, past: [], current: null, offered: { on: today, count: 0 }, closed: 0, all: false, ended: false };
+  return { startedOn: today, past: [], current: null, offered: { on: today, count: 0 }, asked: null, closed: 0, all: false, ended: false };
 }
 
 const isDate = (v: unknown): v is ISODate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -51,6 +53,7 @@ export function parseGuideState(value: unknown): GuideState | null {
     past: Array.isArray(v.past) ? v.past.map(record).flatMap((p) => (typeof p.id === 'string' ? [{ id: p.id, done: p.done === true }] : [])) : [],
     current: typeof current.id === 'string' && isDate(current.on) ? { id: current.id, on: current.on } : null,
     offered: { on: isDate(offered.on) ? offered.on : v.startedOn, count: typeof offered.count === 'number' ? offered.count : 0 },
+    asked: isDate(v.asked) ? v.asked : null,
     closed: typeof v.closed === 'number' ? v.closed : 0,
     all: v.all === true,
     ended: v.ended === true,
@@ -70,9 +73,10 @@ export const pastQuestions = (state: GuideState): string[] =>
   state.past.filter((p) => isQuestion(p.id)).map((p) => p.id.slice(QUESTION_PREFIX.length));
 export const lessonsDone = (state: GuideState): number => state.past.filter((p) => p.done && !isQuestion(p.id)).length;
 
-/** Every two lessons a question about the athlete, never on the day of the sign-up, which has its own. */
+/** Every two lessons a question about the athlete, one a day, never on the day of the sign-up, which has its own. */
 function inOrder(state: GuideState, lessons: readonly string[], question: string | null, today: ISODate): string[] {
-  if (!question || today <= state.startedOn) return [...lessons];
+  const another = question !== null && state.asked === today && state.current?.id !== questionStep(question);
+  if (!question || another || today <= state.startedOn) return [...lessons];
   const sinceQuestion = state.past.length - 1 - state.past.map((p) => isQuestion(p.id)).lastIndexOf(true);
   return sinceQuestion >= LESSONS_PER_QUESTION ? [questionStep(question), ...lessons] : [...lessons, questionStep(question)];
 }
@@ -91,7 +95,7 @@ export function offer(state: GuideState, options: { lessons: readonly string[]; 
   if (s.current && steps.includes(s.current.id)) return s;
   const count = s.offered.on === today ? s.offered.count : 0;
   const next = count < PER_DAY ? steps.find((id) => !isPast(s, id)) : undefined;
-  if (next) return { ...s, current: { id: next, on: today }, offered: { on: today, count: count + 1 } };
+  if (next) return { ...s, current: { id: next, on: today }, offered: { on: today, count: count + 1 }, asked: isQuestion(next) ? today : s.asked };
   return s.current ? { ...s, current: null } : s;
 }
 

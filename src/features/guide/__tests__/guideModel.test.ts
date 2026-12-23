@@ -116,6 +116,12 @@ describe('questions among the lessons', () => {
     expect(enter(answered, 1, 'schedule').current?.id).toBe('c');
     expect(pastQuestions(answered)).toEqual(['occupation']);
   });
+
+  test('one a day at most, even with nothing else to say', () => {
+    const answered = learn(enter(startState(DAY), 1, 'occupation', []), 'q:occupation');
+    expect(enter(answered, 1, 'schedule', []).current).toBeNull();
+    expect(enter(answered, 2, 'schedule', []).current?.id).toBe('q:schedule');
+  });
 });
 
 describe('what is stored', () => {
