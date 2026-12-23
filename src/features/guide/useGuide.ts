@@ -97,7 +97,7 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
   };
 }
 
-/** Learning by doing: opening the screen of a lesson, by any way, teaches it. Lives in the tabs, which are always mounted. */
+/** Learning by doing: opening the screen of a lesson, by any way, teaches it. Lives in `AppEffects`: a covered screen is frozen. */
 export function useGuideVisits(): void {
   const pathname = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();

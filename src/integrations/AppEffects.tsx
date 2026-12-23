@@ -12,6 +12,7 @@
  * - wake mode of "Tu informe de hoy" with Apple Salud: watches last night's sleep (also in
  *   the background) to notify at wake-up + delay (`useWakeBriefing`).
  * - stores the nota of each session done (`useScoreSync`, any platform),
+ * - notes on the device which screens whoever has just signed up has opened (`useGuideVisits`, any platform),
  * - with a city set, checks the weather (weekly and each morning) and leaves a
  *   proposal to review when an outdoor session falls in the rain (any platform).
  * Widget deep links (roadtoironman://workout/<id>, roadtoironman://today) are handled by
@@ -26,6 +27,7 @@ import { useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWor
 import { maxDate, minDate, todayISO } from '@/domain/dates';
 import type { DateRange, ISODate } from '@/domain/types';
 import { useGuideState } from '@/features/guide/guideStore';
+import { useGuideVisits } from '@/features/guide/useGuide';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
 import { useWeatherChecks } from '@/features/weather/useWeatherChecks';
 
@@ -103,6 +105,8 @@ export function AppEffects(): null {
   useWakeBriefing(ready, repo, userId, profile?.notificationPrefs ?? null);
   useSignedOutCleanup(isLoading, userId);
   useTimezoneSync(signedInAndOnboarded, profile);
+  // The guide of whoever has just signed up: opening a screen teaches it (any platform).
+  useGuideVisits();
   // The nota of each session done, stored for the feed and the weekly league (any platform).
   useScoreSync(signedInAndOnboarded, today);
   // Weekly (Monday / Sunday evening) and morning weather checks: a proposal to review, never applied.
