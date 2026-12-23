@@ -11,6 +11,7 @@ import {
   BUDDY_SIZE,
   DEFAULT_LOOK,
   DEFAULT_PLACE,
+  bubbleDrop,
   buddyHidden,
   buddySport,
   clampPoint,
@@ -36,6 +37,8 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: mockSession, isLoading: false }) }));
 jest.mock('@/data/queries', () => ({ useWorkouts: () => ({ data: mockWorkouts }), useProfile: () => ({ data: mockProfile }) }));
+// What it says has its own test (coachBubble).
+jest.mock('../CoachBubble', () => ({ CoachBubble: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 50, bottom: 30, left: 0, right: 0 }) }));
 
 const bounds = { width: 400, height: 800, top: 50, bottom: 30 };
@@ -56,6 +59,11 @@ describe('where the figure rests', () => {
     expect(point.x).toBe(400 - BUDDY_SIZE - BUDDY_MARGIN);
     expect(point.y).toBeGreaterThan(400);
     expect(point.y + BUDDY_SIZE).toBeLessThanOrEqual(800 - 30 - BUDDY_MARGIN);
+  });
+
+  test('its bubble starts in the free space over the tabs, and never leaves the figure', () => {
+    expect(bubbleDrop({ ...DEFAULT_PLACE, y: 0.6 }, bounds)).toBe(48);
+    expect(bubbleDrop({ ...DEFAULT_PLACE, y: 1 }, bounds)).toBe(0);
   });
 
   test('dropped anywhere it snaps to the nearest side and keeps its height', () => {

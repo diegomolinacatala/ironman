@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/today';
 import { completeKey, enqueueOffline, removeOfflineKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
 import { listenFlushRequests } from '@/data/offline/useOfflineSync';
+import { useQuiet } from '@/features/guide/quiet';
 import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
 import type { Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import type { WeatherForecast, WeatherHour } from '@/domain/weather';
@@ -327,6 +328,15 @@ describe('Hoy', () => {
     expect(screen.queryByText('pendiente proposal')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: '2 más' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/notifications');
+  });
+
+  test('the floating coach may speak only when nothing is pending', async () => {
+    const { result } = await renderHook(() => useQuiet());
+    const { rerender } = await render(<TodayScreen />);
+    expect(result.current).toBe(false);
+    mockPending = [{ kind: 'relief', key: 'relief' }];
+    await rerender(<TodayScreen />);
+    expect(result.current).toBe(true);
   });
 
   test('shows an error with retry', async () => {

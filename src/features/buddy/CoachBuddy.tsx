@@ -14,6 +14,7 @@ import { haptics, timing, usePressMotion, useTheme } from '@/ui';
 
 import { loadBuddyLook, useBuddyLook } from './buddyLook';
 import { BUDDY_SIZE, buddyHidden, buddySport, clampPoint, parseBuddyPlace, placeToPoint, pointToPlace, type BuddyPlace } from './buddyModel';
+import { CoachBubble } from './CoachBubble';
 import { CoachFigure } from './CoachFigure';
 
 export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v1';
@@ -31,10 +32,11 @@ export function CoachBuddy() {
   const profile = useProfile().data;
   // Until the sign-up ends there is no plan to talk about (its connections open screens where the figure would show).
   if (buddyHidden(pathname, Boolean(session)) || (profile && !profile.onboardedAt)) return null;
-  return <FloatingBuddy />;
+  return <FloatingBuddy speaks={pathname === '/today'} />;
 }
 
-function FloatingBuddy() {
+/** `speaks`: on Hoy, the guide of whoever has just arrived is what the coach says. Pushed aside, it says nothing. */
+function FloatingBuddy({ speaks }: { speaks: boolean }) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
@@ -115,30 +117,34 @@ function FloatingBuddy() {
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={[styles.anchor, position]} {...pan.panHandlers}>
-        <Pressable
-          testID="coach-buddy"
-          accessibilityRole="button"
-          accessibilityLabel={tucked ? 'Coach apartado' : 'Habla con tu coach'}
-          accessibilityHint={
-            tucked ? 'Toca para traerlo de vuelta' : `Hoy toca ${sportLabel(sport).toLowerCase()}. Arrástralo para moverlo o sácalo por un lado para apartarlo`
-          }
-          accessibilityActions={[{ name: 'tuck', label: tucked ? 'Traer de vuelta' : 'Apartar' }]}
-          onAccessibilityAction={(event) => {
-            if (event.nativeEvent.actionName === 'tuck') toggleTuck();
-          }}
-          onPress={() => {
-            if (dragging.current) return;
-            if (tucked) toggleTuck();
-            else openTalk();
-          }}
-          onPressIn={press.onPressIn}
-          onPressOut={press.onPressOut}>
-          <Animated.View
-            style={[styles.bubble, { backgroundColor: theme.sport(sport).tint }, press.animatedStyle]}>
-            <CoachFigure sport={sport} look={look} size={BUDDY_SIZE} />
-          </Animated.View>
-        </Pressable>
+      <Animated.View style={[styles.anchor, position]}>
+        {/* Only the figure is dragged: a tap that slips on the bubble still presses its button. */}
+        <View {...pan.panHandlers}>
+          <Pressable
+            testID="coach-buddy"
+            accessibilityRole="button"
+            accessibilityLabel={tucked ? 'Coach apartado' : 'Habla con tu coach'}
+            accessibilityHint={
+              tucked ? 'Toca para traerlo de vuelta' : `Hoy toca ${sportLabel(sport).toLowerCase()}. Arrástralo para moverlo o sácalo por un lado para apartarlo`
+            }
+            accessibilityActions={[{ name: 'tuck', label: tucked ? 'Traer de vuelta' : 'Apartar' }]}
+            onAccessibilityAction={(event) => {
+              if (event.nativeEvent.actionName === 'tuck') toggleTuck();
+            }}
+            onPress={() => {
+              if (dragging.current) return;
+              if (tucked) toggleTuck();
+              else openTalk();
+            }}
+            onPressIn={press.onPressIn}
+            onPressOut={press.onPressOut}>
+            <Animated.View
+              style={[styles.bubble, { backgroundColor: theme.sport(sport).tint }, press.animatedStyle]}>
+              <CoachFigure sport={sport} look={look} size={BUDDY_SIZE} />
+            </Animated.View>
+          </Pressable>
+        </View>
+        {speaks && !tucked ? <CoachBubble place={place} bounds={bounds} /> : null}
       </Animated.View>
     </View>
   );

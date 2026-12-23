@@ -57,6 +57,16 @@ export function placeToPoint(place: BuddyPlace, bounds: BuddyBounds): Point {
   return { x: place.side === 'left' ? left : right, y: min + clamp(place.y, 0, 1) * (max - min) };
 }
 
+/** Height the tab bar takes over the safe area (the floating one of iOS 26 included). */
+const TAB_BAR = 64;
+/** The bubble never goes lower than this under the figure, so its tail always points at it. */
+const BUBBLE_DROP = 48;
+
+/** How far under the figure the coach's bubble starts when it grows upwards: the free space over the tabs, to cover less of Hoy. */
+export function bubbleDrop(place: BuddyPlace, bounds: BuddyBounds): number {
+  return clamp(bounds.height - bounds.bottom - TAB_BAR - BUDDY_MARGIN - (placeToPoint(place, bounds).y + BUDDY_SIZE), 0, BUBBLE_DROP);
+}
+
 /**
  * Where the figure rests after being dropped at `point` with velocity (px/ms): it snaps to the
  * nearest side (a flick carries it across) and is pushed aside only when it was dragged past

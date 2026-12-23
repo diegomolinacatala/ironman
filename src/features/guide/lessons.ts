@@ -46,6 +46,7 @@ export interface Lesson {
   id: string;
   phase: Phase;
   title: string;
+  /** What the coach says: one sentence, in its own voice. */
   tip: string;
   action: string;
   /** Absent: it is done outside the app. */
@@ -68,7 +69,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'workout',
     phase: 'basics',
     title: 'Abre un entreno',
-    tip: 'Cada paso dice cuánto apretar: de Z1, muy suave, a Z5, a tope.',
+    tip: 'Soy tu coach. Te digo cuánto apretar: de Z1, muy suave, a Z5, a tope.',
     action: 'Ver',
     href: (f) => workoutHref(f.nextWorkoutId),
     screen: /^\/workout\/(?!edit)/,
@@ -78,7 +79,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'done',
     phase: 'basics',
     title: 'Marca un entreno',
-    tip: 'Al terminar, ábrelo y pulsa «Hecho».',
+    tip: 'Cuando termines, ábrelo y pulsa «Hecho».',
     action: 'Abrir',
     href: (f) => workoutHref(f.dueWorkoutId ?? f.nextWorkoutId),
     done: (f) => f.hasCompleted || f.watchOn,
@@ -88,7 +89,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'talk',
     phase: 'basics',
     title: 'Prueba a tu coach',
-    tip: 'Si un día no puedes entrenar, díselo y lo cambia.',
+    tip: 'Si un día no puedes entrenar, dímelo y lo cambiamos.',
     action: 'Hablar',
     href: () => '/talk',
     screen: /^\/talk/,
@@ -97,7 +98,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'move',
     phase: 'basics',
     title: 'Cambia un entreno de día',
-    tip: 'En Plan, mantén pulsado un entreno y elige otro día.',
+    tip: '¿Otro día te va mejor? En Plan, mantén pulsado el entreno.',
     action: 'Ver plan',
     href: () => '/week',
     when: (f) => f.nextWorkoutId !== null,
@@ -106,7 +107,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'season',
     phase: 'fit',
     title: 'Mira tu temporada',
-    tip: 'Semana a semana hasta tu carrera: cuáles cargan y cuáles descargan.',
+    tip: 'Mira el camino hasta tu carrera: qué semanas cargan y cuáles no.',
     action: 'Ver',
     href: () => '/week?view=general',
     screen: /^\/week\?view=general/,
@@ -116,7 +117,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'progress',
     phase: 'fit',
     title: 'Mira tu progreso',
-    tip: 'Horas, forma y recuperación, semana a semana.',
+    tip: 'Ya tienes entrenos hechos. Mira cómo vas.',
     action: 'Ver',
     href: () => '/progress',
     screen: /^\/progress/,
@@ -126,7 +127,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'friend',
     phase: 'others',
     title: 'Añade a un amigo',
-    tip: 'Veréis vuestras semanas lado a lado y cuándo quedar.',
+    tip: '¿Entrenas con alguien? Añádelo y veréis cuándo quedar.',
     action: 'Añadir',
     href: () => '/friends/add',
     screen: /^\/friends\/add/,
@@ -136,7 +137,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'meetup',
     phase: 'others',
     title: 'Propón una quedada',
-    tip: 'Elige día y le llega la invitación.',
+    tip: 'Propón una quedada: elige día y le llega la invitación.',
     action: 'Proponer',
     href: () => '/joint/new',
     screen: /^\/joint\/new/,
@@ -146,7 +147,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'meal',
     phase: 'more',
     title: 'Haz una foto a tu comida',
-    tip: 'Con la foto se estima lo que comes.',
+    tip: 'Hazle una foto a tu plato y te digo cuánto es.',
     action: 'Probar',
     href: () => '/meal',
     screen: /^\/meal/,
@@ -216,7 +217,7 @@ export const LAST_LESSON: Lesson = {
   id: LAST_STEP,
   phase: 'more',
   title: 'Ya conoces lo básico',
-  tip: 'El resto está en Tú, en Guía.',
+  tip: 'Ya conoces lo básico. El resto te espera en Tú, en Guía.',
   action: 'Ver',
   href: () => '/guide',
 };

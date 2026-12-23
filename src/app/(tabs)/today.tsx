@@ -7,6 +7,7 @@ import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { useContextPrompt } from '@/features/context/useContextPrompt';
 import { useGuideState } from '@/features/guide/guideStore';
+import { useSayQuiet } from '@/features/guide/quiet';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
 import { useMondayRanking } from '@/features/social/LeagueSection';
@@ -49,6 +50,8 @@ export default function TodayScreen() {
   const first = pending.items[0];
   const more = moreLabel(pending.items.length);
   const asking = useContextPrompt();
+  // One thing asks at a time: the floating coach speaks only when Hoy has nothing pending.
+  useSayQuiet(data.isLoading || first !== undefined);
   // Null = whoever was already here: nothing changes for them.
   const guide = useGuideState();
   useMorningRitual({
