@@ -68,6 +68,7 @@ jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (inp
 // The questions of «Sobre ti» open by themselves too: covered in context/__tests__/contextPrompt.test.tsx.
 jest.mock('@/features/context/useContextPrompt', () => ({ useContextPrompt: () => false }));
 jest.mock('@/features/guide/guideStore', () => ({ useGuideState: () => null }));
+jest.mock('@/features/guide/stage', () => ({ useNewcomer: () => false }));
 // Monday's podium opens by itself from Hoy: covered in social/__tests__/mondayRanking.test.tsx.
 jest.mock('@/features/social/LeagueSection', () => ({ useMondayRanking: () => undefined }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
@@ -335,6 +336,11 @@ describe('Hoy', () => {
     const { rerender } = await render(<TodayScreen />);
     expect(result.current).toBe(false);
     mockPending = [{ kind: 'relief', key: 'relief' }];
+    await rerender(<TodayScreen />);
+    expect(result.current).toBe(true);
+    // Two sessions fill Hoy: its bubble would cover the second one.
+    mockPending = [];
+    mockData = data({ todayWorkouts: [makeWorkout({ id: 'a' }), makeWorkout({ id: 'b' })] });
     await rerender(<TodayScreen />);
     expect(result.current).toBe(true);
   });

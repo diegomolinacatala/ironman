@@ -1,10 +1,12 @@
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 
+import { useAuth } from '@/data/context';
 import { useFriends, useIntegrations, useProfile, useRaces, useWorkouts } from '@/data/queries';
-import { addDays, startOfWeek } from '@/domain/dates';
+import { addDays, diffDays, startOfWeek } from '@/domain/dates';
 import { garminStatusOf, isGarminLinked } from '@/domain/garminSync';
 import type { ISODate } from '@/domain/types';
+import { aiConsentState } from '@/features/coach/aiConsent';
 import { nextOneTap, nextQuestion, startContext, type ChoiceQuestion } from '@/features/context/interviewModel';
 import { isCorosDirectConnected } from '@/features/settings/corosDirectModel';
 import { isTabPath } from '@/features/social/notificationModel';
@@ -23,9 +25,12 @@ const NOTHING: never[] = [];
 /** What the athlete has already done, from the data the app has anyway. Null while it loads. */
 export function useGuideFacts(today: ISODate): GuideFacts | null {
   const since = useGuideState()?.startedOn ?? null;
+  const { mode } = useAuth();
   const profile = useProfile().data;
   const week = startOfWeek(today);
-  const workouts = listOf(useWorkouts({ from: week, to: addDays(week, 6) }));
+  // From the sign-up: what was trained on a Saturday still counts on Monday.
+  const from = since && since < week && diffDays(today, since) < GUIDE_DAYS ? since : week;
+  const workouts = listOf(useWorkouts({ from, to: addDays(week, 6) }));
   const races = listOf(useRaces());
   const integrations = listOf(useIntegrations());
   const friends = listOf(useFriends());
@@ -43,16 +48,17 @@ export function useGuideFacts(today: ISODate): GuideFacts | null {
       hasRace: races.some((r) => r.date >= today),
       watchOn: health.enabled || isGarminLinked(garminStatusOf(integrations)) || isCorosDirectConnected(integrations),
       friends: friends.filter((f) => f.status === 'accepted').length,
+      aiReady: aiConsentState(mode, profile) !== 'needed',
     };
-  }, [profile, workouts, races, integrations, friends, health.loaded, health.enabled, today, since]);
+  }, [mode, profile, workouts, races, integrations, friends, health.loaded, health.enabled, today, since]);
 }
 
 export type GuideStep = { key: string; close: () => void } & (
-  | { kind: 'lesson'; lesson: Lesson; open: () => void }
+  | { kind: 'lesson'; lesson: Lesson; /** The first thing ever said. */ first: boolean; open: () => void }
   | { kind: 'question'; question: ChoiceQuestion; answered: () => void }
 );
 
-/** A tab is switched to, never stacked on top (docs/DESIGN.md §8). */
+/** From Hoy: a tab is switched to, never stacked on top (docs/DESIGN.md §8). */
 export function openHref(href: string): void {
   if (isTabPath(href)) router.navigate(href);
   else router.push(href);
@@ -71,6 +77,8 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
   const facts = useGuideFacts(today);
   const entry = useEntry();
   const profile = profileQuery.data;
+  // Only with Hoy in front: offered under another screen it would be spent without being seen.
+  const onHoy = usePathname() === '/today';
   const active = state && isActive(state, today) ? state : null;
   const last = active !== null && dayOf(active, today) === GUIDE_DAYS - 1;
   const context = startContext(profile?.athleteContext);
@@ -79,16 +87,18 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
     active && profile && !last && !nextQuestion(context, profile.sports, true) ? nextOneTap(context, profile.sports, pastQuestions(active)) : null;
   const lessons = useMemo(() => {
     if (!active || !facts) return null;
-    return last ? [LAST_STEP] : openLessons(facts, active, openPhases(active, facts.purpose, today)).map((l) => l.id);
+    return last ? [LAST_STEP] : openLessons(facts, active, openPhases(active, today)).map((l) => l.id);
   }, [active, facts, last, today]);
-  const ready = !quiet && lessons !== null && !profileQuery.isFetching;
+  const ready = onHoy && !quiet && lessons !== null && !profileQuery.isFetching;
+  // Signing up twice without leaving the app: the second guide does not wait either.
+  const untouched = active?.offered.count === 0;
   const questionId = question?.id ?? null;
 
   useEffect(() => {
-    if (!ready || offeredIn === entry) return;
+    if (!ready || (offeredIn === entry && !untouched)) return;
     offeredIn = entry;
     updateGuide((s) => offer(s, { lessons, question: questionId }, today));
-  }, [ready, lessons, questionId, today, entry]);
+  }, [ready, untouched, lessons, questionId, today, entry]);
 
   // Left there another day: it gives way to the next thing, which `offer` picks as soon as everything is loaded.
   const id = active?.current?.on === today ? active.current.id : null;
@@ -103,6 +113,7 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
     key: id,
     kind: 'lesson',
     lesson,
+    first: active?.past.length === 0,
     close: dismiss,
     open: () => {
       // What has a fact of its own («Hecho») is learnt by doing it, not by going to see it.
@@ -119,6 +130,6 @@ export function useGuideVisits(): void {
   const state = useGuideState();
   const lesson = lessonAt(view ? `${pathname}?view=${view}` : pathname);
   useEffect(() => {
-    if (state && !state.ended && lesson) updateGuide((s) => learn(s, lesson.id));
+    if (state && lesson) updateGuide((s) => learn(s, lesson.id));
   }, [state, lesson]);
 }

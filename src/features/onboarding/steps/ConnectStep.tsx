@@ -35,7 +35,7 @@ export function ConnectStep({ nav, profile }: { nav: StepNav; profile: Profile }
   const notifications = useNotificationPermission();
   const updateProfile = useUpdateProfile();
   const claude = claudeConnectionView(useTokens().data);
-  const [busy, setBusy] = useState<Item | null>(null);
+  const [busy, setBusy] = useState<readonly Item[]>([]);
   const [late, setLate] = useState(false);
   const [watchOff, setWatchOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function ConnectStep({ nav, profile }: { nav: StepNav; profile: Profile }
 
   // The plan reads what the watch and the calendar say, so «Continuar» waits for them: only once iOS has the permission
   // (its sheet covers everything meanwhile), and never for long.
-  const reading = (busy === 'watch' && health.enabled) || (busy === 'calendar' && calendar.permission === 'granted');
+  const reading = (busy.includes('watch') && health.enabled) || (busy.includes('calendar') && calendar.permission === 'granted');
   useEffect(() => {
     if (!reading) return undefined;
     const timer = setTimeout(() => setLate(true), MAX_WAIT_MS);
@@ -53,7 +53,7 @@ export function ConnectStep({ nav, profile }: { nav: StepNav; profile: Profile }
   const hold = reading && !late;
 
   const run = async (item: Item, task: () => Promise<unknown>) => {
-    setBusy(item);
+    setBusy((prev) => [...prev, item]);
     setLate(false);
     setError(null);
     try {
@@ -62,7 +62,7 @@ export function ConnectStep({ nav, profile }: { nav: StepNav; profile: Profile }
       logger.warn(`onboarding: connect ${item} failed`, err);
       setError(errorMessage(err, 'No hemos podido conectarlo. Inténtalo de nuevo.'));
     } finally {
-      setBusy(null);
+      setBusy((prev) => prev.filter((i) => i !== item));
     }
   };
 
@@ -100,7 +100,7 @@ export function ConnectStep({ nav, profile }: { nav: StepNav; profile: Profile }
   const rowProps = (item: Item, value: boolean, toggle: (on: boolean) => Promise<unknown>) =>
     Platform.OS === 'web'
       ? { value: demoOn.includes(item), onChange: (on: boolean) => setDemoOn((prev) => (on ? [...prev, item] : prev.filter((i) => i !== item))) }
-      : { value, disabled: busy !== null, onChange: (on: boolean) => void run(item, () => toggle(on)) };
+      : { value, disabled: busy.includes(item), onChange: (on: boolean) => void run(item, () => toggle(on)) };
 
   const calendarOn = training.enabled || calendar.selectedIds.length > 0;
   const readable = calendar.calendars.filter((c) => !isTrainingCalendarTitle(c.title));
@@ -108,7 +108,7 @@ export function ConnectStep({ nav, profile }: { nav: StepNav; profile: Profile }
   return (
     <StepLayout nav={nav} busy={hold} primary={{ label: 'Continuar', onPress: nav.next, loading: hold }}>
       <List inset={54}>
-        <SwitchRow icon="watch" title="Reloj" subtitle={watchSubtitle(health, busy === 'watch', watchOff)} {...rowProps('watch', health.enabled, toggleWatch)} />
+        <SwitchRow icon="watch" title="Reloj" subtitle={watchSubtitle(health, busy.includes('watch'), watchOff)} {...rowProps('watch', health.enabled, toggleWatch)} />
         <SwitchRow
           icon="calendarCheck"
           title="Calendario"
@@ -131,7 +131,7 @@ export function ConnectStep({ nav, profile }: { nav: StepNav; profile: Profile }
         <Section title="Calendarios que se leen">
           <View style={styles.chips}>
             {readable.map((c) => (
-              <Chip key={c.id} label={c.title} selected={calendar.selectedIds.includes(c.id)} disabled={busy !== null} onPress={() => toggleRead(c.id)} />
+              <Chip key={c.id} label={c.title} selected={calendar.selectedIds.includes(c.id)} disabled={busy.includes('calendar')} onPress={() => toggleRead(c.id)} />
             ))}
           </View>
         </Section>

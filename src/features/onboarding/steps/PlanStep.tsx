@@ -20,14 +20,15 @@ export interface PlanStepProps {
   /** Mondays already planned (persisted by the flow). */
   plannedWeeks: readonly string[];
   onWeekPlanned: (weekStart: string) => void;
+  prepare: () => Promise<void>;
   /** Sets `onboardedAt`, forgets the saved step and goes to Hoy. */
   onFinish: () => Promise<void>;
 }
 
 /** Last step: generates and applies the first plan; the week fills in as `SessionRow`s, then «Empezar». */
-export function PlanStep({ nav, plannedWeeks, onWeekPlanned, onFinish }: PlanStepProps) {
+export function PlanStep({ nav, plannedWeeks, onWeekPlanned, prepare, onFinish }: PlanStepProps) {
   const today = todayISO();
-  const plan = usePlanGeneration(today, { plannedWeeks, onWeekPlanned });
+  const plan = usePlanGeneration(today, { plannedWeeks, onWeekPlanned, prepare });
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
   const isSlow = useIsSlow(plan.phase === 'working');

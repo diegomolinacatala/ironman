@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/features/account/BrandMark';
-import { Button, IconButton, Text, space, useTheme, type IconName } from '@/ui';
+import { Button, ErrorNotice, IconButton, Text, space, useTheme, type IconName } from '@/ui';
 
 import type { OnboardingStep } from './onboardingModel';
 
@@ -37,6 +37,8 @@ export interface StepLayoutProps {
   primary: StepAction | ReactElement;
   /** Low-emphasis text action under the primary one. */
   secondary?: StepAction | null;
+  /** What stops the primary action: next to it, where it is always seen. */
+  error?: string | null;
   /** Overrides the step title (e.g. once the plan is ready); '' = none, the content brings its own. */
   title?: string;
   children: ReactNode;
@@ -52,7 +54,7 @@ function isAction(value: StepAction | ReactElement): value is StepAction {
  * keyboard-aware) and ONE primary action pinned above the bottom safe area,
  * with at most one quiet secondary action under it.
  */
-export function StepLayout({ nav, busy = false, primary, secondary, title, children }: StepLayoutProps) {
+export function StepLayout({ nav, busy = false, primary, secondary, error, title, children }: StepLayoutProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const onBack = busy ? undefined : nav.back;
@@ -81,6 +83,7 @@ export function StepLayout({ nav, busy = false, primary, secondary, title, child
           styles.footer,
           { paddingBottom: insets.bottom + space.md, backgroundColor: colors.bg, borderTopColor: colors.border },
         ]}>
+        {error ? <ErrorNotice message={error} /> : null}
         {isAction(primary) ? <Button {...primary} size="lg" fullWidth /> : primary}
         {secondary ? <Button {...secondary} variant="ghost" fullWidth /> : null}
       </View>

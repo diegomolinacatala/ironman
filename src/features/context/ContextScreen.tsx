@@ -65,7 +65,7 @@ export interface ContextFlowProps {
 export interface ContextFlowHandle {
   /** Goes back one question (one tap answers, so a wrong one is easy); false = this is the first. */
   back: () => boolean;
-  /** The level is answered, even if it is still being saved. */
+  /** The level was answered some time, even if it is still being saved or «Atrás» opened the question again. */
   knowsLevel: () => boolean;
 }
 
@@ -85,6 +85,7 @@ export function ContextFlow({ profile, onDone, reopen = false, flowRef }: Contex
   // «Contestar lo que falta», in the summary.
   const [optional, setOptional] = useState(false);
   const { save, saving, error } = useContextSave();
+  const leveled = useRef(startContext(profile.athleteContext).answered.includes('level'));
   const today = todayISO();
   const metrics = useMetrics({ from: addDays(today, -WATCH_DAYS), to: today });
   const watch = useMemo(() => watchSleepTimes(metrics.data ?? []), [metrics.data]);
@@ -119,7 +120,7 @@ export function ContextFlow({ profile, onDone, reopen = false, flowRef }: Contex
       if (previous && !saving) setCtx(previous);
       return previous !== null;
     },
-    knowsLevel: () => ctx.answered.includes('level'),
+    knowsLevel: () => leveled.current,
   }));
 
   const afterAnswer = (next: AthleteContext, answeredId: string): void => {
@@ -132,6 +133,7 @@ export function ContextFlow({ profile, onDone, reopen = false, flowRef }: Contex
   const answer = (q: Question, a: Answer): void => {
     const next = applyAnswer(ctx, q.id, a);
     const level = answeredLevel(q.id, a);
+    if (level) leveled.current = true;
     if (onDone && !nextQuestion(next, sports, true)) {
       // The last one stays until it is stored: the first plan reads it, and after a failed save it can be tapped again.
       void save(next, ctx, level).then((stored) => {

@@ -32,10 +32,11 @@ describe('steps', () => {
 
 describe('resume', () => {
   test('stored progress is validated; a step that no longer exists resumes at the questions', () => {
-    expect(parseStoredProgress({ version: 2, step: 'plan', plannedWeeks: ['2026-10-26', 3] })).toEqual({
+    expect(parseStoredProgress({ version: 2, step: 'plan', plannedWeeks: ['2026-10-26', 3], gentle: true })).toEqual({
       version: 2,
       step: 'plan',
       plannedWeeks: ['2026-10-26'],
+      gentle: true,
     });
     // Saved by a version with the four connection steps.
     expect(parseStoredProgress({ version: 2, step: 'garmin', guidedSetup: true, claudeDone: true })).toEqual(emptyProgress('context'));

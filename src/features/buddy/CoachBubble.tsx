@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { QuestionChips } from '@/features/guide/QuestionChips';
+import { INTRODUCTION } from '@/features/guide/lessons';
 import { useQuiet } from '@/features/guide/quiet';
 import { useGuide } from '@/features/guide/useGuide';
 import { useToday } from '@/lib/useToday';
@@ -21,7 +22,7 @@ const MAX_WIDTH = 360;
 export function CoachBubble({ place, bounds }: { place: BuddyPlace; bounds: BuddyBounds }) {
   const { colors } = useTheme();
   const step = useGuide(useToday(), useQuiet());
-  const says = step ? (step.kind === 'question' ? step.question.prompt : step.lesson.tip) : null;
+  const says = step ? (step.kind === 'question' ? step.question.prompt : `${step.first ? `${INTRODUCTION} ` : ''}${step.lesson.tip}`) : null;
   // It comes after the tabs for VoiceOver, where nobody would look for it.
   useEffect(() => {
     if (says) AccessibilityInfo.announceForAccessibility?.(says);

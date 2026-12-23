@@ -5,9 +5,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { ISODate, Workout } from '@/domain/types';
 import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
+import { BUDDY_MARGIN, BUDDY_SIZE } from '@/features/buddy/buddyModel';
 import { useContextPrompt } from '@/features/context/useContextPrompt';
 import { useGuideState } from '@/features/guide/guideStore';
 import { useSayQuiet } from '@/features/guide/quiet';
+import { useNewcomer } from '@/features/guide/stage';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
 import { useMondayRanking } from '@/features/social/LeagueSection';
@@ -29,6 +31,9 @@ import { MoveSheet } from '@/features/workouts/MoveSheet';
 import { useWorkoutActions } from '@/features/workouts/useWorkoutActions';
 import { Screen, Text, space, useSheetTarget } from '@/ui';
 
+/** About the height of the coach's bubble with a question. */
+const BUBBLE_ROOM = 96;
+
 /**
  * Hoy: what do I do today? Week strip, readiness line, the chosen day's sessions, the first
  * pending thing (the rest in Avisos) and the coach bar. The first visit of the morning opens the
@@ -39,7 +44,8 @@ export default function TodayScreen() {
   const pending = usePending(data);
   const actions = useWorkoutActions();
   const sheet = useActionSheet();
-  const bottomPadding = useTabBottomPadding();
+  // While the coach may speak, room to scroll the last rows above its bubble too.
+  const bottomPadding = useTabBottomPadding(BUDDY_SIZE + BUDDY_MARGIN + (useNewcomer() ? BUBBLE_ROOM : 0));
   const completing = useSheetTarget<Workout>();
   const moving = useSheetTarget<Workout>();
   const { today } = data;
@@ -50,8 +56,8 @@ export default function TodayScreen() {
   const first = pending.items[0];
   const more = moreLabel(pending.items.length);
   const asking = useContextPrompt();
-  // One thing asks at a time: the floating coach speaks only when Hoy has nothing pending.
-  useSayQuiet(data.isLoading || first !== undefined);
+  // One thing asks at a time: the floating coach speaks only when Hoy has nothing pending, and never over a second session.
+  useSayQuiet(data.isLoading || first !== undefined || data.todayWorkouts.filter((w) => w.sport !== 'rest').length > 1);
   // Null = whoever was already here: nothing changes for them.
   const guide = useGuideState();
   useMorningRitual({

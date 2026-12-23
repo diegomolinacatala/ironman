@@ -13,11 +13,10 @@ import { useToday } from '@/lib/useToday';
 import { haptics, timing, usePressMotion, useTheme } from '@/ui';
 
 import { loadBuddyLook, useBuddyLook } from './buddyLook';
-import { BUDDY_SIZE, buddyHidden, buddySport, clampPoint, parseBuddyPlace, placeToPoint, pointToPlace, type BuddyPlace } from './buddyModel';
+import { BUDDY_PLACE_STORAGE_KEY, BUDDY_SIZE, buddyHidden, buddySport, clampPoint, parseBuddyPlace, placeToPoint, pointToPlace, type BuddyPlace } from './buddyModel';
 import { CoachBubble } from './CoachBubble';
 import { CoachFigure } from './CoachFigure';
 
-export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v1';
 const DRAG_SLOP = 4;
 
 /**

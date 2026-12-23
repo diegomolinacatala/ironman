@@ -6,43 +6,36 @@ import { PlanViewSwitch } from '@/features/week/PlanViewSwitch';
 
 import { learn, showAll, startState } from '../guideModel';
 import { resetGuide } from '../guideStore';
-import { PHASES } from '../lessons';
-import { openPhases, useNewcomer } from '../stage';
+import { openCount, openPhases, useNewcomer } from '../stage';
 
 const DAY = '2026-12-23';
 let mockToday = DAY;
 jest.mock('expo-router', () => ({ router: { setParams: jest.fn() } }));
 jest.mock('@/lib/useToday', () => ({ useToday: () => mockToday }));
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'u1' } }) }));
-jest.mock('@/data/queries', () => ({ useProfile: () => ({ data: { athleteContext: { purpose: 'fitness' } } }) }));
 
 beforeEach(() => {
   mockToday = DAY;
 });
 
 describe('phases in sight', () => {
-  const count = (n: number) => openPhases(startState(DAY), 'fitness', addDays(DAY, n)).length;
-
-  test('one more every day, all of them by the fourth', () => {
-    expect([0, 1, 2, 3, 4, 5].map(count)).toEqual([1, 2, 3, 4, 4, 4]);
+  test('one more every day, all of them by the third; what is done with friends, always', () => {
+    expect([0, 1, 2, 3, 4, 5].map((n) => openCount(startState(DAY), addDays(DAY, n)))).toEqual([1, 2, 3, 3, 3, 3]);
+    expect(openPhases(startState(DAY), DAY)).toEqual(['others', 'basics']);
   });
 
   test('sooner with use: every three lessons tried, not just closed', () => {
     const two = ['workout', 'talk'].reduce(learn, startState(DAY));
-    expect(openPhases(two, 'fitness', DAY)).toEqual(['basics']);
-    expect(openPhases(learn(two, 'q:occupation'), 'fitness', DAY)).toEqual(['basics']);
-    expect(openPhases(learn(two, 'move'), 'fitness', DAY)).toEqual(['basics', 'fit']);
-  });
-
-  test('friends are in sight from the first day for who came for that', () => {
-    expect(openPhases(startState(DAY), 'friends', DAY)).toEqual(['basics', 'others']);
+    expect(openCount(learn(two, 'q:occupation'), DAY)).toBe(1);
+    expect(openCount(learn(two, 'move'), DAY)).toBe(2);
   });
 
   test('everything, for whoever was already here, with «Ver todo» and once it is over', () => {
-    expect(openPhases(null, 'fitness', DAY)).toBe(PHASES);
-    expect(openPhases(undefined, 'fitness', DAY)).toBe(PHASES);
-    expect(openPhases(showAll(startState(DAY)), 'fitness', DAY)).toBe(PHASES);
-    expect(openPhases({ ...startState(DAY), ended: true }, 'fitness', DAY)).toBe(PHASES);
+    for (const state of [null, undefined, showAll(startState(DAY))]) expect(openCount(state, DAY)).toBe(3);
+  });
+
+  test('closing the cards does not open the rest at once', () => {
+    expect(openCount({ ...startState(DAY), closed: 3 }, DAY)).toBe(1);
   });
 });
 
@@ -61,7 +54,8 @@ describe('Plan', () => {
 });
 
 test('a newcomer is whoever signed up here less than five days ago', async () => {
-  resetGuide(startState(DAY), 'u1');
+  // Even if they closed everything: nobody has taught them yet.
+  resetGuide({ ...startState(DAY), closed: 3 }, 'u1');
   const { result, rerender } = await renderHook(() => useNewcomer());
   expect(result.current).toBe(true);
   mockToday = addDays(DAY, 5);

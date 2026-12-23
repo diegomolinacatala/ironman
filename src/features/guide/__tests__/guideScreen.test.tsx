@@ -6,12 +6,13 @@ import GuideScreen from '@/app/guide';
 import { learn, settle, startState } from '../guideModel';
 import { resetGuide } from '../guideStore';
 
-const mockOpen = jest.fn();
+const mockPush = jest.fn();
+const mockDismissTo = jest.fn();
 let mockFacts: object | null = null;
-jest.mock('expo-router', () => ({ router: {} }));
+jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href), dismissTo: (href: string) => mockDismissTo(href) } }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'u1' } }) }));
-jest.mock('../useGuide', () => ({ openHref: (href: string) => mockOpen(href), useGuideFacts: () => mockFacts }));
+jest.mock('../useGuide', () => ({ useGuideFacts: () => mockFacts }));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -24,13 +25,15 @@ test('everything the app does, by phases, with what was tried and not what was c
   for (const phase of ['Lo básico', 'A tu medida', 'Con amigos', 'Para afinar']) expect(screen.getByText(phase)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Abre un entreno. Visto' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Prueba a tu coach' }));
-  expect(mockOpen).toHaveBeenCalledWith('/talk');
+  expect(mockPush).toHaveBeenCalledWith('/talk');
 });
 
 test('a gesture says how, and what is done outside the app opens nothing', async () => {
   resetGuide(null, 'u1');
   await render(<GuideScreen />);
-  expect(screen.getByRole('button', { name: 'Cambia un entreno de día. ¿Otro día te va mejor? En Plan, mantén pulsado el entreno.' })).toBeTruthy();
+  // Over the tabs: Plan is gone back to, not stacked on top.
+  await fireEvent.press(screen.getByRole('button', { name: 'Cambia un entreno de día. ¿Otro día te va mejor? En Plan, mantén pulsado el entreno y muévelo.' }));
+  expect(mockDismissTo).toHaveBeenCalledWith('/week');
   expect(screen.getByText('Pon el widget')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Pon el widget/ })).toBeNull();
   expect(screen.queryByText('Visto')).toBeNull();

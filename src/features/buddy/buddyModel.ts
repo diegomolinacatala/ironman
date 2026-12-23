@@ -4,10 +4,13 @@
  */
 import type { Sport, Workout } from '@/domain/types';
 
+export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v1';
 export const BUDDY_SIZE = 64;
 export const BUDDY_MARGIN = 8;
 /** Part of the bubble that stays on screen when it is pushed aside (enough to peek with one eye). */
 export const BUDDY_PEEK = 30;
+/** Height the tab bar takes over the safe area (the floating one of iOS 26 included): the figure never rests on it. */
+const TAB_BAR = 64;
 /** How far ahead a flick is projected to decide where the figure lands. */
 const FLING_MS = 150;
 
@@ -22,7 +25,7 @@ export interface BuddyPlace {
 }
 
 /** Right over the tabs, where it covers less of the screen. */
-export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 0.92, tucked: false };
+export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 1, tucked: false };
 
 /** Window size and safe-area insets. */
 export interface BuddyBounds {
@@ -41,7 +44,7 @@ const clamp = (value: number, min: number, max: number): number => Math.min(Math
 
 function yRange(bounds: BuddyBounds): { min: number; max: number } {
   const min = bounds.top + BUDDY_MARGIN;
-  return { min, max: Math.max(min, bounds.height - bounds.bottom - BUDDY_SIZE - BUDDY_MARGIN) };
+  return { min, max: Math.max(min, bounds.height - bounds.bottom - TAB_BAR - BUDDY_SIZE - BUDDY_MARGIN) };
 }
 
 /** While dragged the figure may leave the screen sideways, but a sliver always stays reachable. */
@@ -57,14 +60,12 @@ export function placeToPoint(place: BuddyPlace, bounds: BuddyBounds): Point {
   return { x: place.side === 'left' ? left : right, y: min + clamp(place.y, 0, 1) * (max - min) };
 }
 
-/** Height the tab bar takes over the safe area (the floating one of iOS 26 included). */
-const TAB_BAR = 64;
 /** The bubble never goes lower than this under the figure, so its tail always points at it. */
 const BUBBLE_DROP = 48;
 
 /** How far under the figure the coach's bubble starts when it grows upwards: the free space over the tabs, to cover less of Hoy. */
 export function bubbleDrop(place: BuddyPlace, bounds: BuddyBounds): number {
-  return clamp(bounds.height - bounds.bottom - TAB_BAR - BUDDY_MARGIN - (placeToPoint(place, bounds).y + BUDDY_SIZE), 0, BUBBLE_DROP);
+  return clamp(yRange(bounds).max - placeToPoint(place, bounds).y, 0, BUBBLE_DROP);
 }
 
 /**

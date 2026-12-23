@@ -29,6 +29,8 @@ export interface GuideFacts {
   /** Sessions are marked by themselves. */
   watchOn: boolean;
   friends: number;
+  /** The athlete let the AI in: without it a photo of a meal comes back blank. */
+  aiReady: boolean;
 }
 
 /** Before knowing anything (or without connection): the index works the same. */
@@ -40,6 +42,7 @@ export const NO_FACTS: GuideFacts = {
   hasRace: false,
   watchOn: false,
   friends: 0,
+  aiReady: false,
 };
 
 export interface Lesson {
@@ -55,7 +58,9 @@ export interface Lesson {
   screen?: RegExp;
   /** Already true: nothing to teach. */
   done?: (facts: GuideFacts) => boolean;
-  /** It only makes sense now if… */
+  /** It makes no sense for this athlete unless… */
+  needs?: (facts: GuideFacts) => boolean;
+  /** Not the moment unless… */
   when?: (facts: GuideFacts) => boolean;
   /** Only in Tú › Guía: the sign-up already offered it, or it asks for a permission. Nobody is asked twice. */
   indexOnly?: true;
@@ -69,7 +74,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'workout',
     phase: 'basics',
     title: 'Abre un entreno',
-    tip: 'Soy tu coach. Te digo cuánto apretar: de Z1, muy suave, a Z5, a tope.',
+    tip: 'En cada paso te digo cuánto apretar: de Z1, muy suave, a Z5, a tope.',
     action: 'Ver',
     href: (f) => workoutHref(f.nextWorkoutId),
     screen: /^\/workout\/(?!edit)/,
@@ -98,7 +103,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'move',
     phase: 'basics',
     title: 'Cambia un entreno de día',
-    tip: '¿Otro día te va mejor? En Plan, mantén pulsado el entreno.',
+    tip: '¿Otro día te va mejor? En Plan, mantén pulsado el entreno y muévelo.',
     action: 'Ver plan',
     href: () => '/week',
     when: (f) => f.nextWorkoutId !== null,
@@ -111,7 +116,7 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Ver',
     href: () => '/week?view=general',
     screen: /^\/week\?view=general/,
-    when: (f) => f.hasRace,
+    needs: (f) => f.hasRace,
   },
   {
     id: 'progress',
@@ -121,7 +126,7 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Ver',
     href: () => '/progress',
     screen: /^\/progress/,
-    when: (f) => f.hasCompleted,
+    needs: (f) => f.hasCompleted,
   },
   {
     id: 'friend',
@@ -141,16 +146,17 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Proponer',
     href: () => '/joint/new',
     screen: /^\/joint\/new/,
-    when: (f) => f.friends > 0,
+    needs: (f) => f.friends > 0,
   },
   {
     id: 'meal',
     phase: 'more',
     title: 'Haz una foto a tu comida',
-    tip: 'Hazle una foto a tu plato y te digo cuánto es.',
+    tip: 'Hazle una foto a tu plato y calculo lo que comes.',
     action: 'Probar',
     href: () => '/meal',
     screen: /^\/meal/,
+    needs: (f) => f.aiReady,
   },
   {
     id: 'watch',
@@ -186,7 +192,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'widget',
     phase: 'more',
     title: 'Pon el widget',
-    tip: 'Mantén pulsada la pantalla de bloqueo, toca «Añadir widgets» y elige RoadTo.',
+    tip: 'Mantén pulsada la pantalla de bloqueo, toca «Personalizar» y añade el widget de RoadTo.',
     action: '',
     indexOnly: true,
   },
@@ -216,16 +222,14 @@ export const LESSONS: readonly Lesson[] = [
 export const LAST_LESSON: Lesson = {
   id: LAST_STEP,
   phase: 'more',
-  title: 'Ya conoces lo básico',
-  tip: 'Ya conoces lo básico. El resto te espera en Tú, en Guía.',
+  title: 'Hasta aquí la guía',
+  tip: 'Hasta aquí te guío yo. Lo demás está en Tú, en Guía.',
   action: 'Ver',
   href: () => '/guide',
 };
 
-/** Who came to train with friends meets that part from the first day. */
-export function phaseOrder(purpose: AppPurpose | null): readonly Phase[] {
-  return purpose === 'friends' ? ['basics', 'others', 'fit', 'more'] : PHASES;
-}
+/** The very first time it speaks, whatever it says. */
+export const INTRODUCTION = 'Soy tu coach.';
 
 export function lessonById(id: string): Lesson | null {
   return id === LAST_STEP ? LAST_LESSON : (LESSONS.find((l) => l.id === id) ?? null);
@@ -239,8 +243,15 @@ export function isLearnt(lesson: Lesson, facts: GuideFacts, state: GuideState): 
 /** The lessons that can be offered now, in order: only of the `phases` in sight. */
 export function openLessons(facts: GuideFacts, state: GuideState, phases: readonly Phase[]): Lesson[] {
   const open = LESSONS.filter(
-    (l) => !l.indexOnly && phases.includes(l.phase) && !isPast(state, l.id) && !isLearnt(l, facts, state) && (l.when?.(facts) ?? true),
+    (l) =>
+      !l.indexOnly &&
+      phases.includes(l.phase) &&
+      !isPast(state, l.id) &&
+      !isLearnt(l, facts, state) &&
+      (l.needs?.(facts) ?? true) &&
+      (l.when?.(facts) ?? true),
   );
+  // Who came to train with friends meets that part first of all.
   return facts.purpose === 'friends' ? [...open.filter((l) => l.phase === 'others'), ...open.filter((l) => l.phase !== 'others')] : open;
 }
 

@@ -5,13 +5,15 @@ import { AccessibilityInfo } from 'react-native';
 
 import { setQuiet } from '@/features/guide/quiet';
 
-import { BUDDY_PLACE_STORAGE_KEY, CoachBuddy } from '../CoachBuddy';
+import { BUDDY_PLACE_STORAGE_KEY } from '../buddyModel';
+import { CoachBuddy } from '../CoachBuddy';
 
 let mockPathname = '/today';
 const mockStep = {
   key: 'talk',
   kind: 'lesson',
   lesson: { id: 'talk', tip: 'Si un día no puedes entrenar, dímelo y lo cambiamos.', action: 'Hablar' },
+  first: false,
   open: jest.fn(),
   close: jest.fn(),
 };
@@ -45,6 +47,13 @@ describe('what the coach says to whoever has just arrived', () => {
     expect(mockStep.open).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Ahora no' }));
     expect(mockStep.close).toHaveBeenCalledTimes(1);
+  });
+
+  test('the first time it introduces itself, whatever it has to say', async () => {
+    const first = { ...mockStep, first: true };
+    mockGuide.mockImplementation(() => first);
+    await render(<CoachBuddy />);
+    expect(await screen.findByText(`Soy tu coach. ${mockStep.lesson.tip}`)).toBeTruthy();
   });
 
   test('a question comes with its answers', async () => {

@@ -7,6 +7,7 @@ import type { Workout } from '@/domain/types';
 import { resetBuddyLookForTests } from '../buddyLook';
 import {
   BUDDY_MARGIN,
+  BUDDY_PLACE_STORAGE_KEY,
   BUDDY_PEEK,
   BUDDY_SIZE,
   DEFAULT_LOOK,
@@ -21,7 +22,7 @@ import {
   placeToPoint,
   pointToPlace,
 } from '../buddyModel';
-import { BUDDY_PLACE_STORAGE_KEY, CoachBuddy } from '../CoachBuddy';
+import { CoachBuddy } from '../CoachBuddy';
 
 const mockRouter = { push: jest.fn() };
 let mockPathname = '/today';

@@ -319,24 +319,42 @@ describe('onboarding', () => {
     expect(await screen.findByRole('header', { name: '¿Qué conectamos?' })).toBeTruthy();
   });
 
-  test('without a level the first plan is a beginner’s; one answered is kept', async () => {
+  test('without a level the first plan is a beginner’s, and putting the questions off never waits for the network', async () => {
     mockState.profile = baseProfile({ athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'fitness', answered: ['purpose'] } });
     mockState.stored[KEY] = { version: 2, step: 'context' };
-    const { unmount } = await render(<OnboardingScreen />);
+    await render(<OnboardingScreen />);
     await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
     await press('Ahora no');
     await screen.findByRole('header', { name: '¿Qué conectamos?' });
-    expect(mockUpdateProfile.mock.calls).toEqual([[{ level: 'beginner' }]]);
-    await unmount();
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    await press('Continuar');
+    await screen.findByRole('header', { name: 'Tu plan' });
+    await waitFor(() => expect(mockCoach).toHaveBeenCalled());
+    // Saved before asking for the plan, and still unanswered: it is asked another day.
+    expect(mockUpdateProfile.mock.calls[0]).toEqual([{ level: 'beginner' }]);
+    expect(mockUpdateProfile.mock.invocationCallOrder[0]).toBeLessThan(mockCoach.mock.invocationCallOrder[0]!);
+    expect(mockState.profile?.athleteContext?.answered).toEqual(['purpose']);
+  });
 
-    mockUpdateProfile.mockClear();
-    mockState.profile = baseProfile({ level: 'advanced', athleteContext: { ...ANSWERED, answered: ['purpose', 'level'] } });
+  test('a level that was said is never lost: «Avanzado», «Atrás», «Ahora no»', async () => {
+    mockState.profile = baseProfile({ athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'race', answered: ['purpose'] } });
     mockState.stored[KEY] = { version: 2, step: 'context' };
     await render(<OnboardingScreen />);
-    await screen.findByRole('header', { name: '¿Cuánto quieres mejorar?' });
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Avanzado');
+    await screen.findByRole('header', { name: '¿Cuántos días a la semana quieres entrenar?' });
+    await press('Atrás');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
     await press('Ahora no');
     await screen.findByRole('header', { name: '¿Qué conectamos?' });
-    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    // Also coming back and putting them off again.
+    await press('Atrás');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Continuar');
+    await waitFor(() => expect(mockCoach).toHaveBeenCalled());
+    expect(mockState.profile?.level).toBe('advanced');
   });
 
   test('an answer that is stored late never takes the athlete back: the plan is made once', async () => {
