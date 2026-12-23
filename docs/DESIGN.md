@@ -132,6 +132,7 @@ Bell at the right. Then, in order:
    weekly questions, ride companion): the first one only, with its one or two actions, and
    «2 más» → `/notifications`.
 5. **Coach bar**: one line that looks like a text field, «Habla con tu coach», mic and camera.
+With nothing in 4, for five days after signing up the floating coach may say one thing (§8): never two things asking at once.
 No meals, no folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
 
 ### Morning check-in (`/morning`)
@@ -196,6 +197,10 @@ over every signed-in screen except onboarding and `/talk`. Big head, small body,
 of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; cap and whistle on rest days). Tap =
 `/talk`. Drag = move, it rests on the nearest side; past an edge = pushed aside, a tap brings it back. It is
 never closed. Man or woman, skin and hair in Tú › Aspecto, saved on the device. iOS sheets cover it while open.
+For five days after signing up it speaks on Hoy (`CoachBubble.tsx`): a `surface` bubble with a hairline, the colour of
+what the coach says in the chat, that hangs from the figure, opens towards the free side and starts in the free space
+over the tabs. One sentence and one button, or one question with its chips, and a cross. Pushed aside, it says nothing.
+Here a sentence may explain a function: it is the one place, and it goes away for good once read.
 
 ## 9. Light, dark, accessibility
 

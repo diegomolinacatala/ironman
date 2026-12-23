@@ -13,6 +13,8 @@
 - **La guía** (`src/features/guide`): catálogo de funciones, una frase y un botón cada una; se aprende al abrir la pantalla, por el camino que sea. Desde el segundo día pregunta lo opcional de «Sobre ti» que se contesta con un toque, empezando por estudios o trabajo y su carga, que son las que cambian el plan. Tú › Guía es el índice de todo.
 - **Tú › Reloj** dice de dónde llegan los datos de verdad. Antes ponía «Garmin» sin nada conectado.
 
+**Cómo se enseña: «El coach te lo enseña».** En Hoy, si no hay nada pendiente, la figura del coach dice una frase con un botón, o hace una pregunta con sus respuestas. Se presenta con el primer entreno y se despide el quinto día. Una cosa por entrada y dos al día. Apartar al coach también lo calla.
+
 **Decisiones y por qué.**
 - Lo que ha visto cada uno se guarda solo en su teléfono (`rti.guide.v1`): no hay migración, no sale nada de uso y al borrar la cuenta se borra. Quien ya tenía cuenta no ve ninguna guía.
 - Los avisos del alta encienden solo el recordatorio de 30 min, que es lo que dice la fila. El informe y la pregunta de la noche se encienden en Tú.
