@@ -1,4 +1,6 @@
-# Road to Ironman
+<img src="assets/images/icon.png" alt="" width="96" height="96">
+
+# RoadTo
 
 **Tu coach de triatlón de bolsillo.** App iOS que lee tu Garmin, vive en tu calendario y se adapta a lo
 que le cuentas:

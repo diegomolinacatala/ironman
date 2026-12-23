@@ -1,5 +1,5 @@
 /**
- * Road to Ironman design tokens, contract v5 «tinta y deporte» (docs/DESIGN.md).
+ * RoadTo design tokens, contract v5 «tinta y deporte» (docs/DESIGN.md).
  *
  * - Ink chrome: black, white and grey. The primary action, the selected state and the today marker
  *   are `accent` (ink). `accentInk` (blue) is only for text links and text actions.
@@ -93,21 +93,14 @@ export const type = {
 
 export type TypeVariant = keyof typeof type;
 
-/** Brand palette (raw values; components use the semantic tokens below). */
+/** Brand palette (raw values): the sign-in panel and the tile of the mark, the same in both schemes. */
 export const brand = {
-  navy: '#1F3A68',
-  navyDeep: '#172C50',
-  navyInk: '#2A4E8C',
-  sky: '#A9C1EE',
-  skyPressed: '#93AEE3',
   ink: '#121826',
   paper: '#F6F5F1',
-  night: '#0E1116',
-  /** Warm sun of the brand mark (sign-in / onboarding hero only). */
-  sun: '#F2C38B',
+  tile: '#FFFFFF',
 };
 
-/** Ink palette (v5). Navy lives only in the app icon and the sign-in screen (`brand`). */
+/** Ink palette (v5). `brand` lives only in the mark and the sign-in screen. */
 const light = {
   scheme: 'light' as 'light' | 'dark',
   bg: '#F5F5F7',

@@ -1,4 +1,4 @@
-# Road to Ironman — notes for coding agents
+# RoadTo — notes for coding agents
 
 Al empezar, lee `memoria/Inicio.md`, `memoria/Estado y relevo.md` y la nota pertinente. Al terminar cualquier tarea, actualiza siempre la bóveda de Obsidian siguiendo `memoria/Cómo trabajamos.md`. Es la memoria compartida del equipo (Diego, David, Nico y Darius, ver `memoria/Cómo trabajamos.md` › Equipo) y de sus asistentes, Claude Code y Codex.
 

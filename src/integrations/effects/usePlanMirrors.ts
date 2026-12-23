@@ -1,6 +1,6 @@
 /**
  * Mirrors the plan into the OS: rolling local notifications, widget timelines (including
- * today's briefing headline) and the "Road to Ironman" device calendar. Debounced so a
+ * today's briefing headline) and the "RoadTo" device calendar. Debounced so a
  * burst of query updates triggers one rebuild.
  *
  * Reminders, widgets and calendar notes carry the session's targets (ppm / pace / watts),

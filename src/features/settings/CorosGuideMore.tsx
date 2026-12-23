@@ -39,7 +39,7 @@ function WatchWorkoutsSection() {
     <StepCard title="Tus entrenos en el reloj">
       <Point icon="coach" title="Con tu Claude" text="Pasa a tu calendario de COROS los entrenos de carrera y bici. Llegan al reloj cuando sincroniza." />
       <PromptList prompts={[COROS_CALENDAR_PROMPT]} />
-      <Point icon="edit" title="A mano" text="En la app COROS: Perfil › Biblioteca de entrenamientos › «+». Copia la sesión del día desde Road to Ironman." />
+      <Point icon="edit" title="A mano" text="En la app COROS: Perfil › Biblioteca de entrenamientos › «+». Copia la sesión del día desde RoadTo." />
       <Point icon="swim" title="Natación y fuerza" text="Créalas a mano: COROS aún no deja crearlas desde Claude." />
       <Point icon="brick" title="Brick" text="Son dos entrenos: uno de bici y otro de carrera, seguidos." />
       <Point icon="trash" title="¿Ha cambiado el plan?" text="Claude aún no puede mover ni borrar entrenos en COROS: borra a mano los viejos en la app COROS." />
@@ -77,7 +77,7 @@ function TroubleshootingSection() {
           </Text>
         ))}
       </View>
-      <Point icon="coach" title="Tu Claude no ve COROS" text="En el chat pulsa «+» y comprueba que COROS y Road to Ironman están activados." />
+      <Point icon="coach" title="Tu Claude no ve COROS" text="En el chat pulsa «+» y comprueba que COROS y RoadTo están activados." />
       <Point icon="plug" title="El conector de COROS falla" text={`Bórralo y añádelo con la URL de Europa: ${COROS_MCP_EU_URL}`} />
       <Point
         icon="copy"

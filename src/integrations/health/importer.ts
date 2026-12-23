@@ -116,8 +116,8 @@ function sameActivityShape(candidate: ImportCandidate, w: Workout): boolean {
 /**
  * True when `candidate` is already in the plan: same external id, or a completed
  * workout imported from another source (e.g. synced from Garmin) on the same day,
- * same sport, similar duration and start time. Prevents Garmin → Health → Road to
- * Ironman double imports. A session marked done by hand is not a duplicate
+ * same sport, similar duration and start time. Prevents Garmin → Health → RoadTo
+ * double imports. A session marked done by hand is not a duplicate
  * (`findManualLookalike`), and a still-planned 'healthkit:<uuid>' row is an orphan to finish.
  */
 export function isLikelyDuplicate(candidate: ImportCandidate, existing: readonly Workout[]): boolean {

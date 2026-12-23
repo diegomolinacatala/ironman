@@ -1,4 +1,4 @@
-# Publicar Road to Ironman en la App Store
+# Publicar RoadTo en la App Store
 
 Casi todo está automatizado:
 
@@ -48,12 +48,17 @@ https://diegomolinacatala.github.io/ironman/privacy/ · normas https://diegomoli
    | Contenido del usuario | Otro contenido del usuario |
    | Identificadores | ID de usuario |
    | Datos de uso | Interacción con el producto |
-   | Ubicación | Ubicación aproximada |
+   | Ubicación | Ubicación exacta · Ubicación aproximada |
+   | Contactos | Contactos (la red de amigos) |
 
    *Ubicación aproximada* (desde el 26-11-2026): la ciudad que el atleta elige para el tiempo (*Tú ›
    Entrenamiento › Tu ciudad para el tiempo*) se guarda con sus coordenadas en el perfil. Nunca se pide
    la ubicación del iPhone (no hay permiso de ubicación) y las coordenadas solo salen del servidor hacia
    MET Norway, redondeadas a unos 1 km. Rastreo **no**, fin **Funcionalidad de la app**.
+
+   *Ubicación exacta* (desde el 23-12-2026): el recorrido GPS de los entrenos que llegan de Garmin
+   (`workout_routes`), que los amigos pueden ver en el mapa de la actividad. *Contactos*: Apple incluye
+   aquí la red social del usuario; no se lee la agenda del iPhone.
 
    Después pulsa **Publicar**.
 
@@ -80,11 +85,16 @@ Apple tarda de 1 a 3 días. Si la rechaza, copia el mensaje del *Centro de resol
 | --- | --- | --- |
 | 5.1.1(iv) | Antes del permiso del calendario había un botón «Permitir» y un «Ahora no». | Paso *Calendario*: un único «Continuar» que siempre abre el aviso de iOS. Lo mismo en *Informe* (avisos) y en la guía de COROS (Apple Salud). En Tú, «Activar avisos» / «Conectar calendario». |
 | 2.5.4 | `audio` en `UIBackgroundModes` sin audio persistente. | Quitado de `app.config.ts` (el informe hablado solo suena con la app abierta). |
-| 2.1 | Vídeo con un iPhone real y el «hardware» (el reloj). | Notas aclaran que no hay emparejamiento. **Falta grabar el vídeo** (abajo). |
+| 2.1 | Vídeo con un iPhone real y el «hardware» (el reloj). | Notas aclaran que no hay emparejamiento. Se reenvía sin vídeo por decisión de Diego (23-12); si Apple lo vuelve a pedir, guion abajo. |
 
-**Vídeo (2-3 min, grabado con otro móvil para que se vean a la vez el iPhone y el reloj):**
+**Sin vídeo, el workflow no envía:** rellena la ficha y marca con ✗ «Información para la revisión» (los datos sí
+quedan guardados). El envío se hace a mano en App Store Connect: *Información de la app › Derechos sobre el
+contenido* = sí usa contenido de terceros (OpenStreetMap, MET Norway), y en la versión, *Actualizar revisión* y
+*Volver a enviar*.
 
-1. iPhone y reloj Garmin en plano. Abre Road to Ironman (build nueva) e inicia sesión.
+**Vídeo, solo si Apple insiste (2-3 min, grabado con otro móvil para que se vean a la vez el iPhone y el reloj):**
+
+1. iPhone y reloj Garmin en plano. Abre RoadTo (build nueva) e inicia sesión.
 2. Onboarding › *Tu reloj* › Garmin: «Abrir Garmin Connect», copiar la clave personal, pegarla, «Garmin conectado».
 3. Di o rotula: *no hay emparejamiento Bluetooth; los datos llegan desde Garmin Connect*.
 4. Termina una actividad corta en el reloj (o enseña una reciente), sincroniza con Garmin Connect y muestra en
@@ -95,19 +105,18 @@ Súbelo a YouTube como **oculto** (no privado), pon el enlace en `review.demoVid
 `store/listing.json` (o en el secreto `ASC_DEMO_VIDEO_URL`), lanza una build nueva, ejecuta el
 workflow con *submit* y responde en el Centro de resoluciones:
 
-> Hello, thank you for the review. We have addressed all three issues in build 20:
+> Hello, thank you for the review. We have addressed all three issues in the new build. The app has also been renamed from Road to Ironman to RoadTo:
 > 5.1.1(iv): the screen before the calendar (and every other) permission request now has a single "Continuar" (Continue) button that always shows the system prompt; there is no "Permitir" or "Ahora no" before it.
 > 2.5.4: the "audio" value has been removed from UIBackgroundModes.
-> 2.1: Road to Ironman does not pair with any hardware (no Bluetooth or accessories). A watch is optional: Garmin data arrives from Garmin's cloud with the user's Garmin Connect personal key, and COROS data through Apple Health. The demo video is linked in the App Review Information notes: <ENLACE>. Without a watch, tap «Seguir sin reloj» on the watch step.
+> 2.1: RoadTo does not pair with any hardware (no Bluetooth or accessories). A watch is optional: Garmin data arrives from Garmin's cloud with the user's Garmin Connect personal key, and COROS data through Apple Health. The demo video is linked in the App Review Information notes: <ENLACE>. Without a watch, tap «Seguir sin reloj» on the watch step.
 > Thank you!
 
 ---
 
 ## Notas
 
-- **El nombre:** "Ironman" es una marca registrada (World Triathlon Corporation). Apple puede pedir un
-  cambio (guideline 5.2.1). Si pasa, cambia `APP_NAME` en `app.config.ts` y `appInfo.name` en
-  `store/listing.json`.
+- **El nombre:** RoadTo desde el 22-12-2026 (antes Road to Ironman, con una marca registrada de World
+  Triathlon Corporation). Está en `APP_NAME` (`app.config.ts`) y en `appInfo.name` (`store/listing.json`).
 - **Cuenta del revisor:** el código es su contraseña y solo tiene 6 dígitos. Cámbialo después de cada
   aprobación ejecutando otra vez `node scripts/review-account.mjs`, y relanza el workflow antes de la
   siguiente revisión.

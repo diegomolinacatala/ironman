@@ -1,18 +1,14 @@
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path, Polygon, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
-import { brand } from '@/ui';
+import { brand, sportColor } from '@/ui';
 
-const SUN_OPACITY = 0.85;
-/** The horizon sits a little below the middle, as in the app icon (604 / 1024). */
-const HORIZON = 604;
-const SUN_RADIUS = 196;
-
-const DASHES = [
-  '509,640 515,640 517,668 507,668',
-  '506,700 518,700 521,748 503,748',
-  '501,792 523,792 528,866 496,866',
-  '493,920 531,920 539,1024 485,1024',
+/** Same drawing as assets/brand/mark.svg (a test keeps both in step). */
+export const BRAND_LANES = [
+  { color: sportColor.swim.base, d: 'M226 196H798V284H226Z' },
+  { color: sportColor.bike.base, d: 'M226 306H527.5A236 236 0 0 0 427.45 394H226Z' },
+  { color: sportColor.bike.base, d: 'M413 828V520A214 214 0 0 1 627 306H798V394H627A126 126 0 0 0 501 520V828Z' },
+  { color: sportColor.run.base, d: 'M523 828V520A104 104 0 0 1 627 416H798V504H627A16 16 0 0 0 611 520V828Z' },
 ] as const;
 
 export interface BrandMarkProps {
@@ -21,12 +17,10 @@ export interface BrandMarkProps {
 }
 
 /**
- * The Road to Ironman mark: a road converging to the horizon under a rising sun, on navy.
- * Flat version of the app icon (no gradients) for in-app use. Decorative: the wordmark next to
- * it carries the name for VoiceOver.
+ * The RoadTo mark as in the app icon: a T made of three lanes, one per sport, with the r of Road
+ * inside, on a white tile. Decorative: the wordmark next to it carries the name for VoiceOver.
  */
 export function BrandMark({ size = 64 }: BrandMarkProps) {
-  const half = `M${512 - SUN_RADIUS},${HORIZON} A${SUN_RADIUS},${SUN_RADIUS} 0 0 1 ${512 + SUN_RADIUS},${HORIZON} Z`;
   return (
     <View
       testID="brand-mark"
@@ -34,14 +28,8 @@ export function BrandMark({ size = 64 }: BrandMarkProps) {
       importantForAccessibility="no-hide-descendants"
       style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.225) }]}>
       <Svg width={size} height={size} viewBox="0 0 1024 1024">
-        <Rect width={1024} height={1024} fill={brand.navy} />
-        <Path d={half} fill={brand.sun} opacity={SUN_OPACITY} />
-        <Rect x={0} y={HORIZON} width={1024} height={1024 - HORIZON} fill={brand.navyDeep} />
-        <Polygon points={`498,${HORIZON} 526,${HORIZON} 840,1024 184,1024`} fill={brand.navyInk} />
-        <Polygon points={`494,${HORIZON} 504,${HORIZON} 236,1024 176,1024`} fill={brand.paper} />
-        <Polygon points={`520,${HORIZON} 530,${HORIZON} 848,1024 788,1024`} fill={brand.paper} />
-        {DASHES.map((points) => (
-          <Polygon key={points} points={points} fill={brand.paper} opacity={0.9} />
+        {BRAND_LANES.map((lane) => (
+          <Path key={lane.d} d={lane.d} fill={lane.color} />
         ))}
       </Svg>
     </View>
@@ -49,5 +37,5 @@ export function BrandMark({ size = 64 }: BrandMarkProps) {
 }
 
 const styles = StyleSheet.create({
-  tile: { overflow: 'hidden' },
+  tile: { overflow: 'hidden', backgroundColor: brand.tile },
 });

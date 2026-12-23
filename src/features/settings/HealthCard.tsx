@@ -33,7 +33,7 @@ export function HealthCard() {
   const disable = async () => {
     const ok = await confirmAction({
       title: '¿Desactivar Apple Salud?',
-      message: 'Dejaremos de leer Salud. Para quitar el permiso del todo: Ajustes → Salud → Acceso a datos → Road to Ironman.',
+      message: 'Dejaremos de leer Salud. Para quitar el permiso del todo: Ajustes → Salud → Acceso a datos → RoadTo.',
       confirmLabel: 'Desactivar',
       destructive: true,
     });

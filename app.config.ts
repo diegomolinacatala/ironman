@@ -8,7 +8,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * - APPLE_TEAM_ID: Apple Developer team (signing).
  * - IOS_BUILD_NUMBER: CFBundleVersion; CI uses the workflow run number so every upload is unique.
  */
-const APP_NAME = 'Road to Ironman';
+const APP_NAME = 'RoadTo';
 const BUNDLE_ID = process.env.APP_BUNDLE_ID ?? 'io.github.diegomolinacatala.ironman';
 const APP_GROUP = `group.${BUNDLE_ID}`;
 const SCHEME = 'roadtoironman';
@@ -18,7 +18,7 @@ const SCHEME = 'roadtoironman';
  * rejected with ITMS-90683). scripts/ios/check-info-plist.mjs guards the final Info.plist.
  */
 const MICROPHONE_PERMISSION =
-  'Road to Ironman usa el micrófono para que le cuentes a tu coach una lesión, un cambio de planes o lo que has comido.';
+  'RoadTo usa el micrófono para que le cuentes a tu coach una lesión, un cambio de planes o lo que has comido.';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -32,6 +32,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: BUNDLE_ID,
     buildNumber: process.env.IOS_BUILD_NUMBER ?? '1',
+    icon: {
+      light: './assets/images/icon.png',
+      dark: './assets/images/icon-dark.png',
+      tinted: './assets/images/icon-tinted.png',
+    },
     supportsTablet: false,
     usesAppleSignIn: true,
     appleTeamId: process.env.APPLE_TEAM_ID,
@@ -46,7 +51,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: BUNDLE_ID,
     adaptiveIcon: {
-      backgroundColor: '#1F3A68',
+      backgroundColor: '#FFFFFF',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -75,12 +80,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@react-native-community/datetimepicker',
     'expo-sharing',
     // TestFlight/App Store builds talk to the production APNs gateway.
-    ['expo-notifications', { color: '#1F3A68', mode: 'production' }],
+    ['expo-notifications', { color: '#121826', mode: 'production' }],
     [
       'expo-calendar',
       {
         calendarPermission:
-          'Road to Ironman mira cuándo estás ocupado (clases, trabajo…) para poner tus entrenos en huecos libres y los añade a tu calendario con su hora. Tus amigos solo ven “ocupado”, nunca el título.',
+          'RoadTo mira cuándo estás ocupado (clases, trabajo…) para poner tus entrenos en huecos libres y los añade a tu calendario con su hora. Tus amigos solo ven “ocupado”, nunca el título.',
         remindersPermission: false,
       },
     ],
@@ -89,14 +94,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         microphonePermission: MICROPHONE_PERMISSION,
         speechRecognitionPermission:
-          'Road to Ironman convierte tu voz en texto para que tu coach entienda lo que le cuentas y ajuste tu plan.',
+          'RoadTo convierte tu voz en texto para que tu coach entienda lo que le cuentas y ajuste tu plan.',
       },
     ],
     [
       'expo-image-picker',
       {
-        cameraPermission: 'Road to Ironman usa la cámara para que hagas una foto a tu comida y calcule lo que llevas.',
-        photosPermission: 'Road to Ironman abre tus fotos para que elijas la de tu comida y calcule lo que llevas.',
+        cameraPermission: 'RoadTo usa la cámara para que hagas una foto a tu comida y calcule lo que llevas.',
+        photosPermission: 'RoadTo abre tus fotos para que elijas la de tu comida y calcule lo que llevas.',
         microphonePermission: MICROPHONE_PERMISSION,
       },
     ],
@@ -104,11 +109,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       '@kingstinct/react-native-healthkit',
       {
         NSHealthShareUsageDescription:
-          'Road to Ironman lee tus entrenos y su frecuencia cardiaca, sueño, VFC, pulso en reposo, respiración durante el sueño, VO2máx y pasos (los que tu reloj sincroniza con Salud) para marcar sesiones como hechas, avisarte si quizá te estás poniendo malo y ajustar tu plan.',
+          'RoadTo lee tus entrenos y su frecuencia cardiaca, sueño, VFC, pulso en reposo, respiración durante el sueño, VO2máx y pasos (los que tu reloj sincroniza con Salud) para marcar sesiones como hechas, avisarte si quizá te estás poniendo malo y ajustar tu plan.',
         // Read-only, but the library links HealthKit's write APIs and App Store Connect rejects the
         // upload (ITMS-90683) without this key. iOS never shows it: the app never asks to write.
         NSHealthUpdateUsageDescription:
-          'Road to Ironman solo lee tus datos de Salud; no guarda nada en ella.',
+          'RoadTo solo lee tus datos de Salud; no guarda nada en ella.',
         // HealthKit background delivery (entitlement com.apple.developer.healthkit.background-delivery):
         // in "Tu informe de hoy" wake mode, iOS may wake the app when the watch writes last night's
         // sleep, so the briefing arrives minutes after waking up (src/integrations/health/sleepWatch.ts).

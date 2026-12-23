@@ -44,8 +44,8 @@ function escapeHtml(s: string): string {
 /** Redirect to the app, with a tiny page as fallback when the browser does not follow custom schemes. */
 export function returnToApp(result: 'connected' | 'error', reason?: string): Response {
   const target = `${APP_RETURN_URL}?coros=${result}${reason ? `&reason=${encodeURIComponent(reason)}` : ''}`;
-  const text = result === 'connected' ? 'COROS conectado. Vuelve a Road to Ironman.' : 'No se pudo conectar COROS. Vuelve a Road to Ironman e inténtalo de nuevo.';
-  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Road to Ironman</title><p>${escapeHtml(text)}</p><p><a href="${escapeHtml(target)}">Abrir Road to Ironman</a></p>`;
+  const text = result === 'connected' ? 'COROS conectado. Vuelve a RoadTo.' : 'No se pudo conectar COROS. Vuelve a RoadTo e inténtalo de nuevo.';
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>RoadTo</title><p>${escapeHtml(text)}</p><p><a href="${escapeHtml(target)}">Abrir RoadTo</a></p>`;
   return new Response(html, { status: 302, headers: { location: target, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 

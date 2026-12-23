@@ -91,7 +91,7 @@ export function clearWidgets(): void {
         allDoneToday: false,
         week: [],
         weekPercent: 0,
-        weekSummary: 'Abre Road to Ironman para cargar tu semana',
+        weekSummary: 'Abre RoadTo para cargar tu semana',
         linkBase,
       }),
     );

@@ -31,7 +31,7 @@ export function createDemoAuth(store: DemoStore): AuthApi {
       return signInAs(email.trim().toLowerCase());
     },
 
-    completeEmailLink: () => signInAs('diego@roadtoironman.app'),
+    completeEmailLink: () => signInAs('diego@roadto.app'),
 
     signInWithApple: () => signInAs('diego@privaterelay.appleid.com'),
 

@@ -1,6 +1,6 @@
 # Producto y recorridos
 
-Road to Ironman se desarrolla para iPhone y la App Store. La demo web permite recorrer el producto desde Windows. El público inicial que describe el proyecto incluye triatletas que ya se conocen, con objetivos, relojes y horarios diferentes.
+RoadTo se desarrolla para iPhone y la App Store. La demo web permite recorrer el producto desde Windows. El público inicial que describe el proyecto incluye triatletas que ya se conocen, con objetivos, relojes y horarios diferentes.
 
 | Momento | Qué hace el deportista | Superficie que lo sostiene |
 | --- | --- | --- |

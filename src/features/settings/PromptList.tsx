@@ -8,16 +8,16 @@ import { useCopy } from './useCopy';
 
 const PADEL_PROMPT = 'Hoy he jugado al pádel 90’ a tope, reorganiza mi semana';
 
-/** Example prompts for a Garmin athlete (Garmin connector + Road to Ironman). */
+/** Example prompts for a Garmin athlete (Garmin connector + RoadTo). */
 export const CLAUDE_PROMPTS: readonly string[] = [
-  'Planifica mi semana en Road to Ironman con mis datos de Garmin y mis huecos',
+  'Planifica mi semana en RoadTo con mis datos de Garmin y mis huecos',
   PADEL_PROMPT,
-  'Guarda en Road to Ironman mi VFC, Body Battery y Training Readiness de Garmin de hoy',
+  'Guarda en RoadTo mi VFC, Body Battery y Training Readiness de Garmin de hoy',
   'Sube a mi Garmin los entrenos de mañana',
 ];
 
 const COROS_PROMPTS: readonly string[] = [
-  'Planifica mi semana en Road to Ironman con mis datos de COROS y mis huecos',
+  'Planifica mi semana en RoadTo con mis datos de COROS y mis huecos',
   PADEL_PROMPT,
   ...COROS_CLAUDE_PROMPTS,
 ];

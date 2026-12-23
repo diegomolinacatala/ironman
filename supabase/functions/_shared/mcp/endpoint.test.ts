@@ -55,7 +55,7 @@ test('legacy initialize echoes a supported version and negotiates down otherwise
     assert.equal(r.status, 200);
     assert.equal(result(r).protocolVersion, expected);
     assert.deepEqual(result(r).capabilities, { tools: { listChanged: false }, prompts: { listChanged: false } });
-    assert.equal((result(r).serverInfo as { name: string }).name, 'road-to-ironman');
+    assert.equal((result(r).serverInfo as { name: string }).name, 'roadto');
     assert.equal(typeof result(r).instructions, 'string');
     assert.equal(r.headers.get('mcp-session-id'), null, 'stateless: no session id');
   }
