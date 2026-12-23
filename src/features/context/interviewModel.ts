@@ -310,11 +310,13 @@ export function nextQuestion(ctx: AthleteContext, sports: readonly TrainableSpor
   return questionsFor(ctx, sports).find((q) => (q.required || !requiredOnly) && !ctx.answered.includes(q.id)) ?? null;
 }
 
-/** The next optional question that one tap answers: what the guide asks on its own, a day here and there. */
-export function nextOptionalChoice(ctx: AthleteContext, sports: readonly TrainableSport[]): ChoiceQuestion | null {
-  return (
-    questionsFor(ctx, sports).find((q): q is ChoiceQuestion => q.kind === 'choice' && !q.required && !ctx.answered.includes(q.id)) ?? null
-  );
+/** Optional questions that one tap answers, the ones that change the plan first: what the guide asks on its own. */
+const ONE_TAP = ['occupation', 'load', 'schedule', 'weekend', 'swim_bg', 'bike_bg', 'run_bg', 'races'] as const;
+
+/** The next of them still unanswered; `closed`: the ones the athlete did not want to answer in the guide. */
+export function nextOneTap(ctx: AthleteContext, sports: readonly TrainableSport[], closed: readonly string[] = []): ChoiceQuestion | null {
+  const open = questionsFor(ctx, sports).filter((q): q is ChoiceQuestion => q.kind === 'choice' && !ctx.answered.includes(q.id));
+  return ONE_TAP.filter((id) => !closed.includes(id)).flatMap((id) => open.find((q) => q.id === id) ?? [])[0] ?? null;
 }
 
 /** «Atrás» at sign-up: the last required answer, to be asked again; null = none but the purpose, which is the step before. */

@@ -6,7 +6,7 @@ import { useFriends, useIntegrations, useProfile, useWorkouts } from '@/data/que
 import { addDays, startOfWeek } from '@/domain/dates';
 import { garminStatusOf, isGarminLinked } from '@/domain/garminSync';
 import type { ISODate } from '@/domain/types';
-import { nextOptionalChoice, startContext, type ChoiceQuestion } from '@/features/context/interviewModel';
+import { nextOneTap, startContext, type ChoiceQuestion } from '@/features/context/interviewModel';
 import { isCorosDirectConnected } from '@/features/settings/corosDirectModel';
 import { useTrainingCalendar } from '@/integrations/calendar/trainingCalendar';
 import { useHealthIntegration, useNotificationPermission } from '@/integrations/hooks';
@@ -63,10 +63,11 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
   const facts = useGuideFacts(today);
   const entry = useEntry();
   const profile = profileQuery.data;
-  const question = profile ? nextOptionalChoice(startContext(profile.athleteContext), profile.sports) : null;
+  const closed = state?.past.flatMap((id) => questionOf(id) ?? []);
+  const question = profile ? nextOneTap(startContext(profile.athleteContext), profile.sports, closed) : null;
   const steps = useMemo(
-    () => (state && facts ? stepsInOrder(state, openLessons(facts, state.past).map((l) => l.id), question?.id ?? null) : null),
-    [state, facts, question?.id],
+    () => (state && facts ? stepsInOrder(state, openLessons(facts, state.past).map((l) => l.id), question?.id ?? null, today) : null),
+    [state, facts, question?.id, today],
   );
   const ready = !quiet && facts !== null && steps !== null && !profileQuery.isFetching;
 

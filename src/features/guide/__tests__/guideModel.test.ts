@@ -67,13 +67,14 @@ describe('questions among the lessons', () => {
   const past = (ids: string[]): GuideState => ({ ...startState(DAY), past: ids });
 
   test('one every two lessons', () => {
-    expect(stepsInOrder(past([]), ['a', 'b'], 'occupation')).toEqual(['a', 'b', 'q:occupation']);
-    expect(stepsInOrder(past(['x', 'y']), ['a', 'b'], 'occupation')).toEqual(['q:occupation', 'a', 'b']);
-    expect(stepsInOrder(past(['x', 'y', 'q:occupation', 'a']), ['b'], 'load')).toEqual(['b', 'q:load']);
+    expect(stepsInOrder(past([]), ['a', 'b'], 'occupation', at(1))).toEqual(['a', 'b', 'q:occupation']);
+    expect(stepsInOrder(past(['x', 'y']), ['a', 'b'], 'occupation', at(1))).toEqual(['q:occupation', 'a', 'b']);
+    expect(stepsInOrder(past(['x', 'y', 'q:occupation', 'a']), ['b'], 'load', at(1))).toEqual(['b', 'q:load']);
   });
 
-  test('without questions left, only lessons', () => {
-    expect(stepsInOrder(past(['x', 'y']), ['a'], null)).toEqual(['a']);
+  test('none on the day of the sign-up, nor when none is left', () => {
+    expect(stepsInOrder(past(['x', 'y']), ['a'], 'occupation', DAY)).toEqual(['a']);
+    expect(stepsInOrder(past(['x', 'y']), ['a'], null, at(1))).toEqual(['a']);
   });
 });
 

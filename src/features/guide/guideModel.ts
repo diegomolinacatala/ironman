@@ -56,9 +56,9 @@ export function parseGuideState(value: unknown): GuideState | null {
 export const questionStep = (questionId: string): string => `${QUESTION_PREFIX}${questionId}`;
 export const questionOf = (step: string): string | null => (step.startsWith(QUESTION_PREFIX) ? step.slice(QUESTION_PREFIX.length) : null);
 
-/** The order of what can be offered now: every two lessons, a question about the athlete. */
-export function stepsInOrder(state: GuideState, lessons: readonly string[], question: string | null): string[] {
-  if (!question) return [...lessons];
+/** The order of what can be offered now: every two lessons a question about the athlete, never on the day of the sign-up, which has its own. */
+export function stepsInOrder(state: GuideState, lessons: readonly string[], question: string | null, today: ISODate): string[] {
+  if (!question || today <= state.startedOn) return [...lessons];
   const lastQuestion = state.past.map((id) => questionOf(id) !== null).lastIndexOf(true);
   const sinceQuestion = state.past.length - 1 - lastQuestion;
   return sinceQuestion >= LESSONS_PER_QUESTION ? [questionStep(question), ...lessons] : [...lessons, questionStep(question)];

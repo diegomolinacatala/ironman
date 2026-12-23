@@ -85,16 +85,19 @@ describe('useGuide', () => {
     expect(lessonId(result.current)).toBe('talk');
   });
 
-  test('every two lessons, a question that one tap answers', async () => {
-    const { result, rerender } = await renderHook(() => useGuide(DAY, false));
+  test('every two lessons, a question that one tap answers; closed, another day brings a different one', async () => {
+    const { result, rerender } = await renderHook((day: string) => useGuide(day, false), { initialProps: addDays(DAY, 1) });
     for (let i = 0; i < 2; i++) {
       await act(async () => {
         if (result.current?.kind === 'lesson') result.current.open();
       });
       mockEntry += 1;
-      await rerender(undefined);
+      await rerender(addDays(DAY, 1));
     }
-    expect(result.current).toMatchObject({ kind: 'question', question: { kind: 'choice' } });
+    expect(result.current).toMatchObject({ kind: 'question', question: { id: 'occupation' } });
+    await act(async () => result.current?.close());
+    expect(result.current).toBeNull();
+    expect((await stored())?.past).toContain('q:occupation');
   });
 
   test('something else is asking: it goes first, and the guide says nothing', async () => {

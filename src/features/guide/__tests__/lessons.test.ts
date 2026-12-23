@@ -1,5 +1,8 @@
 import { describe, expect, test } from '@jest/globals';
 
+import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
+import { applyAnswer, nextOneTap } from '@/features/context/interviewModel';
+
 import { LESSONS, allPast, lessonAt, lessonsFor, openLessons, type GuideFacts } from '../lessons';
 
 const FACTS: GuideFacts = {
@@ -61,5 +64,16 @@ describe('lessons', () => {
   test('knows when nothing is left', () => {
     expect(allPast(FACTS, [])).toBe(false);
     expect(allPast(FACTS, lessonsFor('fitness').map((l) => l.id))).toBe(true);
+  });
+});
+
+describe('questions that one tap answers', () => {
+  test('the ones that change the plan first, and never one already answered or closed', () => {
+    const next = (ctx = EMPTY_ATHLETE_CONTEXT, closed: string[] = []) => nextOneTap(ctx, ['run'], closed)?.id;
+    expect(next()).toBe('occupation');
+    expect(next(applyAnswer(EMPTY_ATHLETE_CONTEXT, 'occupation', { choice: 'work' }))).toBe('load');
+    expect(next(applyAnswer(EMPTY_ATHLETE_CONTEXT, 'occupation', { choice: 'none' }))).toBe('weekend');
+    expect(next(EMPTY_ATHLETE_CONTEXT, ['occupation', 'weekend'])).toBe('run_bg');
+    expect(next(EMPTY_ATHLETE_CONTEXT, ['occupation', 'weekend', 'run_bg', 'races'])).toBeUndefined();
   });
 });

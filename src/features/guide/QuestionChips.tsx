@@ -1,0 +1,27 @@
+import { useProfile } from '@/data/queries';
+import { applyAnswer, startContext } from '@/features/context/interviewModel';
+import { useContextSave } from '@/features/context/useContextSave';
+import { AnswerChips, SaveFailed } from '@/features/weekQuestions/QuestionCard';
+import { Chip } from '@/ui';
+
+import type { GuideStep } from './useGuide';
+
+/** The answers of a question about the athlete: one tap saves it in «Sobre ti» and the question is gone. */
+export function QuestionChips({ step }: { step: Extract<GuideStep, { kind: 'question' }> }) {
+  const profile = useProfile().data;
+  const { save, saving, error } = useContextSave();
+  const answer = async (choice: string) => {
+    const context = startContext(profile?.athleteContext);
+    if (await save(applyAnswer(context, step.question.id, { choice }), context)) step.answered();
+  };
+  return (
+    <>
+      <AnswerChips>
+        {step.question.options.map((o) => (
+          <Chip key={o.value} label={o.label} disabled={saving} onPress={() => void answer(o.value)} />
+        ))}
+      </AnswerChips>
+      {error ? <SaveFailed /> : null}
+    </>
+  );
+}
