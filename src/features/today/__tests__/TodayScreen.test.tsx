@@ -81,6 +81,8 @@ jest.mock('@/data/queries', () => ({
   useBriefing: () => ({ data: null }),
   useProfile: () => ({ data: null }),
   useWeather: () => ({ data: mockForecast }),
+  useProfile: () => ({ data: null }),
+  useRaces: () => ({ data: [] }),
 }));
 
 function data(overrides: Partial<TodayData> = {}): TodayData {
