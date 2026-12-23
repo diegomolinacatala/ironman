@@ -19,7 +19,7 @@ export const COROS_MCP_EU_URL = 'https://mcpeu.coros.com/mcp';
 
 /** COROS → Apple Salud → RoadTo, as the onboarding and Conexiones guide it. */
 export const COROS_HEALTH_STEPS: readonly GuideItem[] = [
-  { text: 'En COROS: Perfil › Ajustes › Apps de terceros › Apple Health', detail: 'Pulsa «Activar todo» y «Permitir».' },
+  { text: 'En COROS: Perfil › Ajustes › Apps de terceros › Apple Health', detail: 'Ahí eliges qué datos comparte COROS con Salud.' },
   { text: 'Sincroniza tu reloj con la app COROS' },
   { text: 'Vuelve y pulsa «Conectar Apple Salud»' },
 ];

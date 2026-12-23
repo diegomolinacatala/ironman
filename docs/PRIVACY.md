@@ -1,6 +1,6 @@
 # Política de privacidad de RoadTo
 
-**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 26 de noviembre de 2026
+**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 23 de diciembre de 2026
 
 ## Qué datos tratamos y para qué
 
@@ -32,7 +32,7 @@
   - Supabase (base de datos y autenticación, servidores en la UE).
   - Apple (envío de notificaciones push).
   - **Cloudflare (Workers AI)**, solo si das tu permiso a la IA del coach: recibe un resumen de tu plan,
-    tu sueño y tus métricas, lo que le cuentas al coach y, cuando analizas una comida, la foto. Lo usa
+    tu sueño y tus métricas, lo que le cuentas al coach y, cuando analizas una comida o importas un plan, la foto o el documento. Lo usa
     solo para generar la respuesta: según Cloudflare, no guarda esas entradas ni salidas y no las usa
     para entrenar modelos. Nunca le enviamos los títulos de tus eventos del calendario. Puedes retirar el
     permiso en *Tú › Privacidad* y la app sigue funcionando con reglas automáticas.
