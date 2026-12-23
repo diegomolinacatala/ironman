@@ -46,7 +46,10 @@ mobility `#7C5A2E`, other `#A33C68`, rest `#5B616B`.
 
 - `deep` fills exactly one thing per screen: the session hero. `base` is for glyphs, dots and chart
   series. `tint` for small backgrounds.
-- The navy brand lives only in the app icon and the sign-in screen.
+- **The mark** (2026-12-23, `assets/brand/mark.svg`): a T of three lanes with the r of Road inside, in the
+  `base` colours of swim, bike and run, on white (on `#101825` for the dark icon). Never recolour, tilt or
+  outline it. In the app it lives only on the sign-in screen (`BrandMark`) and the first onboarding step.
+  After editing the SVG run `scripts/render-brand-assets.cjs` and copy the paths to `BrandMark.tsx`.
 - No gradients, no glows, no coloured side stripes on cards, no tinted cards to "highlight".
 
 ## 3. Type, shape, space
