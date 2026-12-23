@@ -40,7 +40,7 @@ export function CorosCard() {
   return (
     <IntegrationCard icon="watch" title="Por Apple Salud" status={{ tone: view.tone, label: view.label }}>
       <Text variant="callout" color="textMuted">
-        La app COROS pasa a Apple Salud tus entrenos, tu sueño y tu pulso, y Road to Ironman los lee aquí, en el iPhone. La VFC,
+        La app COROS pasa a Apple Salud tus entrenos, tu sueño y tu pulso, y RoadTo los lee aquí, en el iPhone. La VFC,
         la recuperación y la carga llegan con tu Claude.
       </Text>
       <CorosBody
@@ -97,7 +97,7 @@ function ConnectedPanel({ view, health, onSync, onError }: Omit<CorosBodyProps, 
   const disable = async () => {
     const ok = await confirmAction({
       title: '¿Desactivar Apple Salud?',
-      message: 'Dejaremos de leer tu COROS en Salud. Para quitar el permiso del todo: Ajustes › Salud › Acceso a datos › Road to Ironman.',
+      message: 'Dejaremos de leer tu COROS en Salud. Para quitar el permiso del todo: Ajustes › Salud › Acceso a datos › RoadTo.',
       confirmLabel: 'Desactivar',
       destructive: true,
     });

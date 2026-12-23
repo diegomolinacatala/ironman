@@ -103,7 +103,7 @@ export async function pickPlanPhoto(source: 'camera' | 'library'): Promise<strin
   if (source === 'camera') {
     if (Platform.OS !== 'web') {
       const permission = await ImagePicker.requestCameraPermissionsAsync().catch(() => null);
-      if (!permission?.granted) throw new Error('Sin acceso a la cámara. Actívalo en Ajustes > Apps > Road to Ironman > Cámara.');
+      if (!permission?.granted) throw new Error('Sin acceso a la cámara. Actívalo en Ajustes > Apps > RoadTo > Cámara.');
     }
     result = await ImagePicker.launchCameraAsync(options);
   } else {

@@ -1,6 +1,6 @@
 # Producto y recorridos
 
-Road to Ironman se desarrolla para iPhone y la App Store. La demo web permite recorrer el producto desde Windows. El público inicial que describe el proyecto incluye triatletas que ya se conocen, con objetivos, relojes y horarios diferentes. Desde el 22 de diciembre de 2026 se busca que sirva a cualquier deportista, prepare o no una carrera ([[2026-12-22-para-que-y-contexto]]).
+RoadTo se desarrolla para iPhone y la App Store. La demo web permite recorrer el producto desde Windows. El público inicial que describe el proyecto incluye triatletas que ya se conocen, con objetivos, relojes y horarios diferentes. Desde el 22 de diciembre de 2026 se busca que sirva a cualquier deportista, prepare o no una carrera ([[2026-12-22-para-que-y-contexto]]).
 
 | Momento | Qué hace el deportista | Superficie que lo sostiene |
 | --- | --- | --- |

@@ -1,5 +1,5 @@
 /**
- * Pure builders for the "Road to Ironman" device calendar (unit-tested):
+ * Pure builders for the "RoadTo" device calendar (unit-tested):
  * workout → event details + signature, and the create / update / delete plan of a sync.
  *
  * Which workouts get an event (window [today − 1, today + 21]):

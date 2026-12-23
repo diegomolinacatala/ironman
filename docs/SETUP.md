@@ -1,4 +1,4 @@
-# Puesta en marcha de Road to Ironman (de cero a TestFlight)
+# Puesta en marcha de RoadTo (de cero a TestFlight)
 
 Todo se hace desde **Windows**. La app de iPhone la compila un **Mac de GitHub Actions** y la sube a
 TestFlight, igual que Tasks (`.github/workflows/ios.yml`). No hace falta cuenta de Expo.
@@ -148,7 +148,7 @@ En **developer.apple.com → Certificates, Identifiers & Profiles**:
 1. **Team ID:** *Membership details* → apúntalo.
 2. **App Group:** *Identifiers* → **+** → *App Groups* → `group.io.github.diegomolinacatala.ironman`.
 3. **Identificador de la app:** *Identifiers* → **+** → *App IDs* → *App* → descripción
-   `Road to Ironman`, *Bundle ID* explícito `io.github.diegomolinacatala.ironman`. Marca:
+   `RoadTo`, *Bundle ID* explícito `io.github.diegomolinacatala.ironman`. Marca:
    - **App Groups** → *Configure* → el grupo del paso 2.
    - **HealthKit**.
    - **Push Notifications**.
@@ -159,7 +159,7 @@ En **developer.apple.com → Certificates, Identifiers & Profiles**:
    Marcar *App Groups* no basta: en cada identificador hay que pulsar **Configure** en esa fila,
    marcar el grupo → **Continue** → **Save** (arriba a la derecha) → **Confirm**. Al volver a
    abrirlo, la fila dice *1 App Group*. La clave de la API no puede hacer esta asignación.
-5. **Clave para push y Sign in with Apple:** *Keys* → **+** → nombre `Road to Ironman` → marca
+5. **Clave para push y Sign in with Apple:** *Keys* → **+** → nombre `RoadTo` → marca
    **Apple Push Notifications service (APNs)** y **Sign in with Apple** (*Configure* → primary App ID
    `io.github.diegomolinacatala.ironman`) → *Register* → **descarga el `.p8`** (solo una vez) y apunta el
    **Key ID**. Si ya tienes una clave de APNs (p. ej. la de Tasks) sirve para las push de todas tus
@@ -167,10 +167,10 @@ En **developer.apple.com → Certificates, Identifiers & Profiles**:
 
 En **appstoreconnect.apple.com**:
 
-6. **Crear la app:** *Apps* → **+** → *Nueva app* → iOS, nombre `Road to Ironman`, idioma principal
+6. **Crear la app:** *Apps* → **+** → *Nueva app* → iOS, nombre `RoadTo`, idioma principal
    **Español (España)**, bundle ID `io.github.diegomolinacatala.ironman`, SKU `road-to-ironman`.
-   Si el nombre está cogido en la App Store usa una variante (p. ej. `Road to Ironman · Tri`): en la
-   pantalla del iPhone se seguirá viendo "Road to Ironman".
+   Si el nombre está cogido en la App Store usa una variante (p. ej. `RoadTo · Tri`): en la
+   pantalla del iPhone se seguirá viendo "RoadTo".
 7. **Clave de API de App Store Connect** (la que usa GitHub para subir las builds): si conservas el
    `.p8` de la de Tasks, reutilízalo (mismo Key ID e Issuer ID). Si no: *Usuarios y acceso* →
    *Integraciones* → *App Store Connect API* → *Claves de equipo* → **+** → rol **App Manager** →
@@ -276,7 +276,7 @@ ejecución y lo arreglo.
    hora del informe de la mañana, unas preguntas sobre ti y tu primer plan (ver pasos 8 y 8b).
 4. **Salud:** en Garmin Connect activa *Apple Salud*; luego en la app **Yo → Conexiones → Apple Salud**.
 5. **Amigos:** **Juntos → Añadir** → busca el @usuario del otro.
-6. **Widgets:** mantén pulsada la pantalla de inicio → **+** → Road to Ironman.
+6. **Widgets:** mantén pulsada la pantalla de inicio → **+** → RoadTo.
 
 ---
 
@@ -291,8 +291,8 @@ ejecución y lo arreglo.
   1. En la app: **Yo → Conecta tu Claude → Generar URL** y cópiala (es como una contraseña).
   2. En claude.ai (web o escritorio): *Ajustes → Conectores → Añadir conector personalizado* → pega la
      URL → **sin inicio de sesión**. En el plan gratuito solo cabe 1 conector personalizado.
-  3. En un chat activa **Road to Ironman** y tu conector de **Garmin**. Ejemplos:
-     "Planifica mi semana en Road to Ironman con mis datos de Garmin y mis huecos" ·
+  3. En un chat activa **RoadTo** y tu conector de **Garmin**. Ejemplos:
+     "Planifica mi semana en RoadTo con mis datos de Garmin y mis huecos" ·
      "Hoy he jugado al pádel 90' a tope, reorganiza mi semana".
   4. Los cambios llegan como **propuesta** (notificación) y los aceptas en la app.
 
@@ -313,21 +313,21 @@ ejecución y lo arreglo.
 
 1. **Apple Salud (automático).** En la app **COROS**: *Perfil → Ajustes → Apps de terceros →
    Sincronización de datos → Apple Health* → actívalo y, cuando Salud lo pida, *Activar todo* → *Permitir*.
-   Después, en Road to Ironman, *Conectar Apple Salud* (lo hace el propio onboarding). Llegan los entrenos,
+   Después, en RoadTo, *Conectar Apple Salud* (lo hace el propio onboarding). Llegan los entrenos,
    el sueño, el pulso en reposo y los pasos. Solo lo nuevo (COROS no envía el histórico) y en cuanto la app
    COROS sincroniza el reloj: ábrela después de entrenar y por la mañana.
 2. **Tu Claude con el conector de COROS (recomendado).** En claude.ai: *Personalizar → Conectores →
    Explorar conectores → COROS → Conectar* e inicia sesión con tu cuenta COROS. Si no aparece, *Añadir
    conector personalizado* con `https://mcp.coros.com/mcp` (en Europa, si falla, `https://mcpeu.coros.com/mcp`).
    Permisos: lectura en *Permitir siempre*; crear entrenos en *Necesita aprobación*; planes de COROS en
-   *Bloqueado* (el plan manda desde Road to Ironman). Conecta también **Road to Ironman** (paso 8).
+   *Bloqueado* (el plan manda desde RoadTo). Conecta también **RoadTo** (paso 8).
    - Primera vez: «Lee de COROS mi VFC, FC en reposo, sueño y recuperación de los últimos 14 días y
-     guárdalos en Road to Ironman. Después registra mis entrenos de COROS de esas dos semanas.»
-   - Cada mañana (30 s): «Guarda en Road to Ironman mi sueño, VFC y recuperación de COROS de anoche.»
+     guárdalos en RoadTo. Después registra mis entrenos de COROS de esas dos semanas.»
+   - Cada mañana (30 s): «Guarda en RoadTo mi sueño, VFC y recuperación de COROS de anoche.»
    - Entrenos al reloj: «Pasa a mi calendario de COROS los entrenos de carrera y bici de esta semana de
-     Road to Ironman.» (COROS aún no deja crear natación ni fuerza por IA, ni mover o borrar: borra a mano
+     RoadTo.» (COROS aún no deja crear natación ni fuerza por IA, ni mover o borrar: borra a mano
      en la app COROS los que cambien.)
-3. **Mismos umbrales en las dos apps**: FC máxima, FC umbral, ritmo umbral y FTP en Road to Ironman
+3. **Mismos umbrales en las dos apps**: FC máxima, FC umbral, ritmo umbral y FTP en RoadTo
    (*Tú → Perfil*) y en COROS, para que el reloj y la app hablen de las mismas pulsaciones.
 4. Sin Claude: copia la sesión del día en *COROS → Perfil → Biblioteca de entrenamientos → «+»*.
 

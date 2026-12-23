@@ -122,7 +122,7 @@ export default function TalkScreen() {
           variant="ghost"
           size="sm"
           accessibilityHint={
-            lastQuestion ? 'Abre Claude con tu última pregunta para seguir la conversación' : 'Abre un chat nuevo en Claude con tu plan de Road to Ironman'
+            lastQuestion ? 'Abre Claude con tu última pregunta para seguir la conversación' : 'Abre un chat nuevo en Claude con tu plan de RoadTo'
           }
           onPress={() => void openClaudeChat(conversationPrompt(lastQuestion))}
         />

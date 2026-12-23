@@ -1,5 +1,5 @@
 /**
- * Writes planned workouts into a dedicated "Road to Ironman" calendar on the device (EventKit),
+ * Writes planned workouts into a dedicated "RoadTo" calendar on the device (EventKit),
  * with an alarm before each session, and keeps it in sync (create / update / delete).
  *
  * - Window [today − 1, today + 21]; rules and formats in `trainingEvents.ts` (pure).
@@ -63,8 +63,8 @@ export interface TrainingCalendar extends TrainingCalendarState {
 const MESSAGES = {
   unavailable: 'El calendario solo está disponible en el iPhone.',
   signedOut: 'Inicia sesión para añadir tus entrenos al calendario.',
-  denied: 'Sin acceso a tu calendario. Actívalo en Ajustes > Apps > Road to Ironman > Calendarios (acceso total).',
-  enableFailed: 'No se pudo crear el calendario «Road to Ironman». Inténtalo de nuevo.',
+  denied: 'Sin acceso a tu calendario. Actívalo en Ajustes > Apps > RoadTo > Calendarios (acceso total).',
+  enableFailed: 'No se pudo crear el calendario «RoadTo». Inténtalo de nuevo.',
   syncFailed: 'No se pudo actualizar tu calendario. Inténtalo de nuevo.',
   disableFailed: 'No se pudieron quitar tus entrenos del calendario. Inténtalo de nuevo.',
 } as const;

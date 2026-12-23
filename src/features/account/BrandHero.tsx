@@ -6,11 +6,11 @@ import { Text, brand, radius, space } from '@/ui';
 import { BrandMark } from './BrandMark';
 
 /**
- * The hero is navy in both schemes, so its colours come from `brand`, not from the scheme:
- * paper text (13:1 on navy).
+ * The hero is ink in both schemes, so its colours come from `brand`, not from the scheme:
+ * paper text (16:1 on ink).
  */
 const HERO = {
-  bg: brand.navy,
+  bg: brand.ink,
   text: brand.paper,
 } as const;
 
@@ -21,16 +21,16 @@ export interface BrandHeroProps {
   topInset: number;
 }
 
-/** Sign-in hero: navy panel with the mark (road to the horizon under a rising sun) and the wordmark. */
+/** Sign-in hero: ink panel with the mark and the wordmark. */
 export function BrandHero({ topInset }: BrandHeroProps) {
   return (
     <View testID="brand-hero" style={[styles.hero, { backgroundColor: HERO.bg, paddingTop: topInset + space.xl }]}>
-      {/* Light status bar over the navy panel, also in light mode (restored when the hero unmounts). */}
+      {/* Light status bar over the ink panel, also in light mode (restored when the hero unmounts). */}
       <StatusBar style="light" />
       <View style={styles.inner}>
         <BrandMark size={MARK_SIZE} />
         <Text variant="display" accessibilityRole="header" maxFontSizeMultiplier={1.2} style={{ color: HERO.text }}>
-          Road to Ironman
+          RoadTo
         </Text>
       </View>
     </View>

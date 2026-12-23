@@ -13,7 +13,7 @@ import { TERMS_URL, openPrivacyPolicy } from '@/features/settings/privacyPolicy'
 import { logger } from '@/lib/logger';
 import { Button, ErrorNotice, Text, TextField, haptics, space, useTheme } from '@/ui';
 
-const DEMO_EMAIL = 'demo@roadtoironman.app';
+const DEMO_EMAIL = 'demo@roadto.app';
 const DEMO_CODE = '000000';
 
 type Busy = 'email' | 'apple' | 'demo' | null;

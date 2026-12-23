@@ -1,4 +1,4 @@
-# Supabase CLI configuration for Road to Ironman.
+# Supabase CLI configuration for RoadTo.
 # Reference: https://supabase.com/docs/guides/local-development/cli/config
 # Hosted project: `npx supabase link --project-ref <ref>` then `npx supabase config push`
 # (auth settings) and `npx supabase db push` (migrations).
@@ -90,11 +90,11 @@ otp_expiry = 3600
 # Supabase's default email sends a sign-in LINK, which the app handles (roadtoironman://auth/callback).
 # After configuring SMTP (Authentication → SMTP) you can enable these:
 # [auth.email.template.magic_link]
-# subject = "Tu código de Road to Ironman"
+# subject = "Tu código de RoadTo"
 # content_path = "./supabase/templates/otp.html"
 #
 # [auth.email.template.confirmation]
-# subject = "Tu código de Road to Ironman"
+# subject = "Tu código de RoadTo"
 # content_path = "./supabase/templates/otp.html"
 
 [auth.sms]

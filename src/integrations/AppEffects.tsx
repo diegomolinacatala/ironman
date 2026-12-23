@@ -8,7 +8,7 @@
  * - on mount / foreground: Garmin sync when its last sync is older than an hour
  *   (server-side, so also on web), only when the athlete's watch is Garmin (or not chosen),
  * - keeps local notifications, widgets (incl. today's briefing headline) and the
- *   "Road to Ironman" device calendar in sync with the plan,
+ *   "RoadTo" device calendar in sync with the plan,
  * - wake mode of "Tu informe de hoy" with Apple Salud: watches last night's sleep (also in
  *   the background) to notify at wake-up + delay (`useWakeBriefing`).
  * - stores the nota of each session done (`useScoreSync`, any platform),

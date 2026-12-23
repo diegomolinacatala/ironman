@@ -13,7 +13,7 @@ import { errorMessage } from '@/lib/logger';
 /** We ask the athlete to choose "1 año" when creating the key in Garmin Connect. */
 export const GARMIN_KEY_DAYS = 365;
 /** Any key works in demo mode; short ones are replaced by this (the demo repo wants ≥ 16 chars). */
-export const DEMO_GARMIN_KEY = 'demo-personal-api-key-road-to-ironman';
+export const DEMO_GARMIN_KEY = 'demo-personal-api-key-roadto';
 export const GARMIN_INVALID_KEY_MESSAGE = 'La clave no es válida o ha caducado: crea una nueva y vuelve a copiarla.';
 const NETWORK_MESSAGE = 'Sin conexión. Revisa tu internet e inténtalo de nuevo.';
 const INVALID_KEY_RE = /clave|key|caduc|expired|inv[aá]lid/i;

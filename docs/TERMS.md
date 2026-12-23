@@ -1,10 +1,10 @@
-# Normas de uso de Road to Ironman
+# Normas de uso de RoadTo
 
 **Última actualización:** 12 de noviembre de 2026 · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com)
 
 Al crear una cuenta aceptas estas normas y la [política de privacidad](../privacy/).
 
-## Qué es Road to Ironman
+## Qué es RoadTo
 
 Una app gratuita para planificar tu entrenamiento de triatlón y entrenar con tus amigos. Las sesiones,
 las zonas y los consejos del coach son **orientación general para deportistas sanos y no son consejo
@@ -14,7 +14,7 @@ responsabilidad.
 
 ## Tolerancia cero con el abuso
 
-En Road to Ironman solo ves lo que comparten tus amigos (calendario, quedadas, mensajes, kudos). Aun así,
+En RoadTo solo ves lo que comparten tus amigos (calendario, quedadas, mensajes, kudos). Aun así,
 **no se permite**:
 
 - acosar, insultar, amenazar o discriminar a nadie;
@@ -32,7 +32,7 @@ expulsamos a quien lo publicó.
 
 ## Tu cuenta
 
-Puedes borrar tu cuenta y todos tus datos cuando quieras en *Tú › Borrar cuenta*. Podemos cerrar cuentas
+Puedes borrar tu cuenta y todos tus datos cuando quieras en *Tú › Cuenta › Eliminar cuenta*. Podemos cerrar cuentas
 que incumplan estas normas.
 
 ## Servicio

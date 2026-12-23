@@ -1,25 +1,38 @@
-// Renders assets/brand/mark.svg into the app icon, splash and Android icons.
+// Renders assets/brand/mark.svg into the app icons (light, dark, tinted), splash, favicon and Android icons.
 // Usage (needs @resvg/resvg-js, not a project dependency): node scripts/render-brand-assets.cjs assets/brand/mark.svg assets/images
 const { Resvg } = require('@resvg/resvg-js');
 const fs = require('fs');
 const path = require('path');
+
 const [, , svgPath, outDir] = process.argv;
-const base = fs.readFileSync(svgPath, 'utf8');
-const inner = base.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
-const render = (svg, size, file) => {
-  const png = new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng();
+const NIGHT = '#101825';
+/** Side of the square that frames the mark (572 × 632) when it stands without its tile. */
+const TIGHT = 640;
+
+const mark = /<g id="mark">([\s\S]*?)<\/g>/.exec(fs.readFileSync(svgPath, 'utf8'))[1];
+const recolor = (map) => mark.replace(/fill="(#[0-9A-F]{6})"/g, (_, hex) => `fill="${map[hex]}"`);
+const svg = (inner, { bg, box = 1024 } = {}) => {
+  const origin = 512 - box / 2;
+  const tile = bg ? `<rect x="${origin}" y="${origin}" width="${box}" height="${box}" fill="${bg}"/>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${origin} ${origin} ${box} ${box}">${tile}${inner}</svg>`;
+};
+const render = (source, size, file) => {
+  const png = new Resvg(source, { fitTo: { mode: 'width', value: size } }).render().asPng();
   fs.writeFileSync(path.join(outDir, file), png);
   console.log(file, size, png.length);
 };
-// iOS app icon: full bleed square (iOS masks the corners).
-render(base, 1024, 'icon.png');
-render(base, 48, 'favicon.png');
-// Splash: the mark as a rounded tile on a transparent canvas.
-const tile = (r) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><clipPath id="tile"><rect width="1024" height="1024" rx="${r}"/></clipPath></defs><g clip-path="url(#tile)">${inner}</g></svg>`;
-render(tile(230), 512, 'splash-icon.png');
-// Android adaptive: background = sky/ground, foreground = same art scaled into the 66% safe zone.
-render(base, 512, 'android-icon-background.png');
-const fg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><clipPath id="c"><circle cx="512" cy="512" r="340"/></clipPath></defs><g clip-path="url(#c)"><g transform="translate(172 172) scale(0.664)">${inner}</g></g></svg>`;
-render(fg, 512, 'android-icon-foreground.png');
-const mono = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><g transform="translate(172 172) scale(0.664)"><circle cx="512" cy="604" r="196" fill="#000" clip-path="inset(0 0 420 0)"/><polygon points="494,604 504,604 236,1024 176,1024" fill="#000"/><polygon points="520,604 530,604 848,1024 788,1024" fill="#000"/><rect x="0" y="596" width="1024" height="16" fill="#000"/></g></svg>`;
-render(mono, 432, 'android-icon-monochrome.png');
+
+const SWIM = '#2F80C9';
+const BIKE = '#7B61D1';
+const RUN = '#12928C';
+// iOS: full bleed squares (iOS masks the corners). The tinted one is greyscale: iOS adds the colour.
+render(svg(mark, { bg: '#FFFFFF' }), 1024, 'icon.png');
+render(svg(mark, { bg: NIGHT }), 1024, 'icon-dark.png');
+render(svg(recolor({ [SWIM]: '#FFFFFF', [BIKE]: '#C4C4C4', [RUN]: '#8F8F8F' }), { bg: '#000000' }), 1024, 'icon-tinted.png');
+// Splash and favicon: the mark alone, on whatever is behind.
+render(svg(mark, { box: TIGHT }), 512, 'splash-icon.png');
+render(svg(mark, { box: TIGHT }), 48, 'favicon.png');
+// Android adaptive: white background and the mark inside the 66% safe circle.
+render(svg('', { bg: '#FFFFFF' }), 512, 'android-icon-background.png');
+render(svg(mark, { box: 1400 }), 512, 'android-icon-foreground.png');
+render(svg(recolor({ [SWIM]: '#000000', [BIKE]: '#000000', [RUN]: '#000000' }), { box: 1400 }), 432, 'android-icon-monochrome.png');

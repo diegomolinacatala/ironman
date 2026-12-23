@@ -81,6 +81,11 @@ const USES: PrivacySectionContent = {
       title: 'Tu calendario',
       text: 'Solo las horas ocupadas, para encontrar huecos. Los títulos de tus eventos solo los ves tú.',
     },
+    {
+      icon: 'location',
+      title: 'Mapas y tiempo',
+      text: 'El recorrido de tus entrenos con Garmin y la ciudad que elijas para el tiempo. Nunca pedimos la ubicación del iPhone.',
+    },
     { icon: 'bell', title: 'Notificaciones', text: 'El token de notificaciones de tu iPhone, para enviarte avisos.' },
   ],
 };
@@ -93,8 +98,8 @@ const FRIENDS_POINT: PrivacyPoint = {
 
 const OPERATORS_POINT: PrivacyPoint = {
   icon: 'lock',
-  title: 'Quien hace funcionar Road to Ironman',
-  text: 'Supabase (base de datos y acceso, en la UE) y Expo (notificaciones). No vendemos datos ni hay publicidad.',
+  title: 'Quien hace funcionar RoadTo',
+  text: 'Supabase (base de datos y acceso, en la UE) y Apple (notificaciones). No vendemos datos ni hay publicidad.',
 };
 
 /** Only listed when the in-app AI coach is switched on. */
@@ -108,8 +113,8 @@ const OWN_CLAUDE_POINT: PrivacyPoint = {
   icon: 'link',
   title: 'Tu propio Claude',
   text:
-    'Si conectas tu Claude, lo que lea o escriba en Road to Ironman queda también sujeto a tu relación con Anthropic. Si le ' +
-    'añades el conector de COROS, tus datos de COROS llegan a Anthropic a través de tu Claude, no de Road to Ironman.',
+    'Si conectas tu Claude, lo que lea o escriba en RoadTo queda también sujeto a tu relación con Anthropic. Si le ' +
+    'añades el conector de COROS, tus datos de COROS llegan a Anthropic a través de tu Claude, no de RoadTo.',
 };
 
 const YOUR_CHOICES: PrivacySectionContent = {
@@ -118,7 +123,7 @@ const YOUR_CHOICES: PrivacySectionContent = {
     {
       icon: 'trash',
       title: 'Borrar todo',
-      text: 'En Tú › Cuenta › Borrar cuenta eliminas tu cuenta y tus datos al momento. Las claves de Garmin se borran al desconectar.',
+      text: 'En Tú › Cuenta › Eliminar cuenta eliminas tu cuenta y tus datos al momento. Las claves de Garmin se borran al desconectar.',
     },
     {
       icon: 'mail',

@@ -22,7 +22,7 @@ export interface PlanGenerationOptions {
   onWeekPlanned: (weekStart: ISODate) => void;
 }
 
-const FIRST_PLAN_MESSAGE = 'Acabo de empezar con Road to Ironman: prepárame el plan con lo que sabes de mí.';
+const FIRST_PLAN_MESSAGE = 'Acabo de empezar con RoadTo: prepárame el plan con lo que sabes de mí.';
 
 /**
  * Generates the first plan (this week, plus next week when this one is nearly

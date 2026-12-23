@@ -218,7 +218,7 @@ describe('calendar', () => {
       { id: 'hol', title: 'Festivos en España' },
       { id: 'us', title: 'US Holidays' },
       { id: 'siri', title: 'Sugerencias de Siri' },
-      { id: 'own', title: 'Road to Ironman' },
+      { id: 'own', title: 'RoadTo' },
       { id: 'home', title: 'Casa' },
     ];
     expect(defaultReadCalendarIds(calendars)).toEqual(['work', 'home']);

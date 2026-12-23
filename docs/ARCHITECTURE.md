@@ -1,4 +1,4 @@
-# Road to Ironman — Architecture & build contract
+# RoadTo — Architecture & build contract
 
 > Formerly "Rebufo" (renamed 2026-10-26; see §13).
 > iOS app (Expo SDK 58 / React Native 0.88 / React 19.3, Expo Router) + Supabase backend.
@@ -283,7 +283,7 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `index` | orch | auth/onboarding gate |
 | `sign-in`, `verify` (`?email`) | ui-account | email OTP + Apple; demo hint |
 | `onboarding` | ui-account | multi-step profile setup (what the app is for first, «Sobre ti» before the plan), sets `onboardedAt` |
-| `about-you` | ui-account | **Sobre ti** full screen: the required questions still unanswered, opened by itself on every entry until they are answered (§33) |
+| `about-you` | ui-account | **Sobre ti** full screen: the required questions still unanswered, opened by itself on every entry until they are answered (§34) |
 | `(tabs)/today` | ui-plan | Hoy |
 | `(tabs)/week` (`?week=YYYY-MM-DD`) | ui-plan | Plan |
 | `(tabs)/together` (`?friend`) | ui-together | Juntos (tab): requests and invites, friends, upcoming quedadas, shared races, feed (the week compare is in `friends/[id]`) |
@@ -555,7 +555,7 @@ Widget deep links: `rebufo://workout/<id>`, `rebufo://today`, `rebufo://together
 - Web preview must work (demo mode): guard native-only APIs with `Platform.OS`.
 - **Trademarks:** TSS/CTL/ATL/TSB/IF are TrainingPeaks terms. Code may use them internally, but the
   UI says **Carga** (load), **Forma física** (fitness/CTL), **Fatiga** (ATL), **Frescura** (form/TSB).
-  "Ironman" appears only in the app name ("Road to Ironman", owner's decision, private TestFlight use);
+  "Ironman" is not in the app name since the 2026-12-22 rename to RoadTo (§33);
   race distances stay generic ("Media distancia", "Distancia completa"), never "70.3" or the M-Dot logo.
 
 ---
@@ -607,7 +607,7 @@ Widget deep links: `rebufo://workout/<id>`, `rebufo://today`, `rebufo://together
 
 ## 13. Changes on 2026-10-26 (rename, no AI coach, no EAS)
 
-- **Name:** "Road to Ironman"; bundle id `io.github.diegomolinacatala.ironman`, App Group
+- **Name:** "Road to Ironman" (RoadTo since 2026-12-22, §33); bundle id `io.github.diegomolinacatala.ironman`, App Group
   `group.io.github.diegomolinacatala.ironman`, widget extension `….ExpoWidgetsTarget`, URL scheme
   `roadtoironman://`. Internal storage/notification ids use the `rti.` prefix.
 - **In-app AI coach off:** `env.aiCoachEnabled` (EXPO_PUBLIC_AI_COACH=1) gates every AI path. Off:
@@ -648,7 +648,7 @@ The product contract is `docs/V2.md`; this section lists what changed in the arc
   aloud), `/talk` (fullScreenModal), `/meal` (`?source=camera|library|text`). `/coach` only redirects to
   `/talk` (prefill only).
 - **Onboarding** (`features/onboarding`): forced, resumable step machine (bienvenida → objetivo → Garmin →
-  Claude → calendario → informe → sobre ti (§33) → plan). The v2 migration resets `profiles.onboarded_at`, so existing users
+  Claude → calendario → informe → sobre ti (§34) → plan). The v2 migration resets `profiles.onboarded_at`, so existing users
   go through it once. Claude counts as connected when the `mcp` token created there has `lastUsedAt`.
 - **In-app AI is ON** (`env.aiCoachEnabled`, `EXPO_PUBLIC_AI_COACH=0` disables) and costs nothing: the
   `coach`, `briefing` and `meal` functions use **Cloudflare Workers AI** through `cloudflare/ai` (see V2 §3,
@@ -685,7 +685,7 @@ The product contract is `docs/V2.md`; this section lists what changed in the arc
   es-ES) and text-to-speech (`useSpeaker`: natural Aura-2 voice first — `speechText.ts` prepares the text for the ear and cuts it in sentences, `neuralSpeech.ts` plays them with expo-audio and caches them in `Paths.cache/speech`, voice picked in Tú → Tu coach → Voz (`coachVoice.ts`, stored on the device); any failure hands the rest to expo-speech with the best installed Spanish voice; audio background mode). expo-audio is used WITHOUT its config plugin: the plugin would overwrite the Spanish `NSMicrophoneUsageDescription`; meal
   photos (`integrations/camera/mealPhoto`, downscaled JPEG, private copy in the app's documents); the
   **training calendar** (`integrations/calendar/trainingCalendar`): planned workouts of [today − 1, today + 21]
-  written to a "Road to Ironman" calendar with an alarm, never read back as busy time; the
+  written to a "RoadTo" calendar with an alarm, never read back as busy time; the
   `BriefingWidget` lock-screen widget → `roadtoironman://briefing?play=1`; the morning notification opens
   `/briefing?play=1`; foreground Garmin sync when the last one is older than 60 min.
 - **Tests:** `jest.setup.ts` replaces `react-native-reanimated` with `src/test/reanimatedMock.tsx` (its own
@@ -899,7 +899,7 @@ tests in `src/domain/__tests__/plannerRealistic.test.ts`.
 
 - **Habitual volume (automatic availability only).** Mirrored `season.ts`: `habitualWeeklyMinutes(recent)` (average
   of the recent weeks, null with < 2 or all zero), `habitualFloorMinutes(info, weeklyHours, recent, plan?, minMinutes?)` and
-  `weekMinutesFor({ weeklyHours, info, auto, recentWeeklyMinutes, plan, minMinutes })` (`minMinutes`: §33). A normal prep/base/build week never asks
+  `weekMinutesFor({ weeklyHours, info, auto, recentWeeklyMinutes, plan, minMinutes })` (`minMinutes`: §34). A normal prep/base/build week never asks
   for less than the habitual volume, a descarga never for less than `HABITUAL_RECOVERY_SHARE` (60 %) of it; both are
   capped by the automatic peak hours, and the planner's ramp cap still applies on top. No floor for taper, race and
   post-race weeks, a «Semana libre» or a week with explicit minutes. The planner uses the 4 weeks before the current
@@ -952,17 +952,17 @@ every field by `trainingPrefsSchema` in `validation.ts`). Mirrored `domain/train
 ## 23. «Tu contexto»: the coach gets to know the athlete (2026-11-27)
 
 Tú › Entrenamiento › **Tu contexto** (`settings/context`, `features/context/*`); since 2026-12-22 also a step of the
-onboarding and a full-screen prompt until the required questions are answered (§33), instead of the card on Hoy. Stored in
+onboarding and a full-screen prompt until the required questions are answered (§34), instead of the card on Hoy. Stored in
 `profiles.athlete_context jsonb` (null = nothing told; `20261128000900_athlete_context.sql`: own row, outline + 8 KB
 checked by the database, every field by `athleteContextSchema`). Mirrored `domain/athleteContext.ts`
 (`parseAthleteContext`, the planner hints and `athleteContextSummary`).
 
 - **Guided interview** (`interviewModel.ts`, deterministic and free): one question at a time with chips (and an
   optional text for injuries and races), saved after every answer (`answered` makes it resumable), ~15 questions. The
-  `required` ones are asked at the start and have no «Saltar» (§33); the rest are optional and only here.
+  `required` ones are asked at the start and have no «Saltar» (§34); the rest are optional and only here.
   Deporte: per sport (only the athlete's) background («Empiezo ahora», «1-2 años», «Varios
   años», «Desde pequeño») and goal («Mantener», «Mejorar un poco», «Mejorar mucho»; by sport only to prepare a race or
-  improve, §33); injuries; previous races.
+  improve, §34); injuries; previous races.
   Estudios/trabajo: occupation, load, typical schedule, exam periods (students) and «épocas con menos tiempo» with
   dates. Hábitos: breakfast/lunch/dinner, wake-up/bed on weekdays (prefilled from the watch's nights,
   `watchSleepTimes`), whether weekends change (then weekend times), preferred time to train. With the
@@ -983,7 +983,7 @@ checked by the database, every field by `athleteContextSchema`). Mirrored `domai
   training windows the week model uses the waking day (`wakingDayOn`: wake-up +30', bed −60', weekend times apart),
   keeps meals free (`mealRanges`: breakfast 30', lunch and dinner 75') and placement prefers the athlete's time of
   day (`preferredTime` on `DayState`, other anchors +180'). The week summary adds «Según tu contexto: …». Days a week,
-  aim and level: §33.
+  aim and level: §34.
 - **Coach, briefing and Claude**: `athlete-view.ts` `athleteContextView` → `athlete.context` in the planning context
   (MCP `get_planning_context`, the AI coach): «sin contar» or `{ how, summary, sportFocus, periods }`; the briefing's
   `athlete.context` is the summary line. Deploy the migration before the functions (they select the column).
@@ -1196,7 +1196,18 @@ Migration `20261222000200_workout_routes.sql` (deploy before the `garmin` functi
 - **Tiles** — `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, straight from the device, with «© OpenStreetMap» on the map and an app `User-Agent` (their tile usage policy: attribution, identification, no bulk download; there is no SLA, so heavy use would need another provider). The device's IP and the area requested reach the OpenStreetMap Foundation: declared in `docs/PRIVACY.md`.
 - **Demo** — `data/demo/socialOps.ts` `demoRouteFor`: every completed run or ride shows the same example loop.
 
-## 33. What the app is for, and «Sobre ti» until it is answered (2026-12-22)
+## 33. The app is called RoadTo (2026-12-22)
+
+"Road to Ironman" became **RoadTo** : short, valid for any goal and without a registered trademark. Changed everywhere the athlete, Claude or the store sees it. Kept on purpose, because installed apps and outside services depend on them:
+
+- URL scheme `roadtoironman://` (Supabase redirect list, COROS return, widgets, events already written), bundle id, App Group, slug, `rti.` storage prefix.
+- iCalendar UID domain `roadtoironman.app`: another one would duplicate every event in subscribed calendars.
+- Review account `revision@roadtoironman.app`: it is a real user in Supabase.
+- Repository, GitHub Pages URLs, Supabase project and applied migrations.
+
+The device calendar "Road to Ironman" is still recognised as ours (`integrations/calendar/trainingCalendarTitle.ts`) and renamed on the next sync. Athletes who connected Claude before keep the old connector name; the MCP instructions say both are the same.
+
+## 34. What the app is for, and «Sobre ti» until it is answered (2026-12-22)
 
 No migration: `purpose`, `aim` and `days` are new keys of `profiles.athlete_context` (§23; the database checks the outline and the size, not every key) and the level is `profiles.level`. Deploy the functions so that the coach, the briefing and Claude read them.
 

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { todayISO } from '@/domain/dates';
 import type { Workout } from '@/domain/types';
 import { makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
 import { ONBOARDING_STEPS } from '../onboardingModel';
-import { PlanStep } from '../steps/PlanStep';
+import { PlanStep, SLOW_PLAN_MS } from '../steps/PlanStep';
 import type { PlanGeneration } from '../usePlanGeneration';
 
 let mockGeneration: PlanGeneration;
@@ -47,6 +47,22 @@ describe('PlanStep', () => {
     await renderStep();
     expect(screen.getByLabelText('Organizando tus sesiones')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Empezar' })).toBeNull();
+  });
+
+  test('a slow plan never traps the athlete: after a while they can go in (App Review 2.1a)', async () => {
+    jest.useFakeTimers();
+    try {
+      mockGeneration = generation({ phase: 'working', summary: [] });
+      await renderStep();
+      expect(screen.queryByRole('button', { name: 'Entrar mientras se prepara' })).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(SLOW_PLAN_MS);
+      });
+      await fireEvent.press(screen.getByRole('button', { name: 'Entrar mientras se prepara' }));
+      expect(onFinish).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('sessions appear as rows while the plan is made', async () => {

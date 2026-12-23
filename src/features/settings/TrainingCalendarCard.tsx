@@ -40,12 +40,12 @@ export function TrainingCalendarCard() {
   const toggle = async (on: boolean) => {
     if (on) {
       return run(async () => {
-        if (!(await calendar.enable())) throw new Error('Sin permiso para usar el calendario: actívalo en Ajustes › Road to Ironman.');
+        if (!(await calendar.enable())) throw new Error('Sin permiso para usar el calendario: actívalo en Ajustes › RoadTo.');
       }, 'No se pudo activar. Inténtalo de nuevo.');
     }
     const ok = await confirmAction({
       title: '¿Dejar de añadir tus entrenos?',
-      message: 'Quitaremos tus entrenos del calendario «Road to Ironman». El plan sigue en la app.',
+      message: 'Quitaremos tus entrenos del calendario «RoadTo». El plan sigue en la app.',
       confirmLabel: 'Quitar',
       destructive: true,
     });

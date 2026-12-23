@@ -223,7 +223,7 @@ describe('Tú', () => {
   test('the legal note and the version close the screen as one caption', async () => {
     await render(<MeScreen />);
     expect(screen.getByText(/no es consejo médico/)).toBeTruthy();
-    expect(screen.getByText(/^Road to Ironman .*demo/)).toBeTruthy();
+    expect(screen.getByText(/^RoadTo .*demo/)).toBeTruthy();
   });
 
   test('sign out asks for confirmation and goes to sign-in', async () => {
