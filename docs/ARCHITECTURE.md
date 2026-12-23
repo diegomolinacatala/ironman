@@ -731,8 +731,8 @@ The product contract is `docs/V4.md`; this section lists what changed in the arc
 - **COROS.** `profiles.watch_brand` (`garmin | coros`, null = Garmin). COROS has no personal API: data comes
   from Apple Salud on the iPhone (HealthKit importer, `source 'healthkit'`) and, optionally, from the athlete's
   Claude with the official COROS connector writing through our MCP (`log_daily_metrics` `source 'coros'`).
-  Metrics merge priority everywhere: garmin > coros > healthkit > manual. Onboarding step 3 is "Tu reloj"
-  (id still `garmin` for saved progress); `/settings/coros` is the full guide. `get_plan_for_device` is
+  Metrics merge priority everywhere: garmin > coros > healthkit > manual. The onboarding connects any
+  watch through Apple Salud (§35); `/settings/coros` is the full guide. `get_plan_for_device` is
   device-neutral (Garmin JSON + provider-neutral steps Claude can push to the COROS calendar).
 - **Deploy order:** `supabase db push` (`20261109000100_coach_v4.sql`, then `20261109000900_week_plans_platform.sql`)
   before deploying the edge functions or shipping the app.
@@ -1221,3 +1221,15 @@ No migration: `purpose`, `aim` and `days` are new keys of `profiles.athlete_cont
 - **Days in the rules planner** (`__tests__/trainingDays.test.ts`) — `days` is a maximum. `fitToDays` (allocation): one session per day, and up to two only when the week averages more than an hour a day; with more sports than days they take turns (the least trained lately first); strength shares a day and gives way when it would leave a sport under 30'. `trainingDays` (placement): no new day beyond the maximum, every day used before one is doubled, and days spread out. Sessions done or already there count, a missed one does not, and a started week gets its part. The race and its last easy sessions take their days first, and a race is never dropped. Strength as the only sport: the chosen days, or 3 sessions, instead of one of 30'.
 - **Days in the coach and Claude** — `phase.maxDays` in the planning context, the availability line of the dossier and the `too_many_days` warning of `checkPlan` (`docs/COACH.md` §4.2 and §4.9).
 - **Known limits** — moving a session because of rain (`weatherPlan.ts`) or because it was missed (`findMoveTarget`) does not count days; the athlete accepts each of those changes.
+
+## 35. Sign-up in five steps, one thing per entry and the five-day guide (2026-12-23)
+
+No migration and nothing to deploy: the guide's state lives on the device.
+
+- **Steps** (`features/onboarding/onboardingModel.ts`): `welcome` (name), `goal` (purpose and sports), `context` (the required questions, one tap each), `connect` and `plan`. The web without demo has no `connect`. Saved progress of the old steps resumes at `context`. The guided steps for the Garmin key, COROS, Claude, calendar and morning report are gone from the sign-up: they stay in Tú › Conexiones and Tú › Rutina de la mañana.
+- **«¿Qué conectamos?»** (`steps/ConnectStep.tsx`): one list, all off and optional, «Continuar» always there. Watch = Apple Salud whatever the brand (`watchBrand: 'coros'` is set by itself when a COROS source writes in it); calendar = read busy time and write the sessions; alerts = the 30 min reminder and nothing else (`morningSummary` and `eveningCheckin` go off, they are turned on in Tú); Claude opens its own screen. A switch opens the iOS prompt at once, with no screen of ours in between (App Review 5.1.1(iv)), and a first read never holds «Continuar» more than 10 s (2.1a).
+- **One thing at most opens by itself each time the app is entered** (`lib/entry.ts`: `useEntry`, `claimEntry`): «Sobre ti», else the morning sheet. The morning sheet opens only for who has answered it in the last three days (`usedLately`): the rest have the question on the readiness line. Monday's ranking keeps its own rule.
+- **iOS is not asked for the alerts out of the blue** after signing up (`registerForPush(repo, ask)`): who signs up here was offered them in `connect`. A known account on a new phone is still asked.
+- **The guide** (`features/guide`): exists only for who signs up on this device (`startGuide` in `OnboardingFlow`), never lasts more than five days (`GUIDE_DAYS`) and speaks only when Hoy has nothing pending. `lessons.ts` is the catalogue: one function, one sentence and the screen it opens. Opening that screen by any way teaches it (`useGuideVisits`, in `AppEffects`), so nobody is told about what they already use. From the second day it also asks the optional questions of «Sobre ti» that one tap answers (`nextOneTap`; studies, work and their load first, the ones that change the plan). Tú › Guía (`/guide`) is the index of everything, forever.
+- **State** — `rti.guide.v1.user.<id>` in AsyncStorage: ids of what was opened, answered or closed and a few dates. It never leaves the phone, a new phone starts without a guide, and deleting the account removes it (`forgetGuide`). The answers go where they always did, `profiles.athlete_context`.
+- **Tú › Reloj** says where the data really comes from (`watchValue`), not the brand chosen, and pull-to-refresh reads Apple Salud when there is no Garmin link (`refreshSyncFor`).
