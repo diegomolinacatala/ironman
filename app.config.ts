@@ -32,6 +32,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: BUNDLE_ID,
     buildNumber: process.env.IOS_BUILD_NUMBER ?? '1',
+    icon: {
+      light: './assets/images/icon.png',
+      dark: './assets/images/icon-dark.png',
+      tinted: './assets/images/icon-tinted.png',
+    },
     supportsTablet: false,
     usesAppleSignIn: true,
     appleTeamId: process.env.APPLE_TEAM_ID,
@@ -46,7 +51,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: BUNDLE_ID,
     adaptiveIcon: {
-      backgroundColor: '#1F3A68',
+      backgroundColor: '#FFFFFF',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -75,7 +80,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@react-native-community/datetimepicker',
     'expo-sharing',
     // TestFlight/App Store builds talk to the production APNs gateway.
-    ['expo-notifications', { color: '#1F3A68', mode: 'production' }],
+    ['expo-notifications', { color: '#121826', mode: 'production' }],
     [
       'expo-calendar',
       {

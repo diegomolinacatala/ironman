@@ -85,9 +85,14 @@ Apple tarda de 1 a 3 días. Si la rechaza, copia el mensaje del *Centro de resol
 | --- | --- | --- |
 | 5.1.1(iv) | Antes del permiso del calendario había un botón «Permitir» y un «Ahora no». | Paso *Calendario*: un único «Continuar» que siempre abre el aviso de iOS. Lo mismo en *Informe* (avisos) y en la guía de COROS (Apple Salud). En Tú, «Activar avisos» / «Conectar calendario». |
 | 2.5.4 | `audio` en `UIBackgroundModes` sin audio persistente. | Quitado de `app.config.ts` (el informe hablado solo suena con la app abierta). |
-| 2.1 | Vídeo con un iPhone real y el «hardware» (el reloj). | Notas aclaran que no hay emparejamiento. **Falta grabar el vídeo** (abajo). |
+| 2.1 | Vídeo con un iPhone real y el «hardware» (el reloj). | Notas aclaran que no hay emparejamiento. Se reenvía sin vídeo por decisión de Diego (23-12); si Apple lo vuelve a pedir, guion abajo. |
 
-**Vídeo (2-3 min, grabado con otro móvil para que se vean a la vez el iPhone y el reloj):**
+**Sin vídeo, el workflow no envía:** rellena la ficha y marca con ✗ «Información para la revisión» (los datos sí
+quedan guardados). El envío se hace a mano en App Store Connect: *Información de la app › Derechos sobre el
+contenido* = sí usa contenido de terceros (OpenStreetMap, MET Norway), y en la versión, *Actualizar revisión* y
+*Volver a enviar*.
+
+**Vídeo, solo si Apple insiste (2-3 min, grabado con otro móvil para que se vean a la vez el iPhone y el reloj):**
 
 1. iPhone y reloj Garmin en plano. Abre RoadTo (build nueva) e inicia sesión.
 2. Onboarding › *Tu reloj* › Garmin: «Abrir Garmin Connect», copiar la clave personal, pegarla, «Garmin conectado».
