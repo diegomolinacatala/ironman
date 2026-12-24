@@ -47,13 +47,13 @@ module Plan {
         }
         var session = next(sessions, minute);
         if (session != null) {
-            var left = 0;
-            for (var i = 0; i < sessions.size(); i++) {
-                left += sessions[i]["done"] == true ? 0 : 1;
+            var later = 0;
+            for (var i = sessions.indexOf(session) + 1; i < sessions.size(); i++) {
+                later += sessions[i]["done"] == true ? 0 : 1;
             }
             var head = session["head"] as String;
-            if (left > 1) {
-                head += SEPARATOR + "y " + (left - 1) + " más";
+            if (later > 0) {
+                head += SEPARATOR + "y " + later + " más";
             }
             return [[head, session["sport"]], [session["title"], :main], [session["info"], :soft]];
         }
@@ -89,8 +89,8 @@ module Plan {
         return code.substring(0, 4) + " " + code.substring(4, code.length());
     }
 
-    //! The same text one step shorter: without its last part, else cut with dots.
-    function shorter(text as String) as String {
+    //! The same text one step shorter: without its last part if `byParts`, else cut with dots.
+    function shorter(text as String, byParts as Boolean) as String {
         var at = null as Number?;
         var from = 0;
         var found = text.find(SEPARATOR);
@@ -99,7 +99,7 @@ module Plan {
             from = at + 1;
             found = (text.substring(from, text.length()) as String).find(SEPARATOR);
         }
-        if (at != null) {
+        if (byParts && at != null) {
             return text.substring(0, at) as String;
         }
         var end = text.length() - (text.find("...") == null ? 1 : 4);

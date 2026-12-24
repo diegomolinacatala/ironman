@@ -46,6 +46,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // briefing only plays in the foreground (neuralSpeech: shouldPlayInBackground false).
       UIBackgroundModes: ['remote-notification'],
       CFBundleDevelopmentRegion: 'es',
+      // «Guardar imagen» in the share sheet (Tú › Esfera del reloj, COROS): iOS closes the app without it.
+      NSPhotoLibraryAddUsageDescription: 'RoadTo guarda en tus fotos el fondo para tu reloj cuando tú lo eliges.',
     },
   },
   android: {

@@ -27,6 +27,7 @@ import type {
   Profile,
   Race,
   UUID,
+  WatchFaceLink,
   WeekPlan,
   Workout,
 } from '@/domain/types';
@@ -142,6 +143,8 @@ export interface DemoDb {
   /** «Tu alimentación» and the weekly menus. Optional: older stored databases have none. */
   nutritionProfiles?: DemoNutritionProfile[];
   mealPlans?: DemoMealPlan[];
+  /** Watches with the RoadTo face. Optional: older stored databases have none. */
+  watchFaces?: (WatchFaceLink & { userId: UUID })[];
 }
 
 /** Clock + id factory injected into pure demo operations. */

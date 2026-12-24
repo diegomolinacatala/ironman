@@ -29,7 +29,7 @@ module PlanTest {
     function pending(logger as Test.Logger) as Boolean {
         Test.assertEqual(Plan.lines(plan(false, false), 20000, 420)[0][0], "Natación · 07:00 · y 1 más");
         // The swim is over but not marked: the run is what is left.
-        Test.assertEqual(Plan.lines(plan(false, false), 20000, 700)[0][0], "Carrera · 19:00 · y 1 más");
+        Test.assertEqual(Plan.lines(plan(false, false), 20000, 700)[0][0], "Carrera · 19:00");
         Test.assertEqual(Plan.lines(plan(true, false), 20000, 420)[0][0], "Carrera · 19:00");
         Test.assertEqual(Plan.lines(plan(true, false), 20000, 1300)[0][0], "Carrera · 19:00");
         return true;
@@ -60,10 +60,11 @@ module PlanTest {
     (:test)
     function texts(logger as Test.Logger) as Boolean {
         Test.assertEqual(Plan.spaced("K7QF3MZ8"), "K7QF 3MZ8");
-        Test.assertEqual(Plan.shorter("1h · Z2 · 145-151 ppm"), "1h · Z2");
-        Test.assertEqual(Plan.shorter("Rodaje"), "Rodaj...");
-        Test.assertEqual(Plan.shorter("Rodaj..."), "Roda...");
-        Test.assertEqual(Plan.shorter("R..."), "");
+        Test.assertEqual(Plan.shorter("1h · Z2 · 145-151 ppm", true), "1h · Z2");
+        Test.assertEqual(Plan.shorter("Rodaje", true), "Rodaj...");
+        Test.assertEqual(Plan.shorter("Rodaj...", true), "Roda...");
+        Test.assertEqual(Plan.shorter("R...", true), "");
+        Test.assertEqual(Plan.shorter("116 días · Valencia", false), "116 días · Valenci...");
         return true;
     }
 }

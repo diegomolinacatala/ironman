@@ -1053,3 +1053,32 @@ export function useDeletePlanImport() {
   const repo = useRepository();
   return useRepoMutation((id: string) => repo.deletePlanImport(id), ['plan_imports', 'workouts']);
 }
+
+// ---------------------------------------------------------------------------
+// Watch face (Tú › Esfera del reloj)
+// ---------------------------------------------------------------------------
+
+const WATCH_FACES_KEY = ['watch_faces'] as const;
+
+/** Asks again every 20 s while a linked watch has not picked up the plan yet. */
+export function useWatchFaces() {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: WATCH_FACES_KEY,
+    queryFn: () => repo.listWatchFaces(),
+    enabled: useSignedIn(),
+    refetchInterval: (query) => (query.state.data?.some((w) => w.lastSeenAt <= w.linkedAt) ? 20_000 : false),
+  });
+}
+
+export function useLinkWatchFace() {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useMutation({ mutationFn: (code: string) => repo.linkWatchFace(code), onSuccess: () => client.invalidateQueries({ queryKey: WATCH_FACES_KEY }) });
+}
+
+export function useRemoveWatchFace() {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useMutation({ mutationFn: (id: UUID) => repo.removeWatchFace(id), onSuccess: () => client.invalidateQueries({ queryKey: WATCH_FACES_KEY }) });
+}

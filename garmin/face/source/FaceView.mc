@@ -16,6 +16,9 @@ class FaceView extends WatchUi.WatchFace {
     private var _code as String?;
     private var _digits as FontResource;
     private var _thin as FontResource;
+    private var _small as FontResource;
+    private var _medium as FontResource;
+    private var _large as FontResource;
     private var _asleep as Boolean = false;
     //! Always-on AMOLED screens burn in: asleep they only get a thin, dim time that moves every minute.
     private var _burnsIn as Boolean;
@@ -27,6 +30,9 @@ class FaceView extends WatchUi.WatchFace {
         _burnsIn = settings has :requiresBurnInProtection && settings.requiresBurnInProtection;
         _digits = WatchUi.loadResource(Rez.Fonts.Digits) as FontResource;
         _thin = WatchUi.loadResource(Rez.Fonts.Thin) as FontResource;
+        _small = WatchUi.loadResource(Rez.Fonts.Small) as FontResource;
+        _medium = WatchUi.loadResource(Rez.Fonts.Medium) as FontResource;
+        _large = WatchUi.loadResource(Rez.Fonts.Large) as FontResource;
         _colors = palette(settings.screenWidth >= AMOLED_WIDTH);
         reload();
     }
@@ -88,10 +94,10 @@ class FaceView extends WatchUi.WatchFace {
         var info = Gregorian.info(now, Time.FORMAT_SHORT);
         var today = Plan.dayNumber(info.year as Number, info.month as Number, info.day as Number);
         dc.setColor(_colors[:soft] as Number, Graphics.COLOR_TRANSPARENT);
-        center(dc, w / 2, (w * 0.17).toNumber(), Graphics.FONT_XTINY,
+        center(dc, w / 2, (w * 0.14).toNumber(), _small,
             Plan.WEEKDAYS[(info.day_of_week as Number) - 1] + " " + info.day + " " + Plan.MONTHS[(info.month as Number) - 1]);
         dc.setColor(_colors[:main] as Number, Graphics.COLOR_TRANSPARENT);
-        center(dc, w / 2, (w * 0.345).toNumber(), _digits, timeText(clock));
+        center(dc, w / 2, (w * 0.305).toNumber(), _digits, timeText(clock));
 
         var plan = _plan;
         if (plan == null) {
@@ -104,7 +110,7 @@ class FaceView extends WatchUi.WatchFace {
         drawRing(dc, Plan.sessionsOn(plan, today));
         drawLines(dc, Plan.lines(plan, today, clock.hour * 60 + clock.min));
         dc.setColor(_colors[:soft] as Number, Graphics.COLOR_TRANSPARENT);
-        drawFitted(dc, (w * 0.86).toNumber(), [Graphics.FONT_XTINY], Plan.foot(plan, today, now.value()));
+        drawFitted(dc, (w * 0.795).toNumber(), [_small], Plan.foot(plan, today, now.value()), false);
     }
 
     private function timeText(clock as System.ClockTime) as String {
@@ -120,54 +126,55 @@ class FaceView extends WatchUi.WatchFace {
         dc.drawText(x, y, font, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    //! Session, title and detail, one under the other from the middle of the screen.
+    //! Session, title and detail, one under the other.
     private function drawLines(dc as Dc, lines as Array<Array>) as Void {
-        var fonts = [[Graphics.FONT_TINY, Graphics.FONT_XTINY], [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], [Graphics.FONT_XTINY]] as Array<Array<FontDefinition> >;
-        var top = (dc.getWidth() * 0.485).toNumber();
+        var w = dc.getWidth();
+        var fonts = [[_medium, _small], [_large, _medium, _small], [_small]] as Array<Array<FontResource> >;
         for (var i = 0; i < lines.size(); i++) {
-            var height = dc.getFontHeight(fonts[i][0]);
+            var y = (w * (0.48 + 0.108 * i)).toNumber();
             var key = lines[i][1];
             var color = _colors[key];
             if (color instanceof Array) {
                 color = color[0];
             }
-            // A sport newer than this version of the face.
+            // White for a sport newer than this version of the face.
             dc.setColor(color == null ? Graphics.COLOR_WHITE : color as Number, Graphics.COLOR_TRANSPARENT);
-            var width = drawFitted(dc, top + height / 2, fonts[i], lines[i][0] as String);
+            var width = drawFitted(dc, y, fonts[i], lines[i][0] as String, true);
             if (key == :done) {
-                drawCheck(dc, dc.getWidth() / 2 - width / 2 - height / 2, top + height / 2, height / 5);
+                drawCheck(dc, w / 2 - width / 2 - w / 20, y, w / 40);
             }
-            top += height;
         }
     }
 
-    //! Draws the text in the biggest font that fits between the ring at that height, else shorter. Returns its width.
-    private function drawFitted(dc as Dc, y as Number, fonts as Array<FontDefinition>, text as String) as Number {
+    //! Draws the text in the biggest font that fits inside the ring at that height, else shorter: without its last
+    //! parts, or cut. Returns its width.
+    private function drawFitted(dc as Dc, y as Number, fonts as Array<FontResource>, text as String, byParts as Boolean) as Number {
         var w = dc.getWidth();
-        var inner = w / 2 - ringWidth(w) - w / 50;
         var font = fonts[0];
+        var limit = 0;
         for (var i = 0; i < fonts.size(); i++) {
             font = fonts[i];
-            if (dc.getTextWidthInPixels(text, font) <= room(inner, w, y, dc.getFontHeight(font))) {
+            limit = room(w, y, dc.getFontHeight(font));
+            if (dc.getTextWidthInPixels(text, font) <= limit) {
                 break;
             }
         }
-        var limit = room(inner, w, y, dc.getFontHeight(font));
         while (dc.getTextWidthInPixels(text, font) > limit && text.length() > 0) {
-            text = Plan.shorter(text);
+            text = Plan.shorter(text, byParts);
         }
         center(dc, w / 2, y, font, text);
         return dc.getTextWidthInPixels(text, font);
     }
 
-    //! Width inside the ring for a line of text centred at y (font heights include some air: 70 % is ink).
-    private function room(inner as Number, w as Number, y as Number, height as Number) as Number {
-        var dy = (y - w / 2).abs() + height * 0.35;
+    //! Width inside the ring for a line centred at y. Letters fill two thirds of the height of their font.
+    private function room(w as Number, y as Number, height as Number) as Number {
+        var inner = w / 2 - ringWidth(w) - w / 66;
+        var dy = (y - w / 2).abs() + height / 3;
         return dy >= inner ? 0 : (2 * Math.sqrt(inner * inner - dy * dy)).toNumber();
     }
 
     private function ringWidth(w as Number) as Number {
-        return w / 18;
+        return w / 22;
     }
 
     private function drawCheck(dc as Dc, x as Number, y as Number, size as Number) as Void {

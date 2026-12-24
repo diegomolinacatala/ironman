@@ -70,6 +70,7 @@ import type {
   CompletedData,
   ISODate,
   ISODateTime,
+  WatchFaceLink,
   WeatherPlaceOption,
 } from '@/domain/types';
 import type { WeatherForecast } from '@/domain/weather';
@@ -364,4 +365,11 @@ export interface Repository {
   // Realtime -----------------------------------------------------------------
   /** Calls `onChange` when data that affects the user changes remotely. Returns unsubscribe. */
   subscribe(onChange: (topic: ChangeTopic) => void): () => void;
+
+  // Watch face ---------------------------------------------------------------
+  listWatchFaces(): Promise<WatchFaceLink[]>;
+  /** Links the watch showing this code (8 characters, as normalizeWatchCode leaves it). */
+  linkWatchFace(code: string): Promise<void>;
+  /** The watch forgets the plan and shows a new code the next time it asks. */
+  removeWatchFace(id: UUID): Promise<void>;
 }

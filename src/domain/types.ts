@@ -1421,3 +1421,15 @@ export interface CreatedToken {
   /** Ready-to-paste URL (MCP connector URL or ICS feed URL). */
   url: string;
 }
+
+// ---------------------------------------------------------------------------
+// Watch face (Garmin, docs/ARCHITECTURE.md §40)
+// ---------------------------------------------------------------------------
+
+/** A watch with the RoadTo face linked to this account. */
+export interface WatchFaceLink {
+  id: UUID;
+  linkedAt: ISODateTime;
+  /** Last time it asked for the plan. Before `linkedAt` until it notices the link. */
+  lastSeenAt: ISODateTime;
+}
