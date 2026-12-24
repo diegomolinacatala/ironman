@@ -23,12 +23,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useAuth, useRepository } from '@/data/context';
-import { useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWorkouts } from '@/data/queries';
+import { useAnswerRaceNotice, useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { maxDate, minDate, todayISO } from '@/domain/dates';
 import type { DateRange, ISODate } from '@/domain/types';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
 import { useCityWeather } from '@/features/weather/useCityWeather';
 import { useWeatherChecks } from '@/features/weather/useWeatherChecks';
+import { logger } from '@/lib/logger';
 
 import { defaultBusyRange } from './calendar';
 import { trainingCalendarWindow } from './calendar/trainingEvents';
@@ -89,7 +90,8 @@ export function AppEffects(): null {
   }, []);
 
   usePushRegistration(ready, userId, repo);
-  useNotificationRouting(ready);
+  const answerRace = useAnswerRaceNotice().mutate;
+  useNotificationRouting(ready, (id, yes) => answerRace({ id, yes }, { onError: (error) => logger.warn('answer race notice failed', error) }));
   useForegroundSync(ready, repo, userId, onActive);
   useGarminForegroundSync(signedInAndOnboarded && isGarminWatch(profile), repo, userId);
   useCorosForegroundSync(signedInAndOnboarded && isCorosWatch(profile), repo, userId);

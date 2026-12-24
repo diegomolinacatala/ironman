@@ -21,11 +21,13 @@ export interface RaceFormProps {
   onDelete?: () => void;
   /** No race yet: this one defaults to A (the season goal). */
   isFirstRace?: boolean;
+  /** What is already known of a new one (Cerca de ti). */
+  preset?: Partial<RaceFormState>;
 }
 
 /** Create / edit race form (modal body). */
-export function RaceForm({ race, today, saving, deleting, error, onSave, onDelete, isFirstRace = false }: RaceFormProps) {
-  const [form, setForm] = useState<RaceFormState>(() => initialRaceForm(race, today, isFirstRace));
+export function RaceForm({ race, today, saving, deleting, error, onSave, onDelete, isFirstRace = false, preset }: RaceFormProps) {
+  const [form, setForm] = useState<RaceFormState>(() => initialRaceForm(race, today, isFirstRace, preset));
   const hasDetails = Boolean(form.location || form.goal || form.notes);
   // B/C races: how the athlete prepares it (null for A races, which always get the full taper).
   const prep = formPrep(form);

@@ -117,6 +117,7 @@ export function NotificationPrefsForm({ profile }: { profile: Profile }) {
         </SwitchRow>
         <SwitchRow title="Acuéstate antes" value={prefs.bedtimeReminder !== false} onChange={(bedtimeReminder) => set({ bedtimeReminder })} />
         <SwitchRow title="Planificar la semana" value={prefs.weeklyPlanReminder} onChange={(weeklyPlanReminder) => set({ weeklyPlanReminder })} />
+        <SwitchRow title="Inscripciones de carreras" value={prefs.raceOpenings !== false} onChange={(raceOpenings) => set({ raceOpenings })} />
         <SwitchRow title="Amigos y quedadas" value={prefs.social} onChange={(social) => set({ social })} />
       </List>
 

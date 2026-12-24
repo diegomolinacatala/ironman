@@ -9,9 +9,10 @@ import { RacePlanSection } from '@/features/races/RacePlanSection';
 import { RaceRow } from '@/features/races/RaceRow';
 import { splitRaces } from '@/features/races/raceModel';
 import { predictedFinish, racePlanView, recentRidesRange, ridePoints } from '@/features/races/racePlanModel';
+import { useNearby } from '@/features/races/useNearby';
 import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, List, Loading, Screen, Section } from '@/ui';
+import { Button, EmptyState, ErrorNotice, List, ListRow, Loading, Screen, Section } from '@/ui';
 
 /** Carreras: the next one big, the day plan of the A race, the other races as rows. */
 export default function RacesScreen() {
@@ -33,6 +34,8 @@ export default function RacesScreen() {
     level: profile?.level,
     recentRides: ridePoints(recentWorkouts),
   });
+  const near = useNearby(today);
+  const fitting = near.nearby.filter((n) => n.fit === 'fit').length;
   const add = () => router.push('/races/edit');
   const edit = (id: string) => router.push(`/races/edit?id=${encodeURIComponent(id)}`);
   const others = upcoming.filter((race) => race.id !== next?.id);
@@ -49,6 +52,11 @@ export default function RacesScreen() {
       ) : null}
       {!races.isLoading && !races.error && upcoming.length === 0 ? <EmptyState title="Sin carreras a la vista." /> : null}
 
+      {near.cities.length === 0 || near.nearby.length > 0 ? (
+        <List>
+          <ListRow title="Cerca de ti" value={fitting > 0 ? `${fitting}` : undefined} onPress={() => router.push('/races/near')} />
+        </List>
+      ) : null}
       {next ? (
         <NextRace race={next} today={today} phase={phase} predicted={predictedFinish(next, profile, recentWorkouts)} onPress={() => edit(next.id)} />
       ) : null}

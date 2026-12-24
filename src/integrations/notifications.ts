@@ -50,6 +50,11 @@ async function registerCategories(): Promise<void> {
       { identifier: 'open', buttonTitle: 'Escuchar', options: { opensAppToForeground: true } },
     ]),
     Notifications.setNotificationCategoryAsync('weekly', []),
+    // The app opens to save the answer: iOS gives a closed app no session to do it in the background.
+    Notifications.setNotificationCategoryAsync('race_open', [
+      { identifier: 'yes', buttonTitle: 'Sí', options: { opensAppToForeground: true } },
+      { identifier: 'no', buttonTitle: 'No', options: { opensAppToForeground: true } },
+    ]),
     Notifications.setNotificationCategoryAsync('calm', [
       { identifier: 'open', buttonTitle: 'Respirar', options: { opensAppToForeground: true } },
     ]),

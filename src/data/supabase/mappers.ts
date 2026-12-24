@@ -8,6 +8,7 @@
  */
 import { normalizeCoaching } from '@/domain/changes';
 import { parsePlaces } from '@/domain/places';
+import { parseRacePrefs } from '@/domain/raceFit';
 import { parseTrainingPrefs } from '@/domain/trainingPrefs';
 import { parseAthleteContext } from '@/domain/athleteContext';
 import { parseWeekQuestions } from '@/domain/weekQuestions';
@@ -134,12 +135,14 @@ export function rowToProfile(row: ProfileRow): Profile {
   const athleteContext = parseAthleteContext(row.athlete_context);
   const places = parsePlaces(row.places);
   const weekQuestions = parseWeekQuestions(row.week_questions);
+  const racePrefs = parseRacePrefs(row.race_prefs);
   const journalHabits = Array.isArray(row.journal_habits) ? row.journal_habits.filter(isHabitId) : [];
   return {
     ...(watchBrand ? { watchBrand } : {}),
     ...(athleteContext ? { athleteContext } : {}),
     ...(places ? { places } : {}),
     ...(weekQuestions ? { weekQuestions } : {}),
+    ...(racePrefs ? { racePrefs } : {}),
     ...(weatherPlace ? { weatherPlace } : {}),
     ...(trainingPrefs ? { trainingPrefs } : {}),
     ...(journalHabits.length > 0 ? { journalHabits } : {}),
@@ -185,6 +188,7 @@ export function profileToRow(profile: Profile): ProfileRow {
     weather_lon: profile.weatherPlace?.lon ?? null,
     places: profile.places ?? null,
     week_questions: profile.weekQuestions ?? null,
+    race_prefs: profile.racePrefs ?? null,
     journal_habits: profile.journalHabits ?? null,
     created_at: profile.createdAt,
   };
@@ -217,6 +221,7 @@ export function profilePatchToRow(patch: ProfilePatch): Row {
     athlete_context: patch.athleteContext,
     places: patch.places,
     week_questions: patch.weekQuestions,
+    race_prefs: patch.racePrefs,
     ...weatherPlaceColumns(patch.weatherPlace),
     journal_habits: patch.journalHabits,
   });

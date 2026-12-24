@@ -38,6 +38,8 @@ export interface ProfileRow {
   /** `20261128000800_week_questions_places.sql`: «Mis sitios» and the Sunday/Wednesday questions (jsonb or null). */
   places?: unknown;
   week_questions?: unknown;
+  /** `20261226000500_races_nearby.sql`: more cities and the distances answered (jsonb or null). */
+  race_prefs?: unknown;
   /** Morning journal habits (null = defaults); absent before the journal migration. */
   journal_habits?: string[] | null;
   created_at: string;

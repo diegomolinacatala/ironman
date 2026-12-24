@@ -254,6 +254,14 @@ export function optionsLabel(options: readonly RaceOption[]): string {
   return [...byKind].map(([kind, values]) => `${name[kind]}${values.join(', ')}${kind === 'triathlon' || kind === 'duathlon' ? '' : ' km'}`).join(' · ');
 }
 
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** «14 de febrero de 2027», or «Febrero de 2027, día por confirmar». */
+export function raceDayText({ date, dateConfirmed }: Pick<RaceEvent, 'date' | 'dateConfirmed'>): string {
+  const month = `${MONTHS[Number(date.slice(5, 7)) - 1]} de ${date.slice(0, 4)}`;
+  return dateConfirmed ? `${Number(date.slice(8, 10))} de ${month}` : `${month[0]?.toUpperCase()}${month.slice(1)}, día por confirmar`;
+}
+
 /** The same weekday around the anniversary of the last edition, not before `today`. */
 export function estimatedDate(last: ISODate, today: ISODate): ISODate {
   let date = last;

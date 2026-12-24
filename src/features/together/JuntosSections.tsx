@@ -143,6 +143,9 @@ export function MyRacesSection({ today }: { today: ISODate }) {
           ))}
         </List>
       ) : null}
+      <List>
+        <ListRow title="Cerca de ti" onPress={() => router.push('/races/near')} />
+      </List>
     </Section>
   );
 }

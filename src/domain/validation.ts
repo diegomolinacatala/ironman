@@ -26,6 +26,7 @@ import {
   WORK_SCHEDULES,
 } from './athleteContext';
 import { PLACE_NAME_MAX } from './places';
+import { MAX_RACE_CITIES } from './raceFit';
 import { DAY_CAP_MAX, DAY_CAP_MIN } from './dayCap';
 import { PLANS_MAX, WEEK_ANSWERS_KEPT, WEEK_LOADS, WEEK_PRIORITIES, WEEK_RELIEFS } from './weekQuestions';
 import { FIXED_MAX_MINUTES, FIXED_MIN_MINUTES, FIXED_TITLE_MAX, INTENSITY_MODELS, MAX_FIXED_SESSIONS, MAX_SESSIONS } from './trainingPrefs';
@@ -38,6 +39,7 @@ import {
   ILLNESS_ANSWERS,
   HABIT_IDS,
   INTENSITIES,
+  RACE_TIERS,
   LIFE_EVENT_KINDS,
   MEAL_SLOTS,
   MENU_SLOTS,
@@ -348,6 +350,16 @@ export const notificationPrefsSchema = z.object({
   wakeDelayMin: z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(30)], { error: 'Elige 5, 10, 15 o 30 minutos' }).optional(),
   wakeWindow: wakeWindowSchema.nullable().optional(),
   bedtimeReminder: z.boolean().optional(),
+  raceOpenings: z.boolean().optional(),
+});
+
+/** Same bounds as profiles_race_prefs_check. */
+const racePrefsSchema = z.object({
+  cities: z
+    .array(z.object({ name: z.string().trim().min(1).max(60), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }))
+    .max(MAX_RACE_CITIES, { error: `Como mucho ${MAX_RACE_CITIES} ciudades más` })
+    .optional(),
+  tiers: z.partialRecord(z.enum(RACE_TIERS), z.boolean()).optional(),
 });
 
 const prefDays = z.array(weekdaySchema).max(7);
@@ -472,6 +484,7 @@ export const profilePatchSchema = z
     athleteContext: athleteContextSchema.nullable(),
     places: placesSchema.nullable(),
     weekQuestions: weekQuestionsSchema.nullable(),
+    racePrefs: racePrefsSchema.nullable(),
     journalHabits: z
       .array(z.enum(HABIT_IDS, { error: 'Pregunta del diario no válida' }))
       .length(JOURNAL_SIZE, { error: `Elige ${JOURNAL_SIZE} preguntas para el diario` })

@@ -56,6 +56,7 @@ import type {
   PublicProfile,
   Race,
   RaceDraft,
+  RaceEvent,
   SpeechAudio,
   SpeechVoice,
   SyncResult,
@@ -364,4 +365,10 @@ export interface Repository {
   // Realtime -----------------------------------------------------------------
   /** Calls `onChange` when data that affects the user changes remotely. Returns unsubscribe. */
   subscribe(onChange: (topic: ChangeTopic) => void): () => void;
+
+  // Races near the athlete ----------------------------------------------------
+  /** Organised races that repeat every year, with what their official page says today. */
+  listRaceEvents(): Promise<RaceEvent[]>;
+  /** «Sí» / «No» in a race notice: these notices, or the distance it asked about (kept in the profile). */
+  answerRaceNotice(notificationId: UUID, yes: boolean): Promise<void>;
 }

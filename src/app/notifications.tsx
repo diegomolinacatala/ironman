@@ -10,6 +10,8 @@ import { FlatQuestions } from '@/features/weekQuestions/QuestionCard';
 
 import { useMarkNotificationsRead, useNotifications } from '@/data/queries';
 import type { AppNotification } from '@/domain/types';
+import { noticeQuestion } from '@/features/races/nearModel';
+import { RaceNoticeAnswer } from '@/features/races/RaceNoticeAnswer';
 import { PendingBlock } from '@/features/today/PendingBlock';
 import { usePending } from '@/features/today/usePending';
 import { useTodayData } from '@/features/today/useTodayData';
@@ -80,7 +82,14 @@ export default function NotificationsScreen() {
         <Section key={group.key} title={group.title} action={index === 0 && unread > 0 ? { label: 'Leído todo', onPress: () => void markAll() } : undefined}>
           <List>
             {group.items.map((notification) => (
-              <NotificationRow key={notification.id} notification={notification} onPress={() => open(notification)} />
+              <View key={notification.id}>
+                <NotificationRow notification={notification} onPress={() => open(notification)} />
+                {noticeQuestion(notification) ? (
+                  <View style={styles.answer}>
+                    <RaceNoticeAnswer notification={notification} />
+                  </View>
+                ) : null}
+              </View>
             ))}
           </List>
         </Section>
@@ -91,5 +100,6 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   pending: { borderRadius: radius.lg, borderCurve: 'continuous', paddingHorizontal: space.lg, overflow: 'hidden' },
+  answer: { paddingHorizontal: space.lg, paddingBottom: space.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
 });

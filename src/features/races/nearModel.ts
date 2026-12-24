@@ -1,0 +1,68 @@
+/** «Cerca de ti»: rows, registration wording and the question of a race notice (pure). */
+import { formatDayMedium } from '@/domain/dates';
+import { optionsLabel, ownDistance, tierPlural, TIER_RULES } from '@/domain/raceFit';
+import type { NearbyRace } from '@/domain/raceFit';
+import type { AppNotification, ISODate, RaceEvent, RaceTier } from '@/domain/types';
+
+import type { RaceFormState } from './raceFormModel';
+
+export interface NearGroup {
+  key: string;
+  title: string;
+  races: NearbyRace[];
+}
+
+/** One group per city of the athlete, then the ones close to any of them. */
+export function groupNearby(nearby: readonly NearbyRace[], cities: readonly { name: string }[]): NearGroup[] {
+  return [
+    ...cities.map((c) => ({ key: c.name, title: c.name, races: nearby.filter((n) => n.inCity && n.city === c.name) })),
+    { key: '_near', title: 'Cerca', races: nearby.filter((n) => !n.inCity) },
+  ].filter((group) => group.races.length > 0);
+}
+
+/** «dom 14 feb 2027 · 10 km», plus «Benicàssim, 13 km de Castelló» when it is not in one of their cities. */
+export function nearSubtitle({ race, options, inCity, km, city }: NearbyRace): string {
+  const day = formatDayMedium(race.date);
+  const when = race.dateConfirmed ? `${day} ${race.date.slice(0, 4)}` : `${day.split(' ').slice(2).join(' ')} ${race.date.slice(0, 4)}`;
+  return [when, optionsLabel(options), inCity ? null : `${race.city}, a ${km} km de ${city}`].filter(Boolean).join(' · ');
+}
+
+const STATE: Readonly<Record<RaceEvent['registration'], string | null>> = { open: 'Abiertas', soon: 'Pronto', closed: 'Cerradas', sold_out: 'Agotadas', unknown: null };
+
+/** State of the registrations, short; null when its page does not say. */
+export function registrationLabel({ registration, opensOn }: Pick<RaceEvent, 'registration' | 'opensOn'>): string | null {
+  if (registration === 'soon' && opensOn) return `Abren el ${formatDayMedium(opensOn).split(' ').slice(1).join(' ')}`;
+  return STATE[registration];
+}
+
+/** New race form filled in with it: the longest of the distances that fit. */
+export function racePreset({ race, options }: NearbyRace): Partial<RaceFormState> {
+  return { name: race.name.slice(0, 80), date: race.date, distance: ownDistance(options[options.length - 1]), location: race.city };
+}
+
+const isTier = (value: string): value is RaceTier => TIER_RULES.some((r) => r.tier === value);
+
+export interface NoticeQuestion {
+  text: string;
+  /** null = not answered yet. */
+  answer: boolean | null;
+  answered: string;
+}
+
+/** What a race notice asks, and what was answered; null when it asks nothing. */
+export function noticeQuestion({ type, data }: Pick<AppNotification, 'type' | 'data'>): NoticeQuestion | null {
+  if (type !== 'race_open' || typeof data.question !== 'string') return null;
+  const tier = isTier(data.question) ? data.question : null;
+  if (!tier && data.question !== 'openings') return null;
+  const answer = typeof data.answer === 'boolean' ? data.answer : null;
+  return {
+    text: tier ? `¿Quieres avisos de ${tierPlural(tier)}?` : '¿Quieres seguir recibiendo estos avisos?',
+    answer,
+    answered: `${answer ? 'Con' : 'Sin'} avisos de ${tier ? tierPlural(tier) : 'inscripciones'}`,
+  };
+}
+
+/** Already among the athlete's own races. */
+export function isAdded(race: Pick<RaceEvent, 'name' | 'date'>, mine: readonly { name: string; date: ISODate }[]): boolean {
+  return mine.some((r) => r.date === race.date && r.name === race.name.slice(0, 80));
+}

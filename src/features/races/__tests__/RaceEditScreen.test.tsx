@@ -32,12 +32,16 @@ jest.mock('@/data/queries', () => ({
   useDeleteRace: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
 
+let mockNearby: unknown[] = [];
+jest.mock('@/features/races/useNearby', () => ({ useNearby: () => ({ nearby: mockNearby, cities: [], isLoading: false }) }));
+
 jest.setTimeout(30000);
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockRouter.canGoBack.mockReturnValue(true);
   mockParams = {};
+  mockNearby = [];
 });
 
 describe('races/edit', () => {
@@ -64,6 +68,14 @@ describe('races/edit', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir carrera' }));
     expect(mockCreate).toHaveBeenCalledTimes(1);
     expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ priority: 'A', name: expect.stringMatching(/^Olímpico de \p{L}+$/u) });
+  });
+
+  test('from «Cerca de ti»: name, day, distance and place come filled in', async () => {
+    mockParams = { near: '10k' };
+    mockNearby = [{ race: { id: '10k', name: '10K FACSA Castelló', date: '2099-02-14', city: 'Castelló de la Plana' }, options: [{ kind: 'run', km: 10 }] }];
+    await render(<RaceEditScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir carrera' }));
+    expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ name: '10K FACSA Castelló', date: '2099-02-14', distance: 'run_10k', location: 'Castelló de la Plana' });
   });
 
   test('a B race asks how to prepare it, with a one-line hint, and saves the choice', async () => {
