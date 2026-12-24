@@ -66,6 +66,8 @@ function RootNavigator() {
         <Stack.Screen name="ranking" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         {/* Answered or «Ahora no», never swiped away: that is what puts it off to the next entry. */}
         <Stack.Screen name="about-you" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+        {/* A swipe down leaves it unanswered: nothing is shared. */}
+        <Stack.Screen name="heart-rate" options={{ ...modal, title: '' }} />
         <Stack.Screen name="talk" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="meal" options={{ ...modal, title: 'Comida' }} />
         <Stack.Screen name="briefing" options={{ ...modal, title: 'Informe de hoy' }} />

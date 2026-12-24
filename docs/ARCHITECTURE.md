@@ -283,6 +283,7 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `index` | orch | auth/onboarding gate |
 | `sign-in`, `verify` (`?email`) | ui-account | email OTP + Apple; demo hint |
 | `onboarding` | ui-account | multi-step profile setup (what the app is for first, «Sobre ti» before the plan), sets `onboardedAt` |
+| `heart-rate` | ui-account | May friends see the heart rate? Yes or no, asked once by itself (§37) |
 | `about-you` | ui-account | **Sobre ti** full screen: the required questions still unanswered, opened by itself on every entry until they are answered (§34) |
 | `(tabs)/today` | ui-plan | Hoy |
 | `(tabs)/week` (`?week=YYYY-MM-DD`) | ui-plan | Plan |
@@ -1306,11 +1307,14 @@ we do with each item: `docs/research/06-strava-actividad.md`. Tests: `domain/__t
 - **Storage** — `workout_streams` (`streams`, `heart`, `bests`, and `external_id`: a session linked to another activity later does not show them; no client access, ≤ 128 KB and ≤ 32 KB by check; up to 15 KB in real files). Places («1.º de 12») are
   computed on reading, among the sessions of that sport *up to that day*. `workout_routes.waypoints` (9 positions) finds the same route on other days.
 - **Privacy** — `get_feed_activity`: `summary` gets no series; `full` gets them; the heart rate (series, zones, mean, maximum, drift, decoupling) needs
-  `full` *and* `profiles.share_heart_rate` (Tú › Perfil y zonas › «Compartir mi pulso», on by default because `full` friends already saw the mean and the
-  maximum). It is checked on every read, so switching it off also covers old sessions. `score`, `tss` and `kcal` can depend on the heart rate in part and
+  `full` *and* `profiles.share_heart_rate` `= true`. The column is null until the athlete answers, existing accounts included, and
+  null shares nothing: consent is a yes, and the rule lives in the server. It is checked on every read, so the answer also covers old sessions.
+  The app asks once per device (`/heart-rate`, `features/account/useHeartRatePrompt.ts`): 2.4 s after an entry in which nothing else has opened over Hoy, with
+  «Sobre ti» answered, never on a Monday (ranking) nor in the 10 minutes after signing up. «Sí» and «No» look the same; closing it leaves it unanswered.
+  Later it is changed in Tú › Perfil y zonas › «Compartir mi pulso». `score`, `tss` and `kcal` can depend on the heart rate in part and
   stay with it off (the policy says so). A friend never gets the bounds of the zones, W/kg nor the other
   times over the route. The series plus the seconds per zone allow an estimate of the bounds: `docs/PRIVACY.md` says so.
-  **Any new place that shows heart rate to a friend must check `share_heart_rate`.**
+  **Any new place that shows heart rate to a friend must check that `share_heart_rate` is true.**
 - **Screens** — `features/activity/ActivityBody.tsx` draws both `/activity/[id]` (friend) and `/workout/[id]` (own, `OwnActivity.tsx`): figures, map (line by
   heart rate, pace, power, height, gradient or time; own screen), one card per series read all at once with a finger, tables that point at the map and the charts when tapped,
   power curve and 25 W bands. Models without React: `streamModel`, `mapModel`, `tableModel`, `powerModel`, `zoneModel`.

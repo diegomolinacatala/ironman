@@ -180,7 +180,7 @@ function healthDetail(db: DemoDb, w: Workout): ActivityDetail | null {
 
 /** Mirrors `private.workout_series()` (+ `private.same_route()` for the athlete). */
 export function demoDetailFor(db: DemoDb, w: Workout, mine: boolean): ActivityDetail | null {
-  const shared = mine || profileOf(db, w.userId)?.shareHeartRate !== false;
+  const shared = mine || profileOf(db, w.userId)?.shareHeartRate === true;
   const health = w.completed?.source === 'healthkit' ? healthDetail(db, w) : null;
   const series = health ?? seriesOf(db, w);
   if (!series) return null;

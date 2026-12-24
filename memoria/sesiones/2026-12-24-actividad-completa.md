@@ -11,7 +11,7 @@
 | Pregunta | Decisión | Motivo |
 | --- | --- | --- |
 | Qué se guarda | Un resumen de como mucho 360 puntos por sesión en `workout_streams`, no el fichero | Unos 15 KB como mucho en ficheros reales; el original sigue en Garmin o COROS |
-| El pulso | En su propia columna y con su interruptor, encendido de serie | Quien comparte «Todo» ya enseñaba la media y la máxima. **David puede preferirlo apagado de serie** |
+| El pulso | En su propia columna. La app pregunta una vez si se comparte y, sin un «sí», nadie lo ve | Es un dato de salud. Lo decidió David; antes estaba encendido de serie en la rama |
 | COROS | Sí se puede: el conector oficial da el FIT. Con permiso aparte | COROS pide que la persona lo acepte |
 | Apple Salud | Solo el pulso | Ritmo, potencia y ruta piden permisos nuevos |
 | Subidas | Detectadas solas: 500 m, 35 m y 3 % como mínimo | Los segmentos de Strava necesitan a millones de personas. Las categorías sí son las suyas |
@@ -36,6 +36,6 @@
 **Pendiente.**
 - Desplegar en orden: `20261226000100_workout_streams.sql`, funciones `garmin` y `coros`, app.
 - Nico (y quien ya tenga COROS conectado): activar «Recorrido y gráficas» en Tú › Reloj.
-- **Decisión de David y Diego:** el pulso se comparte de serie con quien tiene «Todo». Al desplegar, los amigos pasan de ver la media y la máxima a ver la gráfica entera, también de sesiones pasadas. El revisor de privacidad recomienda preguntarlo una vez o dejarlo apagado, porque es un dato de salud (RGPD).
+- Avisar al equipo: al desplegar, los amigos dejan de ver también la media y la máxima hasta que cada persona actualice la app y diga que sí.
 - Elegir ideas: están en el inventario, con «serie a serie» como primera recomendación.
 - La documentación de COROS nombra ahora `queryActivitySummary` y nuestra sincronización llama a `getActivityDetail`: revisarlo.

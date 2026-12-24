@@ -5,7 +5,8 @@
 --    from the heart rate, apart from the rest, so that leaving it out is leaving out one column. `bests`
 --    is apart too: ranking them must not read every series. workout_routes.waypoints: positions along the
 --    track, to recognise the same route on another day.
--- 2. profiles.share_heart_rate: whether friends with visibility 'full' also see the heart rate.
+-- 2. profiles.share_heart_rate: whether friends with visibility 'full' also see the heart rate. Null = not
+--    asked yet, also for the accounts that already exist, and then nobody sees it: only a yes shares it.
 --    profiles.coros_files: the athlete agreed to bring the file of each COROS session.
 -- 3. get_feed_activity(): adds `streams` and `heart`. The heart rate (also its mean, maximum, drift and
 --    decoupling) only with share_heart_rate. A friend never gets where the zones start: it would tell
@@ -35,7 +36,7 @@ grant all on public.workout_streams to service_role;
 alter table public.workout_routes add column if not exists waypoints jsonb
   check (waypoints is null or (jsonb_typeof(waypoints) = 'array' and jsonb_array_length(waypoints) = 9));
 
-alter table public.profiles add column if not exists share_heart_rate boolean not null default true;
+alter table public.profiles add column if not exists share_heart_rate boolean;
 alter table public.profiles add column if not exists coros_files boolean not null default false;
 grant update (share_heart_rate, coros_files) on public.profiles to authenticated;
 
@@ -169,7 +170,7 @@ as $$
   found as (
     select e.id as event_id, p.id as actor_id, p.display_name, w.*,
       (e.actor_id = me.id or p.visibility = 'full') as is_full,
-      (e.actor_id = me.id or (p.visibility = 'full' and p.share_heart_rate)) as with_heart,
+      (e.actor_id = me.id or (p.visibility = 'full' and p.share_heart_rate is true)) as with_heart,
       e.actor_id = me.id as is_mine,
       case when e.actor_id = me.id then r.polyline when p.visibility = 'full' then r.shared_polyline end as route
     from me

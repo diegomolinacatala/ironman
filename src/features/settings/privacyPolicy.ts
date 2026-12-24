@@ -93,7 +93,7 @@ const USES: PrivacySectionContent = {
 const FRIENDS_POINT: PrivacyPoint = {
   icon: 'together',
   title: 'Tus amigos',
-  text: 'Solo lo que elijas en Tú › Perfil y zonas. El pulso de tus entrenos, si compartes «todo» y no lo apagas. Nunca tu sueño, tu recuperación, tus lesiones ni los títulos de tu calendario.',
+  text: 'Solo lo que elijas en Tú › Perfil y zonas. El pulso de tus entrenos, solo si dices que sí. Nunca tu sueño, tu recuperación, tus lesiones ni los títulos de tu calendario.',
 };
 
 const OPERATORS_POINT: PrivacyPoint = {

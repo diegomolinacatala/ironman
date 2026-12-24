@@ -140,6 +140,8 @@ describe('notification prefs: the wake-up briefing settings', () => {
 describe('table mappers round-trip (domain → row → domain)', () => {
   it('profile', () => {
     expect(rowToProfile(profileToRow(profile))).toEqual(profile);
+    // Not asked, yes and no about the heart rate are three things.
+    expect([undefined, true, false].map((shareHeartRate) => rowToProfile(profileToRow({ ...profile, shareHeartRate })).shareHeartRate)).toEqual([undefined, true, false]);
   });
 
   it('workout', () => {

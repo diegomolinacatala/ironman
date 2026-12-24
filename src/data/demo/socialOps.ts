@@ -223,7 +223,7 @@ export function feedActivityFor(db: DemoDb, me: UUID, eventId: UUID): FeedActivi
   const { notes: _notes, source: _source, externalId: _externalId, completedAt: _completedAt, analyzedAt: _analyzedAt, streamsAt: _streamsAt, ...numbers } = w.completed ?? {};
   const score = demoScore(db, w);
   const { avgHr, maxHr, decouplingPct, hrDriftBpm, ...rest } = numbers;
-  const heart = actor.id === me || actor.shareHeartRate !== false ? Object.fromEntries(Object.entries({ avgHr, maxHr, decouplingPct, hrDriftBpm }).filter(([, v]) => v !== undefined)) : {};
+  const heart = actor.id === me || actor.shareHeartRate === true ? Object.fromEntries(Object.entries({ avgHr, maxHr, decouplingPct, hrDriftBpm }).filter(([, v]) => v !== undefined)) : {};
   const all = { ...rest, ...heart, ...(score !== null ? { score } : {}) };
   const detail = full ? demoDetailFor(db, w, actor.id === me) : null;
   return {

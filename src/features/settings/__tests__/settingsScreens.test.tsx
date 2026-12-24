@@ -557,7 +557,12 @@ describe('Disponibilidad', () => {
 });
 
 describe('Perfil', () => {
-  test('each one can stop sharing their heart rate; the other two levels never carry it', async () => {
+  test('the heart rate is shared only after a yes, and each one can stop; the other two levels never carry it', async () => {
+    mockState.profile = { ...mockProfile, shareHeartRate: undefined };
+    await render(<ProfileSettingsScreen />);
+    expect(screen.getByRole('switch', { name: 'Compartir mi pulso' }).props.value).toBe(false);
+    await screen.unmount();
+    mockState.profile = { ...mockProfile, shareHeartRate: true };
     await render(<ProfileSettingsScreen />);
     const row = screen.getByRole('switch', { name: 'Compartir mi pulso' });
     expect(row.props.value).toBe(true);

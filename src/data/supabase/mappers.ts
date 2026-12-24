@@ -143,7 +143,7 @@ export function rowToProfile(row: ProfileRow): Profile {
     ...(weatherPlace ? { weatherPlace } : {}),
     ...(trainingPrefs ? { trainingPrefs } : {}),
     ...(journalHabits.length > 0 ? { journalHabits } : {}),
-    ...(row.share_heart_rate === false ? { shareHeartRate: false } : {}),
+    ...(typeof row.share_heart_rate === 'boolean' ? { shareHeartRate: row.share_heart_rate } : {}),
     ...(row.coros_files === true ? { corosFiles: true } : {}),
     id: row.id,
     username: row.username,
@@ -188,7 +188,7 @@ export function profileToRow(profile: Profile): ProfileRow {
     places: profile.places ?? null,
     week_questions: profile.weekQuestions ?? null,
     journal_habits: profile.journalHabits ?? null,
-    share_heart_rate: profile.shareHeartRate ?? true,
+    share_heart_rate: profile.shareHeartRate ?? null,
     coros_files: profile.corosFiles ?? false,
     created_at: profile.createdAt,
   };

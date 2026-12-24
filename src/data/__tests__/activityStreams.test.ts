@@ -119,11 +119,14 @@ describe('the demo', () => {
     expect(JSON.stringify(all.detail)).not.toContain('bounds');
     expect(all.detail?.sameRoute).toEqual([]);
 
-    await patchAlex({ shareHeartRate: false });
-    const without = await opened();
-    expect(without.detail?.heart).toBeNull();
-    expect(without.detail?.streams.splits).toEqual(all.detail?.streams.splits);
-    expect(Object.keys(without.completed).filter((k) => /hr|decoupling/i.test(k))).toEqual([]);
+    // Said no, or never answered.
+    for (const shareHeartRate of [false, undefined]) {
+      await patchAlex({ shareHeartRate });
+      const without = await opened();
+      expect(without.detail?.heart).toBeNull();
+      expect(without.detail?.streams.splits).toEqual(all.detail?.streams.splits);
+      expect(Object.keys(without.completed).filter((k) => /hr|decoupling/i.test(k))).toEqual([]);
+    }
 
     await patchAlex({ visibility: 'summary', shareHeartRate: true });
     expect(await repo.getFeedActivity(all.eventId)).not.toHaveProperty('detail');

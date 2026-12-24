@@ -52,7 +52,7 @@ export function OwnActivity({ workout, athlete, scrollRef }: OwnActivityProps) {
   const weightKg = useNutritionProfile().data?.weightKg;
   if (!done || !workout.completed) return null;
   const detail = streams.data;
-  const shared = profile?.visibility === 'full' && profile.shareHeartRate !== false;
+  const shared = profile?.visibility === 'full' && profile.shareHeartRate === true;
   // COROS only gives the file of a session to who allows it (Tú › Reloj).
   const corosOff = detail === null && profile != null && !profile.corosFiles && completedSourceLabel(workout) === 'Desde COROS';
   return (

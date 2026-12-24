@@ -957,7 +957,7 @@ export interface Profile {
   thresholds: Thresholds;
   availability: Availability;
   visibility: CalendarVisibility;
-  /** Friends with «todo» also see the heart rate of my sessions; absent = yes (the column's default). */
+  /** Friends with «todo» also see the heart rate of my sessions; absent = not answered yet, and only a yes shares it. */
   shareHeartRate?: boolean;
   /** I agreed to bring the file of each COROS session (heart rate, pace, altitude and route); absent = no. */
   corosFiles?: boolean;

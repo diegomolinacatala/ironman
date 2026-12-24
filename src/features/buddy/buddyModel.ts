@@ -84,7 +84,7 @@ export function parseBuddyPlace(raw: string | null): BuddyPlace {
  * and settings and forms, where it covered the date and time pickers at the right edge.
  */
 const HIDDEN_ROUTES = [
-  '/talk', '/sign-in', '/verify', '/onboarding', '/about-you', '/auth',
+  '/talk', '/sign-in', '/verify', '/onboarding', '/about-you', '/heart-rate', '/auth',
   '/settings', '/event', '/races/edit', '/joint/new', '/workout/edit',
 ] as const;
 

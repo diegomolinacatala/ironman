@@ -32,12 +32,13 @@
 
 - **Tus amigos en RoadTo**, solo lo que elijas en *Tú › Perfil y zonas › Qué ven tus amigos* (todo, resumen sin títulos o solo
   ocupado). Nunca ven tu sueño, tu VFC, tu recuperación, tus lesiones, tu peso, tu alimentación ni los títulos de tus eventos de calendario.
-- **El pulso de tus entrenos** es un dato de salud y tiene su propio interruptor: *Tú › Perfil y zonas › Compartir mi pulso*.
-  Viene encendido y solo cuenta si compartes «todo»: entonces tus amigos ven el pulso de la sesión, su media y su máxima, y
-  cuánto tiempo pasaste en cada zona. No les enviamos dónde empiezan tus zonas ni tus umbrales, aunque con esos datos se pueden
+- **El pulso de tus entrenos** es un dato de salud y no se comparte hasta que dices que sí. La app te lo pregunta una vez; si no
+  contestas, solo lo ves tú. Puedes cambiarlo cuando quieras en *Tú › Perfil y zonas › Compartir mi pulso*.
+  Un «sí» solo cuenta si compartes «todo»: entonces tus amigos ven el pulso de la sesión, su media y su máxima, y
+  cuánto tiempo pasaste en cada zona, también en las sesiones que ya habías hecho. No les enviamos dónde empiezan tus zonas ni tus umbrales, aunque con esos datos se pueden
   estimar. Si lo apagas, dejan de verlo al momento, también en las sesiones pasadas. Con «todo» ven además las gráficas,
   los parciales y las marcas de la sesión, y con «resumen» solo el deporte, el día, la hora, la intensidad, la duración, la distancia y la nota. La nota, la carga y
-  las calorías pueden depender en parte del pulso, y se siguen viendo aunque lo apagues.
+  las calorías pueden depender en parte del pulso, y se ven aunque no compartas el pulso.
 - **Encargados del tratamiento** que hacen funcionar el servicio:
   - Supabase (base de datos y autenticación, servidores en la UE).
   - Apple (envío de notificaciones push).
@@ -69,7 +70,7 @@
 Los datos de Apple Salud solo se leen con tu permiso y se usan exclusivamente para las funciones de
 entrenamiento descritas. No se usan para publicidad ni se venden. Solo los reciben
 los encargados anteriores, para prestarte el servicio, y tus amigos: tus entrenos, con lo que elijas en
-*Qué ven tus amigos*, y su pulso solo si compartes «todo» y no has apagado *Compartir mi pulso*. El sueño, la VFC,
+*Qué ven tus amigos*, y su pulso solo si compartes «todo» y has dicho que sí a compartirlo. El sueño, la VFC,
 la respiración y los pasos no los ve ningún amigo. Puedes retirar el permiso en *Ajustes > Salud*.
 
 ## Conservación y borrado

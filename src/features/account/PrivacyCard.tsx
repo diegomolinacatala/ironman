@@ -22,7 +22,7 @@ export function PrivacyCard({ profile }: { profile: Shared }) {
   const [pending, setPending] = useState<Partial<Shared>>({});
   const [error, setError] = useState<string | null>(null);
   const { visibility, shareHeartRate }: Shared = { ...profile, ...pending };
-  const sharesHeart = shareHeartRate !== false;
+  const sharesHeart = shareHeartRate === true;
 
   const save = async (patch: Partial<Shared>) => {
     setPending(patch);

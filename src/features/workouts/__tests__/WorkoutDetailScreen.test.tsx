@@ -434,7 +434,7 @@ describe('workout detail · analysis', () => {
     test('its series, without repeating the figures of the rows above, and who else sees the heart rate', async () => {
       mockWorkout = { data: done(), isLoading: false };
       mockStreams = { data: hillyRun(), error: null };
-      mockProfile = { visibility: 'full' };
+      mockProfile = { visibility: 'full', shareHeartRate: true };
       await render(<WorkoutDetailScreen />);
       expect(screen.getByRole('adjustable', { name: /^Pulso: media 150/ })).toBeTruthy();
       // The row above and the axis of the charts: no third one among the figures.
@@ -448,6 +448,7 @@ describe('workout detail · analysis', () => {
 
     test.each([
       ['not shared', { visibility: 'full', shareHeartRate: false }],
+      ['not asked yet', { visibility: 'full' }],
       ['a calendar that is not open', { visibility: 'summary' }],
     ] as [string, Partial<Profile>][])('%s: only the athlete sees it', async (_name, profile) => {
       mockWorkout = { data: done(), isLoading: false };

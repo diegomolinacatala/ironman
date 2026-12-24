@@ -41,6 +41,20 @@ describe('a session along its time', () => {
     await t.close();
   });
 
+  test('nobody asked yet: a full friend sees the session without the heart rate, also of an account from before', async () => {
+    const id = await session('2026-05-01', 270);
+    const [row] = await t.admin<{ s: boolean | null }>('select share_heart_rate as s from public.profiles where id = $1', [alex]);
+    assert.equal(row?.s, null, 'not asked is not the same as no');
+    const friend = await seen(diego, id);
+    assert.ok(friend?.streams);
+    assert.ok(!/bpm|avgHr|maxHr|decoupling|hrDrift/.test(JSON.stringify(friend)));
+    assert.deepEqual((await own(alex, id))?.heart, HEART);
+    // A yes covers the sessions of before. It is undone so that the tests below start clean.
+    await t.asUser(alex, 'update public.profiles set share_heart_rate = true where id = $1', [alex]);
+    assert.ok((await seen(diego, id))?.heart);
+    await t.admin('delete from public.workouts where id = $1', [id]);
+  });
+
   test('the athlete gets everything; a full friend, all but where the zones start; nobody else, nothing', async () => {
     const id = await session('2026-06-01', 250);
     assert.deepEqual(await own(alex, id), {

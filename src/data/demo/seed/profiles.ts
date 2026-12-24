@@ -71,6 +71,7 @@ export function seedProfiles(createdAt: ISODateTime): Profile[] {
       poolDays: [1, 3],
     },
     visibility: 'full',
+    shareHeartRate: true,
     coachNotes: 'Trabaja de 9 a 17:30. Fútbol 7 algún martes.',
     onboardedAt: createdAt,
     aiConsentAt: null,

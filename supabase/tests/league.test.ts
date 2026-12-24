@@ -79,6 +79,7 @@ describe('nota, stickers and the weekly league', () => {
   test('a feed session opens with its numbers for a full friend, without them for a summary one, never the notes', async () => {
     const [w] = await t.asUser<{ id: string }>(alex, `insert into public.workouts (date, start_time, sport, title, duration_min, intensity) values ($1, '07:00', 'run', 'Series', 60, 'threshold') returning id`, ['2026-05-20']);
     await t.asUser(alex, `update public.workouts set status = 'completed', completed = $2::jsonb where id = $1`, [w?.id, JSON.stringify({ durationMin: 58, avgHr: 162, rpe: 8, notes: 'privado', externalId: 'x' })]);
+    await t.asUser(alex, 'update public.profiles set share_heart_rate = true where id = $1', [alex]);
     const event = (await feedOf(diego)).find((f) => f.payload['workoutId'] === w?.id);
     assert.ok(event);
     const open = async (user: string) => (await t.asUser<{ a: Record<string, unknown> | null }>(user, 'select public.get_feed_activity($1) as a', [event.id]))[0]?.a;
