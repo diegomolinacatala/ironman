@@ -96,7 +96,10 @@ function Media({ post, session, live, onPress }: { post: FeedPost; session: Sess
   );
   return (
     <View onLayout={onLayout}>
-      {width === 0 ? null : count > 1 ? (
+      {width === 0 ? (
+        // Its height from the start, or the list would jump once it is measured.
+        <View style={[styles.photo, { width: count > 1 ? '86%' : '100%' }]} />
+      ) : count > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={box.width + space.sm} decelerationRate="fast">
           {body}
         </ScrollView>
