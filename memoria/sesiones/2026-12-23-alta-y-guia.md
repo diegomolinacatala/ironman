@@ -26,7 +26,7 @@
 **Revisión (24-12).** Seis agentes de IA con miradas distintas (usuaria nueva, diseño, accesibilidad, datos, ingeniería y escéptico) recorrieron las tres maneras de enseñar en la web y en el código, en cuatro rondas y una confirmación. Acabaron en 9 o más todas. Lo que más cambió: los días con dos entrenos la guía va encima de ellos en vez de callar (a quien entrena mucho solo le hablaba en 1 de 9 entradas), y quien no dice su nivel empieza con un plan de principiante.
 
 **Pendiente.**
-- David elige la A, «El coach te lo enseña» (24-12), rama `feat/onboarding-coach`. La PR 29 va antes. La PR 37 toca los mismos archivos: hay que encajarla en la elegida.
+- David elige la A, «El coach te lo enseña» (24-12), rama `feat/onboarding-coach`. La PR 29 va antes. La 37 y la 38 ya están encajadas (abajo).
 - Probar en un iPhone: permisos de iOS, Apple Salud, vibración y VoiceOver. Solo se ha visto en la web.
 - Enseñar a Diego cómo quedan sus pasos guiados en una pantalla y las notas de App Review.
 
