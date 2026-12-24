@@ -191,7 +191,8 @@ export function kmBetween(a: { lat: number; lon: number }, b: { lat: number; lon
 
 /** The athlete's cities for races: the located ones of «Sitios y tiempo» and the extra ones, without repeats. */
 export function raceCities(places: TrainingPlaces | null | undefined, prefs: RacePrefs | null | undefined, weatherPlace?: WeatherPlace | null): WeatherPlace[] {
-  const own = [places?.home ?? weatherPlace, places?.away].flatMap((p) => (p && p.lat !== undefined && p.lon !== undefined ? [{ name: p.name, lat: p.lat, lon: p.lon }] : []));
+  const main = places?.home.lat === undefined ? weatherPlace : places.home;
+  const own = [main, places?.away].flatMap((p) => (p && p.lat !== undefined && p.lon !== undefined ? [{ name: p.name, lat: p.lat, lon: p.lon }] : []));
   return [...own, ...(prefs?.cities ?? [])].filter((city, i, all) => all.findIndex((c) => kmBetween(c, city) <= CITY_KM) === i);
 }
 

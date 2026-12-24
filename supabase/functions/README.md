@@ -16,6 +16,7 @@ crea el cliente de Supabase y conecta las piezas.
 | `ics` | `GET /ics/<secreto>.ics` (suscripción `webcal://`) | secreto personal en la ruta (scope `ics`) | `false` |
 | `push-dispatch` | `POST /push-dispatch` (trigger `pg_net` + barrido `pg_cron`) | clave secreta del servidor en `apikey` | `false` |
 | `morning` | `POST /morning` con `{ action: 'sweep' }` (informe al despertar, `pg_cron` cada 5 min) | clave secreta del servidor en `apikey` | `false` |
+| `races` | `POST /races` con `{ action: 'sweep' }` (carreras cerca: lee las webs oficiales y avisa de las inscripciones, `pg_cron` cada hora; `RACES_CATALOG_URL` opcional) | clave secreta del servidor en `apikey` | `false` |
 | `garmin` | `POST /garmin` con `{ action }` | JWT del usuario (`connect`, `disconnect`, `sync`) · clave secreta en `apikey` (`sync_all`) | `false` (el JWT se verifica en el código) |
 | `apple-revoke` | `POST /apple-revoke` con `{ authorizationCode }` | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `coros` | `POST /coros` con `{ action }` · `GET /coros/callback` (vuelta de COROS tras autorizar) | JWT del usuario (`start`, `sync`, `disconnect`) · clave secreta en `apikey` (`sync_all`) · `state` cifrado (callback) | `false` (el JWT se verifica en el código) |

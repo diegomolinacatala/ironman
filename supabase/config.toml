@@ -188,3 +188,7 @@ verify_jwt = false
 # same pattern as meal; 503 ai_unavailable without the worker.
 [functions.plan-import]
 verify_jwt = false
+
+# Races near the athlete: hourly sweep called by pg_cron with the server secret key (checked in code), like morning.
+[functions.races]
+verify_jwt = false

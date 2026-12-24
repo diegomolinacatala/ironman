@@ -802,8 +802,9 @@ export interface RaceEvent {
   registration: RegistrationState;
   /** Announced opening day (state 'soon'). */
   opensOn: ISODate | null;
-  web: string;
-  /** Registration page linked from the official one. */
+  /** Official page; null = only `entry` is linked. At least one of them is set. */
+  web: string | null;
+  /** Registration page. */
   entry: string | null;
 }
 
