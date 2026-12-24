@@ -53,6 +53,9 @@
   - **Apple (Apple Maps)**, en el iPhone con iOS 17 o posterior.
   - **OpenStreetMap** (Fundación OpenStreetMap), en la versión web y en iPhone con iOS anterior. Los
     datos del mapa son © colaboradores de OpenStreetMap (licencia ODbL).
+- **Tu cuenta de COROS o de Garmin**, solo si la conectas para que tus entrenos lleguen al reloj: enviamos el nombre, la fecha, los
+  pasos y los objetivos (pulso, ritmo o potencia) de tus sesiones de carrera y bici de hoy y de mañana. Nunca notas, lesiones ni
+  datos de salud. Lo apagas en *Tú › Reloj*; lo que ya está en tu cuenta se queda allí.
 - **Tu propio Claude**, solo si tú creas el conector: lo que tu Claude lea o escriba en la app queda
   sujeto también a tu relación con Anthropic. La app no envía nada a Anthropic por su cuenta.
 
