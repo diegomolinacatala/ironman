@@ -36,6 +36,7 @@
 **Pendiente.**
 - Desplegar en orden: `20261226000100_workout_streams.sql`, funciones `garmin` y `coros`, app.
 - Nico (y quien ya tenga COROS conectado): activar «Recorrido y gráficas» en Tú › Reloj.
+- Antes de desplegar, confirmar que ninguna base tiene ya `profiles.share_heart_rate`: una versión anterior de esta migración, que nunca se ha desplegado, la creaba en `true`.
 - Avisar al equipo: al desplegar, los amigos dejan de ver también la media y la máxima hasta que cada persona actualice la app y diga que sí.
 - Elegir ideas: están en el inventario, con «serie a serie» como primera recomendación.
 - La documentación de COROS nombra ahora `queryActivitySummary` y nuestra sincronización llama a `getActivityDetail`: revisarlo.

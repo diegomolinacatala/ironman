@@ -7,7 +7,7 @@ import { weekdayOf } from '@/domain/dates';
 import type { ISODate } from '@/domain/types';
 import { nextQuestion, startContext } from '@/features/context/interviewModel';
 import { isTabPath } from '@/features/social/notificationModel';
-import { setPendingFlags, usePendingFlags } from '@/features/today/pendingFlags';
+import { usePendingFlags } from '@/features/today/pendingFlags';
 
 export const HEART_RATE_ROUTE = '/heart-rate';
 const HOME_PATH = '/today';
@@ -22,6 +22,7 @@ let taken = false;
 /**
  * Asks once whether friends may see the heart rate. Only a yes shares it (the server's rule), so waiting is safe:
  * it opens on an entry when Hoy has been alone, with «Sobre ti» answered and never on a Monday (the ranking's day).
+ * `ready`: the check-in is known (the morning ritual goes first) and no sheet of Hoy is open.
  */
 export function useHeartRatePrompt({ today, ready }: { today: ISODate; ready: boolean }): void {
   const { data: profile, isSuccess, isFetching } = useProfile();
@@ -39,16 +40,15 @@ export function useHeartRatePrompt({ today, ready }: { today: ISODate; ready: bo
   }, [pathname, entry]);
 
   useEffect(() => {
-    if (!due || !id || !onboardedAt) return undefined;
+    if (!due || !onboardedAt) return undefined;
     const timer = setTimeout(() => {
       // Hoy may be mounted twice: the first one opens it.
       if (taken || Date.now() - Date.parse(onboardedAt) < SIGN_UP_MS) return;
       taken = true;
-      setPendingFlags({ heartAsked: [...(flags?.heartAsked ?? []), id] });
       router.push(HEART_RATE_ROUTE);
     }, OPEN_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [due, entry, id, onboardedAt, flags]);
+  }, [due, entry, onboardedAt]);
 
   useEffect(() => {
     let left = false;

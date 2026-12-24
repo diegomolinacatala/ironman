@@ -7,7 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import HeartRateScreen from '@/app/heart-rate';
 import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
 import { finish, questionsFor } from '@/features/context/interviewModel';
-import { resetPendingFlags } from '@/features/today/pendingFlags';
+import { resetPendingFlags, setPendingFlags } from '@/features/today/pendingFlags';
 
 import { useHeartRatePrompt } from '../useHeartRatePrompt';
 
@@ -18,6 +18,7 @@ const PROFILE = { id: 'me', sports: [...SPORTS], onboardedAt: '2026-10-01T10:00:
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockStored = jest.fn();
 const mockUpdate = jest.fn<(patch: unknown) => Promise<void>>();
 let mockPath: string;
 let mockProfile: typeof PROFILE;
@@ -28,6 +29,8 @@ jest.mock('expo-router', () => ({
   usePathname: () => mockPath,
   Stack: { Screen: () => null },
 }));
+jest.mock('@/lib/storage', () => ({ readJson: async () => ({}), writeJson: async (...args: unknown[]) => mockStored(...args) }));
+jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'me' } }) }));
 jest.mock('@/data/queries', () => ({
   useProfile: () => ({ data: mockProfile, isSuccess: true, isFetching: false }),
   useUpdateProfile: () => ({ mutateAsync: mockUpdate, isPending: false }),
@@ -45,6 +48,7 @@ async function enter(): Promise<void> {
 beforeEach(async () => {
   mockPush.mockClear();
   mockBack.mockClear();
+  mockStored.mockClear();
   mockUpdate.mockReset().mockResolvedValue(undefined);
   mockPath = '/today';
   mockProfile = PROFILE;
@@ -72,6 +76,8 @@ describe('useHeartRatePrompt', () => {
     expect(mockPush).not.toHaveBeenCalled();
     await wait();
     expect(mockPush.mock.calls).toEqual([['/heart-rate']]);
+    // What the screen does when it is seen.
+    await act(async () => setPendingFlags({ heartAsked: ['me'] }));
     await enter();
     await wait();
     expect(mockPush).toHaveBeenCalledTimes(1);
@@ -105,7 +111,7 @@ describe('useHeartRatePrompt', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  test('nor on a Monday, nor before knowing whether the morning ritual opens', async () => {
+  test('nor on a Monday, nor before knowing whether the morning ritual opens, nor over a sheet of Hoy', async () => {
     await mount('2026-10-26');
     await mount(TUESDAY, false);
     await enter();
@@ -131,6 +137,7 @@ describe('/heart-rate', () => {
   ])('«%s» is saved and closes', async (name, shareHeartRate) => {
     await open();
     expect(screen.getByText(/también de los que ya has hecho/)).toBeTruthy();
+    await waitFor(() => expect(mockStored).toHaveBeenCalledWith(expect.anything(), { heartAsked: ['me'] }));
     expect(mockUpdate).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name }));
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));

@@ -7,6 +7,7 @@
 --    track, to recognise the same route on another day.
 -- 2. profiles.share_heart_rate: whether friends with visibility 'full' also see the heart rate. Null = not
 --    asked yet, also for the accounts that already exist, and then nobody sees it: only a yes shares it.
+--    share_heart_rate_at: when that answer was given, by the server's clock.
 --    profiles.coros_files: the athlete agreed to bring the file of each COROS session.
 -- 3. get_feed_activity(): adds `streams` and `heart`. The heart rate (also its mean, maximum, drift and
 --    decoupling) only with share_heart_rate. A friend never gets where the zones start: it would tell
@@ -38,7 +39,28 @@ alter table public.workout_routes add column if not exists waypoints jsonb
 
 alter table public.profiles add column if not exists share_heart_rate boolean;
 alter table public.profiles add column if not exists coros_files boolean not null default false;
+alter table public.profiles add column if not exists share_heart_rate_at timestamptz;
 grant update (share_heart_rate, coros_files) on public.profiles to authenticated;
+
+create or replace function private.stamp_heart_rate_answer()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.share_heart_rate is distinct from old.share_heart_rate then
+    new.share_heart_rate_at := case when new.share_heart_rate is null then null else now() end;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.stamp_heart_rate_answer() from public, anon, authenticated;
+grant execute on function private.stamp_heart_rate_answer() to service_role;
+
+drop trigger if exists profiles_heart_rate_answer on public.profiles;
+create trigger profiles_heart_rate_answer
+  before update of share_heart_rate on public.profiles
+  for each row execute function private.stamp_heart_rate_answer();
 
 -- What a session has along its time: {streams, heart}; null when it has no series, or when it is no
 -- longer the activity they came from (undone and marked by hand). Its best efforts carry their position

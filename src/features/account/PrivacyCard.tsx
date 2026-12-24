@@ -56,7 +56,7 @@ export function PrivacyCard({ profile }: { profile: Shared }) {
         <List>
           <SwitchRow
             title="Compartir mi pulso"
-            subtitle={sharesHeart ? 'Media, máxima, zonas y gráfica' : 'Solo lo ves tú'}
+            subtitle={sharesHeart ? 'En todos tus entrenos, también los pasados' : 'Solo lo ves tú'}
             value={sharesHeart}
             disabled={update.isPending}
             onChange={(next) => void save({ shareHeartRate: next })}

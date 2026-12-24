@@ -1308,7 +1308,7 @@ we do with each item: `docs/research/06-strava-actividad.md`. Tests: `domain/__t
   computed on reading, among the sessions of that sport *up to that day*. `workout_routes.waypoints` (9 positions) finds the same route on other days.
 - **Privacy** — `get_feed_activity`: `summary` gets no series; `full` gets them; the heart rate (series, zones, mean, maximum, drift, decoupling) needs
   `full` *and* `profiles.share_heart_rate` `= true`. The column is null until the athlete answers, existing accounts included, and
-  null shares nothing: consent is a yes, and the rule lives in the server. It is checked on every read, so the answer also covers old sessions.
+  null shares nothing (`share_heart_rate_at` keeps when it was answered): consent is a yes, and the rule lives in the server. It is checked on every read, so the answer also covers old sessions.
   The app asks once per device (`/heart-rate`, `features/account/useHeartRatePrompt.ts`): 2.4 s after an entry in which nothing else has opened over Hoy, with
   «Sobre ti» answered, never on a Monday (ranking) nor in the 10 minutes after signing up. «Sí» and «No» look the same; closing it leaves it unanswered.
   Later it is changed in Tú › Perfil y zonas › «Compartir mi pulso». `score`, `tss` and `kcal` can depend on the heart rate in part and

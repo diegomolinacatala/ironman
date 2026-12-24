@@ -52,6 +52,9 @@ describe('a session along its time', () => {
     // A yes covers the sessions of before. It is undone so that the tests below start clean.
     await t.asUser(alex, 'update public.profiles set share_heart_rate = true where id = $1', [alex]);
     assert.ok((await seen(diego, id))?.heart);
+    const [answer] = await t.admin<{ at: Date | null }>('select share_heart_rate_at as at from public.profiles where id = $1', [alex]);
+    assert.ok(answer?.at, 'when it was said is kept');
+    await assert.rejects(t.asUser(alex, `update public.profiles set share_heart_rate_at = '2020-01-01' where id = $1`, [alex]), /permission denied/);
     await t.admin('delete from public.workouts where id = $1', [id]);
   });
 

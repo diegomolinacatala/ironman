@@ -34,8 +34,8 @@
   ocupado). Nunca ven tu sueño, tu VFC, tu recuperación, tus lesiones, tu peso, tu alimentación ni los títulos de tus eventos de calendario.
 - **El pulso de tus entrenos** es un dato de salud y no se comparte hasta que dices que sí. La app te lo pregunta una vez; si no
   contestas, solo lo ves tú. Puedes cambiarlo cuando quieras en *Tú › Perfil y zonas › Compartir mi pulso*.
-  Un «sí» solo cuenta si compartes «todo»: entonces tus amigos ven el pulso de la sesión, su media y su máxima, y
-  cuánto tiempo pasaste en cada zona, también en las sesiones que ya habías hecho. No les enviamos dónde empiezan tus zonas ni tus umbrales, aunque con esos datos se pueden
+  Un «sí» solo cuenta si compartes «todo»: entonces tus amigos ven el pulso de la sesión con sus cifras y sus parciales, cuánto cambia a lo largo de ella, y
+  cuánto tiempo pasaste en cada zona, también en las sesiones que ya habías hecho y también los amigos que añadas después. Guardamos cuándo contestaste. No les enviamos dónde empiezan tus zonas ni tus umbrales, aunque con esos datos se pueden
   estimar. Si lo apagas, dejan de verlo al momento, también en las sesiones pasadas. Con «todo» ven además las gráficas,
   los parciales y las marcas de la sesión, y con «resumen» solo el deporte, el día, la hora, la intensidad, la duración, la distancia y la nota. La nota, la carga y
   las calorías pueden depender en parte del pulso, y se ven aunque no compartas el pulso.
