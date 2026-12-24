@@ -135,6 +135,13 @@ workflow con *submit* y responde en el Centro de resoluciones:
   | `post_comment` | `activity_comments` | borrar la fila | nada |
   | `photo` | `feed_photos` (ya oculta a todos) | borrar la fila | `update feed_photos set hidden_at = null where id = '…'` |
 
+  Lo denunciado queda copiado en `user_reports.evidence`, aunque después se borre. **Marca primero la denuncia como revisada**
+  (`update user_reports set reviewed_at = now() where id = '…'`): hasta entonces una foto no se borra, solo se oculta. Si al
+  devolver una foto da error de duplicado, su dueño ya puso otra: borra la denunciada.
+- **Tras desplegar §38**, comprueba en el *SQL editor* que la limpieza de fotos está programada:
+  `select jobname, schedule, active from cron.job where jobname = 'rti-photo-purge'` (una fila, activa). Sin ella no se cumplen
+  los 30 días de la política de privacidad.
+
   Para ver una foto: `select 'data:image/jpeg;base64,' || encode(image, 'base64') from feed_photos where id = '…'` y pega
   el resultado, sin saltos de línea, en la barra del navegador. Avisa a quien la subió de por qué se retira.
 - **Norma 1.2 (contenido de usuarios):** filtro de insultos antes de publicar (`private.reject_offensive`), denunciar en cada

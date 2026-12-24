@@ -33,9 +33,11 @@
 - **Tus amigos en RoadTo**, solo lo que elijas en *Privacidad* (todo, resumen sin títulos o solo
   ocupado). Nunca ven tus datos de salud, tus lesiones, tu alimentación ni los títulos de tus eventos de calendario.
   Tus entrenos hechos salen en *Juntos* al completarlos; en *Tú › Perfil y zonas › Qué se publica en Juntos* eliges
-  los deportes que no quieres publicar, y puedes quitar cualquier publicación. Tus comentarios y tu nombre los ven
-  quienes pueden ver esa publicación, aunque no sean amigos tuyos; tus fotos, solo tus amigos. En una quedada, el
-  mapa solo se enseña si todos los que fuisteis compartís «todo».
+  los deportes que no quieres publicar, y puedes quitar cualquier publicación. Tu nombre, tu
+  @usuario y tus me gusta, reacciones y comentarios los ven quienes pueden ver esa publicación, aunque no sean amigos
+  tuyos; tus fotos, solo tus amigos. En una quedada, el mapa solo se enseña si todos los que fuisteis compartís «todo», y
+  la publicación conjunta sale con el nombre de todos y solo puede quitarla quien la organizó. Al dejar de ser amigos o
+  bloquear a alguien se borra lo que cada uno dejó en las publicaciones del otro.
 - **Encargados del tratamiento** que hacen funcionar el servicio:
   - Supabase (base de datos y autenticación, servidores en la UE).
   - Apple (envío de notificaciones push).
@@ -75,9 +77,10 @@ datos de forma inmediata e irreversible (si entraste con Apple, también revocam
 tu Apple ID). Las claves de Garmin se guardan cifradas y se borran al desconectar.
 
 Las **fotos de los entrenos** y las **hechas en el momento** para reaccionar se borran solas a los 30 días. Las de tu cara que
-guardas para reutilizar duran hasta que las cambias o las borras en *Juntos › Reaccionar › Tus fotos*: al hacerlo
+guardas para reutilizar duran hasta que las cambias o las borras en *Juntos › Reaccionar › Mis caras*: al hacerlo
 desaparecen también de las reacciones donde las usaste. Una foto denunciada se oculta a todos al momento y la conservamos
-hasta revisar la denuncia, aunque se borre la publicación.
+hasta revisar la denuncia, aunque se borre la publicación. De una publicación o un comentario
+denunciado guardamos una copia con la denuncia.
 
 ## Tus derechos
 

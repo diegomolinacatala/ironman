@@ -1289,14 +1289,15 @@ no function changes. Tests: `supabase/tests/social-feed.test.ts`, `src/data/__te
 | What | How |
 |---|---|
 | Feed | `feed_page(p_before, p_before_id, p_limit, p_sport)`: my posts and my friends', newest first, keyset pages. `get_feed_post(event \| workout \| race)` for one. Same visibility rules as `list_feed`; people outside my friends lose their name and photo |
-| Quedada | A `joint_completed` post stands for the individual ones, with everyone's numbers in `sessions`. The map only when **every** participant shares `full`, and always `shared_polyline` |
+| Quedada | A `joint_completed` post stands for the individual ones, with everyone's numbers in `sessions`. The map only when **every** participant shares `full`, and always `shared_polyline`; the same on the individual post of a quedada. Likes, reactions and comments on the individual posts stay on them: they are not carried over to the shared one |
 | Like | `activity_likes`, `like_event(p_event_id, p_liked)`. Apart from the reaction. Not on my own post, except a quedada |
 | Reaction | `kudos` as before (one per person and post) plus `photo_id`. `set_event_reaction` takes a sticker, a saved face or a photo taken now (`instant`) |
-| Photos | `feed_photos`: JPEG bytes in Postgres, `saved` (one per sticker, until replaced or deleted), `instant` and `post` (30 days). Faces ≤ 45 kB, sessions ≤ 200 kB, 30 a day. `get_feed_photo` gives one to the owner and their friends only; the client asks for each once |
-| Comments | `activity_comments` (≤ 500 characters, flat), likes, delete mine or any on my post. `@usuario` tells that person, if they can see the post |
-| Notifications | Type `kudos` / `joint_comment` with `data.eventId`; one per person and post, regrouped without a new push while unread. `url` stays `/together` for installed builds; the app opens `/post/[id]` (`notificationHref`, `urlFromNotificationData`) |
+| Photos | `feed_photos`: JPEG bytes in Postgres, `saved` (one per sticker, until replaced or deleted), `instant` and `post` (30 days). Faces ≤ 45 kB and 400 px, sessions ≤ 200 kB and 1100 px (read from the JPEG header). Per person: 30 faces and 10 sessions a day (`feed_usage`, deleting gives none back), 20 MB in all. `get_feed_photo` gives one to the owner and their friends only; the client asks for each once |
+| Comments | `activity_comments` (≤ 500 characters, flat), likes, delete mine or any on my post. `@usuario` tells that person, if they can see the post; five at most. 100 comments a day |
+| Notifications | Type `kudos` / `joint_comment` with `data.eventId`; one per post while unread, rewritten without a new push; a mention always has its own. `url` stays `/together` for installed builds; the app opens `/post/[id]` (`notificationHref`, `urlFromNotificationData`) |
 | Quiet | `feed_mutes` (a friend), `post_mutes` (one post), `feed_prefs.hidden_sports` (sports that are not posted; `publish_workout` posts one by hand) |
-| Moderation (Apple 1.2) | `private.reject_offensive` refuses slurs in comments and quedada messages. `report_user` takes `post`, `post_comment` and `photo`; a reported photo is hidden from everyone at once (`hidden_at`) and kept for the review even if its post goes |
+| Moderation (Apple 1.2) | `private.reject_offensive` refuses slurs in comments, quedadas (messages, title, notes) and names; a title that comes from a watch is left out of the post. `report_user` takes `post`, `post_comment` and `photo`, checks that the target is of that person and visible to me, and keeps a copy in `evidence`. A reported photo is hidden from everyone at once (`hidden_at`) and kept for the review even if its owner deletes it. After five photo reports in a day by the same person, or once reviewed, only that person stops seeing it |
+| End of a friendship | `on_friendship_end`: what each one left on the other's posts (likes, reactions, comments) goes, also when blocking |
 
 shortcut: photos in the database, not in Storage: free and with the same rules as everything else. Past 200 MB in `feed_photos`, move them to a bucket.
 
@@ -1307,10 +1308,11 @@ shortcut: photos in the database, not in Storage: free and with the same rules a
 | `app/(tabs)/together.tsx` | «Actividad» (feed) and «Agenda» (quedadas, races). `Screen` takes `renderList` to put its title and pull-to-refresh on a `FlatList` |
 | `features/social/PostCard.tsx` | The card. `postModel.ts` decides its numbers, who may respond and what a sticker sends |
 | `PostMap.tsx` | Only cards on screen mount the street map (`onViewableItemsChanged`); the rest keep the bare SVG trace. So no tile is asked for ahead (OpenStreetMap's policy bans it) and few native maps are alive. Below iOS 17 there are no tiles in the feed, only the trace |
-| `ReactionSheet.tsx` | The six stickers (with my face when saved), «Foto ahora», «Tus fotos» |
+| `ReactionSheet.tsx` | The six stickers (with my face when saved), «Enviar una foto», «Mis caras» |
 | `PostConversation.tsx` | Who liked, faces, comments. In `/post/[id]` (`?by=race` = the id of a race) and `ActivitySocial.tsx` |
 | `ActivitySocial.tsx` | For any activity screen: `eventId` (a post) or `workoutId` (mine; offers «Publicar en Juntos» when it is not in the feed) |
-| `ShareSheet.tsx` | SVG → transparent PNG (`toDataURL`) → share sheet. Always the shared track |
+| `ShareSheet.tsx` | SVG → PNG on the sport's colour or transparent (`toDataURL`) → share sheet. Always the shared track |
 | `usePostActions.tsx` | Menu of a post, by role: photo, remove, no notifications, mute, report, block |
 
-Likes and reactions show at once and settle with the server's answer (`useSocialMutation`), in order per post.
+Likes and reactions show at once and settle with the server's answer (`useSocialMutation`), in order per post. Comments, photos and
+mutes ask only for that post again (`usePostMutation`), not for every page.

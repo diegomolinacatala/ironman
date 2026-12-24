@@ -109,7 +109,7 @@ export default function TogetherScreen() {
               <IconButton
                 icon="filter"
                 accessibilityLabel={filtering ? 'Quitar el filtro' : 'Filtrar por deporte'}
-                variant={filtering ? 'accent' : 'plain'}
+                variant={filtering ? 'accent' : 'filled'}
                 onPress={() => {
                   setFiltering(!filtering);
                   setSport(null);
