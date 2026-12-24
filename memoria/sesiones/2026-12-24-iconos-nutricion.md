@@ -12,7 +12,7 @@
 - **Dieta, alergias y gustos**: quien no puede tomar gel ve guayaba, o al revés; si ninguno, los hidratos van en la bebida. Sin rellenar «Tu alimentación», o sin poder leerla, salen cantidades y ningún alimento, con una fila para rellenarla.
 - La estrella de sesión clave y el estado («Hecho», «Saltado») pasan a estar junto a la hora, para que no parezcan un icono más de comida.
 - **Fuera de la tarjeta**, para que nada la contradiga: el informe de la mañana, los consejos de las sesiones y el plan de carrera ya no nombran comidas que no todos pueden tomar, y el coach sin IA responde con la dieta y las alergias. El plan de carrera ya no pasa de 700 ml por hora, el mismo tope que la tarjeta, y lleva el aviso de salud y el de etiquetas.
-- **Alérgenos** (`domain/foods.ts`): tortitas de arroz, panes y pipas de calabaza llevan los que avisan sus envases. Cambia también las recetas: quien evita la leche, el huevo, la mostaza, el sésamo, la soja o los frutos secos ve menos (siguen quedando al menos 4 desayunos y 9 comidas con una sola alergia). Escribir «gluten» en «No me gusta» quita ahora lo que lo lleva, no lo que dice «sin gluten».
+- **Alérgenos** (`domain/foods.ts`): tortitas de arroz, panes y pipas de calabaza llevan los que avisan sus envases. Cambia también las recetas: quien evita la leche, el huevo, la mostaza, el sésamo, la soja o los frutos secos ve menos (a quien come de todo le quedan al menos 4 desayunos y 9 comidas con una sola alergia). Escribir «gluten» en «No me gusta» quita ahora lo que lo lleva, no lo que dice «sin gluten».
 
 **Decisiones y por qué.**
 - Número y no iconos repetidos: tres guayabas dibujadas no caben con el deporte y la hora a 375 pt.
@@ -26,6 +26,12 @@
 - «No ha rellenado sus alergias» no es «no tiene alergias»: el dato que falta se trata como desconocido.
 - Hay geles que avisan de seis alérgenos y otros de ninguno: la app no puede decir que un gel es apto, solo qué evitar al elegir marca.
 
+**Revisión.** Tres rondas con tres revisores independientes (lógica y datos, privacidad y salud, interfaz) hasta el visto bueno de los tres.
+
 **Pendiente.**
+- El catálogo no tiene ningún desayuno vegano sin soja. Ya pasaba antes.
+- Los relojes cuentan la recuperación desde que sincronizan, no desde que acaba la sesión: hace falta guardar la hora real de fin.
+- El coach con IA sigue con sus propias cifras de hidratos por hora: cambiarlo exige pasar `npm run eval:coach`.
+- Enseñar las fuentes en pantalla antes de enviar la app a Apple.
 - Verlo en un iPhone, con VoiceOver y con la letra grande: aquí solo se ha visto en la web.
 - Que un dietista repase las cantidades antes de anunciarlo, igual que con las recetas ([[2026-12-23-alimentacion]]).

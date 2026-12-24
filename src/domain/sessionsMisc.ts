@@ -239,7 +239,7 @@ const race: SessionRecipe = {
       [
         'Sal conservador: los primeros minutos, más suave de lo que te pide el cuerpo.',
         ...(pacing ? [pacing] : []),
-        'Nada nuevo hoy: material, comida y bebida ya probados en los entrenos.',
+        'Nada nuevo ese día: material, comida y bebida ya probados en los entrenos.',
         'Come y bebe desde el principio, según tu plan.',
       ],
       'Ritmo parejo de principio a fin, sin pájara, y cruzas la meta sabiendo que lo has dado todo con cabeza.',

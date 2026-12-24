@@ -36,13 +36,12 @@ export function useFuelSheet(sessions: readonly Workout[]): FuelSheet {
   const sheet = useSheetTarget<Workout>();
   // As it is now: it may have been moved or done with the sheet open.
   const workout = sessions.find((w) => w.id === sheet.value?.id) ?? sheet.value;
-  const items = workout ? of(workout) : [];
   return {
     of,
     open: sheet.open,
     element: workout ? (
-      <Sheet visible={sheet.visible && items.length > 0} onClose={sheet.close} overline={workout.title} title="Nutrición">
-        <FuelDetail items={items} onLeave={sheet.close} />
+      <Sheet visible={sheet.visible} onClose={sheet.close} overline={workout.title} title="Nutrición">
+        <FuelDetail items={of(workout)} onLeave={sheet.close} />
       </Sheet>
     ) : null,
   };

@@ -236,7 +236,7 @@ const long: SessionRecipe = {
         step({ kind: 'work', durationMin: Math.max(0, easy), intensity: 'endurance' }, { note: 'Cadencia 85–95 rpm', cue: 'Z2 paciente: guarda piernas para los bloques.' }),
         step(
           { kind: 'work', durationMin: LONG_BLOCK_MIN, intensity: 'race', repeat: reps },
-          { cue: 'Firme pero sostenible, en posición de carrera; toma lo que vayas a tomar ese día.', target: raceTarget('bike', ctx) },
+          { cue: 'Firme pero sostenible, en posición de carrera; toma lo mismo que tomarás en carrera.', target: raceTarget('bike', ctx) },
         ),
         step({ kind: 'cooldown', durationMin: 10, intensity: 'recovery' }, { cue: COOL_CUE }),
       ],
