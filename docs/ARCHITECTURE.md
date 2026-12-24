@@ -1276,3 +1276,32 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
   when the question is about eating (`food` topic in `coach/topics.ts`). `get_planning_context` always includes `food`. Prompts are unchanged.
 - **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
 - **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.
+
+## 43. Bike routes that fit the session (2026-12-24)
+
+Migration `20261226000700_ride_routes.sql` (deploy before the function `routes`, then the app; without the function the section
+does not show). Tests: `supabase/functions/_shared/routes/routes.test.ts`, `supabase/tests/ride-routes.test.ts`,
+`domain/__tests__/rideRoutes.test.ts` (real rides), `features/rides/__tests__`, `data/__tests__/rideRoutes.test.ts`.
+
+- **Split** — the server finds rides around a place (the same for everyone who starts there); the phone fits the session on them
+  (`domain/rideRoutes.ts`), so changing the session, the FTP or the day needs no new search.
+- **Start** — the city of the day (`profiles.places`) or, when at least two of the last twelve recorded rides set off from the same place
+  less than 25 km from it, that place. Rounded to 2 decimals (about 1 km). The request never carries coordinates, so the function is
+  not a free routing proxy. The phone is never asked where it is.
+- **Engines** — Valhalla by FOSSGIS (`VALHALLA_URL`; no key, one call per second for the whole app through `provider_calls`, fair use and no
+  SLA) with the bicycle costing, which never uses motorways or roads closed to bikes; `trace_attributes` gives the road under each
+  metre. Overpass (`OVERPASS_URLS`) gives signals, stops, give-ways, level crossings, passes and towns by 0.25° squares, kept in
+  `route_controls`. Both can be replaced (own server, Stadia Maps) with a secret.
+- **A search** (`_shared/routes/build.ts`) — there and back in several directions, loops and, for hills, passes. 20-45 s, so the answer is
+  `building` and the app asks again every 5 s; the set stays in `route_pools` 60 days. 15 new searches per athlete and day.
+- **A route** (`track.ts`) — events (signal, stop, crossing, rail, yield, roundabout, turn) with the direction in which they count, road
+  pieces (kind, name, urban, one-way, unpaved), height every 100 m and `turns`: where a ride may turn round earlier. Never on a
+  one-way road, nor on a national road except at a roundabout.
+- **Fitting** — speed from watts and slope (`bikeSpeed.ts`), corrected by the athlete's last outdoor rides (0.8-1.25). The ride lasts what the plan
+  says (±12 %). Efforts look for the stretch with fewest cuts between the warm-up and the cool-down; hill efforts repeat a climb. Rests
+  under a minute and a half join their efforts.
+- **Verdict** — «Encaja»: no stop inside an effort, few slow points, none downhill. «Con pegas»: some. «No encaja» is only shown,
+  saying so, when there is nothing better; then the app also looks at rides 10 km shorter.
+- **App** — `RideRoutesSection` in the planned part of `/workout/[id]` (up to three) and `/workout/route` (map, profile, each effort, GPX).
+  Hidden for the trainer, for places with only a trainer and for rides under 30 min. The GPX carries a waypoint where each effort starts and ends.
+- **Not taken into account** — wind (the stored forecast has no direction), traffic volume, road works, and lights missing in OpenStreetMap.

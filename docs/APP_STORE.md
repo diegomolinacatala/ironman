@@ -54,7 +54,7 @@ https://diegomolinacatala.github.io/ironman/privacy/ · normas https://diegomoli
    *Ubicación aproximada* (desde el 26-11-2026): la ciudad que el atleta elige para el tiempo (*Tú ›
    Sitios y tiempo*) se guarda con sus coordenadas en el perfil. Nunca se pide
    la ubicación del iPhone (no hay permiso de ubicación) y las coordenadas solo salen del servidor hacia
-   MET Norway, redondeadas a unos 1 km. Rastreo **no**, fin **Funcionalidad de la app**.
+   MET Norway y, para buscar rutas de bici, hacia Valhalla (FOSSGIS) y Overpass (OpenStreetMap), redondeadas a unos 1 km. Rastreo **no**, fin **Funcionalidad de la app**.
 
    *Ubicación exacta* (desde el 23-12-2026): el recorrido GPS de los entrenos que llegan de Garmin
    (`workout_routes`), que los amigos pueden ver en el mapa de la actividad. *Contactos*: Apple incluye

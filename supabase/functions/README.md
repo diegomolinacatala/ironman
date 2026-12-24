@@ -156,6 +156,7 @@ npx supabase functions deploy coach briefing meal garmin mcp --use-api    # v2 (
 npx supabase functions deploy speech --use-api                            # voz natural (junto con db push de 20261105000100_speech_budget.sql y 20261105000200_speech_budget_caps.sql)
 npx supabase functions deploy morning --use-api                           # informe al despertar (tras db push de 20261128000400/000500_wake_notification*)
 npx supabase functions deploy weather --use-api                           # tiempo de las sesiones al aire libre (tras db push de 20261128000600_weather.sql; MET Norway + Nominatim, sin secretos)
+npx supabase functions deploy routes --use-api                            # rutas de bici para la sesión (tras db push de 20261226000700_ride_routes.sql; Valhalla + Overpass, sin secretos; VALHALLA_URL y OVERPASS_URLS opcionales)
 npx supabase functions deploy plan-import coach --use-api                 # importar un plan (tras db push de 20261128001000_plan_import.sql)
 npx supabase secrets set COROS_TOKEN_SECRET="$(openssl rand -base64 48)"   # conexión directa con COROS
 npx supabase functions deploy coros --use-api                             # tras db push de 20261127000100_coros_mcp.sql y 20261127000900_coros_platform.sql
@@ -416,7 +417,7 @@ el origen y el id de la actividad, y conserva su RPE, sensaciones y notas (`doma
 ```bash
 npm run test:functions        # node --test "supabase/functions/**/*.test.ts" (Node 24, TS nativo)
 cd supabase/functions
-for fn in mcp ics push-dispatch garmin apple-revoke coach briefing meal morning plan-import weather; do
+for fn in mcp ics push-dispatch garmin apple-revoke coach briefing meal morning plan-import weather routes; do
   npx --yes deno@2.9.6 check --config "$fn/deno.json" "$fn/index.ts"
 done
 ```

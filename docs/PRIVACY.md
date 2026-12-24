@@ -18,8 +18,8 @@
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Tu alimentación, si la rellenas: peso, dieta, **alergias e intolerancias**, lo que no te gusta, tu menú de la semana y tu lista de la compra | Tú | Calcular cuánto comer según lo que entrenas y proponerte recetas y menús que encajen contigo |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
-| **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
-| **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
+| **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido y saber desde qué zona sueles salir en bici. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
+| **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión, proponerte entrenar en un hueco seco o a cubierto y buscar rutas de bici cerca |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
 | Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
 | Token de notificaciones | Tu iPhone | Enviarte avisos |
@@ -47,7 +47,14 @@
   - **Nominatim (OpenStreetMap)** recibe el texto que escribes al buscar tu ciudad. Guardamos las
     búsquedas (sin saber quién las hizo) 30 días para no repetirlas.
   Puedes quitar tu ciudad cuando quieras en *Tú › Entrenamiento › Tu ciudad para el tiempo*.
-- **Mapa del recorrido.** Al abrir una sesión con recorrido, el mapa de esa zona se pide desde tu
+- **Servicios de rutas**, cuando abres una sesión de bici al aire libre y tienes una ciudad añadida, y siempre
+  desde nuestro servidor (no reciben tu dirección IP, tu nombre ni tu cuenta):
+  - **Valhalla (FOSSGIS)** recibe un punto de salida redondeado a 1 km aproximadamente y los kilómetros que se buscan. El punto es el
+    centro de tu ciudad o, si tus salidas grabadas empiezan siempre en la misma zona, esa zona.
+  - **Overpass (OpenStreetMap)**, en los servidores de dresel.systems o private.coffee, recibe el recuadro del mapa donde
+    buscar semáforos y cruces, de unos 25 km de lado.
+  Guardamos las rutas encontradas 90 días como máximo, sin saber quién las pidió, para no repetir la búsqueda.
+- **Mapa del recorrido.** Al abrir una sesión con recorrido o con rutas propuestas, el mapa de esa zona se pide desde tu
   dispositivo. Quien lo sirve recibe tu dirección IP y qué zona del mapa se pide, nunca el recorrido,
   tu nombre ni tu cuenta. La app no usa ni pide tu ubicación:
   - **Apple (Apple Maps)**, en el iPhone con iOS 17 o posterior.
