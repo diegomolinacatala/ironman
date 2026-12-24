@@ -1,14 +1,12 @@
-import { useEffect } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { QuestionChips } from '@/features/guide/QuestionChips';
-import { INTRODUCTION } from '@/features/guide/lessons';
-import { useQuiet } from '@/features/guide/quiet';
+import { useFlag } from '@/features/guide/quiet';
 import { useGuide } from '@/features/guide/useGuide';
 import { useToday } from '@/lib/useToday';
-import { Button, FadeInView, IconButton, Text, radius, space, useTheme } from '@/ui';
+import { FadeInView, radius, space, useTheme } from '@/ui';
 
 import { BUDDY_MARGIN, BUDDY_SIZE, bubbleDrop, type BuddyBounds, type BuddyPlace } from './buddyModel';
+import { CoachSays } from './CoachSays';
 
 const TAIL = 12;
 /** The tail points at the middle of the figure. */
@@ -21,12 +19,7 @@ const MAX_WIDTH = 360;
  */
 export function CoachBubble({ place, bounds }: { place: BuddyPlace; bounds: BuddyBounds }) {
   const { colors } = useTheme();
-  const step = useGuide(useToday(), useQuiet());
-  const says = step ? (step.kind === 'question' ? step.question.prompt : `${step.first ? `${INTRODUCTION} ` : ''}${step.lesson.tip}`) : null;
-  // It comes after the tabs for VoiceOver, where nobody would look for it.
-  useEffect(() => {
-    if (says) AccessibilityInfo.announceForAccessibility?.(says);
-  }, [says]);
+  const step = useGuide(useToday(), useFlag('quiet'));
   if (!step) return null;
   const right = place.side === 'right';
   const low = place.y > 0.5;
@@ -41,19 +34,7 @@ export function CoachBubble({ place, bounds }: { place: BuddyPlace; bounds: Budd
       testID="coach-bubble"
       style={[styles.bubble, right ? styles.onLeft : styles.onRight, low ? { bottom: -drop } : styles.growDown, skin, { width }]}>
       <View style={[styles.tail, right ? styles.tailRight : styles.tailLeft, low ? { bottom: drop + TAIL_OFFSET } : styles.tailHigh, skin]} />
-      <View style={styles.head}>
-        <Text variant="callout" style={styles.text}>
-          {says}
-        </Text>
-        <IconButton icon="close" size={32} onPress={step.close} accessibilityLabel="Ahora no" />
-      </View>
-      {step.kind === 'question' ? (
-        <QuestionChips step={step} />
-      ) : (
-        <View style={styles.action}>
-          <Button label={step.lesson.action} size="sm" onPress={step.open} />
-        </View>
-      )}
+      <CoachSays step={step} />
     </FadeInView>
   );
 }
@@ -76,7 +57,4 @@ const styles = StyleSheet.create({
   tailRight: { right: -TAIL / 2, borderTopWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth },
   tailLeft: { left: -TAIL / 2, borderBottomWidth: StyleSheet.hairlineWidth, borderLeftWidth: StyleSheet.hairlineWidth },
   tailHigh: { top: TAIL_OFFSET },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  text: { flex: 1, paddingTop: space.xs },
-  action: { alignSelf: 'flex-start' },
 });

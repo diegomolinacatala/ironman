@@ -84,7 +84,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'done',
     phase: 'basics',
     title: 'Marca un entreno',
-    tip: 'Cuando termines, ábrelo y pulsa «Hecho».',
+    tip: 'Cuando termines un entreno, ábrelo y pulsa «Hecho».',
     action: 'Abrir',
     href: (f) => workoutHref(f.dueWorkoutId ?? f.nextWorkoutId),
     done: (f) => f.hasCompleted || f.watchOn,

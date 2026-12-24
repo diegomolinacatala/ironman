@@ -3,10 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
-import { setQuiet } from '@/features/guide/quiet';
+import { setFlag } from '@/features/guide/quiet';
 
 import { BUDDY_PLACE_STORAGE_KEY } from '../buddyModel';
 import { CoachBuddy } from '../CoachBuddy';
+import { CoachOnTop } from '../CoachSays';
 
 let mockPathname = '/today';
 const mockStep = {
@@ -33,7 +34,8 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockGuide.mockImplementation((_today, quiet) => (quiet ? null : mockStep));
   mockPathname = '/today';
-  setQuiet(false);
+  setFlag('quiet', false);
+  setFlag('aside', false);
   await AsyncStorage.clear();
 });
 
@@ -65,11 +67,11 @@ describe('what the coach says to whoever has just arrived', () => {
   });
 
   test('says nothing while Hoy has something pending', async () => {
-    setQuiet(true);
+    setFlag('quiet', true);
     await render(<CoachBuddy />);
     await screen.findByTestId('coach-buddy');
     expect(screen.queryByTestId('coach-bubble')).toBeNull();
-    await act(async () => setQuiet(false));
+    await act(async () => setFlag('quiet', false));
     expect(screen.getByTestId('coach-bubble')).toBeTruthy();
   });
 
@@ -85,5 +87,13 @@ describe('what the coach says to whoever has just arrived', () => {
     await render(<CoachBuddy />);
     await screen.findByLabelText('Coach apartado');
     expect(screen.queryByTestId('coach-bubble')).toBeNull();
+  });
+
+  test('on a full day it speaks on top of the sessions, unless it was pushed aside', async () => {
+    await render(<CoachOnTop quiet={false} />);
+    expect(screen.getByText(mockStep.lesson.tip)).toBeTruthy();
+    await act(async () => setFlag('aside', true));
+    expect(screen.queryByTestId('coach-on-top')).toBeNull();
+    await act(async () => setFlag('aside', false));
   });
 });

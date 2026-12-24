@@ -6,9 +6,10 @@ import type { ISODate, Workout } from '@/domain/types';
 import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { BUDDY_MARGIN, BUDDY_SIZE } from '@/features/buddy/buddyModel';
+import { CoachOnTop } from '@/features/buddy/CoachSays';
 import { useContextPrompt } from '@/features/context/useContextPrompt';
 import { useGuideState } from '@/features/guide/guideStore';
-import { useSayQuiet } from '@/features/guide/quiet';
+import { useSayFlag } from '@/features/guide/quiet';
 import { useNewcomer } from '@/features/guide/stage';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
@@ -32,7 +33,7 @@ import { useWorkoutActions } from '@/features/workouts/useWorkoutActions';
 import { Screen, Text, space, useSheetTarget } from '@/ui';
 
 /** About the height of the coach's bubble with a question. */
-const BUBBLE_ROOM = 96;
+const BUBBLE_ROOM = 120;
 
 /**
  * Hoy: what do I do today? Week strip, readiness line, the chosen day's sessions, the first
@@ -56,8 +57,10 @@ export default function TodayScreen() {
   const first = pending.items[0];
   const more = moreLabel(pending.items.length);
   const asking = useContextPrompt();
-  // One thing asks at a time: the floating coach speaks only when Hoy has nothing pending, and never over a second session.
-  useSayQuiet(data.isLoading || first !== undefined || data.todayWorkouts.filter((w) => w.sport !== 'rest').length > 1);
+  // One thing asks at a time: the coach speaks only when Hoy has nothing pending, and on a full day from its own place.
+  const busy = data.isLoading || first !== undefined;
+  const fullDay = data.todayWorkouts.filter((w) => w.sport !== 'rest').length > 1;
+  useSayFlag('quiet', busy || fullDay);
   // Null = whoever was already here: nothing changes for them.
   const guide = useGuideState();
   useMorningRitual({
@@ -101,6 +104,7 @@ export default function TodayScreen() {
       <OfflineNotice />
       <WeekStrip workouts={data.weekWorkouts} weekStart={data.weekStart} today={today} selected={selected} onSelect={(date) => setPick({ date, on: today })} />
       {selected === today ? <ReadinessLine today={today} /> : null}
+      {fullDay && selected === today ? <CoachOnTop quiet={busy} /> : null}
       <TodaySessionSection data={data} date={selected} onMore={openMore} />
       {first ? (
         <PendingBlock key={first.key} item={first} state={pending} today={today} more={more ? { label: more, onPress: () => router.push('/notifications') } : null} />

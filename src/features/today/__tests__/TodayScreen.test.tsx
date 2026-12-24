@@ -5,7 +5,7 @@ import { ActionSheetIOS } from 'react-native';
 import TodayScreen from '@/app/(tabs)/today';
 import { completeKey, enqueueOffline, removeOfflineKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
 import { listenFlushRequests } from '@/data/offline/useOfflineSync';
-import { useQuiet } from '@/features/guide/quiet';
+import { useFlag } from '@/features/guide/quiet';
 import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
 import type { Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import type { WeatherForecast, WeatherHour } from '@/domain/weather';
@@ -68,6 +68,10 @@ jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (inp
 // The questions of «Sobre ti» open by themselves too: covered in context/__tests__/contextPrompt.test.tsx.
 jest.mock('@/features/context/useContextPrompt', () => ({ useContextPrompt: () => false }));
 jest.mock('@/features/guide/guideStore', () => ({ useGuideState: () => null }));
+jest.mock('@/features/buddy/CoachSays', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { CoachOnTop: () => <Text>coach encima</Text> };
+});
 jest.mock('@/features/guide/stage', () => ({ useNewcomer: () => false }));
 // Monday's podium opens by itself from Hoy: covered in social/__tests__/mondayRanking.test.tsx.
 jest.mock('@/features/social/LeagueSection', () => ({ useMondayRanking: () => undefined }));
@@ -332,17 +336,18 @@ describe('Hoy', () => {
   });
 
   test('the floating coach may speak only when nothing is pending', async () => {
-    const { result } = await renderHook(() => useQuiet());
+    const { result } = await renderHook(() => useFlag('quiet'));
     const { rerender } = await render(<TodayScreen />);
     expect(result.current).toBe(false);
     mockPending = [{ kind: 'relief', key: 'relief' }];
     await rerender(<TodayScreen />);
     expect(result.current).toBe(true);
-    // Two sessions fill Hoy: its bubble would cover the second one.
+    // Two sessions fill Hoy: its bubble would cover the second one, so it speaks on top of them.
     mockPending = [];
     mockData = data({ todayWorkouts: [makeWorkout({ id: 'a' }), makeWorkout({ id: 'b' })] });
     await rerender(<TodayScreen />);
     expect(result.current).toBe(true);
+    expect(screen.getByText('coach encima')).toBeTruthy();
   });
 
   test('shows an error with retry', async () => {

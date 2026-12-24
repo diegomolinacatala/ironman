@@ -67,7 +67,7 @@ const BUBBLE_DROP = 48;
 
 /** How far under the figure the coach's bubble starts when it grows upwards: the free space over the tabs, to cover less of Hoy. */
 export function bubbleDrop(place: BuddyPlace, bounds: BuddyBounds): number {
-  return clamp(yRange(bounds).max - placeToPoint(place, bounds).y, 0, BUBBLE_DROP);
+  return clamp(yRange(bounds).rest - placeToPoint(place, bounds).y, 0, BUBBLE_DROP);
 }
 
 /**

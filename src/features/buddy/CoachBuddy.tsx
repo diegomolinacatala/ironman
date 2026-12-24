@@ -9,6 +9,7 @@ import { useAuth } from '@/data/context';
 import { useProfile, useWorkouts } from '@/data/queries';
 import { sportLabel } from '@/domain/labels';
 import { openTalk } from '@/features/accessory/coachActions';
+import { useSayFlag } from '@/features/guide/quiet';
 import { useToday } from '@/lib/useToday';
 import { haptics, timing, usePressMotion, useTheme } from '@/ui';
 
@@ -58,6 +59,8 @@ function FloatingBuddy({ speaks }: { speaks: boolean }) {
     setPlace(next);
     AsyncStorage.setItem(BUDDY_PLACE_STORAGE_KEY, JSON.stringify(next)).catch(() => undefined);
   }, []);
+
+  useSayFlag('aside', place?.tucked === true);
 
   const x = useSharedValue(0);
   const y = useSharedValue(0);
