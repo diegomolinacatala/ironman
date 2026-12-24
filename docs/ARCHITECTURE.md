@@ -1276,3 +1276,55 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
   when the question is about eating (`food` topic in `coach/topics.ts`). `get_planning_context` always includes `food`. Prompts are unchanged.
 - **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
 - **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.
+
+## 42. The «i» of the technical words (2026-12-24)
+
+Asked by David: whoever has never trained with data understands every metric, chart and word of sport or food without leaving the
+screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: `domain/__tests__/glossary.test.ts`,
+`ui/__tests__/InfoButton.test.tsx`.
+
+- **Texts** — `src/domain/glossary.ts`: `GLOSSARY` (title and text by `TermId`). Two or three sentences: what it is, what it is for,
+  why it matters. They describe what the app computes, so they change with the maths; the ranking text reads its figures from `LEAGUE`.
+- **Button** — `InfoButton` (`src/ui`): 16 pt glyph, 44 pt to touch, «Información sobre …» for VoiceOver, the house `Sheet`. `Section`,
+  `Metric` and `TextField` take it as `info="…"`. VoiceOver reads a `Pressable` or an `accessible` view as one, so the button is always
+  a sibling: `InfoCorner` puts it on top of a card.
+- **New term** — one entry in `GLOSSARY` and `info="id"` (or `<InfoButton term="id" />`) beside the word. The type gives the ids and
+  the test checks length, exclamation marks, dashes, emoji and trademarks (§10).
+- **One per word and screen**, beside the word it explains. None where the screen already says it, for everyday words, or on a row that
+  is a button and leads to the explained word (`ReadinessLine` in Hoy, the race line of Progreso).
+
+| Screen | Terms |
+| --- | --- |
+| Tú › Perfil y zonas · Preferencias | `ftp` `thresholdPace` `css` `maxHr` `thresholdHr` `restingHr` `zones` · `intensityModel` |
+| Progreso · suggested threshold | `fitness` `recovery` · `ftp`, `thresholdPace` or `maxHr` |
+| `/stats/form` · `/stats/recovery` · `/stats/week` | `fitness` `fatigue` `freshness` · `hrv` `restingHr` · `compliance` |
+| Progreso › Estadísticas | `intensitySplit` `easyRuns` `load` |
+| Report and check-in | `readiness` `sleepScore` `hrv` `bodyBattery` |
+| Session, its form and «Hecho» | `zones` · `zones` `keySession` `brick` · `rpe` |
+| Plan › Temporada | `phases`, `recoveryWeek` or `taper`, by the kind of the week (`weekTerm`) |
+| `/races` and its food sheet | `prediction` · `carbsPerHour` `sodium` |
+| `/nutrition` · recipe | `dayTarget` or `carbLoading`, `macros`, `carbsPerHour` · `macros` |
+| `/ranking` | `league` |
+
+Written and not placed yet, because other branches were changing those screens: `score`, `avgHr`, `normalizedPower`, `best20`,
+`decoupling` and `efficiency` (the activity and the feed).
+
+Sources of the texts:
+
+| Terms | Source |
+| --- | --- |
+| FTP, normalised power, best 20 minutes | TrainingPeaks: «Power Training Levels», «What Is Threshold Power?», «Normalized Power» |
+| CSS | Wakayoshi 1992; PMC10875687, PMC6942486 |
+| Maximum, threshold and resting heart rate, zones | Tanaka 2001 (PubMed 11153730), PMC7523886; Friel's guide to setting zones; Mayo Clinic, Cleveland Clinic |
+| HRV | Cleveland Clinic, Harvard Health; PMC3936188 |
+| RPE | Foster 2001; PMC5673663 |
+| Polarised, pyramidal, intensity split | PMC4621419, PMC11329428 |
+| Load, fitness, fatigue, freshness | TrainingPeaks help centre and «A Coach's Guide to ATL, CTL & TSB» |
+| Taper, recovery week, phases | Bosquet 2007 (PubMed 17762369), PMC10171681; Bell 2023 (PMC10511399); Friel on periodisation |
+| Day's target, macros | ACSM, AND and DC 2016 position (PubMed 26917108); EU register 432/2012 for protein |
+| Carbohydrate per hour and loading | Jeukendrup 2014 (PMC4008807); Burke 2011 (PubMed 21660838); doi 10.1007/s40279-022-01757-1 |
+| Sodium | NBK572128, PMC8001428 |
+| Body Battery, sleep score | Garmin's manual and blog |
+| Decoupling, efficiency | TrainingPeaks on aerobic decoupling (the 5 % is a coaching rule of thumb); PubMed 1447078, 22410803 |
+| Brick | World Triathlon |
+| Compliance, nota, ranking, forecast, readiness | our own code: `domain/{load,score,readiness}.ts`, `features/social/leagueModel.ts`, `features/races/racePlanModel.ts` |

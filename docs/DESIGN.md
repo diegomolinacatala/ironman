@@ -115,7 +115,7 @@ Every rule here exists because the athlete noticed its absence.
 | `List` + `ListRow` | `surface`, radius 16, hairlines. Row: optional bare glyph, title, `value` at the right, chevron. 52 pt min |
 | `Metric` | number + unit + small label, tabular |
 | `Sheet` | the only bottom sheet |
-| `InfoButton` | «i» in a circle, 16 pt in `textFaint` with 44 pt to touch, opens the word's meaning in a `Sheet`. Prop `info` of `Section`, `Metric` and `TextField`; on a card, in its top right corner. Never inside something that is itself pressed or read as one |
+| `InfoButton` | «i» in a circle, 16 pt in `textFaint` with 44 pt to touch, opens the word's meaning in a `Sheet`. Prop `info` of `Section`, `Metric` and `TextField`. Never inside something that is itself pressed or read as one: on a card it goes on top, as a sibling (`InfoCorner`), or the press target goes behind the content (`features/races/NextRace`) |
 | `Button` | `primary` ink, `secondary` `surfaceAlt` without border, `ghost` text link |
 | `Segmented` | `surfaceAlt` track, `surface` thumb that slides 200 ms |
 | `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport and time, title in `display`, step graph in white, duration / distance / zone |
