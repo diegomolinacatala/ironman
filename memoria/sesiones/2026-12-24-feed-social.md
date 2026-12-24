@@ -23,7 +23,10 @@
 - `list_feed`, `toggle_kudos` y `react_to_event` siguen en el servidor para las builds ya instaladas.
 - Sin dependencias nuevas.
 
-**Comprobaciones.** Ver el final de esta nota.
+**Comprobaciones** (sobre `b039795`).
+- Tipos sin errores; lint sin errores (53 avisos); app 3.192, base de datos 247 y funciones 797 pruebas, todas pasan. Con el equipo cargado, seis suites de la app no arrancaron (`UNKNOWN` de Windows al abrir `node_modules`) y pasaron al repetirlas solas.
+- Vista previa web en modo demo, claro y oscuro: feed, filtro, me gusta, reacción, publicación, comentario, imagen para compartir, «Devolver», Agenda y Avisos.
+- Tres revisores independientes (lógica y datos; privacidad y seguridad; interfaz): aprobado los tres tras tres rondas, con la condición de publicar junto con `actividad-completa`.
 
 **Pendiente.**
 - **Antes de publicar, junto con `actividad-completa`:** montar `ActivitySocial` en `/activity/[id]` (con `eventId`) y en la sesión propia terminada `/workout/[id]` (con `workoutId`), y desplegar una migración posterior a `20261226000200` que ponga en `get_feed_activity` la misma regla del mapa de las quedadas. Sin eso, un amigo puede ver por esa pantalla un recorrido que el feed esconde.
