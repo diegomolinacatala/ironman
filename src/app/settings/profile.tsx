@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { PrivacyCard } from '@/features/account/PrivacyCard';
+import { PrivacyCard, SharedSports } from '@/features/account/PrivacyCard';
 import { KeyboardAvoider } from '@/features/settings/KeyboardAvoider';
 import { ProfileForm } from '@/features/settings/ProfileForm';
 import { ProfileGate } from '@/features/settings/ProfileGate';
@@ -16,6 +16,9 @@ export default function ProfileSettingsScreen() {
             <ProfileForm profile={profile} />
             <Section title="Qué ven tus amigos">
               <PrivacyCard value={profile.visibility} />
+            </Section>
+            <Section title="Qué se publica en Juntos">
+              <SharedSports />
             </Section>
           </Screen>
         )}

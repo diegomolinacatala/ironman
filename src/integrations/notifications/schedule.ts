@@ -419,7 +419,9 @@ export function buildSchedule(input: ScheduleInput): NotificationSpec[] {
 /** Router path from notification data: only in-app absolute paths are accepted. */
 export function urlFromNotificationData(data: unknown): string | null {
   if (!data || typeof data !== 'object') return null;
-  const url = (data as Record<string, unknown>).url;
+  const { url, eventId } = data as Record<string, unknown>;
+  // The server sends `/together` with the post apart: builds without that screen follow `url`.
+  if (url === '/together' && typeof eventId === 'string' && /^[\w-]+$/.test(eventId)) return `/post/${eventId}`;
   if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return null;
   return url;
 }

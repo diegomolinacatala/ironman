@@ -25,6 +25,7 @@ jest.mock(
   () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
 );
 jest.mock('@/data/queries', () => ({
+  useFeedPages: () => ({ data: undefined }),
   useNotifications: () => ({ data: mockItems, isLoading: false, error: null, isRefetching: false, refetch: jest.fn() }),
   useMarkNotificationsRead: () => ({ mutate: mockMarkRead, mutateAsync: jest.fn(), isPending: false, variables: undefined }),
 }));

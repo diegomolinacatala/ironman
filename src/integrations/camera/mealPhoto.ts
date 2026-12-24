@@ -41,12 +41,14 @@ const PICK_FAILED = 'No se pudo abrir la cámara. Prueba a elegir la foto de tu 
 const LIBRARY_FAILED = 'No se pudieron abrir tus fotos. Inténtalo de nuevo.';
 const PROCESS_FAILED = 'No se pudo preparar la foto. Prueba con otra.';
 
-async function launch(source: MealPhotoSource): Promise<ImagePicker.ImagePickerResult> {
+/** Opens the camera or the library. Throws Error with a Spanish message (no permission, no camera). */
+export async function launchPicker(source: MealPhotoSource, extra: ImagePicker.ImagePickerOptions = {}): Promise<ImagePicker.ImagePickerResult> {
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     quality: PICKER_QUALITY,
     allowsEditing: false,
     exif: false,
+    ...extra,
   };
   if (source === 'library') {
     try {
@@ -102,7 +104,7 @@ async function toJpeg(uri: string): Promise<MealPhoto> {
  * Throws Error with a Spanish message when permission is denied (mention Ajustes).
  */
 export async function pickMealPhoto(source: MealPhotoSource): Promise<MealPhoto | null> {
-  const result = await launch(source);
+  const result = await launchPicker(source);
   const asset = result.canceled ? null : result.assets[0];
   if (!asset) return null;
   try {

@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import TogetherScreen from '@/app/(tabs)/together';
 import FriendWeekScreen from '@/app/friends/[id]';
+import PostScreen from '@/app/post/[id]';
 import AddFriendScreen from '@/app/friends/add';
 import JointSessionScreen from '@/app/joint/[id]';
 import JointNewScreen from '@/app/joint/new';
@@ -17,7 +18,7 @@ import { AuthContext, RepositoryContext } from '@/data/context';
 import type { Repository } from '@/data/repository';
 import { addDays, todayISO, weekdayOf } from '@/domain/dates';
 import { weekdayLabel } from '@/domain/labels';
-import type { FriendRace, Race, JointSession, JointSessionDraft, Profile } from '@/domain/types';
+import type { FeedPost, FriendRace, Race, JointSession, JointSessionDraft, Profile } from '@/domain/types';
 import * as confirm from '@/features/social/confirm';
 
 import { ALEX, feedItem, friend, friendItem, jointSession, ME, notification, participant, workout } from './fixtures';
@@ -100,8 +101,14 @@ function makeRepo() {
     listOpenJointSessions: jest.fn(async (): Promise<JointSession[]> => []),
     listRaces: jest.fn(async (): Promise<Race[]> => []),
     listFriendRaces: jest.fn(async (): Promise<FriendRace[]> => []),
-    listFeed: jest.fn(async () => [feedItem()]),
-    reactToFeedItem: jest.fn(async () => undefined),
+    listFeedPage: jest.fn(async (_page: unknown) => [feedItem()]),
+    setPostLike: jest.fn(async (_id: string, liked: boolean) => ({ ...feedItem().social, liked, likes: Number(liked) })),
+    setPostReaction: jest.fn(async (_id: string, _reaction: unknown) => feedItem().social),
+    listReactionPhotos: jest.fn(async () => [{ id: 'face-fire', sticker: 'fire' as const, image: 'data:image/jpeg;base64,AAAA' }]),
+    listMutedFriends: jest.fn(async () => [] as string[]),
+    getFeedPost: jest.fn(async (): Promise<FeedPost | null> => feedItem()),
+    listPostComments: jest.fn(async () => []),
+    addPostComment: jest.fn(async (_id: string, _body: string) => undefined),
     listWeekStandings: jest.fn(async () => []),
     setWorkoutScore: jest.fn(async () => undefined),
     getFeedActivity: jest.fn(async () => null),
@@ -148,9 +155,10 @@ beforeEach(() => {
 });
 
 describe('Juntos', () => {
-  test('shows requests, invites, friends and the activity without folds', async () => {
+  test('the feed: requests, invites, friends and a card per session with its numbers', async () => {
     await render(<TogetherScreen />, { wrapper: Providers });
-    expect(await screen.findByText('Álex completó Rodaje Z2')).toBeTruthy();
+    expect(await screen.findByText('Rodaje Z2')).toBeTruthy();
+    expect(screen.getByLabelText('5:36 /km Ritmo')).toBeTruthy();
     expect(screen.getByText('Marta')).toBeTruthy();
     expect(screen.getByText('Rodaje largo')).toBeTruthy();
     // Tapping a friend opens both agendas side by side.
@@ -158,17 +166,29 @@ describe('Juntos', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/friends/[id]', params: { id: ALEX } });
   });
 
-  test('sections are sentence case and ordered: friends, upcoming, activity', async () => {
+  test('a like is one tap; a reaction sends my face for that sticker', async () => {
     await render(<TogetherScreen />, { wrapper: Providers });
-    await screen.findByText('Álex completó Rodaje Z2');
-    const headers = screen.getAllByRole('header').map((h) => {
-      const children = h.props.children as unknown;
-      return Array.isArray(children) ? children.join('') : String(children);
-    });
-    const order = ['Amigos', 'Próximas', 'Actividad'].map((title) => headers.indexOf(title));
-    expect(order.every((index) => index >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(headers.filter((h) => h.length > 3 && h === h.toUpperCase())).toEqual([]);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Me gusta' }));
+    expect(repo.setPostLike).toHaveBeenCalledWith('f1', true);
+    expect(await screen.findByRole('button', { name: 'Quitar me gusta, 1' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reaccionar' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Fuego, con tu foto' }));
+    expect(repo.setPostReaction).toHaveBeenCalledWith('f1', { photoId: 'face-fire' });
+  });
+
+  test('filtering by sport asks the server for it', async () => {
+    await render(<TogetherScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Natación' }));
+    await waitFor(() => expect(repo.listFeedPage).toHaveBeenLastCalledWith(expect.objectContaining({ sport: 'swim', before: null })));
+  });
+
+  test('a post opens with its comments, and mine is sent once', async () => {
+    mockParams = { id: 'f1' };
+    await render(<PostScreen />, { wrapper: Providers });
+    await fireEvent.changeText(await screen.findByLabelText('Escribe un comentario'), ' Qué ritmo ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar' }));
+    await waitFor(() => expect(repo.addPostComment).toHaveBeenCalledTimes(1));
+    expect(repo.addPostComment).toHaveBeenCalledWith('f1', 'Qué ritmo');
   });
 
   test('my races live here, with the friend who also runs them; a friend’s own races only on their page', async () => {
@@ -178,6 +198,7 @@ describe('Juntos', () => {
     repo.listRaces.mockResolvedValue([race('r1', 'Medio Ironman', date)]);
     repo.listFriendRaces.mockResolvedValue([theirs('f1', 'Medio Ironman', date), theirs('f2', 'Olímpico de Gandía', addDays(today, 60))]);
     await render(<TogetherScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Agenda' }));
     expect(await screen.findByText('Con Álex')).toBeTruthy();
     expect(screen.getByText('157')).toBeTruthy();
     expect(screen.queryByText('Olímpico de Gandía')).toBeNull();
@@ -185,17 +206,9 @@ describe('Juntos', () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith('/races');
   });
 
-  test('«Ver más» expands the activity in place', async () => {
-    repo.listFeed.mockResolvedValue(Array.from({ length: 7 }, (_, i) => feedItem({ id: `f${i}` })) as never);
-    await render(<TogetherScreen />, { wrapper: Providers });
-    await screen.findAllByText('Álex completó Rodaje Z2');
-    expect(screen.getAllByText('Álex completó Rodaje Z2')).toHaveLength(5);
-    await fireEvent.press(screen.getByRole('button', { name: 'Ver más' }));
-    expect(screen.getAllByText('Álex completó Rodaje Z2')).toHaveLength(7);
-  });
-
   test('«Proponer» prefills the selected friend and «Añadir» opens the search', async () => {
     await render(<TogetherScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Agenda' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Proponer' }));
     expect(mockRouter.push).toHaveBeenCalledWith(
       expect.objectContaining({ pathname: '/joint/new', params: expect.objectContaining({ friendId: ALEX }) }),

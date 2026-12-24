@@ -166,6 +166,8 @@ export function FriendRacesSection({ friendId, today }: { friendId: UUID; today:
             title={r.name ? raceShortName(r.name) : raceDistanceLabel(r.distance)}
             subtitle={`${formatDayLabel(r.date, today)}${mine.some((race) => isSameRace(race, r)) ? ' · La corréis los dos' : ''}`}
             value={countdownLabel(diffDays(r.date, today))}
+            onPress={() => router.push({ pathname: '/post/[id]', params: { id: r.raceId, by: 'race' } })}
+            showChevron
           />
         ))}
       </List>

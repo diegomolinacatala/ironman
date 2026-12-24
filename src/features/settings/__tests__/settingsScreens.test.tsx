@@ -142,6 +142,8 @@ jest.mock('@/data/queries', () => {
   return {
     useBusyBlocks: () => ({ data: [] }),
     useProfile: () => ({ data: mockState.profile, isLoading: false, isError: false, refetch: jest.fn() }),
+    useHiddenSports: () => ({ data: [], error: null }),
+    useSetHiddenSports: () => ({ mutate: jest.fn(), isPending: false, error: null }),
     useUpdateProfile: () => mutation(mockUpdateProfile),
     useUsernameAvailable: () => ({ data: true, isFetching: false, isError: false }),
     useWorkouts: () => ({ data: [], isLoading: false, isError: false }),
