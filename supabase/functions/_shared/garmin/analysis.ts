@@ -42,7 +42,7 @@ export interface AnalysisCandidate {
   date: ISODate;
 }
 
-/** Pure: the sessions of that watch whose file is still to be read, newest first. */
+/** Pure: the sessions of that watch whose file is still to be read, newest first; the ones that failed go last, so that they never hold up the rest. */
 export function analysisCandidates(workouts: readonly Workout[], source: WatchSource, limit: number = MAX_PER_SYNC): AnalysisCandidate[] {
   return workouts
     .filter((w) => {
@@ -52,7 +52,7 @@ export function analysisCandidates(workouts: readonly Workout[], source: WatchSo
       if (c.source !== source && !(source === 'coros' && c.externalId.startsWith('coros:'))) return false;
       return (c.durationMin ?? w.durationMin) >= MIN_DURATION_MIN;
     })
-    .sort((a, b) => (b.date + (b.startTime ?? '')).localeCompare(a.date + (a.startTime ?? '')))
+    .sort((a, b) => (a.completed?.streamsTries ?? 0) - (b.completed?.streamsTries ?? 0) || (b.date + (b.startTime ?? '')).localeCompare(a.date + (a.startTime ?? '')))
     .slice(0, limit)
     .map((w) => ({ workoutId: w.id, activityId: w.completed?.externalId ?? '', sport: w.sport, date: w.date }));
 }
@@ -80,6 +80,10 @@ export async function analyzeActivities(deps: { store: AnalysisStore; logger: Lo
   let analysed = 0;
   for (const c of analysisCandidates(input.workouts, input.source, input.limit)) {
     const workout = input.workouts.find((w) => w.id === c.workoutId);
+    const failed = () =>
+      deps.store
+        .saveActivityAnalysis(input.userId, c.workoutId, c.activityId, { streamsTries: (workout?.completed?.streamsTries ?? 0) + 1 }, null, null)
+        .catch((error) => deps.logger.warn('activity failure not saved', { workout: c.workoutId, ...errorInfo(error) }));
     let metrics: StreamMetrics = {};
     let route: ActivityRoute | null = null;
     let series: ActivitySeries | null = null;
@@ -98,6 +102,7 @@ export async function analyzeActivities(deps: { store: AnalysisStore; logger: Lo
       if (!(error instanceof FitError)) {
         deps.logger.warn('activity file failed', { source: input.source, activity: c.activityId, ...errorInfo(error) });
         if (input.isFinal(error)) break;
+        await failed();
         continue;
       }
     }
@@ -105,6 +110,7 @@ export async function analyzeActivities(deps: { store: AnalysisStore; logger: Lo
       if (await deps.store.saveActivityAnalysis(input.userId, c.workoutId, c.activityId, analysisPatch(metrics, workout?.completed, input.nowIso), route, series)) analysed += 1;
     } catch (error) {
       deps.logger.warn('activity analysis not saved', { workout: c.workoutId, ...errorInfo(error) });
+      await failed();
     }
   }
   return analysed;

@@ -72,7 +72,7 @@ export interface StreamMetricsInput {
 }
 
 export function computeStreamMetrics({ sport, samples, ftpW }: StreamMetricsInput): StreamMetrics {
-  const secs = resample(samples);
+  const secs = resample(samples, undefined, sport);
   const out: StreamMetrics = {};
   if (!secs.length) return out;
   const hasPower = secs.filter((s) => s.powerW).length > secs.length * 0.5;

@@ -102,6 +102,24 @@ export function fileIn(value: unknown): Uint8Array | null {
   return null;
 }
 
+/** The keys and types of an answer, without its values: enough to teach `fileIn` another shape. */
+function shapeOf(value: unknown, depth = 0): string {
+  if (typeof value === 'string') {
+    const text = unwrapText(value).trim();
+    if (depth < 10 && /^[[{]/.test(text)) {
+      try {
+        return `json ${shapeOf(JSON.parse(text), depth + 1)}`;
+      } catch {
+        // Not JSON after all.
+      }
+    }
+    return `string(${text.length})`;
+  }
+  if (!value || typeof value !== 'object' || depth >= 10) return typeof value;
+  if (Array.isArray(value)) return `[${value.length ? shapeOf(value[0], depth + 1) : ''}]`;
+  return `{${Object.entries(value).slice(0, 12).map(([k, v]) => `${k}: ${shapeOf(v, depth + 1)}`).join(', ')}}`;
+}
+
 export function createCorosMcp(opts: { resource: string; accessToken: string; fetch: FetchLike; timeoutMs?: number }): CorosMcp {
   let nextId = 1;
   const client = {
@@ -146,7 +164,10 @@ export function createCorosMcp(opts: { resource: string; accessToken: string; fe
     async callFile(name, args) {
       const message = await client.call(name, args);
       toolText(message, name); // Same errors as any other tool.
-      return fileIn((message as RpcResponse).result);
+      const file = fileIn((message as RpcResponse).result);
+      // Never taken for «this session has no file»: it is asked again, and the log says what came instead.
+      if (!file) throw new CorosApiError(502, `COROS no devolvió un fichero en ${name}: ${shapeOf((message as RpcResponse).result)}`);
+      return file;
     },
   };
 }

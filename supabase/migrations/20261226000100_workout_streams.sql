@@ -17,6 +17,8 @@ create table if not exists public.workout_streams (
   workout_id uuid primary key references public.workouts (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
   source text not null check (source in ('garmin', 'coros', 'healthkit')),
+  -- The activity they come from: a session linked to another one later does not show them.
+  external_id text not null,
   streams jsonb not null check (jsonb_typeof(streams) = 'object' and octet_length(streams::text) <= 131072),
   -- [{distanceM, seconds, from, to}, …, {seconds, watts, from, to}, …, {ascentM}, {climbM}]
   bests jsonb not null default '[]' check (jsonb_typeof(bests) = 'array' and jsonb_array_length(bests) <= 40),
@@ -51,7 +53,7 @@ as $$
     select s.*, w.sport, w.date, private.jsonb_number(w.completed -> 'distanceM') as metres
     from public.workout_streams s
     join public.workouts w on w.id = s.workout_id
-    where s.workout_id = p_workout_id and w.status = 'completed' and w.completed ->> 'externalId' is not null
+    where s.workout_id = p_workout_id and w.status = 'completed' and w.completed ->> 'externalId' = s.external_id
   ),
   mine as (
     select b.value, private.jsonb_number(b.value -> 'distanceM') as metres,
@@ -150,7 +152,7 @@ as $$
         + power(((r.waypoints -> i ->> 1)::float8 - (t.waypoints -> i ->> 1)::float8) * cos(radians((t.waypoints -> i ->> 0)::float8)), 2)
         > power(greatest(150, t.metres::float8 * 0.02) / 111320, 2)
     )
-    order by w.date desc, w.start_time desc nulls last
+    order by w.id = p_workout_id desc, w.date desc, w.start_time desc nulls last
     limit 20
   ) m;
 $$;
@@ -241,12 +243,13 @@ as $$
 declare
   v_me uuid := private.require_uid();
   v_points int;
+  v_external text;
   v_heart jsonb;
 begin
-  if not exists (
-    select 1 from public.workouts w
-    where w.id = p_workout_id and w.user_id = v_me and w.status = 'completed' and w.completed ->> 'source' = 'healthkit'
-  ) then
+  select w.completed ->> 'externalId' into v_external
+  from public.workouts w
+  where w.id = p_workout_id and w.user_id = v_me and w.status = 'completed' and w.completed ->> 'source' = 'healthkit';
+  if v_external is null then
     perform private.raise_error('not_found', 'Entreno no encontrado');
   end if;
 
@@ -274,9 +277,9 @@ begin
     v_heart := v_heart || jsonb_build_object('zones', jsonb_build_object('seconds', p_heart #> '{zones,seconds}', 'bounds', p_heart #> '{zones,bounds}'));
   end if;
 
-  insert into public.workout_streams as s (workout_id, user_id, source, streams, heart)
+  insert into public.workout_streams as s (workout_id, user_id, source, external_id, streams, heart)
   values (
-    p_workout_id, v_me, 'healthkit',
+    p_workout_id, v_me, 'healthkit', v_external,
     jsonb_build_object(
       'stepS', p_step_s, 'totals', jsonb_build_object('elapsedS', p_step_s * v_points),
       'splits', '[]'::jsonb, 'laps', '[]'::jsonb, 'powerCurve', '[]'::jsonb
@@ -284,8 +287,8 @@ begin
     v_heart
   )
   on conflict (workout_id) do update
-    set streams = excluded.streams, heart = excluded.heart, updated_at = now()
-    where s.source = 'healthkit';
+    set source = excluded.source, external_id = excluded.external_id, streams = excluded.streams, heart = excluded.heart, bests = '[]', updated_at = now()
+    where s.source = 'healthkit' or s.external_id <> excluded.external_id;
   if not found then
     return false;
   end if;

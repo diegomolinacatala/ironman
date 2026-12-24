@@ -231,10 +231,10 @@ export interface PlanningWriter {
   /**
    * Replaces the completed data of a workout marked done by hand with the version
    * enriched by the watch's activity (domain/watchCompletion.ts). Only while it is
-   * completed and no activity is linked yet (`completed.externalId` empty), so a
-   * concurrent import cannot overwrite another; false otherwise.
+   * completed and no activity is linked yet (`completed.externalId` empty, or still
+   * `replaces`), so a concurrent import cannot overwrite another; false otherwise.
    */
-  enrichCompletedWorkout(userId: UUID, workoutId: UUID, completed: CompletedData): Promise<boolean>;
+  enrichCompletedWorkout(userId: UUID, workoutId: UUID, completed: CompletedData, replaces?: string): Promise<boolean>;
   /**
    * Merges the metrics computed from the activity file (garmin/analysis.ts) into
    * `completed`, only while it is still linked to that activity

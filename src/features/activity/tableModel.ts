@@ -19,6 +19,8 @@ export interface TableRow {
   bar?: number;
   /** The best one, or the session on screen. */
   strong?: boolean;
+  /** For VoiceOver, what only the bold type says. */
+  said?: string;
   /** What a tap reads on the charts. */
   focus?: Focus;
   /** Session that a tap opens. */
@@ -30,9 +32,9 @@ export interface TableModel {
   rows: readonly TableRow[];
 }
 
-/** «1.ª de 12»; '' from the fourth on, or when there are too few to compare for the place to mean anything. */
+/** «1.º de 12»; '' from the fourth on, or when there are too few to compare for the place to mean anything. */
 export function placeText({ rank = 0, of = 0 }: { rank?: number; of?: number }): string {
-  return rank >= 1 && rank <= 3 && of >= rank * 3 ? `${rank}.ª de ${of}` : '';
+  return rank >= 1 && rank <= 3 && of >= rank * 3 ? `${rank}.º de ${of}` : '';
 }
 
 interface Cell {
@@ -88,6 +90,7 @@ export function splitsTable(detail: ActivityDetail, sport: Sport): TableModel {
       key: `split-${i}`,
       bar: fastest > 0 ? speeds[i] / fastest : 0,
       strong: full > 1 && i < full && speeds[i] === best,
+      said: full > 1 && i < full && speeds[i] === best ? 'el más rápido' : undefined,
       focus: { ...stretchOf(detail, 'splits', i), label: `${sport === 'swim' ? '' : 'km '}${end(i)} · ${formatClock(splits[i].seconds)}${i > 0 ? ` · paso ${passes[i]}` : ''}` },
     }),
   );
@@ -274,7 +277,7 @@ export function powerTable({ powerCurve }: ActivityStreams, weightKg?: number | 
       { title: 'Tiempo', flex: 1.2 },
       { title: 'Vatios', flex: 1 },
       ...(weightKg ? [{ title: 'W/kg', flex: 0.9 }] : []),
-      ...(recent ? [{ title: '6 semanas', flex: 1.4 }] : []),
+      ...(recent ? [{ title: 'En 6 semanas', flex: 1.6 }] : []),
       ...(ranked ? [{ title: 'Puesto', flex: 1.2 }] : []),
     ],
     rows: powerCurve.map((p, i) => ({
@@ -326,7 +329,7 @@ export function highlight({ longest, mostAscent, topClimb, bests, powerCurve }: 
     first(mostAscent) ? `la de más desnivel de ${mostAscent?.of}` : null,
     first(topClimb) ? `la mayor subida de ${topClimb?.of}` : null,
     best ? `mejor marca en ${effortName(best.distanceM, sport).toLowerCase()}` : null,
-    power ? `mejores ${durationName(power.seconds)}, ${power.watts} W` : null,
+    power ? `mejores ${durationName(power.seconds)}, ${power.watts}\u00a0W` : null,
   ].filter((p): p is string => p !== null);
   if (parts.length === 0) return null;
   const text = parts.slice(0, 2).join(' · ');

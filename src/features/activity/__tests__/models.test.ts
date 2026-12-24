@@ -180,11 +180,11 @@ describe('the tables', () => {
   test('best efforts: names, and a place only when it means something', () => {
     expect([804.672, 1609.344, 1000, 21_097.5].map((m) => effortName(m, 'run'))).toEqual(['Media milla', '1 milla', '1 km', 'Media maratón']);
     expect(effortName(1500, 'swim')).toBe('1.500 m');
-    expect([[1, 2], [1, 3], [2, 3], [2, 6], [3, 9], [4, 40]].map(([rank, of]) => placeText({ rank, of }))).toEqual(['', '1.ª de 3', '', '2.ª de 6', '3.ª de 9', '']);
+    expect([[1, 2], [1, 3], [2, 3], [2, 6], [3, 9], [4, 40]].map(([rank, of]) => placeText({ rank, of }))).toEqual(['', '1.º de 3', '', '2.º de 6', '3.º de 9', '']);
     expect(placeText({})).toBe('');
     const bests = [{ distanceM: 1000, seconds: 240, rank: 1, of: 12 }, { distanceM: 5000, seconds: 1300, rank: 7, of: 9 }];
     const table = bestsTable({ ...run.streams, bests }, 'run');
-    expect(table.rows.map((r) => [...r.cells, r.strong])).toEqual([['1 km', '4:00', '4:00', '1.ª de 12', true], ['5 km', '21:40', '4:20', '', false]]);
+    expect(table.rows.map((r) => [...r.cells, r.strong])).toEqual([['1 km', '4:00', '4:00', '1.º de 12', true], ['5 km', '21:40', '4:20', '', false]]);
     expect(bestsTable(run.streams, 'run').columns.map((c) => c.title)).toEqual(['Distancia', 'Tiempo', 'Ritmo']);
   });
 
@@ -213,7 +213,7 @@ describe('the tables', () => {
       bests: [{ distanceM: 1000, seconds: 240, rank: 1, of: 9 }, { distanceM: 10_000, seconds: 2700, rank: 1, of: 5 }],
     };
     expect(highlight(streams, 'run')).toBe('La más larga de 14 · mejor marca en 10 km');
-    expect(highlight({ ...bike.streams, powerCurve: [{ seconds: 5, watts: 700, rank: 1, of: 9 }, { seconds: 1200, watts: 260, rank: 1, of: 9 }] }, 'bike')).toBe('Mejores 20 min, 260 W');
+    expect(highlight({ ...bike.streams, powerCurve: [{ seconds: 5, watts: 700, rank: 1, of: 9 }, { seconds: 1200, watts: 260, rank: 1, of: 9 }] }, 'bike')).toBe('Mejores 20 min, 260\u00a0W');
     expect(highlight(run.streams, 'run')).toBeNull();
     // First of two says nothing.
     expect(highlight({ ...run.streams, longest: { rank: 1, of: 2 } }, 'run')).toBeNull();
@@ -229,7 +229,7 @@ describe('power', () => {
     const powerCurve = [{ seconds: 5, watts: 600, recentW: 650 }, { seconds: 300, watts: 300 }];
     const compared = powerCurveModel({ ...bike.streams, powerCurve });
     expect(compared?.model.second?.values).toEqual([650, null]);
-    expect(compared?.places).toEqual(['5 s · 6 semanas antes, 650 W', '5 min']);
+    expect(compared?.places).toEqual(['5 s · mejor en 6 semanas, 650 W', '5 min']);
     expect(powerCurveModel(run.streams)).toBeNull();
   });
 

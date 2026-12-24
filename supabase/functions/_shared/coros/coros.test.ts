@@ -488,6 +488,12 @@ test('the activity file is found wherever the answer carries it, and nothing els
   assert.equal(fileIn({ content: [{ type: 'text', text: 'No FIT file available for this activity.' }] }), null);
 });
 
+test('an answer without a file is an error to try again, and says its shape but not its content', async () => {
+  const answer = { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify({ files: [{ url: 'https://coros.example/secret.fit' }] }) }] } };
+  const mcp = createCorosMcp({ resource: 'https://mcpeu.example/mcp', accessToken: 'AT', fetch: async () => new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } }) });
+  await assert.rejects(mcp.callFile('downloadActivityFitFiles', {}), (error: Error) => /files: \[\{url: string\(\d+\)\}\]/.test(error.message) && !/secret/.test(error.message));
+});
+
 test('sync: the files are only asked for with the agreement, with the sport code COROS wants, and once', async () => {
   const state = emptyState();
   const run = async (mcp = fakeMcp()) => {

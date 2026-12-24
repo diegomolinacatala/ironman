@@ -267,7 +267,8 @@ async function analyzeNewest(
     limit: maxFiles,
     download: async ({ activityId }) => {
       const sportType = Number(codes.get(activityId));
-      // Not in the athlete's COROS account any more: there is no file to ask for.
+      // An empty list may also be a COROS that is not answering: only a list with others in it says the session is gone.
+      if (!sportType && codes.size === 0) throw new CorosApiError(502, 'COROS no devolvió la lista de actividades.');
       return sportType ? mcp.callFile('downloadActivityFitFiles', { labelId: activityId.replace(/^coros:/, ''), sportType }) : null;
     },
     isFinal: (error) => error instanceof CorosApiError && [401, 403, 429].includes(error.status),

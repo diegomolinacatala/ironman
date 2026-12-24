@@ -150,6 +150,8 @@ export interface CompletedData {
   analyzedAt?: ISODateTime;
   /** When its series were built (`workout_streams`); older sessions are read again until they have it. */
   streamsAt?: ISODateTime;
+  /** Times its file could not be read: those wait behind the rest. */
+  streamsTries?: number;
   notes?: string;
   /**
    * Who wrote the data. A session marked done by hand ('manual', no `externalId`) is completed

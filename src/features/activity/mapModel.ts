@@ -58,8 +58,8 @@ export function rangeOf(values: StreamSeries): [number, number] {
   return [at(0.05), at(0.95)];
 }
 
-/** What the server leaves out of a friend's track at each end is 200 m around it: never much more of the road. */
-const CUT_MAX_M = 500;
+/** What the server leaves out of a friend's track at each end is 200 to 500 m around it: never much more of the road. */
+const CUT_MAX_M = 800;
 
 /**
  * From metres of the session to metres of the drawn track. The simplified track is a little shorter than

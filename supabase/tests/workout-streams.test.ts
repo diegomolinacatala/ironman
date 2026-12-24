@@ -21,8 +21,8 @@ describe('a session along its time', () => {
     const id = w?.id ?? '';
     const data = { source: 'garmin', externalId: `a-${date}`, durationMin: 50, avgHr: 145, maxHr: 150, decouplingPct: 3, hrDriftBpm: 4, tss: 60, ...completed };
     await t.asUser(alex, `update public.workouts set status = 'completed', completed = $2::jsonb where id = $1`, [id, JSON.stringify(data)]);
-    await t.admin(`insert into public.workout_streams (workout_id, user_id, source, streams, bests, heart) values ($1, $2, 'garmin', $3::jsonb, $4::jsonb, $5::jsonb)`, [
-      id, alex, JSON.stringify(STREAMS), JSON.stringify([{ distanceM: 1000, seconds }]), JSON.stringify(HEART),
+    await t.admin(`insert into public.workout_streams (workout_id, user_id, source, external_id, streams, bests, heart) values ($1, $2, 'garmin', $6, $3::jsonb, $4::jsonb, $5::jsonb)`, [
+      id, alex, JSON.stringify(STREAMS), JSON.stringify([{ distanceM: 1000, seconds }]), JSON.stringify(HEART), data.externalId,
     ]);
     return id;
   };
@@ -93,8 +93,8 @@ describe('a session along its time', () => {
       const [w] = await t.asUser<{ id: string }>(alex, `insert into public.workouts (date, sport, title, duration_min, intensity) values ($1, 'bike', 'Bici', 60, 'endurance') returning id`, [date]);
       const id = w?.id ?? '';
       await t.asUser(alex, `update public.workouts set status = 'completed', completed = $2::jsonb where id = $1`, [id, JSON.stringify({ source: 'garmin', externalId: `b-${date}`, durationMin: 60, distanceM })]);
-      await t.admin(`insert into public.workout_streams (workout_id, user_id, source, streams, bests) values ($1, $2, 'garmin', $3::jsonb, $4::jsonb)`, [
-        id, alex, JSON.stringify(STREAMS), JSON.stringify([{ distanceM: 5000, seconds: 600 }, { seconds: 300, watts }, { ascentM }, ...(climbM ? [{ climbM }] : [])]),
+      await t.admin(`insert into public.workout_streams (workout_id, user_id, source, external_id, streams, bests) values ($1, $2, 'garmin', $5, $3::jsonb, $4::jsonb)`, [
+        id, alex, JSON.stringify(STREAMS), JSON.stringify([{ distanceM: 5000, seconds: 600 }, { seconds: 300, watts }, { ascentM }, ...(climbM ? [{ climbM }] : [])]), `b-${date}`,
       ]);
       return id;
     };
@@ -123,6 +123,9 @@ describe('a session along its time', () => {
       { workoutId: id, date: '2026-08-08', seconds: 3000, distanceM: 10000 },
       { workoutId: first, date: '2026-08-01', seconds: 3000, distanceM: 10000 },
     ]);
+    for (let day = 10; day < 32; day += 1) await run(`2026-10-${day}`, 240, waypoints(39.4));
+    const many = (await own(alex, first))?.sameRoute as Json[];
+    assert.deepEqual([many.length, many.at(-1)?.workoutId], [20, first], 'an old session is always in its own list');
     assert.equal((await seen(diego, id))?.sameRoute, undefined);
     assert.ok(!/waypoints|39\.4/.test(JSON.stringify(await seen(diego, id))));
     await assert.rejects(t.asUser(alex, `update public.workout_routes set waypoints = null where workout_id = $1`, [id]), /permission denied/);
@@ -133,6 +136,14 @@ describe('a session along its time', () => {
     await t.asUser(alex, `update public.workouts set completed = '{"durationMin":50}'::jsonb where id = $1`, [id]);
     assert.equal(await own(alex, id), null);
     assert.equal((await seen(diego, id))?.heart, undefined);
+    // Linked to another activity later: not the old one's charts, and the heart rate of the new one takes its place.
+    await t.asUser(alex, `update public.workouts set completed = '{"source":"healthkit","externalId":"HK-9","durationMin":50}'::jsonb where id = $1`, [id]);
+    assert.equal(await own(alex, id), null);
+    const { zones: _zones, ...heart } = HEART;
+    const [saved] = await t.asUser<{ ok: boolean }>(alex, 'select public.save_workout_heart($1, 10, $2::jsonb) as ok', [id, JSON.stringify(heart)]);
+    assert.equal(saved?.ok, true);
+    const now = await own(alex, id);
+    assert.deepEqual([now?.heart, (now?.streams as Json).speedMps, (now?.streams as Json).bests], [heart, undefined, []]);
     await t.asUser(alex, 'delete from public.workouts where id = $1', [id]);
     assert.deepEqual(await t.admin('select 1 from public.workout_streams where workout_id = $1', [id]), []);
   });

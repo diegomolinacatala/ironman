@@ -1,5 +1,5 @@
 /** The numbers of a feed session as label + value pairs, in the order an athlete reads them (pure). */
-import { formatDuration, formatDistance } from '@/domain/dates';
+import { formatDuration, formatDistance, groupThousands } from '@/domain/dates';
 import { feelLabel } from '@/domain/labels';
 import type { FeedActivity } from '@/domain/types';
 import { averageSpeed, readSpeed } from '@/features/activity/streamModel';
@@ -30,7 +30,7 @@ export function activityStats(a: SessionNumbers): ActivityStat[] {
   const { totals, powerW, distanceM } = a.detail?.streams ?? {};
   const metres = c.distanceM ?? distanceM?.[distanceM.length - 1];
   const whole = (label: string, value: number | undefined, unit?: string): ActivityStat | null =>
-    num(value) ? { label, value: String(Math.round(value)), unit } : null;
+    num(value) ? { label, value: groupThousands(value), unit } : null;
   /** A second clock only when it is at least a minute away from the first one. */
   const clock = (label: string, seconds: number | undefined): ActivityStat | null =>
     num(seconds) && num(c.durationMin) && Math.abs(seconds / 60 - c.durationMin) >= 1 ? { label, value: formatDuration(seconds / 60) } : null;

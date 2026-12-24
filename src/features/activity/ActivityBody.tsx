@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type Animated from 'react-native-reanimated';
 
 import type { ActivityDetail, CompletedData, Sport, Thresholds, UUID } from '@/domain/types';
 import { LineChart } from '@/features/progress/LineChart';
 import type { ActivityStat } from '@/features/social/activityModel';
-import { Chip, Disclosure, Metric, Section, Segmented, Text, radius, sectionGap, space, titleGap, useTheme } from '@/ui';
+import { Chip, Disclosure, FadeInView, Metric, Section, Segmented, Text, radius, sectionGap, space, titleGap, useTheme } from '@/ui';
 import { continuous } from '@/ui/theme';
 
 import { ActivityMap } from './ActivityMap';
@@ -55,6 +55,8 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
   const [focus, setFocus] = useState<Focus | null>(null);
   /** Row of a table the focus came from. */
   const [rowKey, setRowKey] = useState<string | null>(null);
+  /** The charts take the place of their skeletons only when they were not there on opening. */
+  const [waited] = useState(detail === undefined);
   const top = useRef(0);
   const mapTop = useRef(0);
 
@@ -90,6 +92,7 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
     if (!row.focus || row.key === rowKey) return read(null);
     setFocus(row.focus);
     setRowKey(row.key);
+    AccessibilityInfo.announceForAccessibility(row.focus.label ?? '');
     scrollRef.current?.scrollTo({ y: Math.max(0, top.current + mapTop.current - REVEAL_MARGIN), animated: true });
   };
 
@@ -121,34 +124,35 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
       ) : null}
       {detail && models.length > 0 ? (
         <View
-          style={styles.cards}
           onLayout={(e) => {
             if (!polyline) mapTop.current = e.nativeEvent.layout.y;
           }}>
-          <View style={styles.controls}>
-            {hasDistance(detail.streams) ? (
-              <View style={styles.axis}>
-                <Segmented options={AXES} value={axis} onChange={setAxis} accessibilityLabel="Eje de las gráficas" />
-              </View>
-            ) : null}
-            <Chip
-              label="Tramo"
-              selected={ranging}
-              onPress={() => {
-                setRanging((v) => !v);
-                read(null);
-              }}
-            />
-          </View>
-          {models.map((model) => {
-            const zones = zonesOf(model.key, detail, sport, own?.thresholds);
-            return (
-              <SeriesCard key={model.key} model={model} at={at} xTicks={xTicks} color={color} focus={focus} place={place} ranging={ranging} onFocus={read}>
-                {zones ? <ZoneRows zones={zones} series={model.key} sport={sport} /> : null}
-                {model.key === 'heart' ? heartNote : null}
-              </SeriesCard>
-            );
-          })}
+          <FadeInView onMount={waited} style={styles.cards}>
+            <View style={styles.controls}>
+              {hasDistance(detail.streams) ? (
+                <View style={styles.axis}>
+                  <Segmented options={AXES} value={axis} onChange={setAxis} accessibilityLabel="Eje de las gráficas" />
+                </View>
+              ) : null}
+              <Chip
+                label="Tramo"
+                selected={ranging}
+                onPress={() => {
+                  setRanging((v) => !v);
+                  read(null);
+                }}
+              />
+            </View>
+            {models.map((model) => {
+              const zones = zonesOf(model.key, detail, sport, own?.thresholds);
+              return (
+                <SeriesCard key={model.key} model={model} at={at} xTicks={xTicks} color={color} focus={focus} place={place} ranging={ranging} onFocus={read}>
+                  {zones ? <ZoneRows zones={zones} series={model.key} sport={sport} /> : null}
+                  {model.key === 'heart' ? heartNote : null}
+                </SeriesCard>
+              );
+            })}
+          </FadeInView>
         </View>
       ) : null}
       {tables && tables.splits.rows.length > 0 ? (

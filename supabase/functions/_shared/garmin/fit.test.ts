@@ -320,6 +320,27 @@ test('analyzeGarminActivities stores the metrics once; a missing file is marked,
   await analyzeGarminActivities(deps, { userId: USER, token: TOKEN, workouts: state.workouts, nowIso: '2026-10-24T11:00:00.000Z' });
   const flaky = 'https://garmin.test/download-service/files/activity/a-flaky';
   assert.deepEqual(seen, [flaky, flaky], 'only the one that failed (a 503 is retried once)');
+  assert.equal(byId('flaky')?.streamsTries, 2);
+});
+
+test('a file that always fails waits behind the rest, and a broken ZIP is not asked for again', async () => {
+  const state = emptyState();
+  state.workouts.push(garminDone('fails', { date: '2026-10-24' }), garminDone('broken', { date: '2026-10-23' }), garminDone('ok', { date: '2026-10-22' }));
+  const fit = encodeFit(session(10, () => ({ speedMps: 3, hr: 130 })));
+  const broken = zipStored('a.fit', fit);
+  // Method 8 (deflate) in the central directory over bytes that are not.
+  broken[new DataView(broken.buffer, broken.byteOffset).getUint32(broken.length - 6, true) + 10] = 8;
+  const asked: string[] = [];
+  const api = createGarminApi(async (url) => {
+    if (url.endsWith(GARMIN_TOKEN_PATH)) return new Response('jwt');
+    asked.push(url.split('/a-')[1]);
+    if (url.endsWith('/a-fails')) return new Response('', { status: 400 });
+    return new Response((url.endsWith('/a-broken') ? broken : zipStored('a.fit', fit)) as BodyInit);
+  }, 'https://garmin.test', { retryDelayMs: 0 });
+  for (let i = 0; i < 4; i += 1) {
+    await analyzeGarminActivities({ api, store: fakeStore(state), logger: silentLogger }, { userId: USER, token: TOKEN, workouts: state.workouts, nowIso: '2026-10-24T10:00:00.000Z', limit: 1 });
+  }
+  assert.deepEqual(asked, ['fails', 'broken', 'ok', 'fails']);
 });
 
 test('the store does not write the analysis on a session linked to another activity meanwhile', async () => {

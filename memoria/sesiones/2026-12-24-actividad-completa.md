@@ -19,6 +19,13 @@
 
 **Lo que enseñaron los ficheros reales.** Probado en local con 172 ficheros de Garmin (no se han copiado a ningún sitio). El reloj parte a veces un largo de 50 m en dos y daba un 100 m en 0:39; y un salto de altitud con el reloj parado parecía una subida del 12 %. Las dos cosas están corregidas y con prueba.
 
+**Lo que corrigieron los revisores.**
+- Un reloj que graba cada 6-8 s parecía en pausa y daba ritmos absurdos.
+- Un fichero que siempre falla ya no bloquea la cola, y una respuesta de COROS sin fichero se vuelve a pedir en vez de darse por leída.
+- El hueco del mapa de los amigos tenía la casa justo en el centro. Ahora se centra en una cuadrícula fija de unos 200 m.
+- Desplazar la página con el dedo sobre una gráfica cambiaba lo que leían todas.
+- La política decía que los datos de Apple Salud no llegan a los amigos.
+
 **Comprobaciones.** Tipos, pruebas de la app, de base de datos y de funciones, y recorrido en la vista previa web (claro, oscuro y letra grande). Tres revisores independientes: lógica, privacidad e interfaz.
 
 **Sin comprobar.**
@@ -28,5 +35,6 @@
 **Pendiente.**
 - Desplegar en orden: `20261226000100_workout_streams.sql`, funciones `garmin` y `coros`, app.
 - Nico (y quien ya tenga COROS conectado): activar «Recorrido y gráficas» en Tú › Reloj.
+- **Decisión de David y Diego:** el pulso se comparte de serie con quien tiene «Todo». Al desplegar, los amigos pasan de ver la media y la máxima a ver la gráfica entera, también de sesiones pasadas. El revisor de privacidad recomienda preguntarlo una vez o dejarlo apagado, porque es un dato de salud (RGPD).
 - Elegir ideas: están en el inventario, con «serie a serie» como primera recomendación.
 - La documentación de COROS nombra ahora `queryActivitySummary` y nuestra sincronización llama a `getActivityDetail`: revisarlo.

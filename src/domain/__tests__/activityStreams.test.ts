@@ -145,10 +145,8 @@ test('a pool swim: the distance comes from the lengths and stops at the wall', (
   const { streams } = built({ sport: 'swim', file: { samples: samples(300, () => ({ hr: 130 })), lengths, poolLengthM: 25 }, thresholds: THRESHOLDS });
   expect(streams.distanceM?.[streams.distanceM.length - 1]).toBeGreaterThan(190);
   expect(streams.totals).toMatchObject({ elapsedS: 301, movingS: 240, poolLengthM: 25, strokesPerLength: 18, swolf: 48 });
-  expect(streams.bests.map((b) => [b.distanceM, b.seconds])).toEqual([
-    [100, 120],
-    [200, 300],
-  ]);
+  // 200 m were swum, but with a rest in the middle: that is no 200 m.
+  expect(streams.bests.map((b) => [b.distanceM, b.seconds])).toEqual([[100, 120]]);
   // The clock of the second hundred carries the rest; its pace does not.
   expect(streams.splits.map((s) => [s.distanceM, s.seconds, s.movingS])).toEqual([
     [100, 120, undefined],
@@ -249,4 +247,30 @@ test('the sets of the gym; a single one is the whole session', () => {
     { seconds: 45, exercise: 28, reps: 10, weightKg: 60, from: 60, to: 69 },
   ]);
   expect(built({ sport: 'strength', file: { ...file, sets: sets.slice(1) } }).streams.sets).toBeUndefined();
+});
+
+test('a watch that writes less often is not pausing: same pace, same splits', () => {
+  // Every 8 s («smart recording»), at 4 m/s; and one hole of 90 s with the athlete still running.
+  const sparse = steadyRun(1500).filter((x) => (x.t - T0) % 8 === 0 && !(x.t - T0 > 700 && x.t - T0 < 790));
+  const { streams, heart } = built({ sport: 'run', file: { samples: sparse } });
+  expect(streams.totals.movingS).toBeGreaterThan(1490);
+  expect(streams.splits.slice(0, 5).map((x) => x.seconds)).toEqual([250, 250, 250, 250, 250]);
+  // The pulse is not made up through the long hole.
+  expect(heart?.bpm.filter((x) => x === null).length).toBeGreaterThan(0);
+});
+
+test('one reading per length in the pool: the swimming counts whole and the wall is still a rest', () => {
+  // 20 lengths of 25 m in 30 s, with 20 s at the wall after every fourth one.
+  const lengths = Array.from({ length: 20 }, (_, i) => ({ startT: T0 + i * 30 + Math.floor(i / 4) * 20, seconds: 30 }));
+  const { streams } = built({ sport: 'swim', file: { samples: lengths.map((l) => ({ t: l.startT, hr: 130 })), lengths, poolLengthM: 25 } });
+  expect(streams.totals.movingS).toBeGreaterThan(590);
+  expect(streams.totals.movingS).toBeLessThan(606);
+  expect(streams.splits.map((x) => x.movingS ?? x.seconds).every((x) => Math.abs(x - 120) <= 2)).toBe(true);
+});
+
+test('a multisport file that starts each leg from zero keeps adding', () => {
+  let t = 0;
+  const leg = (seconds: number, speed: number) => Array.from({ length: seconds }, (_, k) => ({ t: T0 + (t += 1), speedMps: speed, distanceM: k * speed }));
+  const { streams } = built({ sport: 'brick', file: { samples: [...leg(600, 8), ...leg(600, 3)] } });
+  expect(streams.distanceM?.at(-1)).toBeGreaterThan(6500);
 });

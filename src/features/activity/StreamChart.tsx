@@ -14,6 +14,8 @@ const AXIS_ROOM = 20;
 const MARK_ROOM = 38;
 const LABEL_SIZE = 11;
 const MEAN_DASH = '6 4';
+/** The finger has to go this far sideways, pt, to read the chart: less, or upwards, is the page scrolling. */
+const DRAG_START = 6;
 /** One swipe up or down with VoiceOver: a twentieth of the session. */
 const SPOKEN_STEPS = 20;
 
@@ -24,7 +26,7 @@ export interface StreamChartProps {
   xTicks: readonly Tick[];
   color: string;
   focus: Focus | null;
-  onFocus: (focus: Focus) => void;
+  onFocus: (focus: Focus | null) => void;
   /** Dragging picks a stretch instead of a point. */
   ranging: boolean;
   /** The whole chart in one sentence. */
@@ -38,7 +40,8 @@ export interface StreamChartProps {
 export function StreamChart({ model, at, xTicks, color, focus, onFocus, ranging, label, reading, height = 150 }: StreamChartProps) {
   const { colors } = useTheme();
   const { width, onLayout } = useChartWidth();
-  const start = useRef(0);
+  /** Where the finger landed, what was being read then, and whether it is reading already. */
+  const touch = useRef({ x: 0, y: 0, index: 0, before: null as Focus | null, reading: false });
   const plotW = Math.max(width - MARK_ROOM, 1);
   const base = height - AXIS_ROOM;
   const { values, second, domain, filled } = model;
@@ -56,12 +59,22 @@ export function StreamChart({ model, at, xTicks, color, focus, onFocus, ranging,
     };
   }, [values, second, filled, at, plotW, base, y]);
 
-  const read = (event: GestureResponderEvent, first: boolean) => {
-    const index = nearest(at, event.nativeEvent.locationX / plotW);
-    if (first) start.current = index;
-    const from = ranging ? Math.min(start.current, index) : index;
-    const to = ranging ? Math.max(start.current, index) : index;
-    if (first || from !== focus?.from || to !== focus.to) onFocus({ from, to });
+  const indexOf = (event: GestureResponderEvent) => nearest(at, event.nativeEvent.locationX / plotW);
+  const land = (event: GestureResponderEvent) => {
+    touch.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, index: indexOf(event), before: focus, reading: false };
+  };
+  const read = (event: GestureResponderEvent) => {
+    const index = indexOf(event);
+    const { index: start } = touch.current;
+    const from = ranging ? Math.min(start, index) : index;
+    const to = ranging ? Math.max(start, index) : index;
+    if (from !== focus?.from || to !== focus.to) onFocus({ from, to });
+  };
+  const move = (event: GestureResponderEvent) => {
+    const { x, y } = touch.current;
+    const [dx, dy] = [Math.abs(event.nativeEvent.pageX - x), Math.abs(event.nativeEvent.pageY - y)];
+    if (!touch.current.reading && dx >= DRAG_START && dx > dy) touch.current.reading = true;
+    if (touch.current.reading) read(event);
   };
   const step = (event: AccessibilityActionEvent) => {
     const by = Math.max(1, Math.round(at.length / SPOKEN_STEPS)) * (event.nativeEvent.actionName === 'increment' ? 1 : -1);
@@ -82,8 +95,16 @@ export function StreamChart({ model, at, xTicks, color, focus, onFocus, ranging,
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={step}
       onStartShouldSetResponder={() => true}
-      onResponderGrant={(e) => read(e, true)}
-      onResponderMove={(e) => read(e, false)}>
+      onResponderGrant={land}
+      onResponderMove={move}
+      onResponderRelease={(e) => {
+        if (!touch.current.reading) read(e);
+      }}
+      onResponderTerminationRequest={() => !touch.current.reading}
+      onResponderTerminate={() => {
+        // The page took the finger to scroll: nothing was being read.
+        if (touch.current.reading) onFocus(touch.current.before);
+      }}>
       {width > 0 ? (
         <Svg width={width} height={height} pointerEvents="none">
           {model.ticks.map((t) => (

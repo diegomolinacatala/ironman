@@ -45,7 +45,8 @@ export interface GarminSyncDeps {
 export interface ImportPlan {
   completions: { workoutId: UUID; completed: CompletedData }[];
   /** Sessions marked done by hand that take the activity's numbers (RPE, feel and notes kept). */
-  enrichments: { workoutId: UUID; completed: CompletedData }[];
+  /** `replaces`: the Apple Salud copy the session was linked to. */
+  enrichments: { workoutId: UUID; completed: CompletedData; replaces?: string }[];
   inserts: CompletedWorkoutInsert[];
   skipped: number;
 }
@@ -89,8 +90,17 @@ export function planActivityImport(activities: readonly GarminActivity[], workou
     known.add(`garmin:${a.id}`);
     const completed = completedFor(a, nowIso);
     const lookalike = findCompletedLookalikes(a, current, { garminId: a.id });
-    if (lookalike.linked) {
-      plan.skipped += 1;
+    const { linked } = lookalike;
+    if (linked) {
+      const copy = linked.completed;
+      if (copy?.source !== 'healthkit' || !copy.externalId || used.has(linked.id)) {
+        plan.skipped += 1;
+        continue;
+      }
+      // Apple Salud came first with a copy that has no pace, power nor route: the watch's own takes its place.
+      used.add(linked.id);
+      const { streamsAt: _streamsAt, ...athlete } = copy;
+      plan.enrichments.push({ workoutId: linked.id, completed: enrichManualCompletion(athlete, completed), replaces: copy.externalId });
       continue;
     }
     if (lookalike.manual) {
@@ -188,7 +198,7 @@ async function applyImport(deps: GarminSyncDeps, userId: UUID, plan: ImportPlan)
     if (await tryRow(deps, failures, 'complete', () => deps.store.completeWorkout(userId, c.workoutId, c.completed))) counts.completed += 1;
   }
   for (const e of plan.enrichments) {
-    if (await tryRow(deps, failures, 'enrich', () => deps.store.enrichCompletedWorkout(userId, e.workoutId, e.completed))) counts.enriched += 1;
+    if (await tryRow(deps, failures, 'enrich', () => deps.store.enrichCompletedWorkout(userId, e.workoutId, e.completed, e.replaces)) && !e.replaces) counts.enriched += 1;
   }
   for (const row of plan.inserts) {
     if (await tryRow(deps, failures, 'insert', () => deps.store.insertCompletedWorkout(userId, row))) counts.inserted += 1;

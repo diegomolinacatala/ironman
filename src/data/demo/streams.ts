@@ -103,7 +103,15 @@ function landFile(w: Workout, thresholds: Thresholds, rand: () => number): Activ
     laps.push({ startT: Math.round(startT), endT: Math.round(clock) });
   }
   const k = (w.completed?.distanceM ?? metres) / metres;
-  const scaled = samples.map((s) => ({ ...s, distanceM: (s.distanceM ?? 0) * k, speedMps: (s.speedMps ?? 0) * k }));
+  // The weighted power of the summary is always a little over the average one.
+  const np = w.completed?.normalizedPowerW;
+  const effort = bike && np ? (np * 0.95) / mean(samples.map((s) => s.powerW ?? 0)) : 1;
+  const scaled = samples.map((s) => ({
+    ...s,
+    distanceM: (s.distanceM ?? 0) * k,
+    speedMps: (s.speedMps ?? 0) * k,
+    ...(s.powerW === undefined ? {} : { powerW: Math.round(s.powerW * effort) }),
+  }));
   return { samples: withHeart(scaled, targets, w.completed?.avgHr, rand), laps };
 }
 

@@ -14,7 +14,7 @@ import { hasDistance, spoken, type Focus, type SeriesModel } from './streamModel
 export interface ActivityMapProps {
   polyline: string | null | undefined;
   sport: Sport;
-  /** A friend's track: 200 m left out at both ends. */
+  /** A friend's track: at least 200 m left out at both ends. */
   cut: boolean;
   streams?: ActivityStreams | null;
   models: readonly SeriesModel[];
@@ -48,6 +48,7 @@ export function ActivityMap({ polyline, sport, cut, streams, models, focus }: Ac
     <>
       {style ? (
         <View style={styles.legend} accessible accessibilityLabel={`Línea por ${style.title.toLowerCase()}, de ${spoken(style.read(lo))} a ${spoken(style.read(hi))}`}>
+          <Text variant="caption">{style.title}</Text>
           <Text variant="caption" color="textMuted" style={styles.number}>
             {style.read(lo).value}
           </Text>

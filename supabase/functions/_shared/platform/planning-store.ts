@@ -359,7 +359,7 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
       );
       return rows.length > 0;
     },
-    async enrichCompletedWorkout(userId, workoutId, completed) {
+    async enrichCompletedWorkout(userId, workoutId, completed, replaces) {
       const rows = rowsOf(
         await db
           .from('workouts')
@@ -368,7 +368,7 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
           .eq('user_id', userId)
           .eq('status', 'completed')
           // Still no activity linked: a concurrent import (Apple Salud on the phone) may have won.
-          .is('completed->>externalId', null)
+          .filter('completed->>externalId', replaces ? 'eq' : 'is', replaces ?? null)
           .select('id'),
         'enrich workout',
       );
@@ -410,6 +410,7 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
               workout_id: workoutId,
               user_id: userId,
               source: externalId.startsWith('coros:') ? 'coros' : 'garmin',
+              external_id: externalId,
               streams,
               bests: [...bests, ...powerCurve, ...(ascentM >= MIN_ASCENT_M ? [{ ascentM }] : []), ...(climbM > 0 ? [{ climbM }] : [])],
               heart: series.heart,

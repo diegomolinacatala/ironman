@@ -10,7 +10,7 @@ const FIRST_ROWS = 10;
 /** With larger text the bar gives its room to the figures. */
 const BAR_MAX_SCALE = 1.15;
 /** A cell is one line: with the largest text it shrinks a little before a word or a figure breaks in two. */
-const ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 } as const;
+const ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.55 } as const;
 
 export interface DataTableProps {
   table: TableModel;
@@ -60,7 +60,7 @@ export function DataTable({ table, color, selectedKey, onPress }: DataTableProps
       )}
     </>
   );
-  const label = (row: TableRow) => columns.map((c, i) => [c.title, row.cells[i]].filter(Boolean).join(' ')).join(', ');
+  const label = (row: TableRow) => [...columns.map((c, i) => [c.title, row.cells[i]].filter(Boolean).join(' ')), row.said].filter(Boolean).join(', ');
   return (
     <View style={styles.table}>
       <List>

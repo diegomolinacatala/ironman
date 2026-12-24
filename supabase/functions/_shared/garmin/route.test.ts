@@ -59,6 +59,13 @@ test('trimEnds hides the surroundings of the start and of the end', () => {
   assert.deepEqual(trimEnds(points.slice(0, 30), HIDE_RADIUS_M), [], 'a track that never leaves the start shares nothing');
 });
 
+test('two doors of the same square hide the same: what is left out does not say which one it was', () => {
+  // Both start inside the square of 39.470..39.472 and join the same street.
+  const street = Array.from({ length: 300 }, (_, i) => ({ lat: 39.473 + i * 0.0001, lng: -0.3699 }));
+  const from = (door: { lat: number; lng: number }) => trimEnds([door, ...street], HIDE_RADIUS_M);
+  assert.deepEqual(from({ lat: 39.4702, lng: -0.3699 }), from({ lat: 39.4717, lng: -0.3691 }));
+});
+
 test('routeFromSamples: nine positions at equal shares of the way, from the start to the end', () => {
   // Two speeds: the positions follow the metres, not the clock.
   const slowThenFast = Array.from({ length: 600 }, (_, s) => ({ t: s, lat: 39 + (s < 400 ? s * 0.00001 : 0.004 + (s - 400) * 0.00006), lng: -0.4 }));

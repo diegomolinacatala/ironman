@@ -44,13 +44,13 @@ describe('RouteMap on iOS', () => {
     await render(<RouteMap polyline={POLYLINE} sport="run" lines={[{ id: 'piece-0', points, color: '#123456' }]} stretch={points} cursor={points[1]} satellite />);
     const props = mockMap.mock.calls[0]?.[0] as {
       polylines: { id: string; color: string; width: number }[];
-      circles: { center: unknown }[];
+      markers: { id: string; coordinates: unknown }[];
       properties: { mapType: string };
       cameraPosition: unknown;
     };
     expect(props.polylines.map((l) => l.color)).toEqual(['#FFFFFF', '#123456', '#FFFFFF', '#0B0C0E']);
     expect(new Set(props.polylines.map((l) => l.id)).size).toBe(4);
-    expect(props.circles.at(-1)?.center).toEqual({ latitude: 40.7, longitude: -120.95 });
+    expect(props.markers.at(-1)?.coordinates).toEqual({ latitude: 40.7, longitude: -120.95 });
     expect(props.properties.mapType).toBe('HYBRID');
   });
 

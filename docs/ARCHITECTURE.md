@@ -1193,7 +1193,7 @@ Migration `20261222000100_score_stickers_league.sql` (deploy before the app). Te
 Migration `20261222000200_workout_routes.sql` (deploy before the `garmin` function and the app). Tests: `supabase/functions/_shared/garmin/route.test.ts`, `supabase/tests/league.test.ts` (privacy), `src/domain/__tests__/route.test.ts`.
 
 - **Source** — the Garmin activity file the sync already downloads for the per-second metrics (`garmin/analysis.ts`): `fit.ts` now also reads `position_lat` / `position_long` of each `record`. So only bike and run sessions of ≥ 20 min synced from Garmin after this change get a route (the file is downloaded once, `completed.analyzedAt`). Apple Salud and COROS give none yet: the HealthKit route needs a native query and a new build, the COROS connector only returns summaries.
-- **Storage** — `garmin/route.ts` `routeFromSamples`: Douglas-Peucker (8 m, doubled until ≤ 1000 points) and Google's encoded polyline (5 decimals), a few hundred bytes to a few KB. It goes to the table `workout_routes` (`workout_id` PK, cascade), never into `workouts.completed`, so plan reads do not grow. Two columns: `polyline` (the whole track) and `shared_polyline` (without the points inside 200 m of the start and of the end: home), null when nothing is left. A session indoors, without fix or that never moves 200 m has no row.
+- **Storage** — `garmin/route.ts` `routeFromSamples`: Douglas-Peucker (8 m, doubled until ≤ 1000 points) and Google's encoded polyline (5 decimals), a few hundred bytes to a few KB. It goes to the table `workout_routes` (`workout_id` PK, cascade), never into `workouts.completed`, so plan reads do not grow. Two columns: `polyline` (the whole track) and `shared_polyline` (without the surroundings of the start and of the end: home; at least 200 m, see §37), null when nothing is left. A session indoors, without fix or that never moves 200 m has no row.
 - **Privacy** — RLS: only the athlete selects their rows, only the service role writes. Friends go through `get_feed_activity`, which returns `route` = `polyline` to the athlete, `shared_polyline` to a friend when the athlete's visibility is `full`, nothing for `summary` / `busy`.
 - **Drawing on iOS** — `features/workouts/RouteMap.ios.tsx`: Apple Maps through `expo-maps` (`AppleMaps.View`: free, no key, no config plugin, follows light / dark, the athlete can move and zoom it) with the track as a polyline in the sport's colour and a flag at the start and at the end. The camera comes from `domain/route.ts` `routeCamera` (centre + zoom; expo-maps has no fit-to-bounds). `expo-maps` is pinned to **58.0.10**: 58.0.11 is prebuilt against a newer `expo-modules-core` and fails `scripts/ios/check-prebuilt-abi.mjs` (it would close the app at launch). Needs iOS 17 (SwiftUI Map): an older iPhone gets the still map below. A native module: only in a new build, never over the air. No location permission is asked (`isMyLocationEnabled: false`, plugin not added).
 - **Drawing elsewhere (web, iOS < 17)** — `RouteMap.tsx` → `RouteMapStatic.tsx` with `routeDrawing` (Web Mercator, north up, the track fitted in the box plus the z/x/y tiles behind it, drawn between half and full size so the map stays sharp): OpenStreetMap tiles as plain `Image`s with the trace on top (`react-native-svg`). A still image; ≤ 12 tiles per map. Offline the trace stays on a plain background. Both versions sit above the numbers in `/activity/[id]` and under the hero in `/workout/[id]` (`useWorkoutRoute` → `Repository.getWorkoutRoute`).
@@ -1290,24 +1290,30 @@ we do with each item: `docs/research/06-strava-actividad.md`. Tests: `domain/__t
   `{streams, heart}`: series of ≤ 360 points, totals, zones, splits (1 km; bike 5 km; swim 100 m), the laps of the watch, best efforts,
   best powers, climbs and gym sets. Everything that comes from the heart rate is in `heart` and nowhere else: not sharing it is leaving out one column.
 - **Rules worth knowing** — pace is distance over *moving* time, best efforts are by the clock (both as Strava). A pause is a hole longer than 5 s in
-  the samples, or the watch standing still. Pace on the flat: Minetti's cost of the slope. Climb: ≥ 500 m, ≥ 35 m up and ≥ 3 %; its category
+  the samples in which the distance did not go on at a moving pace (a watch with «smart recording» writes less often), or the watch standing still.
+  A swim best effort never goes through a rest of 10 s or more. Pace on the flat: Minetti's cost of the slope. Climb: ≥ 500 m, ≥ 35 m up and ≥ 3 %; its category
   is length × gradient with Strava's limits, from 80 m of height. A pool length the watch counted twice (under 0.6 × the median time) gives no best
   effort nor strokes. A jump of altitude during a pause is no climb. A gym file with one set for the whole session has no table, and an exercise the
   watch only guesses has no name.
 - **Garmin** — the file is now downloaded for every sport of ≥ 5 min (before: bike and run of ≥ 20), 120 days back and 4 per sync, newest first. `completed.streamsAt`
-  marks a session as read. History fills up by itself, 4 sessions per sync.
+  marks a session as read. History fills up by itself, 4 sessions per sync. A file that fails is asked for
+  again after all the others (`completed.streamsTries`): it never holds up the queue. A copy that Apple Salud brought first gives way to the watch's activity.
 - **COROS** — the official connector gives the FIT file of each session (`downloadActivityFitFiles`, 50 per person and 24 h) and COROS asks for it
   to be downloaded only when the person agrees: `profiles.coros_files`, off by default, switched on by connecting and changed in Tú › Reloj › COROS
   («Recorrido y gráficas»). The shape of the answer is not documented: the reader takes any of the usual ones, and it is **not tested against a real account**.
+  An answer without a file is an error to try again, never «this session has no file», and the log says its shape (keys and types, no values).
 - **Apple Salud** — only the heart rate, with the permission the app already has (`integrations/health/heart.ts`, `save_workout_heart`).
-- **Storage** — `workout_streams` (`streams`, `heart`, `bests`; no client access, ≤ 128 KB and ≤ 32 KB by check; up to 15 KB in real files). Places («1.ª de 12») are
+- **Storage** — `workout_streams` (`streams`, `heart`, `bests`, and `external_id`: a session linked to another activity later does not show them; no client access, ≤ 128 KB and ≤ 32 KB by check; up to 15 KB in real files). Places («1.º de 12») are
   computed on reading, among the sessions of that sport *up to that day*. `workout_routes.waypoints` (9 positions) finds the same route on other days.
 - **Privacy** — `get_feed_activity`: `summary` gets no series; `full` gets them; the heart rate (series, zones, mean, maximum, drift, decoupling) needs
   `full` *and* `profiles.share_heart_rate` (Tú › Perfil y zonas › «Compartir mi pulso», on by default because `full` friends already saw the mean and the
-  maximum). It is checked on every read, so switching it off also covers old sessions. A friend never gets the bounds of the zones, W/kg nor the other
+  maximum). It is checked on every read, so switching it off also covers old sessions. `score`, `tss` and `kcal` can depend on the heart rate in part and
+  stay with it off (the policy says so). A friend never gets the bounds of the zones, W/kg nor the other
   times over the route. The series plus the seconds per zone allow an estimate of the bounds: `docs/PRIVACY.md` says so.
   **Any new place that shows heart rate to a friend must check `share_heart_rate`.**
 - **Screens** — `features/activity/ActivityBody.tsx` draws both `/activity/[id]` (friend) and `/workout/[id]` (own, `OwnActivity.tsx`): figures, map (line by
   heart rate, pace, power, height, gradient or time; own screen), one card per series read all at once with a finger, tables that point at the map and the charts when tapped,
   power curve and 25 W bands. Models without React: `streamModel`, `mapModel`, `tableModel`, `powerModel`, `zoneModel`.
+- **Home** — the hidden circle at each end of a friend's track is centred on a fixed square of ≈ 200 m, not on the door: around the door itself, the edge of
+  the hole gave the door away with one or two sessions. At least 200 m stay hidden from any point of the square. Tracks saved before are trimmed again when their file is read.
 - **Demo** — `data/demo/streams.ts` writes a synthetic file per completed session and runs the same builder.

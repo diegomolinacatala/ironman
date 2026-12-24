@@ -7,6 +7,7 @@
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  ActivityClimb,
   ActivityHeart,
   ActivitySegment,
   ActivityStreams,
@@ -25,9 +26,11 @@ export type {
   FuelLevel,
   LifeLoad,
   Occupation,
+  PointRange,
   SportBackground,
   SportContext,
   SportGoal,
+  StrengthSet,
   TrainingTimeOfDay,
   WorkSchedule,
   IllnessAnswer,

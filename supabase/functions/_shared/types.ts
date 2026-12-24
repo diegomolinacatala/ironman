@@ -98,6 +98,8 @@ export interface CompletedData {
   analyzedAt?: ISODateTime;
   /** When its series were built (`workout_streams`); older sessions are read again until they have it. */
   streamsAt?: ISODateTime;
+  /** Times its file could not be read: those wait behind the rest. */
+  streamsTries?: number;
   notes?: string;
   /** A manual completion takes the watch's source and id when the activity arrives (domain/watchCompletion.ts). */
   source?: 'manual' | 'healthkit' | 'garmin' | 'coros' | 'claude';
@@ -763,6 +765,8 @@ export interface ZoneTime {
 /** A stretch of the session: a split of fixed distance or a lap of the watch. */
 export interface ActivitySegment {
   seconds: number;
+  /** Without standing still (a light, a rest at the wall); only in the splits with a stop inside. */
+  movingS?: number;
   distanceM: number | null;
   /** Height won minus height lost, m. */
   elevationM?: number;

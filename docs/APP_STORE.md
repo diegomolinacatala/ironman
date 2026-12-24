@@ -56,7 +56,7 @@ https://diegomolinacatala.github.io/ironman/privacy/ · normas https://diegomoli
    la ubicación del iPhone (no hay permiso de ubicación) y las coordenadas solo salen del servidor hacia
    MET Norway, redondeadas a unos 1 km. Rastreo **no**, fin **Funcionalidad de la app**.
 
-   *Ubicación exacta* (desde el 23-12-2026): el recorrido GPS de los entrenos que llegan de Garmin
+   *Ubicación exacta* (desde el 23-12-2026): el recorrido GPS de los entrenos que llegan de Garmin o COROS
    (`workout_routes`), que los amigos pueden ver en el mapa de la actividad. *Contactos*: Apple incluye
    aquí la red social del usuario; no se lee la agenda del iPhone.
 

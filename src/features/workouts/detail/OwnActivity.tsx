@@ -1,17 +1,21 @@
 import { router, type Href } from 'expo-router';
 import type { RefObject } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type Animated from 'react-native-reanimated';
 
 import type { Workout } from '@/domain/types';
 import { useNutritionProfile, useProfile, useWorkoutRoute, useWorkoutStreams } from '@/data/queries';
 import { ActivityBody } from '@/features/activity/ActivityBody';
+import { Skeleton } from '@/features/briefing/Skeleton';
 import { activityStats } from '@/features/social/activityModel';
 import { errorMessage } from '@/lib/logger';
-import { ErrorNotice, PRESS_OPACITY, Text, haptics, space } from '@/ui';
+import { ErrorNotice, PRESS_OPACITY, Text, haptics, radius, space, titleGap } from '@/ui';
 
 import { completedSourceLabel } from '../targets';
 import type { AthleteTargets } from '../useAthleteTargets';
+
+/** About what a chart takes. */
+const CARD_HEIGHT = 260;
 
 /** Already above: in the plan-against-done rows, next to the coach's verdict (nota) or as a sentence (desacople). */
 const SHOWN_ABOVE = new Set(['Nota', 'Duración', 'Distancia', 'FC media', 'Esfuerzo', 'Sensaciones', 'Desacople']);
@@ -71,14 +75,24 @@ export function OwnActivity({ workout, athlete, scrollRef }: OwnActivityProps) {
         }
         scrollRef={scrollRef}
       />
+      {/* Known to have series: their room is kept, so that nothing below jumps. */}
+      {streams.isLoading && workout.completed.streamsAt ? (
+        <View style={styles.waiting}>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={CARD_HEIGHT} radius={radius.lg} />
+          ))}
+        </View>
+      ) : null}
       {streams.error && !detail ? (
         <ErrorNotice message={errorMessage(streams.error, 'No se han podido cargar las gráficas.')} onRetry={() => void streams.refetch()} />
       ) : null}
+      {route.error && !route.data ? <ErrorNotice message={errorMessage(route.error, 'No se ha podido cargar el recorrido.')} onRetry={() => void route.refetch()} /> : null}
       {corosOff ? <TextLink label="Traer pulso y recorrido de COROS" href="/settings/integrations" /> : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  waiting: { gap: titleGap },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginVertical: -space.sm },
 });

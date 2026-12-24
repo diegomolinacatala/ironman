@@ -228,9 +228,28 @@ export function decodeFit(bytes: Uint8Array): ActivityFile {
   });
 }
 
+/** A long day at one reading per second is under 5 MB. */
+const MAX_FILE_BYTES = 30_000_000;
+
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for await (const part of new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw')) as unknown as AsyncIterable<Uint8Array>) {
+      size += part.length;
+      if (size > MAX_FILE_BYTES) throw new FitError('El fichero de actividad es demasiado grande.');
+      parts.push(part);
+    }
+  } catch (error) {
+    throw error instanceof FitError ? error : new FitError('El ZIP está dañado.');
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
 }
 
 /** The first .fit entry of a ZIP (central directory, so data descriptors are fine). */

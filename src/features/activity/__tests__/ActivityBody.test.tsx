@@ -34,7 +34,7 @@ function body(detail: ActivityDetail | null, props: Partial<ActivityBodyProps> =
 const chart = (name: RegExp) => screen.getByRole('adjustable', { name });
 const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 338, height: 150 } } };
 /** The plot leaves 38 pt for the marks: 300 pt wide. */
-const at = (x: number) => ({ nativeEvent: { locationX: x } });
+const at = (x: number, y = 0) => ({ nativeEvent: { locationX: x, pageX: x, pageY: y } });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -64,12 +64,31 @@ describe('a finished session', () => {
     await render(body(hillyRun()));
     await fireEvent(chart(/^Pulso/), 'layout', layout);
     await fireEvent(chart(/^Pulso/), 'responderGrant', at(150));
+    await fireEvent(chart(/^Pulso/), 'responderRelease', at(150));
     // Half of the 6 km: the pulse went from 130 to 170 at an even pace.
     expect(chart(/^Pulso/).props.accessibilityValue).toEqual({ text: expect.stringMatching(/^150 pulsaciones por minuto, km 3,0 · 16:/) });
     expect(chart(/^Ritmo/).props.accessibilityValue).toEqual({ text: expect.stringMatching(/^5:33 por kilómetro, km 3,0/) });
     expect(screen.getAllByText(/^km 3,0 · 16:\d\d$/)).toHaveLength(4);
     await fireEvent.press(screen.getAllByRole('button', { name: 'Volver a las medias' })[0]);
     expect(chart(/^Pulso/).props.accessibilityValue).toBeUndefined();
+  });
+
+  test('scrolling the page over a chart reads nothing, and leaves what was being read', async () => {
+    await render(body(hillyRun()));
+    await fireEvent(chart(/^Pulso/), 'layout', layout);
+    const touch = (name: string, x: number, y = 0) => fireEvent(chart(/^Pulso/), name, at(x, y));
+    await touch('responderGrant', 150);
+    await touch('responderMove', 152, 12);
+    await touch('responderTerminate', 152, 12);
+    expect(chart(/^Pulso/).props.accessibilityValue).toBeUndefined();
+    await touch('responderGrant', 150);
+    await touch('responderRelease', 150);
+    const before = chart(/^Pulso/).props.accessibilityValue;
+    await touch('responderGrant', 200);
+    await touch('responderMove', 215, 4);
+    expect(chart(/^Pulso/).props.accessibilityValue).not.toEqual(before);
+    await touch('responderTerminate', 215, 30);
+    expect(chart(/^Pulso/).props.accessibilityValue).toEqual(before);
   });
 
   test('«Tramo»: dragging reads the stretch, whichever way it goes', async () => {
@@ -142,6 +161,7 @@ describe('a finished session', () => {
     await render(body(ride(), { sport: 'bike', own: { workoutId: 'w1', thresholds: THRESHOLDS, weightKg: 65 } }));
     await fireEvent(chart(/^Mejores potencias/), 'layout', layout);
     await fireEvent(chart(/^Mejores potencias/), 'responderGrant', at(0));
+    await fireEvent(chart(/^Mejores potencias/), 'responderRelease', at(0));
     expect(screen.getByText('5 s', { includeHiddenElements: false })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Por duración' }));
     expect(screen.getByLabelText('Tiempo 5 s, Vatios 260, W/kg 4,0')).toBeTruthy();
