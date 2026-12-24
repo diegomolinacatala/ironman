@@ -184,23 +184,86 @@ describe('Supabase inbox & social RPCs', () => {
     expect(chainArgs(one.calls[0], 'update')?.[0]).toMatchObject({ status: 'discarded' });
   });
 
+  it('calls the feed RPCs with the documented parameter names', async () => {
+    const post = { id: 'e1', createdAt: ISO, actor: { id: 'u2' }, type: 'workout_completed' };
+    const comment = { id: 'c1', eventId: 'e1', userId: 'me', createdAt: ISO };
+    const { repo, calls } = repoWith({
+      'rpc:publish_workout': { data: post, error: null },
+      'rpc:add_event_comment': { data: comment, error: null },
+      'rpc:my_hidden_sports': { data: ['strength', 'ajedrez'], error: null },
+    });
+    await repo.listFeedPage({ limit: 15 });
+    await repo.listFeedPage({ limit: 15, sport: 'run', before: { id: 'e9', createdAt: ISO } });
+    await repo.getFeedPost({ eventId: 'e1' });
+    await repo.getFeedPost({ workoutId: 'w1' });
+    await repo.getFeedPost({ raceId: 'r1' });
+    await repo.publishWorkout('w1');
+    await repo.deleteFeedPost('e1');
+    await repo.setPostLike('e1', true);
+    await repo.setPostReaction('e1', { sticker: 'fire' });
+    await repo.setPostReaction('e1', { photoId: 'p1' });
+    await repo.setPostReaction('e1', { image: 'data:x' });
+    await repo.setPostReaction('e1', null);
+    await repo.deletePostReaction('e1', 'u2');
+    await repo.setPostPhoto('e1', null);
+    await repo.setPostMuted('e1', true);
+    await repo.listPostComments('e1');
+    await repo.addPostComment('e1', '  Hola ');
+    await repo.deletePostComment('c1');
+    await repo.setCommentLike('c1', true);
+    await repo.listReactionPhotos();
+    await repo.saveReactionPhoto('fire', 'data:x');
+    await repo.deleteReactionPhoto('p1');
+    await repo.getFeedPhoto('p1');
+    await repo.listMutedFriends();
+    await repo.setFriendMuted('u2', true);
+    expect(await repo.listHiddenSports()).toEqual(['strength']);
+    await repo.setHiddenSports(['strength']);
+    const reaction = { p_event_id: 'e1', p_sticker: null, p_photo_id: null, p_image: null };
+    expect(calls.map((c) => [c.target, c.args[0]])).toEqual([
+      ['rpc:feed_page', { p_before: null, p_before_id: null, p_limit: 15, p_sport: null }],
+      ['rpc:feed_page', { p_before: ISO, p_before_id: 'e9', p_limit: 15, p_sport: 'run' }],
+      ['rpc:get_feed_post', { p_event_id: 'e1' }],
+      ['rpc:get_feed_post', { p_workout_id: 'w1' }],
+      ['rpc:get_feed_post', { p_race_id: 'r1' }],
+      ['rpc:publish_workout', { p_workout_id: 'w1' }],
+      ['rpc:delete_feed_post', { p_event_id: 'e1' }],
+      ['rpc:like_event', { p_event_id: 'e1', p_like: true }],
+      ['rpc:set_event_reaction', { ...reaction, p_sticker: 'fire' }],
+      ['rpc:set_event_reaction', { ...reaction, p_photo_id: 'p1' }],
+      ['rpc:set_event_reaction', { ...reaction, p_image: 'data:x' }],
+      ['rpc:set_event_reaction', reaction],
+      ['rpc:delete_post_reaction', { p_event_id: 'e1', p_user_id: 'u2' }],
+      ['rpc:set_post_photo', { p_event_id: 'e1', p_image: null }],
+      ['rpc:set_post_muted', { p_event_id: 'e1', p_muted: true }],
+      ['rpc:list_event_comments', { p_event_id: 'e1' }],
+      ['rpc:add_event_comment', { p_event_id: 'e1', p_body: 'Hola' }],
+      ['rpc:delete_event_comment', { p_comment_id: 'c1' }],
+      ['rpc:like_event_comment', { p_comment_id: 'c1', p_like: true }],
+      ['rpc:my_reaction_photos', undefined],
+      ['rpc:save_reaction_photo', { p_sticker: 'fire', p_image: 'data:x' }],
+      ['rpc:delete_reaction_photo', { p_photo_id: 'p1' }],
+      ['rpc:get_feed_photo', { p_photo_id: 'p1' }],
+      ['rpc:list_muted_friends', undefined],
+      ['rpc:set_friend_muted', { p_user: 'u2', p_muted: true }],
+      ['rpc:my_hidden_sports', undefined],
+      ['rpc:set_hidden_sports', { p_sports: ['strength'] }],
+    ]);
+  });
+
   it('calls the social RPCs with the documented parameter names', async () => {
-    const { repo, calls } = repoWith({ 'rpc:list_friends': { data: [], error: null }, 'rpc:list_feed': { data: [], error: null } });
+    const { repo, calls } = repoWith({ 'rpc:list_friends': { data: [], error: null } });
     await repo.sendFriendRequest('@Alex');
     await repo.respondFriendRequest('f1', true);
     await repo.listFriends();
     await repo.respondJointSession('j1', false);
     await repo.cancelJointSession('j1');
-    await repo.listFeed(10);
-    await repo.reactToFeedItem('e1', 'fire');
     expect(calls.map((c) => [c.target, c.args[0]])).toEqual([
       ['rpc:send_friend_request', { p_username: 'alex' }],
       ['rpc:respond_friend_request', { p_friendship_id: 'f1', p_accept: true }],
       ['rpc:list_friends', undefined],
       ['rpc:respond_joint_session', { p_session_id: 'j1', p_accept: false }],
       ['rpc:cancel_joint_session', { p_session_id: 'j1' }],
-      ['rpc:list_feed', { p_limit: 10 }],
-      ['rpc:react_to_event', { p_event_id: 'e1', p_sticker: 'fire' }],
     ]);
   });
 });

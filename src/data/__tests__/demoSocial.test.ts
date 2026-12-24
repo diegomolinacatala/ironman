@@ -167,7 +167,7 @@ describe('demo friends and feed', () => {
 
   it('an opened activity carries the route: trimmed for a full friend, whole for me, none with summary or indoors', async () => {
     const repo = await signedInRepo();
-    const opened = await Promise.all((await repo.listFeed()).filter((f) => f.type === 'workout_completed').map((f) => repo.getFeedActivity(f.id)));
+    const opened = await Promise.all((await repo.listFeedPage({ limit: 100 })).filter((f) => f.type === 'workout_completed').map((f) => repo.getFeedActivity(f.id)));
     const outdoor = (a: (typeof opened)[number]) => a !== null && (a.sport === 'run' || a.sport === 'bike');
     const friend = opened.find((a) => outdoor(a) && a?.actorId === DEMO_USERS.alex);
     if (!friend?.route) throw new Error('no outdoor activity of Álex with a route');
@@ -182,21 +182,6 @@ describe('demo friends and feed', () => {
 
     await setAlexVisibility(repo, 'summary');
     expect((await repo.getFeedActivity(friend.eventId))?.route).toBeNull();
-    await repo.store.dispose();
-  });
-
-  it('reacts with a sticker, changes it and removes it', async () => {
-    const repo = await signedInRepo();
-    const item = (await repo.listFeed()).find((f) => f.actor.id === DEMO_USERS.alex && !f.hasKudoed);
-    if (!item) throw new Error('no feed item');
-    await repo.reactToFeedItem(item.id, 'fire');
-    const after = (await repo.listFeed()).find((f) => f.id === item.id);
-    expect(after).toMatchObject({ hasKudoed: true, kudosCount: item.kudosCount + 1, mySticker: 'fire' });
-    expect(after?.reactions.fire).toBe(1);
-    await repo.reactToFeedItem(item.id, 'crown');
-    expect((await repo.listFeed()).find((f) => f.id === item.id)).toMatchObject({ mySticker: 'crown', kudosCount: item.kudosCount + 1 });
-    await repo.reactToFeedItem(item.id, 'crown');
-    expect((await repo.listFeed()).find((f) => f.id === item.id)).toMatchObject({ hasKudoed: false, mySticker: null });
     await repo.store.dispose();
   });
 });

@@ -3,9 +3,11 @@
  * (`feed_page`, `like_event`, `set_event_reaction`, `add_event_comment`…, docs/ARCHITECTURE.md §38).
  */
 import type {
+  AppNotification,
   FeedCursor,
   FeedEventType,
   FeedPost,
+  FeedPostRef,
   FeedPostSession,
   FeedReactionInput,
   FeedSocial,
@@ -19,13 +21,13 @@ import type {
 import { STICKER_EMOJI } from '@/domain/stickers';
 
 import { RepositoryError } from '../repository';
-import { profileOf, type DemoClock, type DemoDb, type DemoFeedEvent, type DemoPostComment, type DemoReactionPhoto } from './db';
-import { displayName, notify } from './events';
+import { profileOf, type DemoClock, type DemoDb, type DemoFeedEvent, type DemoPostComment, type DemoFeedPhoto } from './db';
+import { displayName, feedForCompletion, notify } from './events';
 import { areFriends } from './jointOps';
 import { demoRouteFor, demoScore, isBlocked, maskedPayload, visibleActors, withScore } from './socialOps';
 import { assertPostComment } from './validation';
 
-const INSTANT_PHOTO_DAYS = 30;
+const PHOTO_DAYS = 30;
 const gone = () => new RepositoryError('not_found', 'Esa publicación ya no está disponible.');
 
 /** The post, when I may see it (mirrors `private.require_event`). */
@@ -35,16 +37,26 @@ function requirePost(db: DemoDb, me: UUID, eventId: UUID): DemoFeedEvent {
   return event;
 }
 
-function requireFriendsPost(db: DemoDb, me: UUID, eventId: UUID): DemoFeedEvent {
+/** Everyone who trained in a shared post (mirrors `private.post_people`). */
+function postPeople(db: DemoDb, event: DemoFeedEvent): UUID[] {
+  const joint = event.type === 'joint_completed' ? db.jointSessions.find((s) => s.id === event.payload.jointSessionId) : undefined;
+  return [...new Set([event.actorId, ...(joint?.participants ?? []).filter((p) => p.status === 'accepted').map((p) => p.userId)])];
+}
+
+function requireReactable(db: DemoDb, me: UUID, eventId: UUID): DemoFeedEvent {
   const event = requirePost(db, me, eventId);
-  if (event.actorId === me) throw new RepositoryError('validation', 'Esta publicación es tuya.');
+  if (event.actorId === me && event.type !== 'joint_completed') throw new RepositoryError('validation', 'Esta publicación es tuya.');
   return event;
 }
 
-/** Only for the person in it and their friends, never once reported or expired. */
-function canSeePhoto(db: DemoDb, me: UUID, photo: DemoReactionPhoto | undefined, now: string): photo is DemoReactionPhoto {
+/** Only for whoever took it and their friends, never once reported or expired; a session's, only with its post. */
+function canSeePhoto(db: DemoDb, me: UUID, photo: DemoFeedPhoto | undefined, now: string): photo is DemoFeedPhoto {
   if (!photo || photo.hidden) return false;
-  if (photo.kind === 'instant' && Date.parse(now) - Date.parse(photo.createdAt) > INSTANT_PHOTO_DAYS * 86_400_000) return false;
+  if (photo.kind !== 'saved' && Date.parse(now) - Date.parse(photo.createdAt) > PHOTO_DAYS * 86_400_000) return false;
+  if (photo.kind === 'post') {
+    const event = db.feed.find((e) => e.id === photo.eventId);
+    if (!event || !visibleActors(db, me).has(event.actorId)) return false;
+  }
   return photo.userId === me || areFriends(db, photo.userId, me);
 }
 
@@ -60,7 +72,7 @@ export function socialFor(db: DemoDb, me: UUID, event: DemoFeedEvent, now: strin
     liked: likes.some((l) => l.userId === me),
     likers: likes.map((l) => ({ userId: l.userId, displayName: displayName(db, l.userId) })),
     reactions: shown(db.kudos).map((k) => {
-      const photo = db.reactionPhotos?.find((p) => p.id === k.photoId);
+      const photo = db.feedPhotos?.find((p) => p.id === k.photoId);
       const visible = canSeePhoto(db, me, photo, now);
       return {
         userId: k.userId,
@@ -72,17 +84,19 @@ export function socialFor(db: DemoDb, me: UUID, event: DemoFeedEvent, now: strin
     }),
     comments: comments.length,
     lastComment: comments[0] ? { displayName: displayName(db, comments[0].userId), body: comments[0].body } : null,
+    muted: db.mutedPosts?.includes(event.id) ?? false,
   };
 }
 
 function sessionsFor(db: DemoDb, me: UUID, joint: DemoFeedEvent): FeedPostSession[] {
   const actors = visibleActors(db, me);
+  // One track gives away where all of them were.
+  const full = postPeople(db, joint).every((id) => profileOf(db, id)?.visibility === 'full');
   return db.feed
     .filter((e) => e.type === 'workout_completed' && e.payload.jointSessionId === joint.payload.jointSessionId && actors.has(e.actorId))
     .flatMap((e): FeedPostSession[] => {
       const w = db.workouts.find((x) => x.id === e.payload.workoutId && x.status === 'completed');
       if (!w) return [];
-      const full = e.actorId === me || profileOf(db, e.actorId)?.visibility === 'full';
       return [{
         eventId: e.id,
         userId: e.actorId,
@@ -116,6 +130,9 @@ function postFor(db: DemoDb, me: UUID, event: DemoFeedEvent, now: string): FeedP
     startTime: full ? (workout?.startTime ?? null) : null,
     route: full && workout ? demoRouteFor(workout, false) : null,
     sessions: event.type === 'joint_completed' ? sessionsFor(db, me, event) : [],
+    photos: (db.feedPhotos ?? [])
+      .filter((p) => p.kind === 'post' && p.eventId === event.id && canSeePhoto(db, me, p, now))
+      .map((p) => ({ id: p.id, userId: p.userId, displayName: displayName(db, p.userId) })),
     social: socialFor(db, me, event, now),
   };
 }
@@ -142,11 +159,12 @@ export function feedPageFor(
     .map((e) => postFor(db, me, e, now));
 }
 
-export function feedPostFor(db: DemoDb, me: UUID, ref: { eventId: UUID } | { workoutId: UUID }, now: string): FeedPost | null {
-  const event =
-    'eventId' in ref
-      ? db.feed.find((e) => e.id === ref.eventId)
-      : db.feed.find((e) => e.actorId === me && e.type === 'workout_completed' && e.payload.workoutId === ref.workoutId);
+export function feedPostFor(db: DemoDb, me: UUID, ref: FeedPostRef, now: string): FeedPost | null {
+  const event = db.feed.find((e) => {
+    if ('eventId' in ref) return e.id === ref.eventId;
+    if ('raceId' in ref) return e.type === 'race_added' && e.payload.raceId === ref.raceId;
+    return e.actorId === me && e.type === 'workout_completed' && e.payload.workoutId === ref.workoutId;
+  });
   return event && visibleActors(db, me).has(event.actorId) ? postFor(db, me, event, now) : null;
 }
 
@@ -159,7 +177,25 @@ export function deletePostIn(db: DemoDb, me: UUID, eventId: UUID): DemoDb {
     kudos: db.kudos.filter((k) => k.eventId !== eventId),
     postLikes: db.postLikes?.filter((l) => l.eventId !== eventId),
     postComments: db.postComments?.filter((c) => c.eventId !== eventId),
+    feedPhotos: db.feedPhotos?.filter((p) => p.eventId !== eventId || p.hidden),
   };
+}
+
+/** Posts a completed session kept out of the feed (mirrors `publish_workout`). */
+export function publishIn(db: DemoDb, me: UUID, workoutId: UUID, clock: DemoClock): DemoDb {
+  const w = db.workouts.find((x) => x.id === workoutId && x.userId === me && x.status === 'completed' && x.sport !== 'rest');
+  if (!w) throw new RepositoryError('not_found', 'Ese entreno ya no está disponible.');
+  if (feedPostFor(db, me, { workoutId }, clock.now)) return db;
+  if (profileOf(db, me)?.visibility === 'busy') throw new RepositoryError('validation', 'Has elegido que tus amigos no vean tus entrenos.');
+  return { ...feedForCompletion({ ...db, hiddenSports: [] }, w, clock), hiddenSports: db.hiddenSports };
+}
+
+/** My photo of a session, one per post; null removes it (mirrors `set_post_photo`). */
+export function postPhotoIn(db: DemoDb, me: UUID, eventId: UUID, image: string | null, clock: DemoClock): DemoDb {
+  const event = requirePost(db, me, eventId);
+  if (!postPeople(db, event).includes(me)) throw new RepositoryError('forbidden', 'Solo puedes poner fotos en tus publicaciones.');
+  const others = (db.feedPhotos ?? []).filter((p) => p.eventId !== eventId || p.userId !== me || p.hidden);
+  return { ...db, feedPhotos: image ? [...others, { id: clock.newId(), userId: me, kind: 'post', sticker: null, eventId, image, createdAt: clock.now }] : others };
 }
 
 /** Mirrors `private.post_noun`. */
@@ -169,25 +205,36 @@ function postNoun(type: FeedEventType, whose: 'tu' | 'su', owner?: string): stri
   return owner === undefined ? `${whose} ${noun}` : `${noun === 'entreno' ? 'el' : 'la'} ${noun} de ${owner}`;
 }
 
-/** One notification a day per person and post, whichever comes first (mirrors `private.notify_reaction`). */
+/** Whether `to` should hear what `from` does on a post. Only Diego mutes in the demo. */
+function wantsNews(db: DemoDb, to: UUID, event: DemoFeedEvent, from: UUID): boolean {
+  return to !== from && !isBlocked(db, to, from) && visibleActors(db, to).has(event.actorId) && !(to === db.meId && db.mutedPosts?.includes(event.id));
+}
+
+/** Once per person and post, grouped while unread (mirrors `private.notify_reaction`). */
 function notifyReaction(db: DemoDb, from: UUID, event: DemoFeedEvent, title: string, mark: string | null, clock: DemoClock): DemoDb {
-  const told = db.notifications.some(
-    (n) =>
-      n.userId === event.actorId && n.type === 'kudos' && n.data.eventId === event.id && n.data.fromUserId === from &&
-      Date.parse(clock.now) - Date.parse(n.createdAt) < 86_400_000,
-  );
-  if (told || event.actorId === from) return db;
   const name = event.payload.title ?? event.payload.name;
-  return notify(db, event.actorId, {
-    type: 'kudos',
-    title,
-    body: [mark, name].filter((part) => typeof part === 'string').join(' '),
-    data: { url: '/together', eventId: event.id, fromUserId: from },
-  }, clock);
+  const body = typeof name === 'string' ? name : '';
+  return postPeople(db, event).filter((to) => wantsNews(db, to, event, from)).reduce((acc, to) => {
+    const about = acc.notifications.filter((n) => n.userId === to && n.type === 'kudos' && n.data.eventId === event.id);
+    const people = (n: AppNotification) => (Array.isArray(n.data.fromUserIds) ? n.data.fromUserIds : [n.data.fromUserId]);
+    if (about.some((n) => people(n).includes(from))) return acc;
+    const unread = about.find((n) => !n.readAt);
+    if (!unread) {
+      return notify(acc, to, { type: 'kudos', title, body: [mark, body].filter(Boolean).join(' '), data: { url: '/together', eventId: event.id, fromUserId: from, fromUserIds: [from] } }, clock);
+    }
+    const grouped: AppNotification = {
+      ...unread,
+      title: `${displayName(db, from)} y ${people(unread).length} más han reaccionado a ${postNoun(event.type, 'tu')}`,
+      body,
+      createdAt: clock.now,
+      data: { ...unread.data, fromUserId: from, fromUserIds: [...people(unread), from] },
+    };
+    return { ...acc, notifications: [grouped, ...acc.notifications.filter((n) => n !== unread)] };
+  }, db);
 }
 
 export function likeIn(db: DemoDb, me: UUID, eventId: UUID, liked: boolean, clock: DemoClock): DemoDb {
-  const event = requireFriendsPost(db, me, eventId);
+  const event = requireReactable(db, me, eventId);
   const likes = db.postLikes ?? [];
   const had = likes.some((l) => l.eventId === eventId && l.userId === me);
   if (had === liked) return db;
@@ -199,17 +246,17 @@ export function likeIn(db: DemoDb, me: UUID, eventId: UUID, liked: boolean, cloc
 /** Instant photos go with their reaction (mirrors `private.on_reaction_photo_dropped`). */
 function withoutUnusedInstants(db: DemoDb): DemoDb {
   const used = new Set(db.kudos.map((k) => k.photoId));
-  return { ...db, reactionPhotos: db.reactionPhotos?.filter((p) => p.kind === 'saved' || p.hidden || used.has(p.id)) };
+  return { ...db, feedPhotos: db.feedPhotos?.filter((p) => p.kind !== 'instant' || p.hidden || used.has(p.id)) };
 }
 
 export function postReactionIn(db: DemoDb, me: UUID, eventId: UUID, reaction: FeedReactionInput | null, clock: DemoClock): DemoDb {
-  const event = requireFriendsPost(db, me, eventId);
+  const event = requireReactable(db, me, eventId);
   const current = db.kudos.find((k) => k.eventId === eventId && k.userId === me);
   const others = db.kudos.filter((k) => k !== current);
   if (!reaction) return withoutUnusedInstants({ ...db, kudos: others });
 
-  const photos = db.reactionPhotos ?? [];
-  let photo: DemoReactionPhoto | undefined;
+  const photos = db.feedPhotos ?? [];
+  let photo: DemoFeedPhoto | undefined;
   if ('image' in reaction) photo = { id: clock.newId(), userId: me, kind: 'instant', sticker: 'clap', image: reaction.image, createdAt: clock.now };
   if ('photoId' in reaction) {
     photo = photos.find((p) => p.id === reaction.photoId && p.userId === me && p.kind === 'saved' && !p.hidden);
@@ -218,7 +265,7 @@ export function postReactionIn(db: DemoDb, me: UUID, eventId: UUID, reaction: Fe
   const sticker = 'sticker' in reaction ? reaction.sticker : (photo?.sticker ?? 'clap');
   const next = withoutUnusedInstants({
     ...db,
-    reactionPhotos: 'image' in reaction && photo ? [...photos, photo] : db.reactionPhotos,
+    feedPhotos: 'image' in reaction && photo ? [...photos, photo] : db.feedPhotos,
     kudos: [...others, { eventId, userId: me, sticker, photoId: photo?.id ?? null, createdAt: current?.createdAt ?? clock.now }],
   });
   if (current) return next;
@@ -227,48 +274,53 @@ export function postReactionIn(db: DemoDb, me: UUID, eventId: UUID, reaction: Fe
   return notifyReaction(next, me, event, `${displayName(db, me)} ${how} ${postNoun(event.type, 'tu')}`, mark, clock);
 }
 
+/** Mirrors `delete_post_reaction`. */
+export function dropReactionIn(db: DemoDb, me: UUID, eventId: UUID, userId: UUID): DemoDb {
+  if (requirePost(db, me, eventId).actorId !== me) throw new RepositoryError('forbidden', 'Solo puedes quitar reacciones de tus publicaciones.');
+  return withoutUnusedInstants({ ...db, kudos: db.kudos.filter((k) => k.eventId !== eventId || k.userId !== userId) });
+}
+
 // ---------------------------------------------------------------------------
 // Saved photos
 // ---------------------------------------------------------------------------
 
 export function myPhotosFor(db: DemoDb, me: UUID): ReactionPhoto[] {
-  return (db.reactionPhotos ?? [])
-    .filter((p) => p.userId === me && p.kind === 'saved' && !p.hidden)
-    .map(({ id, sticker, image }) => ({ id, sticker, image }));
+  return (db.feedPhotos ?? [])
+    .flatMap((p) => (p.userId === me && p.kind === 'saved' && !p.hidden && p.sticker ? [{ id: p.id, sticker: p.sticker, image: p.image }] : []));
 }
 
 export function savePhotoIn(db: DemoDb, me: UUID, sticker: Sticker, image: string, clock: DemoClock): DemoDb {
-  const photos = db.reactionPhotos ?? [];
+  const photos = db.feedPhotos ?? [];
   const old = photos.find((p) => p.userId === me && p.kind === 'saved' && p.sticker === sticker && !p.hidden);
-  const photo: DemoReactionPhoto = { id: clock.newId(), userId: me, kind: 'saved', sticker, image, createdAt: clock.now };
+  const photo: DemoFeedPhoto = { id: clock.newId(), userId: me, kind: 'saved', sticker, image, createdAt: clock.now };
   return {
     ...db,
-    reactionPhotos: [...photos.filter((p) => p !== old), photo],
+    feedPhotos: [...photos.filter((p) => p !== old), photo],
     kudos: old ? db.kudos.map((k) => (k.photoId === old.id ? { ...k, photoId: photo.id } : k)) : db.kudos,
   };
 }
 
 export function deletePhotoIn(db: DemoDb, me: UUID, photoId: UUID): DemoDb {
-  const photo = db.reactionPhotos?.find((p) => p.id === photoId && p.userId === me && !p.hidden);
+  const photo = db.feedPhotos?.find((p) => p.id === photoId && p.userId === me && !p.hidden);
   if (!photo) throw new RepositoryError('not_found', 'Esa foto ya no existe.');
   return {
     ...db,
-    reactionPhotos: db.reactionPhotos?.filter((p) => p !== photo),
+    feedPhotos: db.feedPhotos?.filter((p) => p !== photo),
     kudos: db.kudos.map((k) => (k.photoId === photoId ? { ...k, photoId: null } : k)),
   };
 }
 
 export function photoFor(db: DemoDb, me: UUID, photoId: UUID, now: string): string | null {
-  const photo = db.reactionPhotos?.find((p) => p.id === photoId);
+  const photo = db.feedPhotos?.find((p) => p.id === photoId);
   return canSeePhoto(db, me, photo, now) ? photo.image : null;
 }
 
 /** What a report does at once: a reported photo disappears for everyone (mirrors `report_user`). */
 export function reportIn(db: DemoDb, report: UserReportDraft): DemoDb {
   if (report.context !== 'photo') return db;
-  const photo = db.reactionPhotos?.find((p) => p.id === report.targetId && p.userId === report.userId && !p.hidden);
+  const photo = db.feedPhotos?.find((p) => p.id === report.targetId && p.userId === report.userId && !p.hidden);
   if (!photo) throw new RepositoryError('not_found', 'Esa foto ya no existe.');
-  return { ...db, reactionPhotos: db.reactionPhotos?.map((p) => (p === photo ? { ...p, hidden: true } : p)) };
+  return { ...db, feedPhotos: db.feedPhotos?.map((p) => (p === photo ? { ...p, hidden: true } : p)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -281,6 +333,7 @@ function toComment(db: DemoDb, me: UUID, c: DemoPostComment): PostComment {
   return {
     ...comment,
     displayName: displayName(db, c.userId),
+    username: profileOf(db, c.userId)?.username ?? '',
     likes: likedBy.length,
     liked: likedBy.includes(me),
     canDelete: c.userId === me || author === me,
@@ -299,21 +352,18 @@ export function addPostCommentIn(db: DemoDb, me: UUID, eventId: UUID, body: stri
   const event = requirePost(db, me, eventId);
   const comment: DemoPostComment = { id: clock.newId(), eventId, userId: me, body: assertPostComment(body), createdAt: clock.now, likedBy: [] };
   const comments = [...(db.postComments ?? []), comment];
-  const joint = event.type === 'joint_completed' ? db.jointSessions.find((s) => s.id === event.payload.jointSessionId) : undefined;
-  const heard = new Set([
-    event.actorId,
-    ...comments.filter((c) => c.eventId === eventId).map((c) => c.userId),
-    ...(joint?.participants ?? []).filter((p) => p.status === 'accepted').map((p) => p.userId),
-  ]);
+  const words = comment.body.toLowerCase().match(/@[a-z0-9_.]{3,24}/g)?.flatMap((w) => [w.slice(1), w.slice(1).replace(/\.+$/, '')]) ?? [];
+  const named = new Set(db.profiles.filter((p) => words.includes(p.username)).map((p) => p.id));
+  const heard = new Set([...postPeople(db, event), ...comments.filter((c) => c.eventId === eventId).map((c) => c.userId), ...named]);
   const about = (reader: UUID) =>
     reader === event.actorId ? postNoun(event.type, 'tu') : me === event.actorId ? postNoun(event.type, 'su') : postNoun(event.type, 'su', displayName(db, event.actorId));
   const next = [...heard]
-    .filter((id) => id !== me && !isBlocked(db, id, me) && visibleActors(db, id).has(event.actorId))
+    .filter((id) => wantsNews(db, id, event, me))
     .reduce(
       (acc, id) =>
         notify(acc, id, {
           type: 'joint_comment',
-          title: `${displayName(db, me)} ha comentado ${about(id)}`,
+          title: `${displayName(db, me)} ${named.has(id) ? 'te ha mencionado en un comentario' : `ha comentado ${about(id)}`}`,
           body: comment.body,
           data: { url: '/together', eventId, fromUserId: me },
         }, clock),

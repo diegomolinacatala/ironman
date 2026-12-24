@@ -3,7 +3,7 @@
  * data (never the repository or Supabase directly), so caching and
  * invalidation stay consistent.
  */
-import { onlineManager, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { onlineManager, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
 import type {
@@ -13,6 +13,12 @@ import type {
   CompletedData,
   DailyCheckin,
   DateRange,
+  FeedCursor,
+  FeedPerson,
+  FeedPost,
+  FeedPostRef,
+  FeedReactionInput,
+  FeedSocial,
   FriendWeekItem,
   ISODate,
   JointSessionDraft,
@@ -29,6 +35,7 @@ import type {
   ProposalDraft,
   ProposalStatus,
   RaceDraft,
+  Sport,
   Sticker,
   TokenScope,
   UserReportDraft,
@@ -714,7 +721,8 @@ export function useBlockUser() {
 
 export function useReportUser() {
   const repo = useRepository();
-  return useRepoMutation((report: UserReportDraft) => repo.reportUser(report), []);
+  // A reported photo disappears at once.
+  return useRepoMutation((report: UserReportDraft) => repo.reportUser(report), ['feed']);
 }
 
 export function useFriendWeek(friendId: UUID | undefined, range: DateRange) {
@@ -828,11 +836,6 @@ export function useFriendRaces() {
   return useQuery({ queryKey: qk.friendRaces, queryFn: () => repo.listFriendRaces(), enabled: useSignedIn() });
 }
 
-export function useFeed(limit = 30) {
-  const repo = useRepository();
-  return useQuery({ queryKey: [...qk.feed, limit], queryFn: () => repo.listFeed(limit), enabled: useSignedIn() });
-}
-
 /** A completed session of the feed with its numbers (Juntos › a feed row). */
 export function useFeedActivity(feedItemId: UUID | undefined) {
   const repo = useRepository();
@@ -847,14 +850,6 @@ export function useFeedActivity(feedItemId: UUID | undefined) {
 export function useSetWorkoutScore() {
   const repo = useRepository();
   return useRepoMutation(({ id, score }: { id: UUID; score: number }) => repo.setWorkoutScore(id, score), ['workouts']);
-}
-
-export function useReactToFeedItem() {
-  const repo = useRepository();
-  return useRepoMutation(
-    ({ id, sticker }: { id: UUID; sticker: Sticker | null }) => repo.reactToFeedItem(id, sticker),
-    ['feed'],
-  );
 }
 
 /** Raw counts of the weekly league: `weeks` weeks ending with the week of `weekStart`. */
@@ -1052,4 +1047,198 @@ export function useApplyPlanImport() {
 export function useDeletePlanImport() {
   const repo = useRepository();
   return useRepoMutation((id: string) => repo.deletePlanImport(id), ['plan_imports', 'workouts']);
+}
+
+// ---------------------------------------------------------------------------
+// Social feed (docs/ARCHITECTURE.md §38)
+// ---------------------------------------------------------------------------
+
+export const FEED_PAGE_SIZE = 15;
+
+/** The feed in pages, newest first; all sports or one. */
+export function useFeedPages(sport: Sport | null) {
+  const repo = useRepository();
+  return useInfiniteQuery({
+    queryKey: [...qk.feed, 'pages', sport ?? 'all'],
+    queryFn: ({ pageParam }) => repo.listFeedPage({ before: pageParam, sport, limit: FEED_PAGE_SIZE }),
+    initialPageParam: null as FeedCursor | null,
+    getNextPageParam: (page) => {
+      const last = page.at(-1);
+      return last && page.length === FEED_PAGE_SIZE ? { createdAt: last.createdAt, id: last.id } : undefined;
+    },
+    enabled: useSignedIn(),
+  });
+}
+
+export function useFeedPost(ref: FeedPostRef | undefined) {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: [...qk.feed, 'post', ref ?? null],
+    queryFn: () => repo.getFeedPost(ref as FeedPostRef),
+    enabled: useSignedIn() && Boolean(ref),
+  });
+}
+
+/** Changes one post wherever it is cached: the pages of the feed and its own screen. */
+function patchPost(client: QueryClient, eventId: UUID, change: (social: FeedSocial) => FeedSocial) {
+  const patch = (post: FeedPost): FeedPost => (post.id === eventId ? { ...post, social: change(post.social) } : post);
+  client.setQueriesData<InfiniteData<FeedPost[]>>({ queryKey: [...qk.feed, 'pages'] }, (data) => data && { ...data, pages: data.pages.map((page) => page.map(patch)) });
+  client.setQueriesData<FeedPost | null>({ queryKey: [...qk.feed, 'post'] }, (post) => post && patch(post));
+}
+
+/** A like or a reaction: shown at once, sent in order, and settled by what the server answers. */
+function useSocialMutation<TVars>(eventId: UUID, send: (vars: TVars) => Promise<FeedSocial>, guess: (social: FeedSocial, me: FeedPerson, vars: TVars) => FeedSocial) {
+  const client = useQueryClient();
+  const profile = useProfile().data;
+  const mutationKey = [...qk.feed, 'social', eventId];
+  return useMutation({
+    mutationKey,
+    scope: { id: `post-${eventId}` },
+    mutationFn: send,
+    onMutate: (vars: TVars) => {
+      const reading = client.isFetching({ queryKey: qk.feed }) > 0;
+      const me = { userId: profile?.id ?? '', displayName: profile?.displayName ?? '' };
+      patchPost(client, eventId, (social) => guess(social, me, vars));
+      return { reading };
+    },
+    onSuccess: (social, _vars, { reading }) => {
+      // With another tap on its way, its own answer is the one that counts.
+      if (client.isMutating({ mutationKey }) > 1) return;
+      patchPost(client, eventId, () => social);
+      // A page asked for before the tap would bring back the old state.
+      if (reading) void client.invalidateQueries({ queryKey: qk.feed });
+    },
+    onError: () => client.invalidateQueries({ queryKey: qk.feed }),
+  });
+}
+
+export function useLikePost(eventId: UUID) {
+  const repo = useRepository();
+  return useSocialMutation(
+    eventId,
+    (liked: boolean) => repo.setPostLike(eventId, liked),
+    (social, me, liked) => {
+      const others = social.likers.filter((p) => p.userId !== me.userId);
+      return { ...social, liked, likes: social.likes + Number(liked) - Number(social.liked), likers: liked ? [me, ...others] : others };
+    },
+  );
+}
+
+export function useReactToPost(eventId: UUID) {
+  const repo = useRepository();
+  return useSocialMutation(
+    eventId,
+    // The sticker of a saved photo comes with it, to draw it before the server answers.
+    ({ reaction }: { reaction: FeedReactionInput | null; sticker?: Sticker }) => repo.setPostReaction(eventId, reaction),
+    (social, me, { reaction, sticker }) => {
+      const others = social.reactions.filter((r) => r.userId !== me.userId);
+      if (!reaction) return { ...social, reactions: others };
+      const photoId = 'photoId' in reaction ? reaction.photoId : null;
+      return { ...social, reactions: [{ ...me, sticker: 'sticker' in reaction ? reaction.sticker : (sticker ?? 'clap'), photoId, instant: 'image' in reaction }, ...others] };
+    },
+  );
+}
+
+/** Takes someone's reaction off a post of mine. */
+export function useDeletePostReaction(eventId: UUID) {
+  const repo = useRepository();
+  return useSocialMutation(
+    eventId,
+    (userId: UUID) => repo.deletePostReaction(eventId, userId),
+    (social, _me, userId) => ({ ...social, reactions: social.reactions.filter((r) => r.userId !== userId) }),
+  );
+}
+
+export function useDeletePost() {
+  const repo = useRepository();
+  return useRepoMutation((eventId: UUID) => repo.deleteFeedPost(eventId), ['feed']);
+}
+
+export function usePublishWorkout() {
+  const repo = useRepository();
+  return useRepoMutation((workoutId: UUID) => repo.publishWorkout(workoutId), ['feed']);
+}
+
+export function useSetPostPhoto() {
+  const repo = useRepository();
+  return useRepoMutation(({ eventId, image }: { eventId: UUID; image: string | null }) => repo.setPostPhoto(eventId, image), ['feed']);
+}
+
+export function useMutePost() {
+  const repo = useRepository();
+  return useRepoMutation(({ eventId, muted }: { eventId: UUID; muted: boolean }) => repo.setPostMuted(eventId, muted), ['feed']);
+}
+
+export function usePostComments(eventId: UUID | undefined) {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: [...qk.feed, 'comments', eventId ?? ''],
+    queryFn: () => repo.listPostComments(eventId as UUID),
+    enabled: useSignedIn() && Boolean(eventId),
+  });
+}
+
+export function useAddPostComment(eventId: UUID) {
+  const repo = useRepository();
+  return useRepoMutation((body: string) => repo.addPostComment(eventId, body), ['feed']);
+}
+
+export function useDeletePostComment() {
+  const repo = useRepository();
+  return useRepoMutation((commentId: UUID) => repo.deletePostComment(commentId), ['feed']);
+}
+
+export function useLikeComment() {
+  const repo = useRepository();
+  return useRepoMutation(({ commentId, liked }: { commentId: UUID; liked: boolean }) => repo.setCommentLike(commentId, liked), ['feed']);
+}
+
+/** One photo of the feed. Outside the `feed` root: its bytes never change, so nothing asks for them again. */
+export function useFeedPhoto(photoId: UUID | null | undefined) {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: ['feed_photo', photoId ?? ''],
+    queryFn: () => repo.getFeedPhoto(photoId as UUID),
+    enabled: useSignedIn() && Boolean(photoId),
+    staleTime: Infinity,
+  });
+}
+
+const REACTION_PHOTOS = ['reaction_photos'] as const;
+
+/** My saved faces, one per sticker. */
+export function useReactionPhotos() {
+  const repo = useRepository();
+  return useQuery({ queryKey: REACTION_PHOTOS, queryFn: () => repo.listReactionPhotos(), enabled: useSignedIn(), staleTime: Infinity });
+}
+
+/** Saves my face for a sticker; a null image deletes the photo it had. */
+export function useSaveReactionPhoto() {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ sticker, image, photoId }: { sticker: Sticker; image: string | null; photoId?: UUID }) =>
+      image ? repo.saveReactionPhoto(sticker, image) : repo.deleteReactionPhoto(photoId as UUID),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: REACTION_PHOTOS }), client.invalidateQueries({ queryKey: qk.feed })]),
+  });
+}
+
+export function useMutedFriends() {
+  const repo = useRepository();
+  return useQuery({ queryKey: [...qk.feed, 'muted'], queryFn: () => repo.listMutedFriends(), enabled: useSignedIn() });
+}
+
+export function useMuteFriend() {
+  const repo = useRepository();
+  return useRepoMutation(({ friendId, muted }: { friendId: UUID; muted: boolean }) => repo.setFriendMuted(friendId, muted), ['feed']);
+}
+
+export function useHiddenSports() {
+  const repo = useRepository();
+  return useQuery({ queryKey: [...qk.feed, 'hidden_sports'], queryFn: () => repo.listHiddenSports(), enabled: useSignedIn() });
+}
+
+export function useSetHiddenSports() {
+  const repo = useRepository();
+  return useRepoMutation((sports: readonly Sport[]) => repo.setHiddenSports(sports), ['feed']);
 }

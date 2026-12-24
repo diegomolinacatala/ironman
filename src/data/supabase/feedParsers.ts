@@ -6,6 +6,7 @@ import {
   SPORTS,
   STICKERS,
   type FeedPerson,
+  type FeedPhoto,
   type FeedPost,
   type FeedPostSession,
   type FeedReaction,
@@ -45,6 +46,7 @@ export function parseFeedSocial(value: unknown): FeedSocial {
     reactions: each(v.reactions, parseReaction),
     comments: asNumber(v.comments) ?? 0,
     lastComment: last ? { displayName: asString(last.displayName) ?? '', body: asString(last.body) ?? '' } : null,
+    muted: v.muted === true,
   };
 }
 
@@ -64,6 +66,12 @@ function parseSession(value: JsonRecord): FeedPostSession | null {
   };
 }
 
+function parsePhoto(value: JsonRecord): FeedPhoto | null {
+  const person = parsePerson(value);
+  const id = asString(value.id);
+  return person && id ? { ...person, id } : null;
+}
+
 /** Null when it is not a post (or `get_feed_post` found none). */
 export function parseFeedPost(value: unknown): FeedPost | null {
   if (!isRecord(value) || !isRecord(value.actor)) return null;
@@ -80,6 +88,7 @@ export function parseFeedPost(value: unknown): FeedPost | null {
     startTime: asString(value.startTime),
     route: asString(value.route),
     sessions: each(value.sessions, parseSession),
+    photos: each(value.photos, parsePhoto),
     social: parseFeedSocial(value.social),
   };
 }
@@ -99,6 +108,7 @@ export function parsePostComment(value: unknown): PostComment | null {
     ...person,
     id,
     eventId,
+    username: asString(value.username) ?? '',
     body: asString(value.body) ?? '',
     createdAt,
     likes: asNumber(value.likes) ?? 0,

@@ -11,6 +11,7 @@ import { createDemoAuth } from './demoAuth';
 import { aiDemo } from './repo/aiDemo';
 import { createDemoCoach } from './repo/coachDemo';
 import { DEFAULT_DEMO_DELAYS, type DemoDelays, type DemoDeps } from './repo/common';
+import { feedDemo } from './repo/feedDemo';
 import { inboxDemo } from './repo/inboxDemo';
 import { integrationsDemo } from './repo/integrationsDemo';
 import { nutritionDemo } from './repo/nutritionDemo';
@@ -52,6 +53,7 @@ export function createDemoRepository(options: DemoRepositoryOptions = {}): DemoR
     ...wellnessDemo(deps),
     ...nutritionDemo(deps),
     ...socialDemo(deps),
+    ...feedDemo(deps),
     ...inboxDemo(deps),
     ...integrationsDemo(deps),
     ...aiDemo(deps),

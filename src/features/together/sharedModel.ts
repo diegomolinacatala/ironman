@@ -3,7 +3,7 @@
  * what a friend's day looks like for the Hoy card.
  */
 import { diffDays } from '@/domain/dates';
-import type { CalendarVisibility, FeedItem, FriendRace, FriendWeekItem, ISODate, JointSession, Race, UUID, Workout } from '@/domain/types';
+import type { CalendarVisibility, FriendRace, FriendWeekItem, ISODate, JointSession, Race, UUID, Workout } from '@/domain/types';
 
 export interface Volume {
   /** Planned + completed minutes this week (rest days excluded). */
@@ -104,44 +104,4 @@ export function countdownLabel(daysLeft: number): string {
   if (daysLeft <= 0) return 'Es hoy';
   if (daysLeft === 1) return 'Es mañana';
   return `${daysLeft} días`;
-}
-
-// ---------------------------------------------------------------------------
-// Hoy: social at a glance
-// ---------------------------------------------------------------------------
-
-export interface TodaySocial {
-  /** Quedadas I'm in today (not cancelled, I accepted or organise). */
-  todayJoint: JointSession[];
-  /** Friends' activity from the last 24 h (not mine), newest first. */
-  recent: FeedItem[];
-  /** Friends' open quedadas I could join (next days). */
-  open: JointSession[];
-}
-
-const RECENT_MS = 24 * 3_600_000;
-const MAX_RECENT = 2;
-
-export function todaySocial(input: {
-  myId: UUID | null;
-  today: ISODate;
-  now: Date;
-  joint: readonly JointSession[];
-  feed: readonly FeedItem[];
-  open: readonly JointSession[];
-}): TodaySocial {
-  const todayJoint = input.joint.filter(
-    (s) =>
-      s.date === input.today &&
-      s.status !== 'cancelled' &&
-      s.participants.some((p) => p.userId === input.myId && p.status === 'accepted'),
-  );
-  const recent = input.feed
-    .filter((f) => f.actor.id !== input.myId && input.now.getTime() - Date.parse(f.createdAt) <= RECENT_MS)
-    .slice(0, MAX_RECENT);
-  return { todayJoint, recent, open: input.open.slice(0, 2) };
-}
-
-export function hasTodaySocial(s: TodaySocial): boolean {
-  return s.todayJoint.length > 0 || s.recent.length > 0 || s.open.length > 0;
 }

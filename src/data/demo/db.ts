@@ -26,7 +26,7 @@ import type {
   PlanProposal,
   Profile,
   Race,
-  ReactionPhoto,
+  Sport,
   UUID,
   WeekPlan,
   Workout,
@@ -83,9 +83,14 @@ export interface DemoLike {
   createdAt: ISODateTime;
 }
 
-export interface DemoReactionPhoto extends ReactionPhoto {
+/** «saved» and «instant» are faces with their sticker; «post» is the photo of a session. */
+export interface DemoFeedPhoto {
+  id: UUID;
   userId: UUID;
-  kind: 'saved' | 'instant';
+  kind: 'saved' | 'instant' | 'post';
+  sticker: Sticker | null;
+  eventId?: UUID;
+  image: string;
   createdAt: ISODateTime;
   /** Reported: nobody sees it. */
   hidden?: boolean;
@@ -169,10 +174,14 @@ export interface DemoDb {
   mealPlans?: DemoMealPlan[];
   /** Social feed (docs/ARCHITECTURE.md §38). Optional: older stored databases have none. */
   postLikes?: DemoLike[];
-  reactionPhotos?: DemoReactionPhoto[];
+  feedPhotos?: DemoFeedPhoto[];
   postComments?: DemoPostComment[];
   /** Friends whose posts Diego keeps out of the feed. */
   mutedFriends?: UUID[];
+  /** Posts Diego asked to hear no more of. */
+  mutedPosts?: UUID[];
+  /** Sports of Diego's that are not posted by themselves. */
+  hiddenSports?: Sport[];
 }
 
 /** Clock + id factory injected into pure demo operations. */

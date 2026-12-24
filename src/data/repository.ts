@@ -25,7 +25,6 @@ import type {
   DailyMetrics,
   DateRange,
   FeedActivity,
-  FeedItem,
   Sticker,
   WeekStanding,
   Friend,
@@ -73,6 +72,7 @@ import type {
   WeatherPlaceOption,
   FeedCursor,
   FeedPost,
+  FeedPostRef,
   FeedReactionInput,
   FeedSocial,
   PostComment,
@@ -313,13 +313,10 @@ export interface Repository {
   addJointComment(sessionId: UUID, body: string): Promise<JointComment>;
   /** Friends' upcoming races ('busy' friends skipped, name hidden for 'summary'). */
   listFriendRaces(): Promise<FriendRace[]>;
-  listFeed(limit?: number): Promise<FeedItem[]>;
   /** Stores the nota (0–100, `domain/score.ts`) of one of my completed sessions without touching the rest of `completed`. */
   setWorkoutScore(id: UUID, score: number): Promise<void>;
   /** A completed session of the feed with its numbers; null when it is no longer visible. */
   getFeedActivity(feedItemId: UUID): Promise<FeedActivity | null>;
-  /** Sets my sticker on a feed item; null, or the sticker I already left, removes it. */
-  reactToFeedItem(feedItemId: UUID, sticker: Sticker | null): Promise<void>;
   /**
    * The weekly league's raw counts for me and my friends ('busy' friends skipped): `weeks` weeks
    * ending with the week of `weekStart`. `domain/score.ts` turns them into points and streaks.
@@ -371,13 +368,21 @@ export interface Repository {
   // Social feed (§38) --------------------------------------------------------
   /** A page of posts, newest first; the next one starts after the last post of this one. */
   listFeedPage(page: { before?: FeedCursor | null; sport?: Sport | null; limit: number }): Promise<FeedPost[]>;
-  /** A post by its id or by one of my own sessions; null when there is none I may see. */
-  getFeedPost(ref: { eventId: UUID } | { workoutId: UUID }): Promise<FeedPost | null>;
+  /** Null when there is none I may see. */
+  getFeedPost(ref: FeedPostRef): Promise<FeedPost | null>;
+  /** Posts one of my completed sessions that is not in the feed. */
+  publishWorkout(workoutId: UUID): Promise<FeedPost>;
   /** Takes one of my posts out of the feed; the session stays in the plan. */
   deleteFeedPost(eventId: UUID): Promise<void>;
   setPostLike(eventId: UUID, liked: boolean): Promise<FeedSocial>;
   /** Null removes my reaction. */
   setPostReaction(eventId: UUID, reaction: FeedReactionInput | null): Promise<FeedSocial>;
+  /** Takes someone's reaction off a post of mine. */
+  deletePostReaction(eventId: UUID, userId: UUID): Promise<FeedSocial>;
+  /** My photo of a session (`data:image/jpeg;base64,…`, 200 KB at most); null removes it. */
+  setPostPhoto(eventId: UUID, image: string | null): Promise<void>;
+  /** Stops (or resumes) the notifications of one post. */
+  setPostMuted(eventId: UUID, muted: boolean): Promise<void>;
   listPostComments(eventId: UUID): Promise<PostComment[]>;
   addPostComment(eventId: UUID, body: string): Promise<PostComment>;
   deletePostComment(commentId: UUID): Promise<void>;
@@ -388,10 +393,13 @@ export interface Repository {
   saveReactionPhoto(sticker: Sticker, image: string): Promise<void>;
   deleteReactionPhoto(photoId: UUID): Promise<void>;
   /** A photo as a data URL; null when it is gone or not for me. */
-  getReactionPhoto(photoId: UUID): Promise<string | null>;
+  getFeedPhoto(photoId: UUID): Promise<string | null>;
   /** Friends whose posts I keep out of my feed (they are never told). */
   listMutedFriends(): Promise<UUID[]>;
   setFriendMuted(friendId: UUID, muted: boolean): Promise<void>;
+  /** Sports of mine that are not posted by themselves. */
+  listHiddenSports(): Promise<Sport[]>;
+  setHiddenSports(sports: readonly Sport[]): Promise<void>;
 
   // Realtime -----------------------------------------------------------------
   /** Calls `onChange` when data that affects the user changes remotely. Returns unsubscribe. */

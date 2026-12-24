@@ -254,7 +254,7 @@ export function addComment(
 // ---------------------------------------------------------------------------
 
 /** Mirrors `private.on_joint_workout_completed`: one event once every accepted participant (2+) is done. */
-export function feedForJointCompletion(db: DemoDb, workout: Workout, clock: DemoClock): DemoDb {
+export function feedForJointCompletion(db: DemoDb, workout: Workout, clock: DemoClock, createdAt?: string): DemoDb {
   if (!workout.jointSessionId || workout.status !== 'completed') return db;
   const s = db.jointSessions.find((x) => x.id === workout.jointSessionId);
   if (!s || s.status === 'cancelled') return db;
@@ -273,7 +273,7 @@ export function feedForJointCompletion(db: DemoDb, workout: Workout, clock: Demo
     date: s.date,
     durationMin: s.durationMin,
     participants: names,
-  }, clock);
+  }, clock, createdAt);
 }
 
 export function friendRacesFor(db: DemoDb, me: UUID, today: string): FriendRace[] {

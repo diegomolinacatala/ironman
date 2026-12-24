@@ -43,7 +43,6 @@ import {
 import {
   parseCreatedToken,
   parseSyncResult,
-  rowToFeedItem,
   rowToFriend,
   rowToFriendWeekItem,
   rowToIntegration,
@@ -452,13 +451,6 @@ describe('RPC mappers', () => {
     expect(
       rowToFriendWeekItem({ kind: 'busy', id: null, date: '2026-10-27', start_time: '09:00:00', end_time: '14:00:00', duration_min: 300, sport: null, intensity: null, title: null, status: null, joint_session_id: null }),
     ).toEqual({ kind: 'busy', id: null, date: '2026-10-27', startTime: '09:00', endTime: '14:00', durationMin: 300, sport: null, intensity: null, title: null, status: null, jointSessionId: null });
-  });
-
-  it('list_feed row → FeedItem', () => {
-    const item = rowToFeedItem({ id: 'e', actor_id: 'u2', actor_username: 'alex', actor_display_name: 'Álex', actor_avatar_url: null, actor_sports: ['run'], type: 'workout_completed', payload: { sport: 'run' }, created_at: NOW, kudos_count: '2', has_kudoed: true });
-    expect(item.kudosCount).toBe(2);
-    expect(item.hasKudoed).toBe(true);
-    expect(item.actor.displayName).toBe('Álex');
   });
 
   it('tokens, integrations and URLs', () => {

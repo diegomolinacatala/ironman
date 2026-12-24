@@ -25,12 +25,12 @@ describe('demo workouts', () => {
     expect(created).toMatchObject({ userId: DEMO_USERS.diego, title: 'Nado técnico', status: 'planned', source: 'manual' });
     expect((await repo.listWorkouts({ from: '2026-10-27', to: '2026-10-27' })).map((w) => w.id)).toContain(created.id);
 
-    const feedBefore = (await repo.listFeed()).length;
+    const feedBefore = (await repo.listFeedPage({ limit: 100 })).length;
     const done = await repo.completeWorkout(created.id, { durationMin: 47, rpe: 6 });
     expect(done.status).toBe('completed');
     expect(done.completed).toMatchObject({ durationMin: 47, rpe: 6, source: 'manual' });
     expect(done.completed?.completedAt).toBeTruthy();
-    const feed = await repo.listFeed();
+    const feed = await repo.listFeedPage({ limit: 100 });
     expect(feed.length).toBe(feedBefore + 1);
     expect(feed[0]).toMatchObject({ type: 'workout_completed', payload: expect.objectContaining({ title: 'Nado técnico' }) });
 

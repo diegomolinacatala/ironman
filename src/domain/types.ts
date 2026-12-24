@@ -1112,21 +1112,6 @@ export interface FriendRace {
 
 export type FeedEventType = 'workout_completed' | 'race_added' | 'joint_confirmed' | 'plan_updated' | 'joint_completed';
 
-export interface FeedItem {
-  id: UUID;
-  actor: PublicProfile;
-  type: FeedEventType;
-  /** Shape depends on type, e.g. { sport, title, durationMin } for workout_completed. */
-  payload: Record<string, unknown>;
-  createdAt: ISODateTime;
-  kudosCount: number;
-  hasKudoed: boolean;
-  /** How many friends left each sticker (absent = none). */
-  reactions: Partial<Record<Sticker, number>>;
-  /** My reaction, or null. */
-  mySticker: Sticker | null;
-}
-
 /**
  * A completed session of the feed, opened (`get_feed_activity`). A friend who shares only a
  * summary has no title, time, intensity or plan, and `completed` holds just duration, distance
@@ -1449,6 +1434,13 @@ export interface FeedSocial {
   reactions: FeedReaction[];
   comments: number;
   lastComment: { displayName: string; body: string } | null;
+  /** I asked to hear no more of this post. */
+  muted: boolean;
+}
+
+/** The photo someone added to their session. */
+export interface FeedPhoto extends FeedPerson {
+  id: UUID;
 }
 
 /** One person's part of a quedada everyone finished (`joint_completed`). */
@@ -1474,8 +1466,13 @@ export interface FeedPost {
   route: string | null;
   /** Who trained together; empty unless `joint_completed`. */
   sessions: FeedPostSession[];
+  /** At most one per person who trained; gone after 30 days. */
+  photos: FeedPhoto[];
   social: FeedSocial;
 }
+
+/** A post by its id, by one of my completed sessions, or a race's. */
+export type FeedPostRef = { eventId: UUID } | { workoutId: UUID } | { raceId: UUID };
 
 /** Where the next page starts: the last post of this one. */
 export type FeedCursor = Pick<FeedPost, 'createdAt' | 'id'>;
@@ -1486,6 +1483,7 @@ export type FeedReactionInput = { sticker: Sticker } | { photoId: UUID } | { ima
 export interface PostComment extends FeedPerson {
   id: UUID;
   eventId: UUID;
+  username: string;
   body: string;
   createdAt: ISODateTime;
   likes: number;

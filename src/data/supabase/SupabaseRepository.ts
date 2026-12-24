@@ -13,6 +13,7 @@ import { analysisApi } from './analysisApi';
 import { briefingApi } from './briefingApi';
 import { getSupabaseClient } from './client';
 import { createCoachRequester } from './coach';
+import { feedApi } from './feedApi';
 import { inboxApi } from './inboxApi';
 import { integrationsApi } from './integrationsApi';
 import { mealApi } from './mealApi';
@@ -46,6 +47,7 @@ export function createSupabaseRepository(options: SupabaseRepositoryOptions = {}
     ...planImportApi(ctx),
     ...wellnessApi(ctx),
     ...socialApi(ctx),
+    ...feedApi(ctx),
     ...inboxApi(ctx),
     ...integrationsApi(ctx),
     ...mealApi(ctx),
