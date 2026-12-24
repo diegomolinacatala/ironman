@@ -176,6 +176,8 @@ Temporada: race and days on top, the volume chart by weeks coloured by phase, ta
 Hero (same `SessionHero`, larger graph) that continues from the card tapped. Steps as a readable list with
 targets. Objective in one sentence, keys as a short list. «Nutrición»: `FuelDetail`, open, only when the session asks for something.
 Done: plan vs done in numbers, the coach's first sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
+An outdoor bike session ahead ends with «Rutas»: the best ride on a map (efforts in the sport's colour, the rest grey) and up to three
+rows with name, data and «Encaja», «Con pegas» or «No encaja». A tap opens the ride: map, why, profile, where each effort falls, «Compartir GPX».
 
 ### Juntos
 Segmented Actividad / Agenda. In both, first what waits for an answer: invites and requests as compact rows with

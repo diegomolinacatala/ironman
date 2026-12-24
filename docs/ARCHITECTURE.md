@@ -1283,159 +1283,6 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
 - **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
 - **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.
 
-## 42. The «i» of the technical words (2026-12-24)
-
-Asked by David: whoever has never trained with data understands every metric, chart and word of sport or food without leaving the
-screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: `domain/__tests__/glossary.test.ts`,
-`ui/__tests__/InfoButton.test.tsx`.
-
-- **Texts** — `src/domain/glossary.ts`: `GLOSSARY` (title and text by `TermId`). Two or three sentences: what it is, what it is for,
-  why it matters. They describe what the app computes, so they change with the maths; the ranking text reads its figures from `LEAGUE`.
-- **Button** — `InfoButton` (`src/ui`): 14 pt outlined glyph in `accentInk` that grows with the text, 44 pt to touch, «Información sobre …» for VoiceOver, the house `Sheet`. `Section`,
-  `Metric` and `TextField` take it as `info="…"`. VoiceOver reads a `Pressable` or an `accessible` view as one, so the button is always
-  a sibling: `InfoCard` puts it on top of a card, right after the title (an unseen copy of the title keeps the place).
-- **New term** — one entry in `GLOSSARY` and `info="id"` (or `<InfoButton term="id" />`) beside the word. The type gives the ids and
-  the test checks length, exclamation marks, dashes, emoji and trademarks (§10).
-- **One per word and screen**, beside the word it explains. None where the screen already says it, for everyday words, or on a row that
-  is a button and leads to the explained word (`ReadinessLine` in Hoy, the race line of Progreso).
-
-| Screen | Terms |
-| --- | --- |
-| Tú › Perfil y zonas · Preferencias | `ftp` `thresholdPace` `css` `maxHr` `thresholdHr` `restingHr` `zones` · `intensityModel` |
-| Progreso · suggested threshold | `fitness` `recovery` · `ftp`, `thresholdPace` or `maxHr` |
-| `/stats/form` · `/stats/recovery` · `/stats/week` | `fitness` `fatigue` `freshness` · `hrv` `restingHr` · `compliance` |
-| Progreso › Estadísticas | `intensitySplit` `easyRuns` `load` |
-| Report and check-in | `readiness` `sleepScore` `hrv` `bodyBattery` |
-| Session, its form and «Hecho» | `zones`, or `rpe` in strength and mobility · `zones` `keySession` `brick` · `rpe` |
-| Plan › Temporada | `phases`, `recoveryWeek` or `taper`, by the kind of the week (`weekTerm`); none in race weeks, weeks off and the recovery after a race |
-| `/races`, its legs and its food sheet | `prediction` · `ftp` or `rpe`, by the target of the leg · `carbsPerHour` `sodium` |
-| `/nutrition` · recipe | `dayTarget` or `carbLoading`, `macros` · `macros` |
-| What to eat and drink in a session (`FuelDetail`) | `carbsPerHour` on gels or guava, `sodium` on electrolytes |
-| `/ranking` | `league` |
-
-Written and not placed yet, because other branches were changing those screens (the activity and the feed): `score`, `avgHr`,
-`normalizedPower` («Potencia media ponderada»: the usual name is a trademark), `best20`, `decoupling`, `efficiency`, and for the new
-charts of the activity `cadence`, `swolf`, `flatPace`, `relativeIntensity`, `work` (only on the bike), `powerCurve` and `wattsPerKg` (only on the athlete's own: it gives the weight away).
-
-Sources of the texts:
-
-| Terms | Source |
-| --- | --- |
-| FTP, normalised power, best 20 minutes | TrainingPeaks: «Power Training Levels», «What Is Threshold Power?», «Normalized Power» |
-| CSS | Wakayoshi 1992; PMC10875687, PMC6942486 |
-| Maximum, threshold and resting heart rate, zones | Tanaka 2001 (PubMed 11153730), PMC7523886; Friel's guide to setting zones; American Heart Association, Mayo Clinic, Cleveland Clinic |
-| HRV | Cleveland Clinic, Harvard Health; PMC3936188 |
-| RPE | Foster 2001; PMC5673663 |
-| Polarised, pyramidal, intensity split | PMC4621419, PMC11329428 |
-| Load, fitness, fatigue, freshness | TrainingPeaks help centre and «A Coach's Guide to ATL, CTL & TSB» |
-| Taper, recovery week, phases | Bosquet 2007 (PubMed 17762369), PMC10171681; Bell 2023 (PMC10511399); Friel on periodisation |
-| Day's target, macros | ACSM, AND and DC 2016 position (PubMed 26917108); EU register 432/2012 for protein |
-| Carbohydrate per hour and loading | Jeukendrup 2014 (PMC4008807); Burke 2011 (PubMed 21660838); doi 10.1007/s40279-022-01757-1 |
-| Carbohydrate and diabetes | Riddell 2017 (Lancet Diabetes Endocrinol 5(5):377-390) |
-| Sodium | NBK572128, PMC8001428; doi 10.3390/ijerph19063651; GSSI, Sports Science Exchange 122 |
-| Body Battery, sleep score | Garmin's manual and blog; Craven 2022 (PMC9584849) for the day after a bad night |
-| Decoupling, efficiency | TrainingPeaks on aerobic decoupling (the 5 % is a coaching rule of thumb); PubMed 1447078, 22410803 |
-| Cadence, SWOLF, pace on the flat | University of Michigan 2019 on 100 km runners; Garmin's «Swim Terminology»; Strava's help on Grade Adjusted Pace |
-| Intensity in %, work, best powers, W/kg | TrainingPeaks help on Intensity Factor; TrainerRoad and TrainRight on kJ and kcal; IOC 2023 statement on REDs (PubMed 37752011) |
-| Brick | World Triathlon |
-| Compliance, nota, ranking, forecast, readiness | our own code: `domain/{load,score,readiness}.ts`, `features/social/leagueModel.ts`, `features/races/racePlanModel.ts` |
-
-## 44. What to eat and drink, at a glance (2026-12-24)
-
-No migration, no server, no AI: everything is worked out on the phone from what the app already has. Tests:
-`domain/__tests__/fueling.test.ts`, `features/workouts/__tests__/SessionPieces.test.tsx` and the ones of Hoy, `/workout/[id]` and `/nutrition`.
-
-- **The rules** — `domain/fueling.ts`, with the figures and where each comes from in `docs/research/02-reglas-entrenamiento.md` §12.1.
-  `sessionFuel` turns sport, minutes, intensity and start time into `FuelItem[]`: one icon each, with `when`, `what`, `how` and an example plate.
-  The count on the icon is the number of minutes in the schedule, so card and detail cannot disagree. An empty list draws nothing.
-- **What a day adds** — `workoutFuel`: heat of the hours of the session (`sessionHeat`, only with a city) or indoors, where the bottle is a ceiling
-  («Hasta 700 ml»), never a target; the session before (no meal in the middle of it); one that starts within the hour after (a single recovery, after the last)
-  and another that also takes carbs within 8 h (refuel by the hour). On race day the amounts belong to the race plan (`domain/racePlan.ts`) and the icons
-  only remind what to carry; in the short ones, water. Once the session is done only the recovery is left, for two hours; missed or skipped, nothing.
-- **Diet, allergies and tastes** — `FUEL_FOODS` (gel, guava) and the example plates go through `canEatFood`, the same filter as the recipes. If the athlete
-  cannot have a gel it is guava, or the other way round; if neither, the carbs go in the bottle. A plate needs one food of every group or it is not shown.
-  Brands of gels, guava and sports drinks differ in their traces, so their line names what the athlete has to avoid. A profile that was never filled in is not
-  «no allergies»: like one that fails to load, it gives amounts and no foods, plus the row to fill it in or to retry. While it loads there are no icons.
-- **The icons** — `features/workouts/FuelIcon.tsx`: six 24 × 24 paths of one ink. The colour comes from outside (white on the sport, `text` elsewhere). To add one:
-  its name in `FuelIconName`, its path in `GLYPHS` and the rule that returns it.
-- **On the card** — `SessionHero` takes `fuel={{ items, onPress }}`. The button is a sibling laid over the strip, not a child: a button inside the card's button
-  does not exist for VoiceOver. `useSessionFuel.tsx` gives the items to `/workout/[id]`, and with its sheet to Hoy and `/nutrition`.
-- **Whoever else talks about food** — the coach without AI answers with `workoutFuel` and the same profile (`demo/coachReply.ts`). Texts that everybody
-  reads (briefing, session tips) say «hidratos» and name no food; only the race plan still suggests a gel before the start.
-- **The clock** — `lib/useNow.ts` keeps the time in state (new on coming back to the app and every ten minutes). A `new Date()` in render would be frozen by the React Compiler.
-
-## 39. Today's workout on the watch (2026-12-24)
-
-Migrations `20261226000300_watch_workouts.sql` and `20261226000310_watch_workouts_platform.sql`, function `watch-workouts` (deploy in
-that order, then `coros` and `mcp`, then the app). Code in `_shared/watch-workouts/`. Tests: `supabase/tests/watch-workouts.test.ts`,
-`_shared/watch-workouts/watch.test.ts` (fake COROS and Garmin servers that keep a calendar), `features/settings/__tests__/watchWorkouts.test.tsx`.
-
-The planned sessions of **today and tomorrow** (athlete's time zone) are kept in the calendar of the watch account, structured and with one
-target per step. Tomorrow goes ahead because a watch only takes a workout when it syncs with the phone.
-
-| | COROS | Garmin |
-| --- | --- | --- |
-| How | official MCP, the connection that already existed (`coros_mcp`) | Training API, own OAuth (`garmin_training`) |
-| State | on for whoever has COROS connected | off until the server has `GARMIN_CLIENT_ID/SECRET` + `GARMIN_TOKEN_SECRET` (`docs/GARMIN_STARTER.md`) |
-| Sports | run, bike; a brick is two workouts | the same |
-| Changed session | same entry, replaced (`updateScheduledWorkout`) | same workout, replaced (`PUT`) |
-| Moved or removed | no delete: the entry becomes «Sin entreno» and is used again for the next session of that day and sport | deleted |
-
-- **When** — triggers on `workouts`, `profiles` (thresholds, time zone), `races` and `integration_credentials` set `watch_deliveries.requested_at`,
-  whoever wrote the change (app, coach, Claude, a proposal, an import). A statement trigger calls the function at once through `pg_net`; `rti-watch-workouts`
-  (every 5 min) picks up what was lost, the retries and each athlete's new day.
-- **Once** — `svc_claim_watch_delivery` leases a delivery for 5 minutes. A change during a delivery sets `requested_at` again, so the newest plan always follows.
-- **Only what changed** — `watch_workouts` is the ledger: which session is in which remote entry, with the hash of what was sent. Same hash, no call.
-- **Never two copies** — before creating, the calendar is read, and an entry of that day with **exactly the session's name** is taken as the
-  session: an answer lost on the way, a new connection, or a copy made by the athlete or their Claude. That entry is then replaced like any
-  other, even if the athlete typed it. One already done is only taken for a session we had sent: a new
-  session of the same name is sent, since leaving a workout out would be worse than an extra one. A calendar that is not understood stops the delivery. COROS ids carry their date (`2026-12-24/101`): COROS promises no more.
-- **A missed session moved to today** — the ledger rows of the wanted sessions are read whatever their day, so the old one is let go first (deleted in Garmin).
-- **Connection** — both tables outlive a disconnection: the switch stays as it was and the entries are found again. Garmin's callback only hands the code to the app,
-  which finishes with its own session (`finish`); deleting the account ends Garmin's permission first.
-- **Told** — the migration leaves a notice to whoever had COROS connected; the screen says it before connecting.
-- **Hands off** — completed entries, the athlete's other entries and COROS plans are never written. What the athlete deletes there stays deleted until the session changes or «Reintentar».
-- **Failures** — retries after 5, 15, 60 and 180 min (or `Retry-After`), then it waits for a change or a new day. One refused workout does not stop the others. A
-  refused access marks the credential `expired`.
-- **What leaves** — title (as written, so whatever the athlete put in it), date, structure and targets (`StepContext.plain`). Never the description, cues, coaching or notes.
-- **App** — Tú › Reloj (`features/settings/WatchWorkouts.tsx`): switch, each session with since when it is there, and the failure with its next try.
-- **Claude** — the MCP texts tell it not to create today's and tomorrow's run and bike when COROS is connected.
-- Garmin rows are not returned by `integration_status()`: released apps read any unknown provider as the personal Garmin key.
-- Unverified without a watch and an account: that an edited workout reaches the watch by itself (COROS documents only new ones), and Garmin's exact answers.
-
-## 41. Races near the athlete (2026-12-24)
-
-Migrations `20261226000500_races_nearby.sql` and `20261226000501_races_nearby_platform.sql`, then `push-dispatch` and the new `races`
-function, then the app, and last the cron (below). Tests: `supabase/tests/races-nearby.test.ts`, `_shared/races/races.test.ts`, `domain/__tests__/raceFit.test.ts`,
-`features/races/__tests__/{nearModel,NearbyScreens}.test.ts(x)`, `data/__tests__/racesNear.test.ts`.
-
-```
-site/carreras.json ─► race_events ◄─ races (cron, each page once a day) ─► race_open notice ─► «Sí» / «No»
- (by hand: which)      (what we know)    official page → date, state, link     push + Avisos       answer_race_notice
-```
-
-- **Source** — `site/carreras.json`, our own list of races that repeat every year: name, place, distances and official page, checked by hand.
-  Only facts, and only from pages that allow it: open data (Madrid, CC BY 4.0), Wikidata coordinates (CC0) and the page of each organiser.
-  Calendars and timing platforms that forbid reuse (RFEA, FETRI, TRICV, FACV, FNCV, rockthesport, cronoaddiction…) are not read; a race that
-  lives only there is not in the list. `web: null` = the organiser does not want robots (or has no page): the app shows it with its link and never
-  announces its opening. Add a race there, run `node scripts/race-catalogue.mjs <id>` to see what the reader understands, and publish the site:
-  the server picks up the list by itself, no deploy.
-- **Reading** — `_shared/races/`: `fetch.ts` (public https names only, robots.txt on every hop, size and time limits), `page.ts` (date of the
-  next edition, `open | soon | closed | sold_out | unknown`, opening day and link; when in doubt it says nothing), `state.ts` (an
-  opening counts only when it is seen: known before as not open, and now open with words or a link that were not there), `sweep.ts`. A page that fails keeps what was known.
-- **What fits** — `domain/raceFit.ts` (mirrored; the list and the notices use the same). Each distance is `fit`, `late` (no weeks enough), `bigger` or
-  `no`, from the longest session of 12 weeks, the level and the athlete's own races. A `bigger` one is never recommended: it is **asked
-  about once** («¿Quieres avisos de maratones?»). An answer in `profiles.race_prefs.tiers` always wins. In a city = 3 km, near = 60 km; cities are
-  the ones in Sitios and up to 4 more in `race_prefs.cities`.
-- **Notice** — type `race_open`, once per race, edition and athlete (`race_notices`). `data.question` is `openings` («¿Quieres seguir
-  recibiendo estos avisos?») until they said yes, or the tier being asked about. The answer comes from the buttons of the notification (category
-  `race_open`), from Avisos or from the race, and goes through `answer_race_notice`: it is stored in the notice, in
-  `notification_prefs.raceOpenings` or in `race_prefs.tiers`. A trigger keeps `raceOpenings` when a form saves the preferences without it. A `notifications_type_check` redefined later must keep `race_open`.
-- **Screens** — `/races/near` (Para ti / Todas, by city and then close), `/races/near/[id]` (sign up, add to my races), `/settings/races` (cities,
-  distances, notices).
-- **Cron** — job `rti-races`, minute 17 of every hour. **It is not scheduled by the migration**: older app versions would get a question they
-  cannot answer. Last step, once the version with these screens is out: `select private.schedule_race_jobs();`. Until then the list is empty.
-
 ## 37. A finished session, whole (2026-12-24)
 
 Migration `20261226000100_workout_streams.sql` (deploy it first, then the `garmin` and `coros` functions, then the app). What Strava shows and what
@@ -1516,3 +1363,192 @@ shortcut: photos in the database, not in Storage: free and with the same rules a
 
 Likes and reactions show at once and settle with the server's answer (`useSocialMutation`), in order per post. Comments, photos and
 mutes ask only for that post again (`usePostMutation`), not for every page.
+
+## 39. Today's workout on the watch (2026-12-24)
+
+Migrations `20261226000300_watch_workouts.sql` and `20261226000310_watch_workouts_platform.sql`, function `watch-workouts` (deploy in
+that order, then `coros` and `mcp`, then the app). Code in `_shared/watch-workouts/`. Tests: `supabase/tests/watch-workouts.test.ts`,
+`_shared/watch-workouts/watch.test.ts` (fake COROS and Garmin servers that keep a calendar), `features/settings/__tests__/watchWorkouts.test.tsx`.
+
+The planned sessions of **today and tomorrow** (athlete's time zone) are kept in the calendar of the watch account, structured and with one
+target per step. Tomorrow goes ahead because a watch only takes a workout when it syncs with the phone.
+
+| | COROS | Garmin |
+| --- | --- | --- |
+| How | official MCP, the connection that already existed (`coros_mcp`) | Training API, own OAuth (`garmin_training`) |
+| State | on for whoever has COROS connected | off until the server has `GARMIN_CLIENT_ID/SECRET` + `GARMIN_TOKEN_SECRET` (`docs/GARMIN_STARTER.md`) |
+| Sports | run, bike; a brick is two workouts | the same |
+| Changed session | same entry, replaced (`updateScheduledWorkout`) | same workout, replaced (`PUT`) |
+| Moved or removed | no delete: the entry becomes «Sin entreno» and is used again for the next session of that day and sport | deleted |
+
+- **When** — triggers on `workouts`, `profiles` (thresholds, time zone), `races` and `integration_credentials` set `watch_deliveries.requested_at`,
+  whoever wrote the change (app, coach, Claude, a proposal, an import). A statement trigger calls the function at once through `pg_net`; `rti-watch-workouts`
+  (every 5 min) picks up what was lost, the retries and each athlete's new day.
+- **Once** — `svc_claim_watch_delivery` leases a delivery for 5 minutes. A change during a delivery sets `requested_at` again, so the newest plan always follows.
+- **Only what changed** — `watch_workouts` is the ledger: which session is in which remote entry, with the hash of what was sent. Same hash, no call.
+- **Never two copies** — before creating, the calendar is read, and an entry of that day with **exactly the session's name** is taken as the
+  session: an answer lost on the way, a new connection, or a copy made by the athlete or their Claude. That entry is then replaced like any
+  other, even if the athlete typed it. One already done is only taken for a session we had sent: a new
+  session of the same name is sent, since leaving a workout out would be worse than an extra one. A calendar that is not understood stops the delivery. COROS ids carry their date (`2026-12-24/101`): COROS promises no more.
+- **A missed session moved to today** — the ledger rows of the wanted sessions are read whatever their day, so the old one is let go first (deleted in Garmin).
+- **Connection** — both tables outlive a disconnection: the switch stays as it was and the entries are found again. Garmin's callback only hands the code to the app,
+  which finishes with its own session (`finish`); deleting the account ends Garmin's permission first.
+- **Told** — the migration leaves a notice to whoever had COROS connected; the screen says it before connecting.
+- **Hands off** — completed entries, the athlete's other entries and COROS plans are never written. What the athlete deletes there stays deleted until the session changes or «Reintentar».
+- **Failures** — retries after 5, 15, 60 and 180 min (or `Retry-After`), then it waits for a change or a new day. One refused workout does not stop the others. A
+  refused access marks the credential `expired`.
+- **What leaves** — title (as written, so whatever the athlete put in it), date, structure and targets (`StepContext.plain`). Never the description, cues, coaching or notes.
+- **App** — Tú › Reloj (`features/settings/WatchWorkouts.tsx`): switch, each session with since when it is there, and the failure with its next try.
+- **Claude** — the MCP texts tell it not to create today's and tomorrow's run and bike when COROS is connected.
+- Garmin rows are not returned by `integration_status()`: released apps read any unknown provider as the personal Garmin key.
+- Unverified without a watch and an account: that an edited workout reaches the watch by itself (COROS documents only new ones), and Garmin's exact answers.
+
+## 41. Races near the athlete (2026-12-24)
+
+Migrations `20261226000500_races_nearby.sql` and `20261226000501_races_nearby_platform.sql`, then `push-dispatch` and the new `races`
+function, then the app, and last the cron (below). Tests: `supabase/tests/races-nearby.test.ts`, `_shared/races/races.test.ts`, `domain/__tests__/raceFit.test.ts`,
+`features/races/__tests__/{nearModel,NearbyScreens}.test.ts(x)`, `data/__tests__/racesNear.test.ts`.
+
+```
+site/carreras.json ─► race_events ◄─ races (cron, each page once a day) ─► race_open notice ─► «Sí» / «No»
+ (by hand: which)      (what we know)    official page → date, state, link     push + Avisos       answer_race_notice
+```
+
+- **Source** — `site/carreras.json`, our own list of races that repeat every year: name, place, distances and official page, checked by hand.
+  Only facts, and only from pages that allow it: open data (Madrid, CC BY 4.0), Wikidata coordinates (CC0) and the page of each organiser.
+  Calendars and timing platforms that forbid reuse (RFEA, FETRI, TRICV, FACV, FNCV, rockthesport, cronoaddiction…) are not read; a race that
+  lives only there is not in the list. `web: null` = the organiser does not want robots (or has no page): the app shows it with its link and never
+  announces its opening. Add a race there, run `node scripts/race-catalogue.mjs <id>` to see what the reader understands, and publish the site:
+  the server picks up the list by itself, no deploy.
+- **Reading** — `_shared/races/`: `fetch.ts` (public https names only, robots.txt on every hop, size and time limits), `page.ts` (date of the
+  next edition, `open | soon | closed | sold_out | unknown`, opening day and link; when in doubt it says nothing), `state.ts` (an
+  opening counts only when it is seen: known before as not open, and now open with words or a link that were not there), `sweep.ts`. A page that fails keeps what was known.
+- **What fits** — `domain/raceFit.ts` (mirrored; the list and the notices use the same). Each distance is `fit`, `late` (no weeks enough), `bigger` or
+  `no`, from the longest session of 12 weeks, the level and the athlete's own races. A `bigger` one is never recommended: it is **asked
+  about once** («¿Quieres avisos de maratones?»). An answer in `profiles.race_prefs.tiers` always wins. In a city = 3 km, near = 60 km; cities are
+  the ones in Sitios and up to 4 more in `race_prefs.cities`.
+- **Notice** — type `race_open`, once per race, edition and athlete (`race_notices`). `data.question` is `openings` («¿Quieres seguir
+  recibiendo estos avisos?») until they said yes, or the tier being asked about. The answer comes from the buttons of the notification (category
+  `race_open`), from Avisos or from the race, and goes through `answer_race_notice`: it is stored in the notice, in
+  `notification_prefs.raceOpenings` or in `race_prefs.tiers`. A trigger keeps `raceOpenings` when a form saves the preferences without it. A `notifications_type_check` redefined later must keep `race_open`.
+- **Screens** — `/races/near` (Para ti / Todas, by city and then close), `/races/near/[id]` (sign up, add to my races), `/settings/races` (cities,
+  distances, notices).
+- **Cron** — job `rti-races`, minute 17 of every hour. **It is not scheduled by the migration**: older app versions would get a question they
+  cannot answer. Last step, once the version with these screens is out: `select private.schedule_race_jobs();`. Until then the list is empty.
+
+## 42. The «i» of the technical words (2026-12-24)
+
+Asked by David: whoever has never trained with data understands every metric, chart and word of sport or food without leaving the
+screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: `domain/__tests__/glossary.test.ts`,
+`ui/__tests__/InfoButton.test.tsx`.
+
+- **Texts** — `src/domain/glossary.ts`: `GLOSSARY` (title and text by `TermId`). Two or three sentences: what it is, what it is for,
+  why it matters. They describe what the app computes, so they change with the maths; the ranking text reads its figures from `LEAGUE`.
+- **Button** — `InfoButton` (`src/ui`): 14 pt outlined glyph in `accentInk` that grows with the text, 44 pt to touch, «Información sobre …» for VoiceOver, the house `Sheet`. `Section`,
+  `Metric` and `TextField` take it as `info="…"`. VoiceOver reads a `Pressable` or an `accessible` view as one, so the button is always
+  a sibling: `InfoCard` puts it on top of a card, right after the title (an unseen copy of the title keeps the place).
+- **New term** — one entry in `GLOSSARY` and `info="id"` (or `<InfoButton term="id" />`) beside the word. The type gives the ids and
+  the test checks length, exclamation marks, dashes, emoji and trademarks (§10).
+- **One per word and screen**, beside the word it explains. None where the screen already says it, for everyday words, or on a row that
+  is a button and leads to the explained word (`ReadinessLine` in Hoy, the race line of Progreso).
+
+| Screen | Terms |
+| --- | --- |
+| Tú › Perfil y zonas · Preferencias | `ftp` `thresholdPace` `css` `maxHr` `thresholdHr` `restingHr` `zones` · `intensityModel` |
+| Progreso · suggested threshold | `fitness` `recovery` · `ftp`, `thresholdPace` or `maxHr` |
+| `/stats/form` · `/stats/recovery` · `/stats/week` | `fitness` `fatigue` `freshness` · `hrv` `restingHr` · `compliance` |
+| Progreso › Estadísticas | `intensitySplit` `easyRuns` `load` |
+| Report and check-in | `readiness` `sleepScore` `hrv` `bodyBattery` |
+| Session, its form and «Hecho» | `zones`, or `rpe` in strength and mobility · `zones` `keySession` `brick` · `rpe` |
+| Plan › Temporada | `phases`, `recoveryWeek` or `taper`, by the kind of the week (`weekTerm`); none in race weeks, weeks off and the recovery after a race |
+| `/races`, its legs and its food sheet | `prediction` · `ftp` or `rpe`, by the target of the leg · `carbsPerHour` `sodium` |
+| `/nutrition` · recipe | `dayTarget` or `carbLoading`, `macros` · `macros` |
+| What to eat and drink in a session (`FuelDetail`) | `carbsPerHour` on gels or guava, `sodium` on electrolytes |
+| `/ranking` | `league` |
+
+Written and not placed yet, because other branches were changing those screens (the activity and the feed): `score`, `avgHr`,
+`normalizedPower` («Potencia media ponderada»: the usual name is a trademark), `best20`, `decoupling`, `efficiency`, and for the new
+charts of the activity `cadence`, `swolf`, `flatPace`, `relativeIntensity`, `work` (only on the bike), `powerCurve` and `wattsPerKg` (only on the athlete's own: it gives the weight away).
+
+Sources of the texts:
+
+| Terms | Source |
+| --- | --- |
+| FTP, normalised power, best 20 minutes | TrainingPeaks: «Power Training Levels», «What Is Threshold Power?», «Normalized Power» |
+| CSS | Wakayoshi 1992; PMC10875687, PMC6942486 |
+| Maximum, threshold and resting heart rate, zones | Tanaka 2001 (PubMed 11153730), PMC7523886; Friel's guide to setting zones; American Heart Association, Mayo Clinic, Cleveland Clinic |
+| HRV | Cleveland Clinic, Harvard Health; PMC3936188 |
+| RPE | Foster 2001; PMC5673663 |
+| Polarised, pyramidal, intensity split | PMC4621419, PMC11329428 |
+| Load, fitness, fatigue, freshness | TrainingPeaks help centre and «A Coach's Guide to ATL, CTL & TSB» |
+| Taper, recovery week, phases | Bosquet 2007 (PubMed 17762369), PMC10171681; Bell 2023 (PMC10511399); Friel on periodisation |
+| Day's target, macros | ACSM, AND and DC 2016 position (PubMed 26917108); EU register 432/2012 for protein |
+| Carbohydrate per hour and loading | Jeukendrup 2014 (PMC4008807); Burke 2011 (PubMed 21660838); doi 10.1007/s40279-022-01757-1 |
+| Carbohydrate and diabetes | Riddell 2017 (Lancet Diabetes Endocrinol 5(5):377-390) |
+| Sodium | NBK572128, PMC8001428; doi 10.3390/ijerph19063651; GSSI, Sports Science Exchange 122 |
+| Body Battery, sleep score | Garmin's manual and blog; Craven 2022 (PMC9584849) for the day after a bad night |
+| Decoupling, efficiency | TrainingPeaks on aerobic decoupling (the 5 % is a coaching rule of thumb); PubMed 1447078, 22410803 |
+| Cadence, SWOLF, pace on the flat | University of Michigan 2019 on 100 km runners; Garmin's «Swim Terminology»; Strava's help on Grade Adjusted Pace |
+| Intensity in %, work, best powers, W/kg | TrainingPeaks help on Intensity Factor; TrainerRoad and TrainRight on kJ and kcal; IOC 2023 statement on REDs (PubMed 37752011) |
+| Brick | World Triathlon |
+| Compliance, nota, ranking, forecast, readiness | our own code: `domain/{load,score,readiness}.ts`, `features/social/leagueModel.ts`, `features/races/racePlanModel.ts` |
+
+## 43. Bike routes that fit the session (2026-12-24)
+
+Migration `20261226000700_ride_routes.sql` (deploy before the function `routes`, then the app; without the function the section
+does not show). Tests: `supabase/functions/_shared/routes/routes.test.ts`, `supabase/tests/ride-routes.test.ts`,
+`domain/__tests__/rideRoutes.test.ts` (real rides), `features/rides/__tests__`, `data/__tests__/rideRoutes.test.ts`.
+
+- **Split** — the server finds rides around a place (once per place); the phone fits the session on them
+  (`domain/rideRoutes.ts`), so changing the session, the FTP or the day needs no new search.
+- **Start** — the centre of the city of the day (`profiles.places`). When at least two of the last twelve recorded rides set off from
+  the same place less than 25 km from it (`start.habit`), the section offers «Salir desde donde sueles»: off by default, per account on the
+  phone (`features/rides/usualStart.ts`) and sent as `usual`. Either is rounded to 2 decimals (about 1 km). The phone is never asked where it is.
+- **Who sees a set** — a city's rides serve everyone (`route_pools.owner` null) and keep no trace of who asked. The ones around an
+  athlete's usual start are theirs only: shared, they would tell anyone probing the map that somebody sets off from there.
+- **Engines** — Valhalla by FOSSGIS (`VALHALLA_URL`; no key, one call per second for the whole app through `provider_calls`, fair use and no
+  SLA) with the bicycle costing, which never uses motorways or roads closed to bikes; `trace_attributes` gives the road under each
+  metre. Overpass (`OVERPASS_URLS`) gives signals, stops, give-ways, level crossings, passes and towns by 0.25° squares, kept 90 days in
+  `route_controls`. Both can be replaced (own server, Stadia Maps) with a secret.
+- **A search** (`_shared/routes/build.ts`) — there and back in several directions, loops and, for hills, passes. 20-45 s, so the answer is
+  `building` and the app asks again every 5 s; it plans to stop before the 150 s of the edge runtime (slow providers may
+  still cut the last call: then nothing is saved and the place is free again after 3 minutes). A set is kept 60 days, or one day
+  when it was cut short. `svc_claim_route_search` decides who may start one: one per place, two in all, one per athlete and minute, eight
+  per athlete and day. A refusal writes nothing. `private.prune_ride_routes` (daily, and on each search) forgets old sets and keeps 800.
+- **A route** (`track.ts`) — events (signal, stop, crossing, rail, yield, roundabout, turn) with the direction in which they count, road
+  pieces (kind, name, urban, one-way, unpaved), height every 100 m and `turns`: where a ride may turn round earlier (the same road the
+  other way). Never on a one-way road, nor on a national road except at a roundabout; a route that needs it is dropped.
+- **Fitting** — speed from watts and slope (`bikeSpeed.ts`), corrected by the athlete's last outdoor rides (0.75-1.25). The ride lasts what the plan
+  says (±12 %); when the steps leave out over 10 % of `durationMin`, that is easy riding before and
+  after (not in bricks). Efforts look for the stretch with fewest cuts
+  between the warm-up and the cool-down; hill efforts repeat a climb. Rests of up to a minute join their efforts. A stretch is repeated four
+  times at most. Climbs are only looked for when the title or a work step's note asks for them.
+- **Verdict** — «Encaja»: no stop inside an effort, few slow points, none downhill. «Con pegas»: some. «No encaja» is only shown,
+  saying so, when there is nothing better; then the app also looks at rides 10 km shorter. The reason starts with the verdict and its cause.
+- **App** — `RideRoutesSection` in the planned part of `/workout/[id]` (up to three) and `/workout/route` (map, profile, each effort, GPX).
+  Hidden for the trainer, for places with only a trainer and for rides under 30 min. The GPX carries a waypoint where each effort starts and ends.
+- **Not taken into account** — wind (the stored forecast has no direction), real traffic, road works, and lights missing in OpenStreetMap.
+
+## 44. What to eat and drink, at a glance (2026-12-24)
+
+No migration, no server, no AI: everything is worked out on the phone from what the app already has. Tests:
+`domain/__tests__/fueling.test.ts`, `features/workouts/__tests__/SessionPieces.test.tsx` and the ones of Hoy, `/workout/[id]` and `/nutrition`.
+
+- **The rules** — `domain/fueling.ts`, with the figures and where each comes from in `docs/research/02-reglas-entrenamiento.md` §12.1.
+  `sessionFuel` turns sport, minutes, intensity and start time into `FuelItem[]`: one icon each, with `when`, `what`, `how` and an example plate.
+  The count on the icon is the number of minutes in the schedule, so card and detail cannot disagree. An empty list draws nothing.
+- **What a day adds** — `workoutFuel`: heat of the hours of the session (`sessionHeat`, only with a city) or indoors, where the bottle is a ceiling
+  («Hasta 700 ml»), never a target; the session before (no meal in the middle of it); one that starts within the hour after (a single recovery, after the last)
+  and another that also takes carbs within 8 h (refuel by the hour). On race day the amounts belong to the race plan (`domain/racePlan.ts`) and the icons
+  only remind what to carry; in the short ones, water. Once the session is done only the recovery is left, for two hours; missed or skipped, nothing.
+- **Diet, allergies and tastes** — `FUEL_FOODS` (gel, guava) and the example plates go through `canEatFood`, the same filter as the recipes. If the athlete
+  cannot have a gel it is guava, or the other way round; if neither, the carbs go in the bottle. A plate needs one food of every group or it is not shown.
+  Brands of gels, guava and sports drinks differ in their traces, so their line names what the athlete has to avoid. A profile that was never filled in is not
+  «no allergies»: like one that fails to load, it gives amounts and no foods, plus the row to fill it in or to retry. While it loads there are no icons.
+- **The icons** — `features/workouts/FuelIcon.tsx`: six 24 × 24 paths of one ink. The colour comes from outside (white on the sport, `text` elsewhere). To add one:
+  its name in `FuelIconName`, its path in `GLYPHS` and the rule that returns it.
+- **On the card** — `SessionHero` takes `fuel={{ items, onPress }}`. The button is a sibling laid over the strip, not a child: a button inside the card's button
+  does not exist for VoiceOver. `useSessionFuel.tsx` gives the items to `/workout/[id]`, and with its sheet to Hoy and `/nutrition`.
+- **Whoever else talks about food** — the coach without AI answers with `workoutFuel` and the same profile (`demo/coachReply.ts`). Texts that everybody
+  reads (briefing, session tips) say «hidratos» and name no food; only the race plan still suggests a gel before the start.
+- **The clock** — `lib/useNow.ts` keeps the time in state (new on coming back to the app and every ten minutes). A `new Date()` in render would be frozen by the React Compiler.

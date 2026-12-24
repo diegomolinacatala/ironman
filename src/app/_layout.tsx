@@ -55,6 +55,7 @@ function RootNavigator() {
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false, animation: 'fade' }} />
 
         <Stack.Screen name="workout/[id]" options={{ ...header, title: 'Entreno' }} />
+        <Stack.Screen name="workout/route" options={{ ...header, title: 'Ruta' }} />
         <Stack.Screen name="activity/[id]" options={{ ...header, title: 'Actividad' }} />
         <Stack.Screen name="workout/edit" options={{ ...modal, title: 'Entreno' }} />
         <Stack.Screen name="event/edit" options={{ ...modal, title: 'Imprevisto' }} />

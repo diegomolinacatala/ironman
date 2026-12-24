@@ -83,6 +83,8 @@ import type {
   PostComment,
   ReactionPhoto,
   Sport,
+  RideRoutes,
+  RideRoutesRequest,
 } from '@/domain/types';
 import type { WeatherForecast } from '@/domain/weather';
 
@@ -432,4 +434,11 @@ export interface Repository {
   getWorkoutStreams(id: UUID): Promise<ActivityDetail | null>;
   /** Stores the heart rate the iPhone read from Apple Salud for one of my sessions; what a watch's file brought is kept. */
   saveWorkoutHeart(id: UUID, stepS: number, heart: ActivityHeart): Promise<void>;
+
+  // Bike routes (docs/ARCHITECTURE.md §43) --------------------------------------
+  /**
+   * Rides around the athlete's start for `km` (`routes` edge function; a few real ones in demo mode).
+   * 'building' while the server looks for them: ask again. Absent on test doubles.
+   */
+  getRideRoutes?(request: RideRoutesRequest): Promise<RideRoutes>;
 }

@@ -84,7 +84,7 @@ export interface GeocodeCache {
 
 export interface ProviderThrottle {
   /** True when a call to `provider` may go now (and reserves it); false when the last one is too recent. */
-  reserve(provider: 'nominatim' | 'met_norway', minIntervalMs: number): Promise<boolean>;
+  reserve(provider: 'nominatim' | 'met_norway' | 'valhalla', minIntervalMs: number): Promise<boolean>;
 }
 
 export type WeatherErrorCode = 'rate_limited' | 'unavailable';

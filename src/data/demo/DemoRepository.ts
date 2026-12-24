@@ -20,6 +20,7 @@ import { planningDemo } from './repo/planningDemo';
 import { racesNearDemo } from './repo/racesNearDemo';
 import { socialDemo } from './repo/socialDemo';
 import { watchDemo } from './repo/watchDemo';
+import { routesDemo } from './repo/routesDemo';
 import { weatherDemo } from './repo/weatherDemo';
 import { weekPlansDemo } from './repo/weekPlansDemo';
 import { wellnessDemo } from './repo/wellnessDemo';
@@ -62,6 +63,7 @@ export function createDemoRepository(options: DemoRepositoryOptions = {}): DemoR
     ...weatherDemo(deps),
     ...watchDemo(deps),
     ...racesNearDemo(deps),
+    ...routesDemo(deps),
   };
 
   return {

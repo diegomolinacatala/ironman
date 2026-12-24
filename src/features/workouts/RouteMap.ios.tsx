@@ -2,10 +2,10 @@ import { AppleMaps } from 'expo-maps';
 import { useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { decodePolyline, routeCamera, type LatLng } from '@/domain/route';
+import { routeCamera, type LatLng } from '@/domain/route';
 import { radius, useTheme } from '@/ui';
 
-import { ROUTE_EDGE, ROUTE_INK, RouteMapStatic, type RouteMapProps } from './RouteMapStatic';
+import { REST_COLOR, ROUTE_EDGE, ROUTE_INK, RouteMapStatic, routePoints, type RouteMapProps } from './RouteMapStatic';
 
 export type { RouteMapProps };
 
@@ -22,11 +22,11 @@ const SATELLITE = { mapType: 'HYBRID' as AppleMaps.MapType, elevation: 'REALISTI
  * can move and zoom it. Flags at the start and at the end.
  */
 export function RouteMap(props: RouteMapProps) {
-  const { polyline, sport, lines, stretch, cursor, satellite = false, size } = props;
+  const { polyline, sport, lines, highlights, label = 'Mapa del recorrido', stretch, cursor, satellite = false, size } = props;
   const aspect = size ? size.width / size.height : ASPECT;
   const theme = useTheme();
   const map = useMemo(() => {
-    const points = polyline ? decodePolyline(polyline) : [];
+    const points = routePoints(polyline);
     const camera = routeCamera(points, aspect);
     if (!camera) return null;
     return {
@@ -35,19 +35,26 @@ export function RouteMap(props: RouteMapProps) {
     };
   }, [polyline, aspect]);
   const color = theme.sport(sport).base;
+  const dark = theme.colors.scheme === 'dark';
+  // Told apart by more than the width: the darker purple on the light map, a lighter grey on the dark one.
+  const strong = dark ? color : theme.sport(sport).deep;
+  const rest = dark ? theme.colors.textMuted : REST_COLOR;
   const route = useMemo(() => {
     if (!map) return [];
     const whole = { id: 'route', coordinates: map.coordinates };
     const edge = { ...whole, id: 'edge', color: ROUTE_EDGE, width: 7 };
+    if (highlights?.length) {
+      return [{ ...whole, color: rest, width: 4 }, ...highlights.map((h, i) => ({ id: `part-${i}`, coordinates: coordinatesOf(h), color: strong, width: 7 }))];
+    }
     if (!lines) return [edge, { ...whole, color, width: 4 }];
     return [edge, ...lines.map((l) => ({ id: l.id, coordinates: coordinatesOf(l.points), color: l.color, width: 4 }))];
-  }, [map, lines, color]);
+  }, [map, lines, highlights, color, rest, strong]);
   if (!hasAppleMaps()) return <RouteMapStatic {...props} />;
   if (!map) return null;
   const last = map.coordinates[map.coordinates.length - 1];
   const read = stretch ? coordinatesOf(stretch) : null;
   return (
-    <View style={[size ?? styles.card, styles.box, { backgroundColor: theme.colors.surfaceAlt }]} accessibilityLabel="Mapa del recorrido">
+    <View style={[size ?? styles.card, styles.box, { backgroundColor: theme.colors.surfaceAlt }]} accessibilityLabel={label}>
       <AppleMaps.View
         style={StyleSheet.absoluteFill}
         cameraPosition={map.camera}

@@ -77,6 +77,8 @@ jest.mock('@/data/queries', () => ({
   useWeather: () => ({ data: null }),
   useNutritionProfile: () => ({ data: null, isPending: false }),
 }));
+// Routes have their own tests (features/rides).
+jest.mock('@/features/rides/RideRoutesSection', () => ({ RideRoutesSection: () => null }));
 jest.mock('@/features/workouts/useWorkoutActions', () => ({ useWorkoutActions: () => mockActions }));
 // The coach's rules (domain/planB, domain/review) are unit-tested on their own: the screen only wires them.
 jest.mock('@/features/workouts/coachAdapters', () => ({

@@ -20,8 +20,8 @@
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Tu alimentación, si la rellenas: peso, dieta, **alergias e intolerancias**, lo que no te gusta, tu menú de la semana y tu lista de la compra | Tú | Calcular cuánto comer según lo que entrenas y proponerte recetas y menús que encajen contigo |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
-| **Recorrido GPS** de tus entrenos al aire libre | El fichero de la actividad en Garmin o en COROS (este se activa al conectar y se apaga en «Recorrido y gráficas») | Enseñarte el mapa del recorrido y las otras veces que lo hiciste. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
-| **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
+| **Recorrido GPS** de tus entrenos al aire libre | El fichero de la actividad en Garmin o en COROS (este se activa al conectar y se apaga en «Recorrido y gráficas») | Enseñarte el mapa del recorrido y las otras veces que lo hiciste, y ofrecerte salir en bici desde la zona de la que sueles hacerlo; solo la usamos para buscar rutas si lo eliges. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
+| **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión, proponerte entrenar en un hueco seco o a cubierto y buscar rutas de bici cerca |
 | **Ciudades para tus carreras** (las de *Sitios* y las que añadas, nunca la ubicación del iPhone) y las distancias de las que quieres avisos | Tú | Enseñarte las carreras de tus ciudades y de cerca, y avisarte cuando se abren las inscripciones |
 | Mensajes en las quedadas, comentarios, me gusta, reacciones y tu @usuario | Tú | Que tus amigos te encuentren, os organicéis y os animéis |
 | **Fotos de tu cara** para reaccionar (opcionales): las que guardas para reutilizar y las que haces en el momento | Tú, con la cámara | Enseñarlas a tus amigos como reacción. No hacemos reconocimiento facial ni las analizamos |
@@ -72,7 +72,18 @@
   carreras te hemos avisado, para no repetirlo, y se borra con tu cuenta. Los avisos se quitan en
   *Tú › Notificaciones* o con «No» en el propio aviso; si el aviso pregunta por una distancia (por ejemplo, los
   maratones), el «No» quita los de esa distancia.
-- **Mapa del recorrido.** Al abrir una sesión con recorrido o al pasar por ella en *Juntos*, el mapa de esa zona se pide desde tu
+- **Servicios de rutas**, cuando abres una sesión de bici al aire libre y tienes una ciudad añadida, y siempre
+  desde nuestro servidor (no reciben tu dirección IP, tu nombre ni tu cuenta):
+  - **Valhalla (FOSSGIS)** recibe un punto de salida redondeado a 1 km aproximadamente, los puntos por los que
+    pasaría la ruta y el recorrido propuesto. El punto de salida es el centro de tu ciudad.
+  - **Overpass (OpenStreetMap)**, en los servidores de dresel.systems o private.coffee, recibe los límites de la
+    zona del mapa a la que llegan esas rutas (de decenas de kilómetros) para buscar semáforos y cruces.
+  - Si pulsas *Salir desde donde sueles*, el punto de salida pasa a ser la zona en la que empiezan al menos dos de tus
+    últimas salidas grabadas, también redondeada a 1 km aproximadamente. Puedes volver al centro cuando quieras.
+  Guardamos las rutas de cada ciudad para todos, sin anotar quién las pidió, y las borramos si nadie las renueva en
+  90 días. Las que salen de tu zona habitual son solo tuyas: nadie más las ve y se borran en ese mismo plazo, aunque vuelvas al
+  centro, o antes si borras tu cuenta.
+- **Mapa del recorrido.** Al abrir una sesión con recorrido o con rutas propuestas, o al pasar por ella en *Juntos*, el mapa de esa zona se pide desde tu
   dispositivo. Quien lo sirve recibe tu dirección IP y qué zona del mapa se pide, nunca el recorrido,
   tu nombre ni tu cuenta. La app no usa ni pide tu ubicación:
   - **Apple (Apple Maps)**, en el iPhone con iOS 17 o posterior.

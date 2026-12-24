@@ -17,6 +17,13 @@ export const ROUTE_EDGE = '#FFFFFF';
 /** The place or the stretch being read, always over that edge. */
 export const ROUTE_INK = '#0B0C0E';
 
+/** The easy part of a proposed ride: grey reads on the light map in both schemes. */
+export const REST_COLOR = '#6B707B';
+
+export function routePoints(line: RouteMapProps['polyline']): readonly LatLng[] {
+  return typeof line === 'string' ? decodePolyline(line) : (line ?? []);
+}
+
 export interface RouteLine {
   id: string;
   points: readonly LatLng[];
@@ -24,11 +31,15 @@ export interface RouteLine {
 }
 
 export interface RouteMapProps {
-  /** Encoded polyline (`workout_routes`); nothing is drawn without one. */
-  polyline: string | null | undefined;
+  /** Encoded polyline (`workout_routes`) or the points themselves; nothing is drawn without one. */
+  polyline: string | null | undefined | readonly LatLng[];
   sport: Sport;
   /** The route in coloured pieces instead of the sport's colour. */
   lines?: readonly RouteLine[] | null;
+  /** Stretches that stand out (the intervals of a proposed ride): the rest of the line turns grey and thinner. */
+  highlights?: readonly (readonly LatLng[])[];
+  /** What VoiceOver says of the map. */
+  label?: string;
   /** The stretch being read on the charts. */
   stretch?: readonly LatLng[] | null;
   /** The point being read on the charts. */
@@ -45,15 +56,16 @@ export interface RouteMapProps {
  * feed card, with no map library: what web and an iPhone older than iOS 17 show (`RouteMap`). Without connection the
  * trace stays on a plain background.
  */
-export function RouteMapStatic({ polyline, sport, lines, stretch, cursor, size }: RouteMapProps) {
+export function RouteMapStatic({ polyline, sport, lines, highlights = [], label = 'Mapa del recorrido', stretch, cursor, size }: RouteMapProps) {
   const theme = useTheme();
   const { width: placeWidth, onLayout } = useChartWidth();
   const width = size?.width ?? placeWidth;
-  const points = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
+  const points = useMemo(() => routePoints(polyline), [polyline]);
   const height = size?.height ?? Math.round(width / ASPECT);
   const drawing = useMemo(() => (width > 0 ? routeDrawing(points, width, height, 24) : null), [points, width, height]);
   if (points.length < 2) return null;
-  const color = theme.sport(sport).deep;
+  const deep = theme.sport(sport).deep;
+  const color = highlights.length > 0 ? REST_COLOR : deep;
   const at = cursor ? drawing?.project(cursor) : null;
   const pathThrough = (some: readonly LatLng[]) => (drawing ? pathOf(some.map(drawing.project)) : '');
   return (
@@ -62,7 +74,7 @@ export function RouteMapStatic({ polyline, sport, lines, stretch, cursor, size }
       style={[size ?? styles.card, styles.box, { backgroundColor: theme.colors.surfaceAlt }]}
       accessible
       accessibilityRole="image"
-      accessibilityLabel="Mapa del recorrido">
+      accessibilityLabel={label}>
       {drawing ? (
         <>
           {drawing.tiles.map((t) => (
@@ -79,6 +91,9 @@ export function RouteMapStatic({ polyline, sport, lines, stretch, cursor, size }
             ) : (
               <Path d={drawing.d} stroke={color} strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             )}
+            {highlights.map((h, i) => (
+              <Path key={i} d={pathThrough(h)} stroke={deep} strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            ))}
             <Circle cx={drawing.start.x} cy={drawing.start.y} r={5} fill={ROUTE_EDGE} stroke={color} strokeWidth={2.5} />
             <Circle cx={drawing.end.x} cy={drawing.end.y} r={5.5} fill={color} stroke={ROUTE_EDGE} strokeWidth={1.5} />
             {stretch ? (

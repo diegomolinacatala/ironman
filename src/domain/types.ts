@@ -1770,3 +1770,82 @@ export interface ReactionPhoto {
   sticker: Sticker;
   image: string;
 }
+
+// ---------------------------------------------------------------------------
+// Bike routes for a session (docs/ARCHITECTURE.md §43)
+// ---------------------------------------------------------------------------
+
+/** What can stop or slow a rider at one point of a route, from OpenStreetMap. */
+export type RideEventKind = 'signal' | 'stop' | 'rail' | 'yield' | 'crossing' | 'turn' | 'roundabout' | 'uturn';
+
+export interface RideEvent {
+  /** Metres from the start of the route. */
+  m: number;
+  kind: RideEventKind;
+  /** Who it holds up: 1 = riding the route as drawn, -1 = only riding it backwards, 0 = both. */
+  dir: 1 | -1 | 0;
+}
+
+/** Bike path or track, street or lane, local road, secondary road, national road. */
+export type RideRoadKind = 'path' | 'minor' | 'local' | 'main' | 'national';
+
+/** The road from `m` to the next piece. */
+export interface RideRoad {
+  m: number;
+  kind: RideRoadKind;
+  /** Its reference or name ("CV-151"); null when it has none. */
+  name: string | null;
+  urban: boolean;
+  /** Bikes may only ride it in the direction of the route. */
+  oneWay: boolean;
+  unpaved: boolean;
+}
+
+/** A town the route goes through or a mountain pass it climbs. */
+export interface RidePlace {
+  m: number;
+  name: string;
+  kind: 'town' | 'pass';
+}
+
+/** A ride from the athlete's start and back, on roads open to bikes; the same for everyone who starts there. */
+export interface RideTrack {
+  id: string;
+  /** Encoded polyline (`domain/route.ts`). */
+  polyline: string;
+  distanceM: number;
+  /** Metres above sea level every `RIDE_GRID_M` from the start, smoothed. */
+  elevation: number[];
+  events: RideEvent[];
+  roads: RideRoad[];
+  places: RidePlace[];
+  /** Where the rider may turn round: metres on the way out and on the way back at the same point of the road. */
+  turns: [number, number][];
+}
+
+/** Metres between two values of `RideTrack.elevation`. */
+export const RIDE_GRID_M = 100;
+
+export interface RideRoutesRequest {
+  date: ISODate;
+  /** Kilometres on the flat the session needs (climbing counts as extra distance). */
+  km: number;
+  /** The session asks for climbs. */
+  hilly: boolean;
+  /** Start near where the athlete's recorded rides set off (their choice), not from the centre of the city. */
+  usual?: boolean;
+}
+
+export interface RideRoutes {
+  /**
+   * 'building': the server is still looking for them (ask again in a few seconds); 'no_place': the
+   * athlete has no city for that day.
+   */
+  status: 'ready' | 'building' | 'no_place';
+  /**
+   * Where they start: the centre of the city, or near where the athlete usually sets off (`usual`).
+   * `habit`: their rides do set off from one place, so they can choose it.
+   */
+  start: { name: string; usual: boolean; habit: boolean } | null;
+  tracks: RideTrack[];
+}
