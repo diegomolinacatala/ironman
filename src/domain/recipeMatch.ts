@@ -3,7 +3,7 @@
  * and what each one brings. Pure: allergens, diet and macros all come from the
  * ingredients, so a recipe cannot claim something its ingredients deny.
  */
-import { FOODS, type FoodId } from './foods';
+import { FOODS, FUEL_FOODS, type FoodId } from './foods';
 import type { Food, FoodOrigin, Recipe } from './recipeTypes';
 import type { Allergen, Diet, FuelLevel, MenuSlot, NutritionLog, NutritionProfile } from './types';
 
@@ -55,44 +55,48 @@ export function recipeAllergens(recipe: Recipe<FoodId>): Allergen[] {
 const stem = (word: string): string => (word.length > 3 ? word.replace(/e?s$/, '').replace(/e$/, '').replace(/z$/, 'c') : word);
 export const words = (text: string): string[] => foldText(text).split(/[^a-z0-9]+/).filter((w) => w.length > 2).map(stem);
 
-/** «Carne», «pescado» and «marisco» name a whole group. */
+/** Words that name a whole group. «Gluten» means what carries it, not the foods called «sin gluten». */
 const GROUPS: Readonly<Record<string, (food: Food) => boolean>> = {
   carne: (f) => f.origin === 'meat',
   pescado: (f) => f.allergens.includes('fish'),
   marisco: (f) => f.allergens.some((a) => a === 'crustaceans' || a === 'molluscs'),
+  gluten: (f) => f.allergens.includes('gluten'),
+  trigo: (f) => f.allergens.includes('gluten'),
 };
 
 /** Does what the athlete wrote name this food? Every word they wrote must be in its name or an alias. */
 function namesFood(typed: string, food: Food): boolean {
-  const wanted = words(typed);
+  // «Sin gluten» means the same as «gluten»: what they do not want is in the rest.
+  const wanted = words(typed).filter((w) => w !== 'sin');
   if (wanted.length === 0) return false;
   const group = wanted.length === 1 ? Object.keys(GROUPS).find((g) => words(g)[0] === wanted[0]) : undefined;
-  if (group && GROUPS[group]?.(food)) return true;
+  if (group) return GROUPS[group]?.(food) ?? false;
   return [food.name, ...(food.aliases ?? [])].some((name) => {
     const has = new Set(words(name));
     return wanted.every((w) => has.has(w));
   });
 }
 
-type Restrictions = Pick<NutritionProfile, 'diet' | 'allergens' | 'dislikes'>;
+export type Restrictions = Pick<NutritionProfile, 'diet' | 'allergens' | 'dislikes'>;
 
-export function canEat(recipe: Recipe<FoodId>, profile: Restrictions): boolean {
-  const excluded = DIET_EXCLUDES[profile.diet];
+/** Diet, allergies and tastes against one food: the same filter for a recipe and for what is eaten on the move. */
+export function canEatFood(food: Food, profile: Restrictions): boolean {
   // Labels tell them apart, people do not: whoever marks «Frutos secos» may well mean peanuts too.
   const avoid = profile.allergens.includes('nuts') ? [...profile.allergens, 'peanuts'] : profile.allergens;
-  return recipe.ingredients.every(({ food: id }) => {
-    const food = foodOf(id);
-    return (
-      !excluded.includes(food.origin) &&
-      !food.allergens.some((a) => avoid.includes(a)) &&
-      !profile.dislikes.some((typed) => namesFood(typed, food))
-    );
-  });
+  return (
+    !DIET_EXCLUDES[profile.diet].includes(food.origin) &&
+    !food.allergens.some((a) => avoid.includes(a)) &&
+    !profile.dislikes.some((typed) => namesFood(typed, food))
+  );
+}
+
+export function canEat(recipe: Recipe<FoodId>, profile: Restrictions): boolean {
+  return recipe.ingredients.every(({ food }) => canEatFood(foodOf(food), profile));
 }
 
 /** Dislikes that match no food of the catalogue: the screen says so instead of pretending to filter them. */
 export function unknownDislikes(dislikes: readonly string[]): string[] {
-  const foods: Food[] = Object.values(FOODS);
+  const foods: Food[] = [...Object.values(FOODS), ...Object.values(FUEL_FOODS)];
   return dislikes.filter((typed) => !foods.some((food) => namesFood(typed, food)));
 }
 

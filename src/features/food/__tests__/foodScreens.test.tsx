@@ -120,7 +120,7 @@ describe('food', () => {
   test('a dish that stopped being safe disappears, and «Ajustar» replaces it', async () => {
     await repo.saveNutritionProfile({ ...DEFAULT_NUTRITION_PROFILE, weightKg: 70 });
     const meal = { date: today, slot: 'breakfast' as const, recipeId: 'gachas-avena-platano', portion: 1 };
-    await repo.saveMealPlan({ weekStart: week, meals: [meal, { ...meal, slot: 'snack', recipeId: 'pan-tomate-jamon' }], levels: {}, bought: {} });
+    await repo.saveMealPlan({ weekStart: week, meals: [meal, { ...meal, slot: 'snack', recipeId: 'edamame-limon-sesamo' }], levels: {}, bought: {} });
     await repo.saveNutritionProfile({ ...DEFAULT_NUTRITION_PROFILE, weightKg: 70, allergens: ['nuts'] });
     await show(<MenuView />);
     expect(await screen.findByText(/Un plato ya no encaja contigo/)).toBeTruthy();
@@ -151,10 +151,10 @@ describe('food', () => {
   test('recipes: search, and an allergy leaves the recipe out', async () => {
     await repo.saveNutritionProfile({ ...DEFAULT_NUTRITION_PROFILE, allergens: ['nuts'] });
     await show(<RecipesScreen />);
-    await screen.findByText('Pan con tomate y jamón');
+    await screen.findByText('Tostadas de hummus y tomate');
     expect(screen.queryByText('Gachas de avena con plátano y almendras')).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Buscar recetas'), 'jamon');
-    expect(screen.getByText('Pan con tomate y jamón')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Buscar recetas'), 'champinones');
+    expect(screen.getByText('Pizza de champiñones y rúcula')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Buscar recetas'), 'zzz');
     expect(await screen.findByText('Ninguna receta encaja.')).toBeTruthy();
   });

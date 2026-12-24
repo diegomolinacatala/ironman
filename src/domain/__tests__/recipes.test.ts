@@ -46,7 +46,7 @@ describe('foods', () => {
   test('origin and allergens agree', () => {
     const animal: Allergen[] = ['milk', 'eggs', 'fish', 'crustaceans', 'molluscs'];
     // Plant foods whose usual brands carry milk: marked for allergies, still plant for the diet.
-    expect(failing(list, (f) => f.origin !== 'plant' || !f.allergens.some((a) => animal.includes(a)))).toEqual(['muesli', 'wholeBread', 'ryeBread', 'vegetableStock']);
+    expect(failing(list, (f) => f.origin !== 'plant' || !f.allergens.some((a) => animal.includes(a)))).toEqual(['muesli', 'riceCakes', 'bread', 'wholeBread', 'ryeBread', 'pita', 'vegetableStock']);
     expect(failing(list, (f) => f.origin !== 'dairy' || f.allergens.includes('milk'))).toEqual([]);
     expect(failing(list, (f) => f.origin !== 'egg' || f.allergens.includes('eggs'))).toEqual([]);
     expect(failing(list, (f) => f.origin !== 'fish' || f.allergens.some((a) => ['fish', 'crustaceans', 'molluscs'].includes(a)))).toEqual([]);
@@ -57,11 +57,11 @@ describe('foods', () => {
     soySauce: ['soy', 'gluten'], tamari: ['soy'], seitan: ['gluten', 'soy'], texturedSoy: ['soy', 'gluten'],
     tofu: ['soy'], tempeh: ['soy'], edamame: ['soy'], soyDrink: ['soy'], soyYogurt: ['soy'],
     oats: ['gluten'], muesli: ['gluten', 'nuts', 'sulphites', 'milk', 'soy'], couscous: ['gluten'], pasta: ['gluten'], wholePasta: ['gluten'],
-    bread: ['gluten', 'soy'], wholeBread: ['gluten', 'soy', 'milk', 'sesame'], ryeBread: ['gluten', 'soy', 'milk', 'sesame'],
-    pita: ['gluten', 'soy'], wheatTortilla: ['gluten', 'soy'], pizzaDough: ['gluten', 'soy'],
+    riceCakes: ['gluten', 'soy', 'sesame', 'milk'], bread: ['gluten', 'soy', 'milk', 'sesame', 'nuts', 'eggs', 'mustard'], wholeBread: ['gluten', 'soy', 'milk', 'sesame', 'mustard'], ryeBread: ['gluten', 'soy', 'milk', 'sesame', 'nuts'],
+    pita: ['gluten', 'soy', 'milk', 'sesame'], wheatTortilla: ['gluten', 'soy'], pizzaDough: ['gluten', 'soy'],
     vegetableStock: ['celery', 'gluten', 'milk', 'soy'], curryPowder: ['mustard', 'celery'], mustard: ['mustard', 'sulphites'], vinegar: ['sulphites'],
     hummus: ['sesame', 'sulphites'], sesameSeeds: ['sesame'], peanutButter: ['peanuts'],
-    almonds: ['nuts'], walnuts: ['nuts'], cashews: ['nuts'],
+    almonds: ['nuts'], walnuts: ['nuts'], cashews: ['nuts'], pumpkinSeeds: ['nuts', 'peanuts'],
     raisins: ['sulphites'], dates: ['sulphites'], driedApricots: ['sulphites'], mincedBeef: ['sulphites'],
     chickpeas: ['sulphites'], whiteBeans: ['sulphites'], blackBeans: ['sulphites'], coconutMilk: ['sulphites'],
     egg: ['eggs'], milk: ['milk'], yogurt: ['milk'], greekYogurt: ['milk'], quark: ['milk'], kefir: ['milk'],

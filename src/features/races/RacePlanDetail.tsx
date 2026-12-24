@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { FUELING_DISCLAIMER } from '@/domain/constants';
 import { fuelingScheduleText, type FuelingSchedule } from '@/domain/fueling';
 import type { TermId } from '@/domain/glossary';
+import { LABEL_NOTE } from '@/features/food/foodModel';
 import { InfoButton, Row, Text, fonts, space } from '@/ui';
 
 import type { PlanDetail } from './racePlanRows';
@@ -84,7 +85,7 @@ export function RacePlanDetail({ detail }: { detail: PlanDetail }) {
           </View>
         ))}
         <Text variant="caption" color="textMuted">
-          {FUELING_DISCLAIMER}
+          {`${LABEL_NOTE} ${FUELING_DISCLAIMER}`}
         </Text>
       </View>
     );

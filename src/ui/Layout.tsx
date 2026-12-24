@@ -208,6 +208,8 @@ export interface ListRowProps {
   title: string;
   /** Second line: data («1 h · 2.300 m»), not a description. */
   subtitle?: string;
+  /** Drawn under the lines of text; `label` is what VoiceOver reads for it. */
+  below?: { element: ReactNode; label: string };
   /** Bare glyph, 22 pt (no tile). */
   icon?: IconName;
   /** Glyph colour (default `textMuted`; sports: `sport.base`). */
@@ -230,6 +232,7 @@ export interface ListRowProps {
 export function ListRow({
   title,
   subtitle,
+  below,
   icon,
   iconColor,
   left,
@@ -254,6 +257,7 @@ export function ListRow({
             {subtitle}
           </Text>
         ) : null}
+        {below ? <View style={styles.rowBelow}>{below.element}</View> : null}
       </View>
       {right ??
         (value ? (
@@ -265,7 +269,7 @@ export function ListRow({
     </>
   );
   if (!onPress) return <View style={styles.row}>{body}</View>;
-  const label = [title, subtitle, value].filter(Boolean).join('. ');
+  const label = [title, subtitle, below?.label, value].filter(Boolean).join('. ');
   return (
     <Pressable
       accessibilityRole={checked === undefined ? 'button' : 'checkbox'}
@@ -465,6 +469,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   rowText: { flex: 1, gap: 2 },
+  rowBelow: { paddingTop: space.xs },
   rowValue: { flexShrink: 1, maxWidth: '55%', textAlign: 'right' },
   metricLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
   metricCenter: { alignItems: 'center' },

@@ -225,7 +225,9 @@ findOpportunities(input: { range: DateRange; myWorkouts: Workout[]; friendItems:
 ```
 
 ### `fueling.ts`
-`fuelingHint(w: { sport; durationMin; intensity }): { before: string; during: string | null; after: string; carbsPerHour: number | null }` (general guidance, not medical advice).
+`workoutFuel(w: Workout, day: { profile; hours; races; sessions }, now?): FuelItem[]`: what to eat and drink before, during and after a
+session, `[]` when it asks for nothing (§44). `sessionFuel` is the same from a sport, a duration and an intensity; `fuelSentence` reads it aloud.
+`intakeSchedule` / `fuelingScheduleText`: the race plan's g/h as minutes. General guidance, not medical advice.
 
 ### `matching.ts`
 `matchActivity(activity: { date; sport; durationMin; startTime?: ISOTime | null }, planned: Workout[]): Workout | null`
@@ -1303,7 +1305,8 @@ screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: 
 | Session, its form and «Hecho» | `zones`, or `rpe` in strength and mobility · `zones` `keySession` `brick` · `rpe` |
 | Plan › Temporada | `phases`, `recoveryWeek` or `taper`, by the kind of the week (`weekTerm`); none in race weeks, weeks off and the recovery after a race |
 | `/races`, its legs and its food sheet | `prediction` · `ftp` or `rpe`, by the target of the leg · `carbsPerHour` `sodium` |
-| `/nutrition`, its session sheet · recipe | `dayTarget` or `carbLoading`, `macros`, `carbsPerHour` when a session has g/h, `sodium` when its sheet names it · `macros` |
+| `/nutrition` · recipe | `dayTarget` or `carbLoading`, `macros` · `macros` |
+| What to eat and drink in a session (`FuelDetail`) | `carbsPerHour` on gels or guava, `sodium` on electrolytes |
 | `/ranking` | `league` |
 
 Written and not placed yet, because other branches were changing those screens (the activity and the feed): `score`, `avgHr`,
@@ -1332,3 +1335,27 @@ Sources of the texts:
 | Intensity in %, work, best powers, W/kg | TrainingPeaks help on Intensity Factor; TrainerRoad and TrainRight on kJ and kcal; IOC 2023 statement on REDs (PubMed 37752011) |
 | Brick | World Triathlon |
 | Compliance, nota, ranking, forecast, readiness | our own code: `domain/{load,score,readiness}.ts`, `features/social/leagueModel.ts`, `features/races/racePlanModel.ts` |
+
+## 44. What to eat and drink, at a glance (2026-12-24)
+
+No migration, no server, no AI: everything is worked out on the phone from what the app already has. Tests:
+`domain/__tests__/fueling.test.ts`, `features/workouts/__tests__/SessionPieces.test.tsx` and the ones of Hoy, `/workout/[id]` and `/nutrition`.
+
+- **The rules** — `domain/fueling.ts`, with the figures and where each comes from in `docs/research/02-reglas-entrenamiento.md` §12.1.
+  `sessionFuel` turns sport, minutes, intensity and start time into `FuelItem[]`: one icon each, with `when`, `what`, `how` and an example plate.
+  The count on the icon is the number of minutes in the schedule, so card and detail cannot disagree. An empty list draws nothing.
+- **What a day adds** — `workoutFuel`: heat of the hours of the session (`sessionHeat`, only with a city) or indoors, where the bottle is a ceiling
+  («Hasta 700 ml»), never a target; the session before (no meal in the middle of it); one that starts within the hour after (a single recovery, after the last)
+  and another that also takes carbs within 8 h (refuel by the hour). On race day the amounts belong to the race plan (`domain/racePlan.ts`) and the icons
+  only remind what to carry; in the short ones, water. Once the session is done only the recovery is left, for two hours; missed or skipped, nothing.
+- **Diet, allergies and tastes** — `FUEL_FOODS` (gel, guava) and the example plates go through `canEatFood`, the same filter as the recipes. If the athlete
+  cannot have a gel it is guava, or the other way round; if neither, the carbs go in the bottle. A plate needs one food of every group or it is not shown.
+  Brands of gels, guava and sports drinks differ in their traces, so their line names what the athlete has to avoid. A profile that was never filled in is not
+  «no allergies»: like one that fails to load, it gives amounts and no foods, plus the row to fill it in or to retry. While it loads there are no icons.
+- **The icons** — `features/workouts/FuelIcon.tsx`: six 24 × 24 paths of one ink. The colour comes from outside (white on the sport, `text` elsewhere). To add one:
+  its name in `FuelIconName`, its path in `GLYPHS` and the rule that returns it.
+- **On the card** — `SessionHero` takes `fuel={{ items, onPress }}`. The button is a sibling laid over the strip, not a child: a button inside the card's button
+  does not exist for VoiceOver. `useSessionFuel.tsx` gives the items to `/workout/[id]`, and with its sheet to Hoy and `/nutrition`.
+- **Whoever else talks about food** — the coach without AI answers with `workoutFuel` and the same profile (`demo/coachReply.ts`). Texts that everybody
+  reads (briefing, session tips) say «hidratos» and name no food; only the race plan still suggests a gel before the start.
+- **The clock** — `lib/useNow.ts` keeps the time in state (new on coming back to the app and every ten minutes). A `new Date()` in render would be frozen by the React Compiler.

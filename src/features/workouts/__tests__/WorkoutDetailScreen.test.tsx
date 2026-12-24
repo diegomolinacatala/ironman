@@ -70,6 +70,7 @@ jest.mock('@/data/queries', () => ({
   useCheckins: () => ({ data: [] }),
   useWorkouts: () => ({ data: mockHistory }),
   useWeather: () => ({ data: null }),
+  useNutritionProfile: () => ({ data: null, isPending: false }),
 }));
 jest.mock('@/features/workouts/useWorkoutActions', () => ({ useWorkoutActions: () => mockActions }));
 // The coach's rules (domain/planB, domain/review) are unit-tested on their own: the screen only wires them.
@@ -217,6 +218,20 @@ describe('workout detail · the coach’s prescription', () => {
     await render(<WorkoutDetailScreen />);
     expect(screen.queryByRole('button', { name: 'Información sobre Zonas' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Información sobre Esfuerzo (RPE)' })).toBeTruthy();
+  });
+
+  test('«Nutrición» is open with the amounts while the session is ahead, and gone once it is missed', async () => {
+    mockHistory = [makeWorkout({ id: 'early', date: todayISO(), sport: 'swim', startTime: '07:00', durationMin: 60 })];
+    mockWorkout = { data: series({ startTime: '08:20' }), isLoading: false };
+    const view = await render(<WorkoutDetailScreen />);
+    expect(screen.getByText('Nutrición')).toBeTruthy();
+    // The swim ends at 8:00: no time for a meal before the series.
+    expect(screen.getByLabelText('Antes, a las 08:00. Algo ligero, 25 g de hidratos.')).toBeTruthy();
+    expect(screen.getByLabelText('Durante, en el minuto 30. 1 gel. 25 g de hidratos.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Alergias y dieta. Sin rellenar' })).toBeTruthy();
+    mockWorkout = { data: series({ date: addDays(todayISO(), -2) }), isLoading: false };
+    await view.rerender(<WorkoutDetailScreen />);
+    expect(screen.queryByText('Nutrición')).toBeNull();
   });
 
   test('a missed session from a past day offers no plan B and no easier version', async () => {

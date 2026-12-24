@@ -50,7 +50,7 @@ function Keys({ keys, success }: { keys: readonly string[]; success: string }) {
   );
 }
 
-/** What the coach prescribed, in reading order: objective, steps, keys, then one line each for weather and fuel. */
+/** What the coach prescribed, in reading order: objective, steps, keys, the weather in one line and what to eat and drink. */
 export function PlanBlocks({ workout, athlete, weather, upcoming }: PlanBlocksProps) {
   const { thresholds, raceDistance } = athlete;
   const coaching = workout.coaching ?? null;
@@ -58,7 +58,6 @@ export function PlanBlocks({ workout, athlete, weather, upcoming }: PlanBlocksPr
   const keys = (coaching?.keys ?? []).map((k) => k.trim()).filter(Boolean);
   const success = coaching?.success?.trim() ?? '';
   const planB = upcoming && workout.sport !== 'rest' ? (coaching?.planB?.trim() ?? '') : '';
-  const training = workout.sport !== 'rest';
   return (
     <>
       {objective ? <Text variant="body">{objective}</Text> : null}
@@ -66,7 +65,7 @@ export function PlanBlocks({ workout, athlete, weather, upcoming }: PlanBlocksPr
       <StepsSection workout={workout} thresholds={thresholds} raceDistance={raceDistance} />
       <Keys keys={keys} success={success} />
       {weather ? <SessionWeatherLine view={weather} /> : null}
-      {training && workout.durationMin >= 45 ? <FuelingHint workout={workout} /> : null}
+      <FuelingHint workout={workout} />
       <MyWhooshNote workout={workout} thresholds={thresholds} raceDistance={raceDistance} />
       {athlete.profileLoaded && needsHrHint(workout, thresholds) ? (
         <ThresholdsHint onPress={() => router.push('/settings/profile')} />

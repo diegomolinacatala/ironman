@@ -191,10 +191,10 @@ function trainingFocus(main: Workout, verdict: SleepVerdict): string {
   const tip = coachTip(main);
   if (tip) return tip;
   if (QUALITY.includes(main.intensity)) {
-    return 'Sesión de calidad: llega con hidratos, una tostada con miel o un plátano una o dos horas antes, y calienta bien.';
+    return 'Sesión de calidad: come algo con hidratos una o dos horas antes y calienta bien.';
   }
   if (main.durationMin >= LONG_SESSION_MIN) {
-    return 'Sesión larga: llévate agua e hidratos y empieza a tomarlos pronto, cada veinte o treinta minutos.';
+    return 'Sesión larga: llévate agua e hidratos y empieza a tomarlos pronto, sin esperar a tener hambre.';
   }
   return 'Suave de verdad: tienes que poder hablar durante toda la sesión. Así se construye la base.';
 }

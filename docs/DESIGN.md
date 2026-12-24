@@ -62,10 +62,12 @@ mobility `#7C5A2E`, other `#A33C68`, rest `#5B616B`.
 - `overline` (uppercase) is retired: never use it. Section titles are `heading`, sentence case.
 - Gutter 20. Between sections 32. Between a section title and its content 12. Inside a card 16-20.
 - Radius: 24 hero, 16 cards and lists, 12 buttons and inputs, pill for chips. Continuous corners.
-- **No borders on cards.** `surface` on `bg` is enough separation. Hairlines only between list rows and
-  on inputs. No shadows.
+- **No borders on cards.** `surface` on `bg` is enough separation. Hairlines only between list rows,
+  on inputs and between the moments of `FuelStrip`. No shadows.
 - **No icon tiles** (glyph inside a rounded square) and no icon before a card title. Glyphs sit bare,
-  22 pt, only in list rows of Tú, in buttons and for sports.
+  22 pt, only in list rows of Tú, in buttons and for sports. The exception is what to eat and drink (2026-12-24):
+  the six drawings of `FuelIcon`, one ink, 18 pt on a session (they grow with the text), 22 in a list row and 24 in
+  their detail. They say what to take, never decorate. On a card they keep apart from the star, the status and «…».
 - The `sparkles` icon is banned. The coach is a speech bubble or a mic.
 - A bordered, boxed card inside a card is a bug.
 
@@ -118,9 +120,11 @@ Every rule here exists because the athlete noticed its absence.
 | `InfoButton` | Outlined «i» in a circle in `accentInk`, 14 pt (it grows with the text) with 44 pt to touch. Right after the word or short label, 4 pt away and centred on it (on the block when it wraps), never in a corner; inside a paragraph the word gets its own short label under it («Sodio»), and beside a `Chip` it keeps 16 pt so it does not take its taps; opens the word's meaning in a `Sheet`. Prop `info` of `Section`, `Metric` and `TextField`. Never inside something that is itself pressed or read as one: on a card it goes on top of the title line, as a sibling (`InfoCard`), or the press target goes behind the content (`features/races/NextRace`) |
 | `Button` | `primary` ink, `secondary` `surfaceAlt` without border, `ghost` text link |
 | `Segmented` | `surfaceAlt` track, `surface` thumb that slides 200 ms |
-| `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport and time, title in `display`, step graph in white, duration / distance / zone |
+| `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport, time and the star of a key session, or its status once it is over; at the right what to eat and drink (`FuelStrip`), under them when it does not fit; title in `display`, step graph in white, duration / distance / zone |
 | `SessionRow` (`features/workouts`) | sport glyph in `base`, title, «1 h · 2.300 m», at the right the time, or a check when done |
 | `StepGraph` (`features/workouts`) | blocks: width = time, height = intensity. Tones: `onDeep` (white at 35-100 %), `zones`. At most one small figure above the main set (pace or watts), only when the session is about speed: never on Z1-Z2, hills or strength |
+| `FuelStrip` (`features/workouts`) | what to eat and drink before, during and after, in that order with a hairline between them; when only one of the three is left, its word goes first («Después»). A number when there is more than one («gel 2»). Nothing on a session that asks for nothing. VoiceOver reads one sentence; a tap opens `FuelDetail`. On the cards of Hoy and in the rows of `/nutrition` (`ListRow.below`) |
+| `FuelDetail` (`features/workouts`) | a `List` with one row per icon: when, what, how much and a plate this athlete can eat. Without «Tu alimentación» there are amounts, no foods, and the row to fill it in. The label and health notes always close it |
 
 ## 7. Screens
 
@@ -132,6 +136,7 @@ Bell at the right. Then, in order:
 2. **Readiness line** (only today): ring 44 + one word («Listo», «Normal», «Cansado») + the report's
    headline on one or two lines → `/briefing`. Without check-in: «¿Cómo has dormido?» + button «Responder» → `/morning`.
 3. **Sessions of the chosen day**: every session as its own `SessionHero`, in time order (earliest on top); the weather line only on the next pending one.
+   Top right, the icons of what to eat and drink before, during and after; tap = the amounts, in a sheet. An easy short session has none.
    Rest day: the word «Descanso» in `title` and nothing else.
 4. **One pending thing** (`pending.ts`, one ranked list: invite, plan proposal, plan relief, adapt nudge,
    weekly questions, ride companion): the first one only, with its one or two actions, and
@@ -165,8 +170,8 @@ Temporada: race and days on top, the volume chart by weeks coloured by phase, ta
 
 ### Workout
 Hero (same `SessionHero`, larger graph) that continues from the card tapped. Steps as a readable list with
-targets. Objective in one sentence, keys as a short list. Done: plan vs done in numbers, the coach's first
-sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
+targets. Objective in one sentence, keys as a short list. «Nutrición»: `FuelDetail`, open, only when the session asks for something.
+Done: plan vs done in numbers, the coach's first sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
 
 ### Juntos
 Invites and requests as compact rows with «Aceptar» / «No». Friends as a row of avatars (add = «+»), tap → both

@@ -21,11 +21,11 @@ import { useMealConsent } from '@/features/meal/useMealConsent';
 import { DaySwitcher } from '@/features/nutrition/DaySwitcher';
 import { DayTotalsBar } from '@/features/nutrition/DayTotalsBar';
 import { FREQUENT_DAYS, frequentMeals, repeatDraft } from '@/features/nutrition/frequentMeals';
-import { FuelingTips, hintOf } from '@/features/nutrition/FuelingTips';
+import { FuelingTips } from '@/features/nutrition/FuelingTips';
 import { MealEditSheet } from '@/features/nutrition/MealEditSheet';
 import { MealGroup } from '@/features/nutrition/MealGroup';
 import { NutritionEntryForm } from '@/features/nutrition/NutritionEntryForm';
-import { dayTotals, defaultSlot, emptyNutritionForm, fuelingSessions, groupBySlot } from '@/features/nutrition/nutritionModel';
+import { dayTotals, defaultSlot, emptyNutritionForm, groupBySlot } from '@/features/nutrition/nutritionModel';
 import { PendingMeals } from '@/features/nutrition/PendingMeals';
 import { carbsLeft } from '@/features/nutrition/targetCopy';
 import { useFuel } from '@/features/nutrition/useFuel';
@@ -175,7 +175,6 @@ export default function NutritionScreen() {
   const dayLogs = logs.data ?? [];
   const groups = groupBySlot(dayLogs);
   const totals = dayTotals(dayLogs);
-  const sessions = fuelingSessions(workouts.data ?? [], date);
   const need = fuel.ready ? fuel.needOf(date) : null;
   const left = date === today ? carbsLeft(totals, need?.target ?? null) : null;
   // A dish logged before an allergy was added is not offered again.
@@ -255,11 +254,7 @@ export default function NutritionScreen() {
           <ListRow title="Tu alimentación" onPress={() => router.push('/settings/nutrition')} />
         </List>
         {workouts.error ? <ErrorNotice message={errorMessage(workouts.error)} onRetry={() => void workouts.refetch()} /> : null}
-        {sessions.length > 0 ? (
-          <Section title="Combustible" info={sessions.some((w) => (hintOf(w).carbsPerHour ?? 0) > 0) ? 'carbsPerHour' : undefined}>
-            <FuelingTips workouts={sessions} />
-          </Section>
-        ) : null}
+        <FuelingTips workouts={workouts.data ?? []} date={date} />
       </Screen>
       {edited ? (
         <MealEditSheet

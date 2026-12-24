@@ -2,12 +2,10 @@ import { describe, expect, test } from '@jest/globals';
 
 import type { NutritionLog } from '@/domain/types';
 
-import { makeWorkout } from '../../coach/__tests__/fixtures';
 import {
   dayTotals,
   defaultSlot,
   emptyNutritionForm,
-  fuelingSessions,
   groupBySlot,
   parseOptionalNumber,
   validateNutritionForm,
@@ -82,22 +80,5 @@ describe('nutritionModel', () => {
     const bad = validateNutritionForm({ ...emptyNutritionForm('lunch'), description: 'Pan', fatG: 'mucho' }, DATE);
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.error).toBe('Grasa: escribe un número, por ejemplo 45.');
-  });
-
-  test('fueling sessions: key first, then longest; skips rest/mobility/skipped and other days', () => {
-    const sessions = fuelingSessions(
-      [
-        makeWorkout({ id: 'short', date: DATE, durationMin: 40 }),
-        makeWorkout({ id: 'long', date: DATE, sport: 'bike', durationMin: 180 }),
-        makeWorkout({ id: 'key', date: DATE, durationMin: 60, isKey: true }),
-        makeWorkout({ id: 'rest', date: DATE, sport: 'rest', durationMin: 0 }),
-        makeWorkout({ id: 'mob', date: DATE, sport: 'mobility', durationMin: 20 }),
-        makeWorkout({ id: 'skipped', date: DATE, status: 'skipped', durationMin: 200 }),
-        makeWorkout({ id: 'other-day', date: '2026-10-26', durationMin: 240 }),
-        makeWorkout({ id: 'extra', date: DATE, durationMin: 30 }),
-      ],
-      DATE,
-    );
-    expect(sessions.map((s) => s.id)).toEqual(['key', 'long', 'short']);
   });
 });

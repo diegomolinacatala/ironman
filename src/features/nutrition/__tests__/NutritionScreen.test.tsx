@@ -10,11 +10,12 @@ const mockDelete = jest.fn(async (_id: string) => undefined);
 const mockUpdate = jest.fn(async (_input: { id: string; patch: Record<string, unknown> }) => undefined);
 const mockCreate = jest.fn(async (_draft: Record<string, unknown>) => undefined);
 let mockQueued: Record<string, unknown>[] = [];
+let mockWorkouts: Workout[] = [];
 const mockRemoveQueued = jest.fn();
 const mockDeletePhoto = jest.fn(async (_id: string) => undefined);
 const mockConfirm = jest.fn(async () => true);
 let mockRaces: Race[] = [];
-let mockWorkouts: Workout[] = [];
+let mockDate = '2026-10-27';
 const mockLogs: NutritionLog[] = [
   {
     id: 'n1',
@@ -34,7 +35,7 @@ jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
-  useLocalSearchParams: () => ({ date: '2026-10-27' }),
+  useLocalSearchParams: () => ({ date: mockDate }),
   Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
 }));
 jest.mock(
@@ -57,6 +58,7 @@ jest.mock('@/data/queries', () => ({
   useUpdateNutrition: () => ({ mutateAsync: mockUpdate, isPending: false }),
   useNutrition: () => ({ data: mockLogs, isLoading: false, error: null, isRefetching: false, refetch: jest.fn() }),
   useWorkouts: () => ({ data: mockWorkouts, isLoading: false, error: null, refetch: jest.fn() }),
+  useWeather: () => ({ data: null }),
   useCreateNutrition: () => ({ mutateAsync: mockCreate, isPending: false }),
   useDeleteNutrition: () => ({ mutateAsync: mockDelete, isPending: false }),
 }));
@@ -71,6 +73,7 @@ beforeEach(() => {
   mockQueued = [];
   mockRaces = [];
   mockWorkouts = [];
+  mockDate = '2026-10-27';
 });
 
 describe('Nutrition', () => {
@@ -78,7 +81,22 @@ describe('Nutrition', () => {
     await render(<NutritionScreen />);
     expect(screen.getByText('Pasta con atún')).toBeTruthy();
     expect(screen.getByText('640')).toBeTruthy();
-    expect(screen.queryByText(/Combustible para tus sesiones/)).toBeNull();
+    expect(screen.queryByText('Antes, durante y después')).toBeNull();
+  });
+
+  test('«Antes, durante y después» lists only the sessions that ask for something, read with their icons, and opens the amounts', async () => {
+    mockDate = '2999-01-01';
+    mockWorkouts = [
+      makeWorkout({ id: 'gym', date: mockDate, sport: 'strength', title: 'Fuerza', durationMin: 40, startTime: '20:00' }),
+      makeWorkout({ id: 'hard', date: mockDate, title: 'Series', intensity: 'vo2', durationMin: 60, startTime: '07:00' }),
+      makeWorkout({ id: 'easy', date: mockDate, title: 'Rodaje suave', durationMin: 40 }),
+      makeWorkout({ id: 'skipped', date: mockDate, title: 'Saltada', durationMin: 200, status: 'skipped' }),
+      makeWorkout({ id: 'other', date: '2999-01-02', title: 'Otro día', durationMin: 200 }),
+    ];
+    await render(<NutritionScreen />);
+    expect(screen.getAllByText(/^(Fuerza|Series|Rodaje suave|Saltada|Otro día)$/).map((n) => n.props.children)).toEqual(['Series', 'Fuerza']);
+    await fireEvent.press(screen.getByRole('button', { name: /^Series\. 1h.*Nutrición: antes, algo ligero; durante, 1 gel; después/ }));
+    expect(screen.getByText('Durante, en el minuto 30')).toBeTruthy();
   });
 
   test('the day is explained by what it is: a target, or the carb load before a long race', async () => {
@@ -91,20 +109,14 @@ describe('Nutrition', () => {
     expect(screen.getByRole('button', { name: 'Información sobre Carga de hidratos' })).toBeTruthy();
   });
 
-  test('the sodium of a long session is explained in its sheet', async () => {
-    mockWorkouts = [makeWorkout({ date: '2026-10-27', sport: 'bike', title: 'Tirada larga', durationMin: 180 })];
+  test('grams per hour and sodium are explained in the sheet of the session, not on its row', async () => {
+    mockDate = '2999-01-01';
+    mockWorkouts = [makeWorkout({ date: mockDate, sport: 'bike', title: 'Tirada larga', durationMin: 180 })];
     await render(<NutritionScreen />);
     expect(screen.queryByRole('button', { name: 'Información sobre Sodio' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Información sobre Hidratos por hora (g/h)' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: /^Tirada larga/ }));
     expect(await screen.findByRole('button', { name: 'Información sobre Sodio' })).toBeTruthy();
-  });
-
-  test('a day of water has no grams per hour to explain', async () => {
-    mockWorkouts = [makeWorkout({ date: '2026-10-27', durationMin: 40 })];
-    await render(<NutritionScreen />);
-    expect(screen.getByText('Combustible')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Información sobre Hidratos por hora/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Información sobre Hidratos por hora (g/h)' })).toBeTruthy();
   });
 
   test('deleting an entry also deletes its private photo', async () => {
