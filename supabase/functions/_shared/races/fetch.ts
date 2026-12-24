@@ -116,6 +116,8 @@ export function createPageReader(fetcher: Fetch): (address: string) => Promise<P
       // No robots.txt (4xx) = no rules; a server in trouble (5xx) is left alone.
       .then((res) => (res === null || res.status >= 500 ? null : res.text), () => null);
     robots.set(url.origin, asked);
+    // Out of time because of the page that asked, not of this site: the next one asks again.
+    void asked.then((rules) => rules === null && total.aborted && robots.delete(url.origin));
     return asked;
   };
   return async (address) => {

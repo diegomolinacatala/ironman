@@ -79,10 +79,13 @@ function dropBlocks(html: string, open: string, close: string): string {
   return out + html.slice(at);
 }
 
+/** No race page has more text; a crafted one could still take seconds of CPU. */
+const TEXT_MAX = 200_000;
+
 export function pageText(html: string): string {
   const body = ['script', 'style', 'noscript', 'svg', 'template'].reduce((h, tag) => dropBlocks(h, `<${tag}`, `</${tag}>`), dropBlocks(html, '<!--', '-->'));
   // A word of thousands of letters would make the patterns below quadratic; no real one is this long.
-  return plain(tagless(body)).replace(/\w{40,}/g, ' ');
+  return plain(tagless(body)).replace(/\w{40,}/g, ' ').slice(0, TEXT_MAX);
 }
 
 /** Start dates of the schema.org events of the page. */
@@ -138,13 +141,18 @@ const OPEN = new RegExp(String.raw`${ENTRIES}(?: \d{4})? (?:ya )?(?:esta[n]? )?(
 const CLOSED = new RegExp(String.raw`${ENTRIES}(?: \d{4})? (?:ya |ja )?(?:esta[n]? )?(?:cerrad|tancad|closed|finalizad)|(?:cerrad[ao]s?|tancad\w*) (?:las |les |el plazo de )?inscripci|plazo (?:de inscripcion )?(?:cerrado|finalizado)`);
 const SOLD_OUT = /(?:dorsales|inscripciones|plazas|entradas) (?:ya )?(?:estan )?agotad|agotad[ao]s? (?:todos |todas )?(?:los |las )?(?:dorsales|inscripciones|plazas)|\bsold ?out\b|(?:dorsals|places|inscripcions) (?:ja )?exhaurid/;
 const SOON = new RegExp(String.raw`${ENTRIES}(?: \d{4})?[ :·.-]{1,4}(?:muy pronto|pronto|proximamente|properament|coming soon)|(?:muy pronto|proximamente|properament|coming soon)[ :·.-]{1,4}(?:apertura de |abriremos |se abren |obertura d')?(?:las |les )?inscripci`);
+/** «inscripciones abiertas a partir del 15 de septiembre»: clear even with a price in the same sentence. */
+const OPEN_FROM = new RegExp(String.raw`${ENTRIES}[^.;|]{0,30}?(?:abiertas|obertes) (?:a partir del?|desde el|des del?|del) (?:proxim[oa]? )?(?:dia )?[^.;|\d]{0,12}?${DATE}`);
 const OPENS_ON = [
-  new RegExp(String.raw`(?:abri(?:mos|ran|ra|remos|r)|(?:se )?abren?|apertura|obrim|obriran|obertura|opens?)\b[^.;|]{0,40}?${ENTRIES}[^.;|]{0,60}?\b${DATE}`),
-  new RegExp(String.raw`${ENTRIES}[^.;|]{0,30}?\b(?:se )?(?:abri(?:ran|ra|remos)|abren?|apertura|obriran|opens?|(?:abiertas|obertes) (?:a partir del?|desde el))\b[^.;|\d]{0,40}?${DATE}`),
+  OPEN_FROM,
+  new RegExp(String.raw`\b${DATE},? (?:se abren|abrimos|abriremos|se abriran|s'obrin|s'obriran|obrim)\b[^.;|]{0,20}?${ENTRIES}`),
+  new RegExp(String.raw`(?:abri(?:mos|ran|ra|remos|r)|(?:se )?abren?|apertura|obrim|obrin|obriran|obertura|opens?)\b[^.;|]{0,40}?${ENTRIES}[^.;|]{0,60}?\b${DATE}`),
+  new RegExp(String.raw`${ENTRIES}[^.;|]{0,30}?\b(?:se )?(?:abri(?:ran|ra|remos)|abren?|apertura|obrin|obriran|opens?|(?:abiertas|obertes) (?:a partir del?|desde el))\b[^.;|\d]{0,40}?${DATE}`),
   new RegExp(String.raw`(?:plazo|periodo|termini) d(?:e |')inscripci\w*[^.;|\d]{0,20}? (?:a partir del?|desde el|des del) (?:dia )?${DATE}`),
 ];
 /** Bib pickup, prices, changes and deadlines have dates of their own in the same sentences. */
 const NOT_OPENING = /recogida|recollida|entrega|cambi|canvi|cesion|devoluc|precio|preu|tarifa|euros?\b|€|hasta|fins|until|cierr|cierre|limite/;
+const PICKUP = /recogida|recollida|entrega/;
 /** Closer to the race than this, an «opening» is something else that opens (the fair, the bib pickup). */
 const OPENING_MIN_DAYS = 10;
 /** «del 16/09/2026 al 31/10/2026» in the price table: a registration period with its two ends. */
@@ -159,7 +167,7 @@ function openingDay(text: string, race: ISODate, sure: boolean): ISODate | null 
     const last = addDays(race, -OPENING_MIN_DAYS);
     for (const match of text.matchAll(new RegExp(pattern, 'g'))) {
       const sentence = text.slice(Math.max(0, match.index - 60), match.index).split(/[.;|]/).pop() + match[0];
-      if (NOT_OPENING.test(sentence)) continue;
+      if ((pattern === OPEN_FROM ? PICKUP : NOT_OPENING).test(sentence)) continue;
       const found = toDate(match, 1, first);
       if (found && (found.dated || sure) && found.date >= first && found.date <= last) return found.date;
     }

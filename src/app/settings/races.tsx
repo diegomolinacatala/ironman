@@ -33,6 +33,7 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
   const [changed, setChanged] = useState<RacePrefs['tiers']>({});
   const [notices, setNotices] = useState<boolean | null>(null);
   const tiers = { ...profile.racePrefs?.tiers, ...changed };
+  const [problem, setProblem] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [options, setOptions] = useState<WeatherPlaceOption[] | null>(null);
   const search = useSearchWeatherPlaces();
@@ -48,6 +49,7 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
     setCities(next);
     setName('');
     setOptions(null);
+    setProblem(null);
     return next;
   };
   /** The cities once the written one is found; null = it is still to be chosen, or was not found. */
@@ -69,8 +71,11 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
     return null;
   };
   const onSave = async () => {
+    setProblem(null);
     const all = await find();
-    if (all) await save({ racePrefs: { cities: all, tiers }, ...(notices === null ? {} : { notificationPrefs: { ...profile.notificationPrefs, raceOpenings: notices } }) }, { goBack: true });
+    // Said next to «Guardar»: the field may be out of sight.
+    if (!all) return setProblem('Elige la ciudad o borra el texto.');
+    await save({ racePrefs: { cities: all, tiers }, ...(notices === null ? {} : { notificationPrefs: { ...profile.notificationPrefs, raceOpenings: notices } }) }, { goBack: true });
   };
 
   return (
@@ -79,7 +84,7 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
         inSheet
         footer={
           <View style={styles.footer}>
-            {error ? <ErrorNotice message={error} /> : null}
+            {(problem ?? error) ? <ErrorNotice message={problem ?? error ?? ''} /> : null}
             <Button label="Guardar" size="lg" fullWidth loading={saving || search.isPending} onPress={() => void onSave()} />
           </View>
         }>
@@ -108,6 +113,7 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
               onChangeText={(text) => {
                 setName(text);
                 setOptions(null);
+                setProblem(null);
               }}
               onSubmitEditing={() => void find()}
               onBlur={() => void find()}

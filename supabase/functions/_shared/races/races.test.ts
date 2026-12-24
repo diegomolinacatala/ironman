@@ -63,6 +63,16 @@ test('page: bib pickup, prices and changes have dates that are not the opening',
   assert.equal(read('<p>14 de febrero de 2027.</p><p>El plazo de inscripción será desde el día 5 de enero hasta el 9 de febrero de 2027</p>', '2026-12-24').opensOn, '2027-01-05');
 });
 
+test('page: the ways of telling the opening day', () => {
+  for (const line of [
+    'Precio 15 €, inscripciones abiertas a partir del 15 de septiembre de 2026', 'Inscripciones abiertas del 15 de septiembre de 2026 al 7 de febrero de 2027', 'Inscripcions obertes des del 15 de setembre de 2026',
+    'El 15 de septiembre se abren las inscripciones', "Les inscripcions s'obrin el 15 de setembre", 'Se abrirán las inscripciones el 15 de septiembre de 2026',
+  ]) {
+    const page = read(`<p>14 de febrero de 2027.</p><p>${line}</p>`, '2026-09-01');
+    assert.deepEqual([page.says, page.opensOn], ['soon', '2026-09-15'], line);
+  }
+});
+
 test('page: another race of the organiser, last year or the bib pickup is not the registration link', () => {
   const link = (html: string, race = FACSA) => read(html, '2026-10-01', race).entry;
   assert.equal(link('<a href="https://www.rockthesport.com/es/evento/10k-castello-2026">Inscripciones</a>'), null);
@@ -114,8 +124,16 @@ test('state: last year\'s «abiertas» plus a save the date is not an opening', 
   assert.equal(nextState({ ...row(), ...pause }, openPage, '2026-09-16', NOW).openedAt, NOW, 'said again after not saying it');
 });
 
+test('state: «abiertas» seen before the date is published is announced with it', () => {
+  const words = nextState(row(), { ...openPage, date: null }, '2026-09-15', NOW);
+  assert.deepEqual([words.registration, words.openedAt], ['unknown', null]);
+  assert.equal(nextState({ ...row(), ...words }, openPage, '2026-09-20', NOW).openedAt, NOW);
+});
+
 test('state: once open, a date read later does not close it', () => {
-  assert.equal(nextState(row({ registration: 'open', date: '2027-02-14' }), { ...openPage, says: 'soon', opensOn: '2027-01-01' }, '2026-12-24', NOW).registration, 'open');
+  const later = { ...openPage, says: 'soon', opensOn: '2027-01-01' } as const;
+  assert.equal(nextState(row({ registration: 'open', date: '2027-02-14', openedAt: NOW }), later, '2026-12-24', NOW).registration, 'open');
+  assert.equal(nextState(row({ registration: 'open', date: '2027-02-14' }), later, '2026-12-24', NOW).registration, 'soon', 'open since the first look: they were the words of last year');
 });
 
 test('state: the day after the race it looks for the next edition', () => {

@@ -156,16 +156,18 @@ begin
     options = excluded.options, web = excluded.web, active = true,
     -- Without a page to read, the catalogue is the only source. With one, the page wins until
     -- somebody corrects that fact in the catalogue.
-    date = case when excluded.web is null or (excluded.date is not null and e.listed -> 'date' is distinct from excluded.listed -> 'date') then excluded.date
+    date = case when e.web is distinct from excluded.web or excluded.web is null or (excluded.date is not null and e.listed -> 'date' is distinct from excluded.listed -> 'date') then excluded.date
       else coalesce(e.date, excluded.date) end,
-    entry = case when excluded.web is null or (excluded.entry is not null and e.listed -> 'entry' is distinct from excluded.listed -> 'entry') then excluded.entry
+    entry = case when e.web is distinct from excluded.web or excluded.web is null or (excluded.entry is not null and e.listed -> 'entry' is distinct from excluded.listed -> 'entry') then excluded.entry
       else e.entry end,
-    opens_on = case when excluded.opens_on is not null and e.listed -> 'opens' is distinct from excluded.listed -> 'opens' then excluded.opens_on
+    opens_on = case when e.web is distinct from excluded.web then excluded.opens_on
+      when excluded.opens_on is not null and e.listed -> 'opens' is distinct from excluded.listed -> 'opens' then excluded.opens_on
       else coalesce(e.opens_on, case when excluded.opens_on > current_date - 60 then excluded.opens_on end) end,
     listed = excluded.listed,
     -- Another page (or none): what the old one said no longer counts, and the first look announces nothing.
     registration = case when e.web is distinct from excluded.web then 'unknown' else e.registration end,
-    seen = e.seen and e.web is not distinct from excluded.web
+    seen = e.seen and e.web is not distinct from excluded.web,
+    said_open = e.said_open and e.web is not distinct from excluded.web
   ;
   get diagnostics v_count = row_count;
   update public.race_events e set active = false

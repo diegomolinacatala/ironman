@@ -23,7 +23,7 @@ export interface RaceRow {
   /** The page has been read since this edition is the next one. */
   seen: boolean;
   openedAt: string | null;
-  /** The page already said «abiertas» at the last look: the same words again prove nothing new. */
+  /** The page said «abiertas» at the first look of this edition and has not stopped: those words prove nothing. */
   saidOpen: boolean;
   failures: number;
 }
@@ -39,7 +39,7 @@ export function rollOver(row: RaceRow, today: ISODate): RaceRow {
   // The day it was expected went by and nobody published it: wait for the next year.
   let usualDate = row.usualDate;
   while (addDays(usualDate, 364) < today) usualDate = addDays(usualDate, 364);
-  return usualDate === row.usualDate ? row : { ...row, usualDate, registration: 'unknown', opensOn: null, openedAt: null };
+  return usualDate === row.usualDate ? row : { ...row, usualDate, registration: 'unknown', opensOn: null, openedAt: null, seen: false };
 }
 
 export function nextState(row: RaceRow, page: PageFacts, today: ISODate, nowIso: string): RaceUpdate {
@@ -58,10 +58,11 @@ export function nextState(row: RaceRow, page: PageFacts, today: ISODate, nowIso:
   else if (opensOn !== null && opensOn > today) registration = 'soon';
   else if (current && ((page.says === 'open' && !oldWords) || due || (linkOfEdition && page.says !== 'soon'))) registration = 'open';
   else if (page.says === 'soon') registration = 'soon';
-  // A page that stops saying it is open, without saying it is closed, has only changed its words.
-  if ((registration === 'unknown' || registration === 'soon') && row.registration === 'open') registration = 'open';
+  // A page that stops saying it is open, without saying it is closed, has only changed its words. After an
+  // opening that was seen, a later date is about something else; without it, «open» may have been last year's.
+  if (row.registration === 'open' && (registration === 'unknown' || (registration === 'soon' && row.openedAt !== null))) registration = 'open';
   const opened = registration === 'open' && row.registration !== 'open' && row.openedAt === null && row.seen;
-  return { usualDate: row.usualDate, date, registration, opensOn, entry: page.entry ?? row.entry, lastEntry: row.lastEntry, seen: true, openedAt: opened ? nowIso : row.openedAt, saidOpen: page.says === 'open' };
+  return { usualDate: row.usualDate, date, registration, opensOn, entry: page.entry ?? row.entry, lastEntry: row.lastEntry, seen: true, openedAt: opened ? nowIso : row.openedAt, saidOpen: page.says === 'open' && (!row.seen || row.saidOpen) };
 }
 
 /** Hours until the next look: every day, and each hour of the morning an opening is announced for. */

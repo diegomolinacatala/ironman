@@ -82,6 +82,9 @@ describe('races near the athlete', () => {
     assert.equal((await facts())?.date, '2099-02-14', 'and then the page again');
     await sync([race({ web: null, entry: 'https://p.com/x', nextDate: '2099-03-07' })]);
     assert.deepEqual(await facts(), { date: '2099-03-07', entry: 'https://p.com/x', registration: 'unknown', seen: false }, 'without a page nothing says it is open');
+    await t.asService('select public.svc_save_race_check($1, $2::jsonb, 23, true)', ['10k-facsa-castello', JSON.stringify(state)]);
+    await sync([race({ web: 'https://otra.es/' })]);
+    assert.deepEqual(await facts(), { date: null, entry: null, registration: 'unknown', seen: false }, 'nothing of the old page survives a new one');
     await sync([race()]);
   });
 

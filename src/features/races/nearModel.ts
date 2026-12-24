@@ -4,7 +4,7 @@ import { optionsLabel, ownDistance, tierOfOption, tierPlural, TIER_RULES } from 
 import type { NearbyRace } from '@/domain/raceFit';
 import type { AppNotification, ISODate, RaceEvent, RaceOption, RaceTier } from '@/domain/types';
 
-import type { RaceFormState } from './raceFormModel';
+import { DATE_TO_CONFIRM, type RaceFormState } from './raceFormModel';
 
 export interface NearGroup {
   key: string;
@@ -44,7 +44,7 @@ const size = (option: RaceOption) => TIER_RULES.findIndex((r) => r.tier === tier
 /** New race form filled in with it: the longest of the distances that fit. */
 export function racePreset({ race, options }: NearbyRace): Partial<RaceFormState> {
   const longest = [...options].sort((a, b) => size(b) - size(a))[0];
-  return { name: race.name.slice(0, 80), date: race.date, distance: ownDistance(longest), location: race.city, notes: race.dateConfirmed ? '' : 'Fecha por confirmar' };
+  return { name: race.name.slice(0, 80), date: race.date, distance: ownDistance(longest), location: race.city, notes: race.dateConfirmed ? '' : DATE_TO_CONFIRM };
 }
 
 const isTier = (value: string): value is RaceTier => TIER_RULES.some((r) => r.tier === value);

@@ -76,6 +76,8 @@ describe('races/edit', () => {
     await render(<RaceEditScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir carrera' }));
     expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ name: '10K FACSA Castelló', date: '2099-02-14', distance: 'run_10k', location: 'Castelló de la Plana' });
+    // Its day is only an estimate: said next to the date.
+    expect(screen.getAllByText('Fecha por confirmar').length).toBeGreaterThan(0);
   });
 
   test('a B race asks how to prepare it, with a one-line hint, and saves the choice', async () => {

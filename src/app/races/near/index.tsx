@@ -23,6 +23,11 @@ export default function NearbyRacesScreen() {
   const [view, setView] = useState<'fit' | 'all'>('fit');
   const shown = view === 'fit' ? nearby.filter((n) => n.fit === 'fit') : nearby;
   const [answered, setAnswered] = useState<string | null>(null);
+  // There the answer can be changed: the line would no longer be true.
+  const openSettings = () => {
+    setAnswered(null);
+    settings();
+  };
   const answer = async (yes: boolean) => {
     if (!ask) return;
     const saved = await save({ racePrefs: { ...profile?.racePrefs, tiers: { ...profile?.racePrefs?.tiers, [ask]: yes } } });
@@ -33,7 +38,7 @@ export default function NearbyRacesScreen() {
 
   return (
     <Screen inSheet>
-      <Stack.Screen options={{ headerRight: () => <IconButton icon="settings" accessibilityLabel="Ciudades y distancias" onPress={settings} /> }} />
+      <Stack.Screen options={{ headerRight: () => <IconButton icon="settings" accessibilityLabel="Ciudades y distancias" onPress={openSettings} /> }} />
       {isLoading ? <Loading label="Cargando carreras" /> : null}
       {error ? <ErrorNotice message={errorMessage(error, 'No se han podido cargar las carreras.')} onRetry={refetch} /> : null}
       {!isLoading && !error && cities.length === 0 ? (

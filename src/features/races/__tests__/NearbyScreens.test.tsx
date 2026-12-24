@@ -128,6 +128,7 @@ test('settings: «Guardar» waits for the city being written, and stays when the
   await fireEvent.changeText(screen.getByLabelText('Otra ciudad'), 'Vigo');
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
   expect(mockUpdate).not.toHaveBeenCalled();
+  expect(await screen.findByText('Elige la ciudad o borra el texto.')).toBeTruthy();
   await fireEvent.press(await screen.findByRole('button', { name: 'Vigo, Pontevedra' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
   await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ racePrefs: { cities: [CASTELLO, VIGO], tiers: {} } }));
