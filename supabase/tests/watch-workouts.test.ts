@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
-import { createTestDb, isoDay, pgError } from './harness.ts';
+import { createTestDb, isoDay, pgError, readSupabaseFile } from './harness.ts';
 import type { TestDb } from './harness.ts';
 
 interface Delivery {
@@ -235,5 +235,35 @@ describe('watch deliveries', () => {
     await t.asUser(bea, 'select public.delete_my_account()');
     const [left] = await t.admin<{ n: number }>('select count(*)::int as n from public.watch_deliveries where user_id = $1', [bea]);
     assert.equal(left?.n, 0);
+  });
+
+  test('whoever had COROS connected before the migration is told, once', async () => {
+    await t.admin(`insert into public.integration_credentials (user_id, provider, secret_ciphertext) values ($1, 'garmin_personal', 'cipher')`, [ana]);
+    const sql = readSupabaseFile('migrations/20261226000300_watch_workouts.sql');
+    await t.admin(sql.slice(sql.lastIndexOf('insert into public.notifications')));
+    const told = await t.admin('select user_id, type, data from public.notifications');
+    assert.deepEqual(told, [{ user_id: ana, type: 'plan_updated', data: { url: '/settings/integrations' } }]);
+  });
+
+  // Last: from here on the triggers of the platform migration are in place.
+  test('platform: a change calls the function once; the tick only for what is due and connected', async () => {
+    await t.admin('create table public.test_calls (body jsonb)');
+    await t.admin(`create or replace function private.invoke_edge_function(p_function text, p_body jsonb default '{}'::jsonb) returns bigint language sql
+      as $$ insert into public.test_calls values (p_body) returning 1::bigint $$`);
+    await t.db.exec(readSupabaseFile('migrations/20261226000310_watch_workouts_platform.sql'));
+    const calls = async () => (await t.admin<{ n: number }>('with gone as (delete from public.test_calls returning 1) select count(*)::int as n from gone'))[0]?.n;
+    await addWorkout(ana, isoDay());
+    await addWorkout(ana, isoDay(1));
+    assert.equal(await calls(), 1);
+    await claim();
+    await settle();
+    await t.admin('select private.watch_delivery_tick()');
+    assert.equal(await calls(), 0, 'nothing due');
+    await t.admin(`update public.watch_deliveries set retry_at = now() - interval '1 minute'`);
+    await t.admin('select private.watch_delivery_tick()');
+    assert.equal(await calls(), 1);
+    await t.admin('delete from public.integration_credentials');
+    await t.admin('select private.watch_delivery_tick()');
+    assert.equal(await calls(), 0, 'disconnected');
   });
 });

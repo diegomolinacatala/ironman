@@ -101,7 +101,7 @@ export async function deliver(calendar: WatchCalendar, ledger: Ledger, input: De
   for (const entry of todo) {
     await attempt(entry, async () => {
       let row = rowOf(entry);
-      let found = byId(row?.remoteId ?? null) ?? byName(entry.date, row !== undefined && !row.remoteId, entry.name, row?.name);
+      let found = byId(row?.remoteId ?? null) ?? byName(entry.date, Boolean(row?.sentAt && !row.remoteId), entry.name, row?.name);
       if (found && row?.fingerprint === entry.fingerprint && row.remoteId === found.remoteId) return;
       if (!found) {
         const free = rows.find((r) => !r.workoutId && r.date === entry.date && r.sport === entry.sport && byId(r.remoteId)?.completed === false);

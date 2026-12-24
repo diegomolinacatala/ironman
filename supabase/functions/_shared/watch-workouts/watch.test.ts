@@ -381,8 +381,11 @@ test('COROS: a workout already done never stands for another session of the same
   await s.changed();
   coros.calendar[0].completed = true;
   s.state.workouts[0] = workout({ date: TODAY, title: 'Rodaje' });
+  Object.assign(coros.fail, { tool: 'createScheduledWorkout', how: 'timeout' });
   await s.changed();
-  assert.equal(coros.calendar.filter((w) => !w.completed).length, 1, 'the new one is there to be done');
+  coros.fail.tool = undefined;
+  await s.changed();
+  assert.equal(coros.calendar.filter((w) => !w.completed).length, 1, 'the new one is there to be done, also after a failed try');
   // Connected again with one done and one to do: the one to do is the one that follows the plan.
   s.ledger.forEach((r) => Object.assign(r, { remoteId: null, fingerprint: null }));
   s.state.workouts[0] = { ...s.state.workouts[0], title: 'Series nuevas' };
