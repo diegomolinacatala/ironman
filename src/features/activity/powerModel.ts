@@ -29,6 +29,7 @@ export function powerCurveModel({ powerCurve }: ActivityStreams): PowerCurveMode
     model: {
       key: 'power',
       title: 'Mejores potencias',
+      info: 'powerCurve',
       values: powerCurve.map((p) => p.watts),
       ...(recent.some((v) => v !== null) ? { second: { label: 'Mejor en 6 semanas', values: recent } } : {}),
       mean: null,

@@ -7,6 +7,7 @@ import { useFeedActivity, useFriends } from '@/data/queries';
 import { formatDayLabel, formatTime } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import { ActivityBody } from '@/features/activity/ActivityBody';
+import { ActivitySocial } from '@/features/social/ActivitySocial';
 import { activityStats, planLine } from '@/features/social/activityModel';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
@@ -77,7 +78,7 @@ export default function ActivityScreen() {
         figures={activityStats(activity)}
         scrollRef={scrollRef}
       />
-      {/* What friends say about it (stickers, photos, comments) goes here, last. */}
+      <ActivitySocial eventId={id} />
     </Screen>
   );
 }

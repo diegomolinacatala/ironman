@@ -53,3 +53,16 @@ The first question, at sign-up and in the interview, is what the app is for (`at
 ## Food next to training (2026-12-23)
 
 A meal photo closes the screen and is analysed and saved in the background (`features/meal/mealQueue.ts`); a doubtful one stays «Por revisar». The day's range comes from weight and training (`domain/nutritionTargets.ts`, mirrored; guidance for healthy adults, not a weight-loss plan). Recipes are our own catalogue (`domain/{foods,recipes}.ts`: allergens are a safety matter, mark a food when its usual brands carry one). Plan → Comidas holds the opt-in weekly menu and `/shopping` its list. Weight, diet and allergies are never shown to friends; diet and allergies are in every coach dossier, meals and targets only when the question is about food. Details in `docs/ARCHITECTURE.md` §36. Deploy `20261224000100_nutrition.sql`, then the functions, then the app.
+
+## Social feed, whole activity, watch, races and routes (2026-12-24)
+
+Nine pieces asked for by David, joined in `feat/super-mejora`. Deploy the `20261226*` migrations in number order, then the functions `garmin coros watch-workouts mcp races push-dispatch routes watch-face`, the public site (`site/carreras.json`) and the app the same day; last, with the app out, `select private.schedule_race_jobs();`.
+
+- **Activity** (§37): charts, zones, splits, laps, climbs and bests of every finished session, mine or a friend's (`domain/activityStreams.ts`, mirrored). A friend sees the heart rate only when `profiles.share_heart_rate is true` and visibility is `full`; `null` = never asked (`/heart-rate` asks once). Any new place that shows it has to check the same.
+- **Feed** (§38): pages with map, like, sticker or photo reactions, comments, mute and report. `<ActivitySocial>` is the same block inside an activity. The map of a quedada only when everybody who went shares everything. Faces are seen only by friends; photos last 30 days (cron `rti-photo-purge`).
+- **Workouts on the watch** (§39): today's and tomorrow's runs and rides go to COROS by themselves and are replaced when the plan changes (`watch-workouts`). Garmin is built and off until `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` and `GARMIN_TOKEN_SECRET` exist (`docs/GARMIN_STARTER.md`). Never use Garmin's unofficial access.
+- **Watch face** (§40): `garmin/face` (Monkey C, 86 round Garmin models) asks `watch-face` with its own secret and is linked with a code in `/settings/watch-face`; COROS has no third-party faces, so the app gives a background picture. `domain/watchFace.ts` (mirrored), the preview and `Plan.mc`/`FaceView.mc` make the same choices: change all three. Not in Garmin's store yet.
+- **Races near the athlete** (§41): our own hand-checked list (`site/carreras.json`), read once a day from each official page; the notice says when registration opens and asks sí/no. `domain/raceFit.ts` (mirrored) decides what fits.
+- **The «i»** (§42): technical words open a small sheet; texts only in `domain/glossary.ts`.
+- **Bike routes** (§43): the server finds rides around the city (`routes`, Valhalla + Overpass, no key), the phone fits the session on them.
+- **What to eat, with icons** (§44): `domain/fueling.ts` › `workoutFuel`; the race plan rules on race day.

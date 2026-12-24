@@ -137,6 +137,7 @@ function ConnectionsGroup({ profile, tokens }: { profile: Me; tokens: ReturnType
     <Section title="Conexiones">
       <List inset={54}>
         <ListRow icon="watch" title="Reloj" value={watchName(watchBrandOf(profile))} onPress={() => router.push('/settings/integrations')} />
+        <ListRow icon="watch" title="Esfera del reloj" onPress={() => router.push('/settings/watch-face')} />
         <ListRow icon="calendarCheck" title="Calendario" value={calendarConnectionView(calendar).status} onPress={() => router.push('/settings/calendar')} />
         <ListRow icon="link" title="Claude" value={claudeConnectionView(tokens).status} onPress={() => router.push('/settings/claude')} />
         <SwitchRow icon="bike" title="MyWhoosh" value={myWhoosh} onChange={(on) => void setMyWhooshEnabled(on)} />

@@ -4,6 +4,7 @@
  */
 import { slopeCost, zoneBounds, zoneTime } from '@/domain/activityStreams';
 import { formatDistance, formatDuration } from '@/domain/dates';
+import type { TermId } from '@/domain/glossary';
 import type { ActivityDetail, ActivityStreams, CompletedData, Sport, StreamSeries, Thresholds, ZoneTime } from '@/domain/types';
 import { formatPace } from '@/domain/zones';
 import type { XY } from '@/features/progress/chartScale';
@@ -19,6 +20,8 @@ export interface Reading {
 
 export interface Figure extends Reading {
   label: string;
+  /** Technical word: adds its «i». */
+  info?: TermId;
 }
 
 /** A mark of an axis: `at` in the unit of the values (vertical) or 0…1 (horizontal). */
@@ -30,6 +33,8 @@ export interface Tick {
 export interface SeriesModel {
   key: SeriesKey;
   title: string;
+  /** Technical word of the title: adds its «i». */
+  info?: TermId;
   values: StreamSeries;
   /** A thin grey line to compare with, and its name. */
   second?: { label: string; values: StreamSeries };
@@ -198,7 +203,7 @@ function speedModel(streams: ActivityStreams, sport: Sport, average: number | nu
   const figures: Figure[] = [
     ...(average ? [{ label: per === null ? 'media' : 'medio', ...read(average) }] : []),
     ...(maxSpeedMps ? [{ label: per === null ? 'máxima' : 'más rápido', ...read(maxSpeedMps) }] : []),
-    ...(flat && flatMps ? [{ label: 'en llano', ...read(flatMps) }] : []),
+    ...(flat && flatMps ? [{ label: 'en llano', ...read(flatMps), info: 'flatPace' as const }] : []),
   ];
   return {
     key: 'speed',
@@ -223,8 +228,8 @@ export function seriesModels(detail: ActivityDetail, sport: Sport, completed: Co
   const { totals } = streams;
   const out: (SeriesModel | null)[] = [];
   const unit = (u: string) => (v: number): Reading => ({ value: formatInt(v), unit: u });
-  const figure = (label: string, value: number | null | undefined, u: string): Figure[] =>
-    isNumber(value) ? [{ label, value: formatInt(value), unit: u }] : [];
+  const figure = (label: string, value: number | null | undefined, u: string, info?: TermId): Figure[] =>
+    isNumber(value) ? [{ label, value: formatInt(value), unit: u, info }] : [];
 
   if (heart) {
     out.push({
@@ -235,7 +240,7 @@ export function seriesModels(detail: ActivityDetail, sport: Sport, completed: Co
       domain: [heart.min - 6, heart.max + 6],
       ticks: plainTicks(heart.min - 4, heart.max + 4),
       filled: false,
-      figures: [...figure('media', heart.avg, 'ppm'), ...figure('mínima', heart.min, 'ppm'), ...figure('máxima', heart.max, 'ppm')],
+      figures: [...figure('media', heart.avg, 'ppm', 'avgHr'), ...figure('mínima', heart.min, 'ppm'), ...figure('máxima', heart.max, 'ppm')],
       read: unit('ppm'),
     });
   }
@@ -253,10 +258,10 @@ export function seriesModels(detail: ActivityDetail, sport: Sport, completed: Co
       filled: true,
       figures: [
         ...figure('media', totals.avgPowerW, 'W'),
-        ...figure('ponderada', completed.normalizedPowerW, 'W'),
-        ...figure('intensidad', completed.intensityFactor === undefined ? undefined : completed.intensityFactor * 100, '%'),
+        ...figure('ponderada', completed.normalizedPowerW, 'W', 'normalizedPower'),
+        ...figure('intensidad', completed.intensityFactor === undefined ? undefined : completed.intensityFactor * 100, '%', 'relativeIntensity'),
         ...figure('máxima', totals.maxPowerW, 'W'),
-        ...figure('trabajo', totals.workKj, 'kJ'),
+        ...figure('trabajo', totals.workKj, 'kJ', sport === 'bike' ? 'work' : undefined),
       ],
       read: unit('W'),
     });
@@ -270,6 +275,7 @@ export function seriesModels(detail: ActivityDetail, sport: Sport, completed: Co
     out.push({
       key: 'cadence',
       title: 'Cadencia',
+      info: 'cadence',
       values,
       mean: totals.avgCadence ?? null,
       domain: [lo, hi],
@@ -279,7 +285,7 @@ export function seriesModels(detail: ActivityDetail, sport: Sport, completed: Co
         ...figure('media', totals.avgCadence, cadenceUnit(sport)),
         ...figure('máxima', totals.maxCadence, ''),
         ...figure('por largo', totals.strokesPerLength, ''),
-        ...figure('SWOLF', totals.swolf, ''),
+        ...figure('SWOLF', totals.swolf, '', 'swolf'),
       ],
       read: unit(cadenceUnit(sport)),
     });

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Icon, Metric, PRESS_OPACITY, Text, haptics, radius, space, useTheme } from '@/ui';
+import { Icon, InfoButton, Metric, Row, PRESS_OPACITY, Text, haptics, radius, space, useTheme } from '@/ui';
 import { continuous } from '@/ui/theme';
 
 import { meanIn, seriesSentence, spoken, type Focus, type SeriesModel, type Tick } from './streamModel';
@@ -32,9 +32,12 @@ export function SeriesCard({ model, at, xTicks, color, focus, place, ranging, on
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <View style={styles.head}>
-        <Text variant="heading" accessibilityRole="header">
-          {model.title}
-        </Text>
+        <Row gap="xs">
+          <Text variant="heading" accessibilityRole="header">
+            {model.title}
+          </Text>
+          {model.info ? <InfoButton term={model.info} /> : null}
+        </Row>
         {focus ? (
           <Pressable
             accessibilityRole="button"
@@ -77,7 +80,7 @@ export function SeriesCard({ model, at, xTicks, color, focus, place, ranging, on
           accessibilityElementsHidden={focus !== null}
           importantForAccessibility={focus ? 'no-hide-descendants' : 'auto'}>
           {model.figures.map((f) => (
-            <Metric key={f.label} value={f.value} unit={f.unit} label={f.label} size="small" />
+            <Metric key={f.label} value={f.value} unit={f.unit} label={f.label} info={f.info} size="small" />
           ))}
         </View>
         {focus ? (

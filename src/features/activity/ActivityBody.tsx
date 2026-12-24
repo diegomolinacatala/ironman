@@ -3,10 +3,11 @@ import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react
 import { AccessibilityInfo, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type Animated from 'react-native-reanimated';
 
+import type { TermId } from '@/domain/glossary';
 import type { ActivityDetail, CompletedData, Sport, Thresholds, UUID } from '@/domain/types';
 import { LineChart } from '@/features/progress/LineChart';
 import type { ActivityStat } from '@/features/social/activityModel';
-import { Chip, Disclosure, FadeInView, Metric, Section, Segmented, Text, radius, sectionGap, space, titleGap, useTheme } from '@/ui';
+import { Chip, Disclosure, FadeInView, InfoButton, Metric, Row, Section, Segmented, Text, radius, sectionGap, space, titleGap, useTheme } from '@/ui';
 import { continuous } from '@/ui/theme';
 
 import { ActivityMap } from './ActivityMap';
@@ -107,7 +108,7 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
           <View style={styles.grid}>
             {figures.map((f) => (
               <View key={f.label} style={{ width: `${100 / columns}%` }}>
-                <Metric value={f.value} unit={f.unit} label={f.label} size="small" />
+                <Metric value={f.value} unit={f.unit} label={f.label} info={f.info} size="small" />
               </View>
             ))}
           </View>
@@ -143,10 +144,13 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
                 }}
               />
             </View>
-            {models.map((model) => {
+            {models.map((model, i) => {
               const zones = zonesOf(model.key, detail, sport, own?.thresholds);
+              // The athlete's own has it on its steps; once per screen.
+              const explain = !own && models.findIndex((m) => zonesOf(m.key, detail, sport)) === i;
               return (
                 <SeriesCard key={model.key} model={model} at={at} xTicks={xTicks} color={color} focus={focus} place={place} ranging={ranging} onFocus={read}>
+                  {zones && explain ? <Explained label="Zonas" term="zones" /> : null}
                   {zones ? <ZoneRows zones={zones} series={model.key} sport={sport} /> : null}
                   {model.key === 'heart' ? heartNote : null}
                 </SeriesCard>
@@ -171,7 +175,7 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
         </Section>
       ) : null}
       {tables && tables.climbs.rows.length > 0 ? (
-        <Section title="Subidas">
+        <Section title="Subidas" info="climbs">
           <DataTable table={tables.climbs} selectedKey={rowKey} onPress={readRow} />
         </Section>
       ) : null}
@@ -184,10 +188,12 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
         <View style={styles.cards}>
           <PowerCurveCard {...tables.curve} color={color} />
           <Disclosure variant="plain" title="Por duración">
+            {own?.weightKg ? <Explained label="W/kg" term="wattsPerKg" /> : null}
             <DataTable table={tables.power} selectedKey={rowKey} onPress={readRow} />
           </Disclosure>
           {tables.bands.length > 1 ? (
             <Disclosure variant="plain" title="Reparto de vatios">
+              <Explained label="Tramos de 25 W" term="powerSplit" />
               <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
                 <PowerBands bands={tables.bands} color={color} />
               </View>
@@ -217,6 +223,17 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
   );
 }
 
+function Explained({ label, term }: { label: string; term: TermId }) {
+  return (
+    <Row gap="xs" style={styles.explained}>
+      <Text variant="caption" color="textMuted">
+        {label}
+      </Text>
+      <InfoButton term={term} />
+    </Row>
+  );
+}
+
 /** The power curve is read on its own: its axis is a duration, not a moment of the ride. */
 function PowerCurveCard({ model, at, xTicks, places, color }: PowerCurveModel & { color: string }) {
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -229,6 +246,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg },
   cards: { gap: titleGap },
   card: { borderRadius: radius.lg, ...continuous, padding: space.lg },
+  explained: { minHeight: 24 },
   controls: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   axis: { flex: 1 },
 });

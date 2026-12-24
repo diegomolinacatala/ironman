@@ -208,6 +208,22 @@ export const GLOSSARY = {
     title: 'Mejores potencias',
     text: 'Es la potencia media más alta de la salida para cada duración, de unos segundos a un par de horas. Las cortas hablan de fuerza y velocidad; las largas, de resistencia. Si se fue a tope, compararlas con las de las seis semanas anteriores enseña dónde se ha mejorado.',
   },
+  powerSplit: {
+    title: 'Reparto de vatios',
+    text: 'Enseña cuánto tiempo se ha pasado en cada tramo de 25 vatios. Si casi todo cae en unas pocas barras juntas, el esfuerzo fue regular; si se reparte mucho, hubo acelerones y ratos sin pedalear. Sirve para ver si una sesión suave o unas series se hicieron como tocaba.',
+  },
+  climbs: {
+    title: 'Subidas',
+    text: 'Son los tramos en los que se han ganado al menos 35 metros de altura. La categoría dice lo grande que es la subida, de 4.ª, la más pequeña, a Especial, y los metros por hora (m/h) son lo rápido que se gana altura. Con ellos se comparan dos subidas distintas, porque la velocidad depende de la pendiente.',
+  },
+  raceDistances: {
+    title: 'Distancias de triatlón',
+    text: 'Un sprint son 750 m nadando, 20 km en bici y 5 km corriendo; el olímpico, el doble. La media distancia son 1,9 km, 90 km y 21 km, y la larga, el doble que la media. En duatlón no se nada: se corre, se va en bici y se vuelve a correr, y cada prueba fija sus distancias.',
+  },
+  gpx: {
+    title: 'GPX',
+    text: 'Es un archivo con el recorrido punto por punto, y casi todos los relojes y ciclocomputadores lo entienden. Al compartirlo puedes guardarlo o abrirlo en la app de tu dispositivo, y así te guía durante la salida. Lleva marcado dónde empieza y acaba cada serie.',
+  },
   wattsPerKg: {
     title: 'Vatios por kilo (W/kg)',
     text: 'Son los vatios divididos entre el peso. Cuentan sobre todo en las subidas, donde hay que levantar el cuerpo; en llano importan más los vatios totales y la postura. No es motivo para comer menos: entrenar sin energía suficiente puede perjudicar la salud y el rendimiento.',

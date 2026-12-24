@@ -10,6 +10,7 @@ import { completeKey } from '@/data/offline/offlineQueue';
 import { useJointSession, useWorkout, useWorkoutStreams } from '@/data/queries';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { RideRoutesSection } from '@/features/rides/RideRoutesSection';
+import { ActivitySocial } from '@/features/social/ActivitySocial';
 import { useSessionWeather } from '@/features/weather/useSessionWeather';
 import { easierPatch, workoutVerdict } from '@/features/workouts/coachAdapters';
 import { CompleteSheet } from '@/features/workouts/CompleteSheet';
@@ -147,6 +148,7 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
       <PlanBlocks workout={workout} athlete={athlete} weather={weather} upcoming={upcoming} />
       {upcoming ? <RideRoutesSection workout={workout} /> : null}
       {workout.jointSessionId ? <JointInfo sessionId={workout.jointSessionId} myId={myId} /> : null}
+      {workout.status === 'completed' && workout.sport !== 'rest' ? <ActivitySocial workoutId={workout.id} /> : null}
       {menu.element}
       {completing.value ? (
         <CompleteSheet

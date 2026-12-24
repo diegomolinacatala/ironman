@@ -1490,10 +1490,11 @@ screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: 
 | `/nutrition` · recipe | `dayTarget` or `carbLoading`, `macros` · `macros` |
 | What to eat and drink in a session (`FuelDetail`) | `carbsPerHour` on gels or guava, `sodium` on electrolytes |
 | `/ranking` | `league` |
+| `/activity/[id]` and the finished `/workout/[id]` | figures: `score` `load` `rpe` `decoupling` `normalizedPower` `best20` `avgHr` · charts: `avgHr` `flatPace` `normalizedPower` `relativeIntensity` `work` `cadence` `swolf` `powerCurve` · `zones` (a friend's), `climbs`, `powerSplit`, `wattsPerKg` |
+| `/settings/races` · `/workout/route` | `raceDistances` · `gpx` |
 
-Written and not placed yet, because other branches were changing those screens (the activity and the feed): `score`, `avgHr`,
-`normalizedPower` («Potencia media ponderada»: the usual name is a trademark), `best20`, `decoupling`, `efficiency`, and for the new
-charts of the activity `cadence`, `swolf`, `flatPace`, `relativeIntensity`, `work` (only on the bike), `powerCurve` and `wattsPerKg` (only on the athlete's own: it gives the weight away).
+In the activity the id travels with the figure (`info` in `ActivityStat`, `Figure` and `SeriesModel`). `work` only on the bike (the text talks about pedals), `wattsPerKg` only on
+the athlete's own (with the watts it gives the weight away) and never `maxHr` there: it explains the athlete's maximum, not the one of a session. `efficiency` is written and has no screen yet.
 
 Sources of the texts:
 

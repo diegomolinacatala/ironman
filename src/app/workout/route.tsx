@@ -13,7 +13,7 @@ import { shareGpx } from '@/features/rides/shareGpx';
 import { useRideProposals } from '@/features/rides/useRideProposals';
 import { showNotice } from '@/features/social/confirm';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, List, ListRow, Loading, Screen, Section, Stack as Column, Text } from '@/ui';
+import { Button, EmptyState, ErrorNotice, InfoButton, List, ListRow, Loading, Row, Screen, Section, Stack as Column, Text } from '@/ui';
 
 export default function RideRouteScreen() {
   const { id, ride } = useLocalSearchParams<{ id?: string; ride?: string }>();
@@ -81,6 +81,12 @@ function Ride({ fit, session, name }: { fit: RideFit; session: RideSession; name
       ) : null}
       <Column gap="sm">
         <Text variant="body">{rideStops(fit)}</Text>
+        <Row gap="xs">
+          <Text variant="caption" color="textMuted">
+            GPX
+          </Text>
+          <InfoButton term="gpx" />
+        </Row>
         <RideCredit />
       </Column>
     </Screen>

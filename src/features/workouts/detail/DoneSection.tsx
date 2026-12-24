@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { activityInsights, decouplingInsight } from '@/domain/activityInsights';
 import type { Compliance } from '@/domain/load';
 import type { RaceDistance, Thresholds, Workout, WorkoutAnalysis } from '@/domain/types';
-import { Button, ErrorNotice, List, Section, Text, space } from '@/ui';
+import { Button, ErrorNotice, InfoButton, List, Row, Section, Text, space } from '@/ui';
 
 import type { CoachVerdictModel } from '../coachAdapters';
 import { complianceMeta } from '../complianceMeta';
@@ -82,9 +82,12 @@ export function DoneSection({ workout, charted = false, compliance, thresholds, 
           ))}
         </List>
         {insights.map((line) => (
-          <Text key={line} variant="callout" color="textMuted">
-            {line}
-          </Text>
+          <Row key={line} gap="xs">
+            <Text variant="callout" color="textMuted" style={styles.insight}>
+              {line}
+            </Text>
+            {line.includes('desacople') ? <InfoButton term="decoupling" /> : null}
+          </Row>
         ))}
         {workout.completed?.notes ? <Text variant="body">{workout.completed.notes}</Text> : null}
         {source ? (
@@ -125,6 +128,7 @@ export function DoneSection({ workout, charted = false, compliance, thresholds, 
 const styles = StyleSheet.create({
   compare: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
   head: { paddingVertical: space.xs },
+  insight: { flexShrink: 1 },
   label: { width: 98 },
   cell: { flex: 1 },
   real: { fontVariant: ['tabular-nums'] },

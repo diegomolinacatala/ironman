@@ -12,7 +12,7 @@ import { ProfileGate } from '@/features/settings/ProfileGate';
 import { SwitchRow } from '@/features/settings/SwitchRow';
 import { useProfileSave } from '@/features/settings/useProfileSave';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Chip, ErrorNotice, IconButton, List, ListRow, Loading, Screen, Section, Text, TextField, space } from '@/ui';
+import { Button, Chip, ErrorNotice, IconButton, InfoButton, List, ListRow, Loading, Row, Screen, Section, Text, TextField, space } from '@/ui';
 
 export default function RaceSettingsScreen() {
   const { athlete, isLoading } = useNearby(todayISO());
@@ -138,9 +138,12 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
         <Section title="Distancias">
           {familiesFor(profile.sports).map((family) => (
             <View key={family} style={styles.family}>
-              <Text variant="caption" color="textMuted">
-                {FAMILY_LABEL[family]}
-              </Text>
+              <Row gap="xs">
+                <Text variant="caption" color="textMuted">
+                  {FAMILY_LABEL[family]}
+                </Text>
+                {family === 'tri' ? <InfoButton term="raceDistances" /> : null}
+              </Row>
               <View style={styles.chips}>
                 {TIER_RULES.filter((r) => r.family === family).map((r) => (
                   <Chip key={r.tier} label={r.label} accessibilityLabel={`${FAMILY_LABEL[family]}, ${r.label}`} selected={wants(r.tier)} onPress={() => setChanged((t) => ({ ...t, [r.tier]: !wants(r.tier) }))} />
