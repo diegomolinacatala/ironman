@@ -1285,23 +1285,28 @@ does not show). Tests: `supabase/functions/_shared/routes/routes.test.ts`, `supa
 
 - **Split** — the server finds rides around a place (the same for everyone who starts there); the phone fits the session on them
   (`domain/rideRoutes.ts`), so changing the session, the FTP or the day needs no new search.
-- **Start** — the city of the day (`profiles.places`) or, when at least two of the last twelve recorded rides set off from the same place
-  less than 25 km from it, that place. Rounded to 2 decimals (about 1 km). The request never carries coordinates, so the function is
-  not a free routing proxy. The phone is never asked where it is.
+- **Start** — the centre of the city of the day (`profiles.places`). When at least two of the last twelve recorded rides set off from
+  the same place less than 25 km from it (`start.habit`), the section offers «Salir desde donde sueles»: off by default, per account on the
+  phone (`features/rides/usualStart.ts`) and sent as `usual`. Either is rounded to 2 decimals (about 1 km). The phone is never asked where it is.
+- **Who sees a set** — a city's rides serve everyone (`route_pools.owner` null) and keep no trace of who asked. The ones around an
+  athlete's usual start are theirs only: shared, they would tell anyone probing the map that somebody sets off from there.
 - **Engines** — Valhalla by FOSSGIS (`VALHALLA_URL`; no key, one call per second for the whole app through `provider_calls`, fair use and no
   SLA) with the bicycle costing, which never uses motorways or roads closed to bikes; `trace_attributes` gives the road under each
-  metre. Overpass (`OVERPASS_URLS`) gives signals, stops, give-ways, level crossings, passes and towns by 0.25° squares, kept in
+  metre. Overpass (`OVERPASS_URLS`) gives signals, stops, give-ways, level crossings, passes and towns by 0.25° squares, kept 90 days in
   `route_controls`. Both can be replaced (own server, Stadia Maps) with a secret.
 - **A search** (`_shared/routes/build.ts`) — there and back in several directions, loops and, for hills, passes. 20-45 s, so the answer is
-  `building` and the app asks again every 5 s; the set stays in `route_pools` 60 days. 15 new searches per athlete and day.
+  `building` and the app asks again every 5 s; it stops by itself before the 150 s of the edge runtime. A set is kept 60 days, or one day
+  when it was cut short. `svc_claim_route_search` decides who may start one: one per place, two in all, one per athlete and minute, eight
+  per athlete and day. A refusal writes nothing. `private.prune_ride_routes` (daily, and on each search) forgets old sets and keeps 800.
 - **A route** (`track.ts`) — events (signal, stop, crossing, rail, yield, roundabout, turn) with the direction in which they count, road
-  pieces (kind, name, urban, one-way, unpaved), height every 100 m and `turns`: where a ride may turn round earlier. Never on a
-  one-way road, nor on a national road except at a roundabout.
-- **Fitting** — speed from watts and slope (`bikeSpeed.ts`), corrected by the athlete's last outdoor rides (0.8-1.25). The ride lasts what the plan
-  says (±12 %). Efforts look for the stretch with fewest cuts between the warm-up and the cool-down; hill efforts repeat a climb. Rests
-  of up to a minute join their efforts.
+  pieces (kind, name, urban, one-way, unpaved), height every 100 m and `turns`: where a ride may turn round earlier (the same road the
+  other way). Never on a one-way road, nor on a national road except at a roundabout; a route that needs it is dropped.
+- **Fitting** — speed from watts and slope (`bikeSpeed.ts`), corrected by the athlete's last outdoor rides (0.75-1.25). The ride lasts what the plan
+  says (±12 %); what the steps leave out of `durationMin` is easy riding before and after. Efforts look for the stretch with fewest cuts
+  between the warm-up and the cool-down; hill efforts repeat a climb. Rests of up to a minute join their efforts. A stretch is repeated four
+  times at most. Climbs are only looked for when the title or a work step's note asks for them.
 - **Verdict** — «Encaja»: no stop inside an effort, few slow points, none downhill. «Con pegas»: some. «No encaja» is only shown,
-  saying so, when there is nothing better; then the app also looks at rides 10 km shorter.
+  saying so, when there is nothing better; then the app also looks at rides 10 km shorter. The reason starts with the verdict and its cause.
 - **App** — `RideRoutesSection` in the planned part of `/workout/[id]` (up to three) and `/workout/route` (map, profile, each effort, GPX).
   Hidden for the trainer, for places with only a trainer and for rides under 30 min. The GPX carries a waypoint where each effort starts and ends.
-- **Not taken into account** — wind (the stored forecast has no direction), traffic volume, road works, and lights missing in OpenStreetMap.
+- **Not taken into account** — wind (the stored forecast has no direction), real traffic, road works, and lights missing in OpenStreetMap.

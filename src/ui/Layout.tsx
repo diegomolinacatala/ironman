@@ -207,6 +207,8 @@ export interface ListRowProps {
   destructive?: boolean;
   /** A row that is ticked and unticked (shopping list): read as a checkbox. */
   checked?: boolean;
+  /** The second line takes the lines it needs instead of two. */
+  wrap?: boolean;
 }
 
 /** 52 pt minimum. Pressed = `surfacePressed` background. */
@@ -222,6 +224,7 @@ export function ListRow({
   showChevron,
   destructive,
   checked,
+  wrap,
 }: ListRowProps) {
   const { colors } = useTheme();
   const glyph = iconColor ?? (destructive ? colors.danger : colors.textMuted);
@@ -233,7 +236,7 @@ export function ListRow({
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" color="textMuted" numberOfLines={2}>
+          <Text variant="caption" color="textMuted" numberOfLines={wrap ? undefined : 2}>
             {subtitle}
           </Text>
         ) : null}
@@ -247,8 +250,9 @@ export function ListRow({
       {(showChevron ?? Boolean(onPress)) ? <Icon name="chevronRight" size={14} color={colors.textFaint} /> : null}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{body}</View>;
   const label = [title, subtitle, value].filter(Boolean).join('. ');
+  // Only data: VoiceOver reads the row at once. With a control of its own inside, each part is on its own.
+  if (!onPress) return left || right ? <View style={styles.row}>{body}</View> : <View style={styles.row} accessible accessibilityLabel={label}>{body}</View>;
   return (
     <Pressable
       accessibilityRole={checked === undefined ? 'button' : 'checkbox'}

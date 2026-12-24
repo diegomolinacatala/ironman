@@ -1,17 +1,18 @@
 /** One of the rides proposed for a bike session: map, height, where each effort falls and the GPX. */
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
 
 import { useWorkout } from '@/data/queries';
-import { formatDuration } from '@/domain/dates';
-import { rideGpx, rideLine, rideName, type RideFit, type RideSession } from '@/domain/rideRoutes';
+import { rideGpx, rideLine, type RideFit, type RideSession } from '@/domain/rideRoutes';
 import type { Workout } from '@/domain/types';
+import { RideCredit } from '@/features/rides/RideCredit';
 import { RideMap } from '@/features/rides/RideMap';
 import { RideProfile } from '@/features/rides/RideProfile';
-import { effortData, effortName, rideData, rideReason, rideStops } from '@/features/rides/rideText';
+import { effortName, effortRows, rideData, rideReason, rideStops, rideTitles } from '@/features/rides/rideText';
 import { shareGpx } from '@/features/rides/shareGpx';
 import { useRideProposals } from '@/features/rides/useRideProposals';
-import { errorMessage } from '@/lib/logger';
+import { showNotice } from '@/features/social/confirm';
+import { errorMessage, logger } from '@/lib/logger';
 import { Button, EmptyState, ErrorNotice, List, ListRow, Loading, Screen, Section, Stack as Column, Text } from '@/ui';
 
 export default function RideRouteScreen() {
@@ -22,62 +23,66 @@ export default function RideRouteScreen() {
     <Screen inSheet>
       {workout.isLoading ? <Loading /> : null}
       {workout.error ? <ErrorNotice message={errorMessage(workout.error)} onRetry={() => void workout.refetch()} /> : null}
-      {!workout.isLoading && !workout.error ? <EmptyState title="Entreno no encontrado" /> : null}
+      {!workout.isLoading && !workout.error ? <EmptyState title="Entreno no encontrado" action={<Back />} /> : null}
     </Screen>
   );
 }
+
+const Back = () => <Button label="Volver" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
 
 function Proposed({ workout, ride }: { workout: Workout; ride: string | undefined }) {
   const { state, rides, session, error, retry } = useRideProposals(workout);
-  const fit = rides.find((r) => r.track.id === ride);
-  if (fit && session) return <Ride fit={fit} session={session} />;
+  const index = rides.findIndex((r) => r.track.id === ride);
+  if (index >= 0 && session) return <Ride fit={rides[index]} session={session} name={rideTitles(rides)[index]} />;
   return (
     <Screen inSheet>
-      {state === 'searching' ? <Loading label="Buscando rutas" /> : null}
-      {state === 'error' ? <ErrorNotice message={error ?? ''} onRetry={retry} /> : null}
-      {state !== 'searching' && state !== 'error' ? <EmptyState title="Esta ruta ya no encaja con la sesión." /> : null}
+      {state === 'searching' ? <Loading label="Buscando rutas. Puede tardar un minuto." /> : null}
+      {state === 'error' ? <ErrorNotice message={error ?? ''} onRetry={retry ?? undefined} /> : null}
+      {state !== 'searching' && state !== 'error' ? <EmptyState title="Esta ruta ya no se propone." action={<Back />} /> : null}
     </Screen>
   );
 }
 
-function Ride({ fit, session }: { fit: RideFit; session: RideSession }) {
-  const [problem, setProblem] = useState<string | null>(null);
+function Ride({ fit, session, name }: { fit: RideFit; session: RideSession; name: string }) {
   const line = useMemo(() => rideLine(fit), [fit]);
-  const name = rideName(fit);
+  const rows = effortRows(fit, session);
   const share = async () => {
-    setProblem(null);
     try {
       await shareGpx(`Ruta ${name}`, rideGpx(fit, `RoadTo: ${name}`, session.efforts.map((_, i) => effortName(session, i))));
-    } catch (e) {
-      setProblem(errorMessage(e));
+    } catch (error) {
+      logger.warn('rides: could not share the GPX', error);
+      showNotice('No se ha podido compartir', 'Prueba otra vez.');
     }
   };
   return (
-    <Screen inSheet title={name} footer={<Button label="Compartir GPX" size="lg" fullWidth onPress={() => void share()} />}>
+    <Screen inSheet footer={<Button label="Compartir GPX" size="lg" fullWidth onPress={() => void share()} />}>
       <Stack.Screen options={{ title: '' }} />
-      {problem ? <ErrorNotice message={problem} /> : null}
       <Column gap="md">
+        <Text variant="display" accessibilityRole="header">
+          {name}
+        </Text>
         <Text variant="callout" color="textMuted">
           {rideData(fit)}
         </Text>
         <Text variant="body">{rideReason(fit, session)}</Text>
       </Column>
-      <RideMap fit={fit} line={line} />
+      <RideMap fit={fit} line={line} label={`Mapa de la ruta ${name}`} />
       <Section title="Perfil">
         <RideProfile fit={fit} line={line} />
       </Section>
-      {fit.efforts.length > 0 ? (
-        <Section title={fit.efforts.length === 1 ? undefined : session.climbs ? 'Subidas' : 'Series'}>
+      {rows.length > 0 ? (
+        <Section title={rows.length === 1 ? undefined : session.climbs ? 'Subidas' : 'Series'}>
           <List>
-            {fit.efforts.map((effort, i) => (
-              <ListRow key={effort.from} title={effortName(session, i)} subtitle={effortData(fit, effort)} value={formatDuration(effort.seconds / 60)} />
+            {rows.map((row) => (
+              <ListRow key={row.title} {...row} wrap />
             ))}
           </List>
         </Section>
       ) : null}
-      <Text variant="caption" color="textMuted">
-        {`${rideStops(fit)} Puede faltar alguno: los datos son de © OpenStreetMap y la ruta la calcula Valhalla (FOSSGIS).`}
-      </Text>
+      <Column gap="sm">
+        <Text variant="body">{rideStops(fit)}</Text>
+        <RideCredit />
+      </Column>
     </Screen>
   );
 }

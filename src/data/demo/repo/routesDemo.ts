@@ -13,7 +13,7 @@ export function routesDemo({ store }: DemoDeps): Required<Pick<Repository, 'getR
   return {
     async getRideRoutes() {
       await requireMe(store);
-      return { status: 'ready', start: { name: 'Castellón de la Plana', usual: false }, tracks: tracks as unknown as RideTrack[] };
+      return { status: 'ready', start: { name: 'Castellón de la Plana', usual: false, habit: false }, tracks: tracks as unknown as RideTrack[] };
     },
   };
 }

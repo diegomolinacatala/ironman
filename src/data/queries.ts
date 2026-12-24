@@ -1068,7 +1068,7 @@ const RIDE_POLL_MS = 5_000;
 export function useRideRoutes(request: RideRoutesRequest | null, place: string) {
   const repo = useRepository();
   return useQuery({
-    queryKey: ['ride_routes', place, request?.km ?? 0, request?.hilly ?? false],
+    queryKey: ['ride_routes', place, request?.km ?? 0, request?.hilly ?? false, request?.usual ?? false],
     queryFn: () => (repo.getRideRoutes && request ? repo.getRideRoutes(request) : Promise.reject(new RepositoryError('not_found', ''))),
     enabled: useSignedIn() && request !== null && Boolean(repo.getRideRoutes),
     staleTime: (query) => (query.state.data?.status === 'ready' ? 24 * 60 * 60_000 : 0),

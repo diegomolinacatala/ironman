@@ -1,6 +1,6 @@
 # Política de privacidad de RoadTo
 
-**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 23 de diciembre de 2026
+**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 24 de diciembre de 2026
 
 ## Qué datos tratamos y para qué
 
@@ -18,7 +18,7 @@
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Tu alimentación, si la rellenas: peso, dieta, **alergias e intolerancias**, lo que no te gusta, tu menú de la semana y tu lista de la compra | Tú | Calcular cuánto comer según lo que entrenas y proponerte recetas y menús que encajen contigo |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
-| **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido y saber desde qué zona sueles salir en bici. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
+| **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido y, solo si lo eliges, proponerte rutas de bici desde la zona de la que sueles salir. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión, proponerte entrenar en un hueco seco o a cubierto y buscar rutas de bici cerca |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
 | Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
@@ -49,11 +49,14 @@
   Puedes quitar tu ciudad cuando quieras en *Tú › Entrenamiento › Tu ciudad para el tiempo*.
 - **Servicios de rutas**, cuando abres una sesión de bici al aire libre y tienes una ciudad añadida, y siempre
   desde nuestro servidor (no reciben tu dirección IP, tu nombre ni tu cuenta):
-  - **Valhalla (FOSSGIS)** recibe un punto de salida redondeado a 1 km aproximadamente y los kilómetros que se buscan. El punto es el
-    centro de tu ciudad o, si tus salidas grabadas empiezan siempre en la misma zona, esa zona.
-  - **Overpass (OpenStreetMap)**, en los servidores de dresel.systems o private.coffee, recibe el recuadro del mapa donde
-    buscar semáforos y cruces, de unos 25 km de lado.
-  Guardamos las rutas encontradas 90 días como máximo, sin saber quién las pidió, para no repetir la búsqueda.
+  - **Valhalla (FOSSGIS)** recibe un punto de salida redondeado a 1 km aproximadamente, los puntos por los que
+    pasaría la ruta y el recorrido propuesto. El punto de salida es el centro de tu ciudad.
+  - **Overpass (OpenStreetMap)**, en los servidores de dresel.systems o private.coffee, recibe los límites de la
+    zona del mapa a la que llegan esas rutas (de decenas de kilómetros) para buscar semáforos y cruces.
+  - Si pulsas *Salir desde donde sueles*, el punto de salida pasa a ser la zona en la que empiezan al menos dos de tus
+    últimas salidas grabadas, también redondeada a 1 km aproximadamente. Puedes volver al centro cuando quieras.
+  Guardamos las rutas de cada ciudad para todos, sin anotar quién las pidió, y las borramos si nadie las renueva en
+  90 días. Las que salen de tu zona habitual son solo tuyas: nadie más las ve y se borran también con tu cuenta.
 - **Mapa del recorrido.** Al abrir una sesión con recorrido o con rutas propuestas, el mapa de esa zona se pide desde tu
   dispositivo. Quien lo sirve recibe tu dirección IP y qué zona del mapa se pide, nunca el recorrido,
   tu nombre ni tu cuenta. La app no usa ni pide tu ubicación:

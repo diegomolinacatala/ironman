@@ -1,7 +1,7 @@
 /**
  * Bike routes on Supabase: the `routes` edge function (user JWT). It answers with what it keeps or
  * with 'building' while it looks for them; where they start is decided there, from the athlete's city
- * and rides, so no position is sent. Errors are thrown as RepositoryError (`not_found` = the function
+ * and rides, so no position is sent, only whether they want to start where they usually do. Errors are thrown as RepositoryError (`not_found` = the function
  * is not deployed yet).
  */
 import { RIDE_GRID_M, type RideRoutes, type RideTrack } from '@/domain/types';
@@ -11,7 +11,7 @@ import type { SupabaseCtx } from './base';
 import { toFunctionError } from './errors';
 import { asArray, asString, isRecord } from './narrow';
 
-const FALLBACK = 'No hemos podido buscar rutas. Inténtalo de nuevo.';
+const FALLBACK = 'No se han podido buscar rutas.';
 
 /** Written by our own function (`_shared/routes/track.ts`): only the shape the app leans on is checked. */
 function isTrack(raw: unknown): raw is RideTrack {
@@ -32,7 +32,7 @@ export function parseRideRoutes(data: unknown): RideRoutes {
   const name = isRecord(data.start) ? asString(data.start.name) : null;
   return {
     status,
-    start: name && isRecord(data.start) ? { name, usual: data.start.usual === true } : null,
+    start: name && isRecord(data.start) ? { name, usual: data.start.usual === true, habit: data.start.habit === true } : null,
     tracks: asArray(data.tracks).filter(isTrack),
   };
 }

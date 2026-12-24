@@ -19,7 +19,7 @@ const coordinatesOf = (points: readonly LatLng[]) => points.map((p) => ({ latitu
  * The route on Apple Maps: free, no key, follows the phone's light or dark mode, and the athlete
  * can move and zoom it. Flags at the start and at the end.
  */
-export function RouteMap({ polyline, sport, highlights }: RouteMapProps) {
+export function RouteMap({ polyline, sport, highlights, label = 'Mapa del recorrido' }: RouteMapProps) {
   const theme = useTheme();
   const map = useMemo(() => {
     const points = routePoints(polyline);
@@ -28,17 +28,20 @@ export function RouteMap({ polyline, sport, highlights }: RouteMapProps) {
     const coordinates = coordinatesOf(points);
     return { camera: { coordinates: { latitude: camera.lat, longitude: camera.lng }, zoom: camera.zoom }, coordinates };
   }, [polyline]);
-  if (!hasAppleMaps()) return <RouteMapStatic polyline={polyline} sport={sport} highlights={highlights} />;
+  if (!hasAppleMaps()) return <RouteMapStatic polyline={polyline} sport={sport} highlights={highlights} label={label} />;
   if (!map) return null;
+  const dark = theme.colors.scheme === 'dark';
   const color = theme.sport(sport).base;
-  const parts = (highlights ?? []).map((h, i) => ({ id: `part-${i}`, coordinates: coordinatesOf(h), color, width: 7 }));
+  // Told apart by more than the width: the darker purple on the light map, a lighter grey on the dark one.
+  const parts = (highlights ?? []).map((h, i) => ({ id: `part-${i}`, coordinates: coordinatesOf(h), color: dark ? color : theme.sport(sport).deep, width: 7 }));
+  const rest = dark ? theme.colors.textMuted : REST_COLOR;
   const last = map.coordinates[map.coordinates.length - 1];
   return (
-    <View style={[styles.box, { backgroundColor: theme.colors.surfaceAlt }]} accessibilityLabel="Mapa del recorrido">
+    <View style={[styles.box, { backgroundColor: theme.colors.surfaceAlt }]} accessibilityLabel={label}>
       <AppleMaps.View
         style={StyleSheet.absoluteFill}
         cameraPosition={map.camera}
-        polylines={[{ id: 'route', coordinates: map.coordinates, color: parts.length > 0 ? REST_COLOR : color, width: 4 }, ...parts]}
+        polylines={[{ id: 'route', coordinates: map.coordinates, color: parts.length > 0 ? rest : color, width: 4 }, ...parts]}
         markers={[
           { id: 'start', coordinates: map.coordinates[0], title: 'Salida', systemImage: 'flag', tintColor: color },
           { id: 'end', coordinates: last, title: 'Llegada', systemImage: 'flag.checkered', tintColor: color },

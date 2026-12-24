@@ -25,6 +25,8 @@ export interface RouteMapProps {
   sport: Sport;
   /** Stretches that stand out (the intervals of a proposed ride): the rest of the line turns grey and thinner. */
   highlights?: readonly (readonly LatLng[])[];
+  /** What VoiceOver says of the map. */
+  label?: string;
 }
 
 /**
@@ -33,7 +35,7 @@ export interface RouteMapProps {
  * feed card, with no map library: what web and an iPhone older than iOS 17 show (`RouteMap`). Without connection the
  * trace stays on a plain background.
  */
-export function RouteMapStatic({ polyline, sport, highlights }: RouteMapProps) {
+export function RouteMapStatic({ polyline, sport, highlights, label = 'Mapa del recorrido' }: RouteMapProps) {
   const theme = useTheme();
   const { width, onLayout } = useChartWidth();
   const points = useMemo(() => routePoints(polyline), [polyline]);
@@ -48,7 +50,7 @@ export function RouteMapStatic({ polyline, sport, highlights }: RouteMapProps) {
       style={[styles.box, { backgroundColor: theme.colors.surfaceAlt }]}
       accessible
       accessibilityRole="image"
-      accessibilityLabel="Mapa del recorrido">
+      accessibilityLabel={label}>
       {drawing ? (
         <>
           {drawing.tiles.map((t) => (

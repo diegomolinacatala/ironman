@@ -5,7 +5,7 @@
 **Petición de David.** Que un entreno de bici al aire libre proponga rutas de tu zona que encajen con él: con su duración y, sobre todo, con tramos seguidos sin semáforos donde caen las series.
 
 **Cambios.**
-- **Servidor**: función `routes` y migración `20261226000700_ride_routes.sql`. Busca rutas alrededor de la ciudad del día, o de la zona desde la que sueles salir, y las guarda 60 días para todos.
+- **Servidor**: función `routes` y migración `20261226000700_ride_routes.sql`. Busca rutas alrededor del centro de la ciudad del día y las guarda 60 días para todos.
 - **App**: sección «Rutas» en la sesión planificada, con hasta tres propuestas, y pantalla de cada una con mapa, perfil, dónde cae cada serie, qué la corta y el GPX.
 - **Demo**: nueve rutas reales de Castellón.
 
@@ -14,15 +14,18 @@
 - El servidor busca y el móvil encaja: si cambia la sesión o el FTP no hay que volver a buscar.
 - Nunca se manda dar media vuelta en una nacional ni en una vía de un solo sentido. En una nacional, solo en rotondas.
 - Si ninguna ruta encaja, se dice.
+- Salir desde la zona habitual es una elección («Salir desde donde sueles»), no lo normal: ese punto llega a un servicio externo. Esas rutas son solo del deportista, porque una caché común delataría de dónde sale cada uno.
 - Sin viento: la previsión guardada tiene velocidad, pero no dirección.
 
 **Comprobado con datos reales** (FTP 220, desde el centro).
 
 | Sesión | Castellón | Madrid (Sol) |
 | --- | --- | --- |
-| 2 h con 1 h seguida | Orpesa por la N-340, 54 km: 1 cruce en la hora | Boadilla, 42 km: sin paradas, pero 14 rotondas en la hora |
+| 2 h con 1 h seguida | Orpesa por la N-340, 54 km: 1 cruce en la hora | Boadilla, 40 km: sin paradas, pero 13 rotondas en la hora |
 | Series cortas | Caminos al nordeste, sin paradas | Ninguna encaja, y se dice |
 | Cuestas | Coll de la Garrofera, 6 subidas sin cortes | Ninguna encaja, y se dice |
+
+**Revisiones independientes.** Tres (lógica, privacidad, interfaz). Primera ronda: ninguna aprobó. Lo más serio, ya corregido: la caché común permitía deducir la zona de casa de otro; una búsqueda que fallaba a medias dejaba la app esperando para siempre; «2 h con 4x8» se calculaba como 44 minutos; «evita las subidas» se entendía como cuestas; búsquedas cortadas por tiempo se guardaban como completas.
 
 **Aprendido.**
 - Overpass responde 429 si se le pregunta mucho seguido: se pide por filas y se guarda cada una.

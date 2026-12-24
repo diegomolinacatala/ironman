@@ -4,7 +4,7 @@ import { describe, expect, test } from '@jest/globals';
 import tracks from '@/data/demo/seed/rideTracks.json';
 
 import { flatSpeedMs, powerAtSpeed, speedMs, bikeModelFor } from '../bikeSpeed';
-import { bestRides, fitRide, lineBetween, mainRoad, rideGpx, rideKm, rideLine, rideName, ridePace, rideSession, STOPPING, type RideAthlete, type RideFit } from '../rideRoutes';
+import { bestRides, fitRide, lineBetween, mainRoad, nationalShare, rideGpx, rideKm, rideLine, rideName, ridePace, rideSession, STOPPING, type RideAthlete, type RideFit } from '../rideRoutes';
 import type { Intensity, RideEvent, RideTrack, Workout, WorkoutStep } from '../types';
 import { makeWorkout } from './fixtures';
 
@@ -59,6 +59,34 @@ describe('the session as a ride', () => {
     expect(sessionOf(LONG).efforts).toEqual([]);
   });
 
+  test('what the steps leave out is easy riding: «2 h con 4x8» lasts two hours', () => {
+    const session = sessionOf(ride([step('work', 8, 'threshold', 4), step('recovery', 3, 'recovery', 4)], { durationMin: 120 }));
+    expect(session.seconds).toBe(7200);
+    expect(session.before).toBeGreaterThan(30 * 60);
+    expect(session.efforts).toHaveLength(4);
+  });
+
+  test('rests are rests however they are written, and at their own power', () => {
+    const five = (rest: WorkoutStep) => sessionOf(ride([step('warmup', 15, 'recovery'), step('work', 4, 'vo2', 5), rest, step('cooldown', 20, 'endurance')], { durationMin: 75 })).efforts;
+    expect(five(step('rest', 4, 'recovery', 5)).map((e) => e.seconds)).toEqual([240, 240, 240, 240, 240]);
+    expect(five(step('recovery', 4, 'recovery', 4)).map((e) => e.rest)).toEqual([240, 240, 240, 240, 0]);
+    const [first] = sessionOf(ride([step('warmup', 15, 'recovery'), step('work', 15, 'tempo'), step('work', 60, 'endurance'), step('work', 15, 'tempo')])).efforts;
+    expect(first.restWatts).toBeGreaterThan(five(step('recovery', 4, 'recovery', 5))[0].restWatts);
+  });
+
+  test('climbs only when they are asked for', () => {
+    const climbs = (title: string, over: Partial<Workout> = {}) => sessionOf({ ...VO2, title, ...over }).climbs;
+    expect(['3x10 en subida', 'Cuestas 6x3', 'Series en puerto', '3x10 en subida sin parar'].map((t) => climbs(t))).toEqual([true, true, true, true]);
+    expect(['3x10 en llano: evita las subidas', '3x10 llano, sin subidas', 'Hasta el puerto de Sagunto'].map((t) => climbs(t))).toEqual([false, false, false]);
+    expect(climbs('VO2', { description: 'Sin cebarte. Suave en las subidas.' })).toBe(false);
+  });
+
+  test('a session told only in words says it does not know where the efforts are', () => {
+    expect(sessionOf({ ...HOUR, steps: [], description: '2 h Z2 con 1 h a Z3 seguida' }).vague).toBe(true);
+    expect(sessionOf({ ...HOUR, steps: [], title: 'Rodaje suave' }).vague).toBe(false);
+    expect(sessionOf(LONG).vague).toBe(false);
+  });
+
   test('rests too short to look for another road join the efforts', () => {
     const { efforts } = sessionOf(ride([step('warmup', 20, 'endurance'), step('work', 1, 'vo2', 10), step('recovery', 0.5, 'recovery', 10), step('cooldown', 20, 'endurance')]));
     expect(efforts).toHaveLength(1);
@@ -71,6 +99,7 @@ describe('the session as a ride', () => {
     expect(rideSession(ride([step('work', 20, 'endurance')]), ATHLETE)).toBeNull();
     const brick = { ...HOUR, sport: 'brick' as const, steps: [step('work', 60, 'endurance'), { ...step('work', 20, 'tempo'), leg: 'run' as const }] };
     expect(rideSession(brick, ATHLETE)?.seconds).toBe(3600);
+    expect(rideSession({ ...brick, steps: [step('work', 60, 'endurance'), step('rest', 2, 'recovery'), step('work', 20, 'tempo')] }, ATHLETE)).toBeNull();
   });
 });
 
@@ -119,6 +148,7 @@ describe('real rides around Castellón', () => {
     expect(first.verdict).toBe('good');
     expect(first.efforts.every((e) => e.grade > 0.035)).toBe(true);
     expect(first.legs.length).toBeGreaterThan(6);
+    expect(first.repeats).toMatchObject({ times: 6, climb: true });
   });
 
   test('what is proposed lasts what the plan says, is different and never turns round on a national road', () => {
@@ -158,6 +188,11 @@ describe('on a straight road', () => {
     expect(shorter.events.map((e) => e.kind)).toEqual(['uturn']);
   });
 
+  test('nobody rides the same stretch twenty times', () => {
+    const five = ride([step('warmup', 60, 'endurance'), step('work', 40, 'tempo', 2), step('recovery', 20, 'recovery', 2), step('cooldown', 120, 'endurance')]);
+    expect(best(five, [straight(8)])).toEqual([]);
+  });
+
   test('without a climb, a hill session is told it does not fit', () => {
     expect(best(HILLS, [straight(38)]).map((r) => r.verdict)).toEqual(['poor']);
   });
@@ -170,7 +205,9 @@ describe('taking it on the road', () => {
     expect(line[line.length - 1].at).toBeCloseTo(hills.distanceM, -1);
     expect(line.every((p, i) => i === 0 || p.at >= line[i - 1].at)).toBe(true);
     const [first, second] = hills.efforts.map((e) => lineBetween(line, e.from, e.to));
-    expect(Math.abs(first[0].lat - second[0].lat)).toBeLessThan(0.001);
+    expect(Math.abs(first[0].lat - second[0].lat)).toBeLessThan(0.0001);
+    expect([first[0].at, first[first.length - 1].at]).toEqual([hills.efforts[0].from, hills.efforts[0].to]);
+    expect(nationalShare(best(LONG)[0], 0, best(LONG)[0].distanceM)).toBeLessThanOrEqual(1);
     expect(rideName(best(HOUR)[0])).not.toBe('');
     expect(mainRoad(best(HOUR)[0], best(HOUR)[0].efforts[0].from, best(HOUR)[0].efforts[0].to)).toMatch(/\w/);
     const gpx = rideGpx(hills, 'Ruta <1> & "2"', hills.efforts.map((_, i) => `Subida ${i + 1}`));
