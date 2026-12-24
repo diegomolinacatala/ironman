@@ -107,6 +107,7 @@ function RootNavigator() {
         <Stack.Screen name="settings/places" options={{ ...header, title: 'Sitios y tiempo' }} />
         <Stack.Screen name="settings/journal" options={{ ...header, title: 'Hábitos' }} />
         <Stack.Screen name="settings/integrations" options={{ ...header, title: 'Reloj' }} />
+        <Stack.Screen name="settings/watch-face" options={{ ...header, title: 'Esfera del reloj' }} />
         <Stack.Screen name="settings/claude" options={{ ...header, title: 'Claude' }} />
         <Stack.Screen name="settings/coros" options={{ ...header, title: 'COROS' }} />
         <Stack.Screen name="settings/calendar-feed" options={{ ...header, title: 'Suscripción' }} />

@@ -74,6 +74,7 @@ import type {
   ISODateTime,
   WatchDelivery,
   WatchProvider,
+  WatchFaceLink,
   WeatherPlaceOption,
   FeedCursor,
   FeedPost,
@@ -441,4 +442,11 @@ export interface Repository {
    * 'building' while the server looks for them: ask again. Absent on test doubles.
    */
   getRideRoutes?(request: RideRoutesRequest): Promise<RideRoutes>;
+
+  // Watch face ---------------------------------------------------------------
+  listWatchFaces(): Promise<WatchFaceLink[]>;
+  /** Links the watch showing this code (8 characters, as normalizeWatchCode leaves it). */
+  linkWatchFace(code: string): Promise<void>;
+  /** The watch forgets the plan and shows a new code the next time it asks. */
+  removeWatchFace(id: UUID): Promise<void>;
 }

@@ -27,6 +27,7 @@ import { subscribeRealtime } from './realtime';
 import { socialApi } from './socialApi';
 import { watchApi } from './watchApi';
 import { routesApi } from './routesApi';
+import { watchFaceApi } from './watchFaceApi';
 import { weatherApi } from './weatherApi';
 import { weekPlansApi } from './weekPlansApi';
 import { wellnessApi } from './wellnessApi';
@@ -61,6 +62,7 @@ export function createSupabaseRepository(options: SupabaseRepositoryOptions = {}
     ...watchApi(ctx),
     ...racesNearApi(ctx),
     ...routesApi(ctx),
+    ...watchFaceApi(ctx),
   };
 
   const requestCoach = createCoachRequester({ ctx, repo: data, today: () => todayISO(now()) });

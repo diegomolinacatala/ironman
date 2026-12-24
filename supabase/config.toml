@@ -132,6 +132,10 @@ verify_jwt = false
 [functions.ics]
 verify_jwt = false
 
+# RoadTo watch face for Garmin: authenticated by the watch's own secret (Authorization: Bearer rb_…).
+[functions.watch-face]
+verify_jwt = false
+
 # Called by the database (pg_net trigger + pg_cron) with the secret key in the `apikey` header.
 [functions.push-dispatch]
 verify_jwt = false

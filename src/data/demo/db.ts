@@ -29,6 +29,7 @@ import type {
   Race,
   Sport,
   UUID,
+  WatchFaceLink,
   WeekPlan,
   Workout,
 } from '@/domain/types';
@@ -185,6 +186,8 @@ export interface DemoDb {
   mutedPosts?: UUID[];
   /** Sports of Diego's that are not posted by themselves. */
   hiddenSports?: Sport[];
+  /** Watches with the RoadTo face. Optional: older stored databases have none. */
+  watchFaces?: (WatchFaceLink & { userId: UUID })[];
 }
 
 /** Clock + id factory injected into pure demo operations. */

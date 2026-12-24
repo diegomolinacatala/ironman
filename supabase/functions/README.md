@@ -14,6 +14,7 @@ crea el cliente de Supabase y conecta las piezas.
 | `plan-import` | `POST /plan-import` con `{ kind: 'text', text }`, `{ kind: 'image', imageBase64 }` o `{ kind: 'pdf', pdfBase64 }` (leer el plan de un entrenador) | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `mcp` | `POST /mcp/u/<secreto>` (conector "Conecta tu Claude") | secreto personal en la ruta (scope `mcp`) | `false` |
 | `ics` | `GET /ics/<secreto>.ics` (suscripción `webcal://`) | secreto personal en la ruta (scope `ics`) | `false` |
+| `watch-face` | `GET /watch-face` (esfera de Garmin, `docs/ARCHITECTURE.md` §40) | secreto que crea cada reloj, en `Authorization: Bearer`; sin enlazar solo recibe su código | `false` |
 | `push-dispatch` | `POST /push-dispatch` (trigger `pg_net` + barrido `pg_cron`) | clave secreta del servidor en `apikey` | `false` |
 | `morning` | `POST /morning` con `{ action: 'sweep' }` (informe al despertar, `pg_cron` cada 5 min) | clave secreta del servidor en `apikey` | `false` |
 | `races` | `POST /races` con `{ action: 'sweep' }` (carreras cerca: lee las webs oficiales y avisa de las inscripciones, `pg_cron` cada hora; `RACES_CATALOG_URL` opcional) | clave secreta del servidor en `apikey` | `false` |
@@ -58,6 +59,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.ics]
+verify_jwt = false
+
+[functions.watch-face]
 verify_jwt = false
 
 [functions.push-dispatch]

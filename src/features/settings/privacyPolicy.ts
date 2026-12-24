@@ -86,6 +86,11 @@ const USES: PrivacySectionContent = {
       title: 'Mapas y tiempo',
       text: 'El recorrido de tus entrenos con Garmin o COROS y las ciudades que elijas, para el tiempo, las carreras y las rutas de bici. Nunca pedimos la ubicación del iPhone.',
     },
+    {
+      icon: 'watch',
+      title: 'Esfera del reloj',
+      text: 'Si enlazas tu Garmin, tus entrenos de la semana, con su objetivo en pulso, ritmo o vatios, y tu carrera le llegan por Garmin Connect. Quítalo cuando quieras.',
+    },
     { icon: 'bell', title: 'Notificaciones', text: 'El token de notificaciones de tu iPhone, para enviarte avisos.' },
   ],
 };

@@ -27,6 +27,7 @@
 | **Fotos de tu cara** para reaccionar (opcionales): las que guardas para reutilizar y las que haces en el momento | Tú, con la cámara | Enseñarlas a tus amigos como reacción. No hacemos reconocimiento facial ni las analizamos |
 | **Foto de un entreno** (opcional, sin la ubicación que guarda la cámara) | Tú | Enseñarla a tus amigos junto a ese entreno |
 | Denuncias que envías (motivo, a quién y el mensaje, la publicación o la foto) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
+| **Esfera de reloj** (opcional, relojes Garmin): una huella de la clave de cada reloj (no la clave), cuándo lo enlazaste y cuándo pidió tu plan por última vez | Tu reloj, al poner la esfera. Hasta que escribes su código en la app no está unido a tu cuenta, y si nadie lo hace se borra al mes de su última petición | Enseñarte en el reloj tus entrenos de la semana (si están hechos y su objetivo en pulso, ritmo o vatios) y tu carrera. El reloj guarda una copia, que borra la próxima vez que se conecta después de quitarlo en la app o de eliminar tu cuenta |
 | Token de notificaciones | Tu iPhone | Enviarte avisos |
 
 **No** vendemos datos, **no** hay publicidad y **no** usamos tus datos de salud para marketing.
@@ -93,6 +94,8 @@
   pasos y los objetivos (pulso, ritmo o potencia) de tus sesiones de carrera y bici de hoy y de mañana. No enviamos la descripción, las notas,
   tus lesiones ni tus métricas de salud. Para no repetir entrenos leemos tu calendario de esos días: si ya hay uno con el mismo título, lo sustituimos, y si quitas la sesión queda como «Sin entreno». Guardamos cifrado
   el acceso a tu cuenta y, dos semanas, qué hemos enviado. Lo apagas en *Tú › Reloj*; lo ya enviado se queda en tu cuenta. El envío a Garmin aún no está activo.
+- **Garmin**, solo si enlazas la esfera de reloj: los entrenos de la semana, si están hechos (también cuando lo sabemos
+  por Apple Salud), su objetivo en pulso, ritmo o vatios y tu carrera pasan por la app Garmin Connect de tu teléfono para llegar al reloj.
 - **Tu propio Claude**, solo si tú creas el conector: lo que tu Claude lea o escriba en la app queda
   sujeto también a tu relación con Anthropic. La app no envía nada a Anthropic por su cuenta.
 
@@ -100,7 +103,7 @@
 
 Los datos de Apple Salud solo se leen con tu permiso y se usan exclusivamente para las funciones de
 entrenamiento descritas. No se usan para publicidad ni se venden. Solo los reciben
-los encargados anteriores, para prestarte el servicio, y tus amigos: tus entrenos, con lo que elijas en
+los encargados anteriores, para prestarte el servicio; Garmin Connect, si enlazas la esfera de reloj, como ya se ha descrito; y tus amigos: tus entrenos, con lo que elijas en
 *Qué ven tus amigos*, y su pulso solo si compartes «todo» y has dicho que sí a compartirlo. El sueño, la VFC,
 la respiración y los pasos no los ve ningún amigo. Puedes retirar el permiso en *Ajustes > Salud*.
 

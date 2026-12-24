@@ -73,6 +73,7 @@ const AUTHENTICATED_RPCS = [
   'like_event_comment',
   'set_friend_muted',
   'list_muted_friends',
+  'link_watch_face',
 ];
 
 const SERVICE_RPCS = [
@@ -95,6 +96,7 @@ const SERVICE_RPCS = [
   'svc_recent_race_openings',
   'svc_race_audience',
   'svc_send_race_notice',
+  'svc_watch_face',
 ];
 
 describe('schema, privileges and sign-up', () => {
