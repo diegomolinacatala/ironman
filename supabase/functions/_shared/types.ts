@@ -785,6 +785,10 @@ export interface BestEffort {
 export interface PowerBest {
   seconds: number;
   watts: number;
+  rank?: number;
+  of?: number;
+  /** Best of the six weeks before this session, W. */
+  recentW?: number;
 }
 
 export interface ActivityTotals {
@@ -825,6 +829,8 @@ export interface ActivityStreams {
   laps: ActivitySegment[];
   bests: BestEffort[];
   powerCurve: PowerBest[];
+  /** Position of its distance among the athlete's sessions of that sport up to that day (1 = the longest). */
+  longest?: { rank: number; of: number };
   speedZones?: ZoneTime;
   powerZones?: ZoneTime;
   /** Seconds in each 25 W band, from 0 W. */

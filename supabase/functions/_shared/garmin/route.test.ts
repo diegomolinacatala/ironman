@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ActivitySample } from './fit.ts';
-import { distanceM, encodePolyline, HIDE_RADIUS_M, routeFromSamples, simplify, trimEnds } from './route.ts';
+import { distanceM, encodePolyline, HIDE_RADIUS_M, routeFromSamples, simplify, trimEnds, WAYPOINTS } from './route.ts';
 import type { LatLng } from './route.ts';
 
 /** Same decoder as the app (`src/domain/route.ts`). */
@@ -57,6 +57,16 @@ test('trimEnds hides the surroundings of the start and of the end', () => {
   assert.ok(out.length > 0 && out.length < points.length);
   assert.ok(out.every((p) => distanceM(points[0], p) > HIDE_RADIUS_M && distanceM(points[899], p) > HIDE_RADIUS_M));
   assert.deepEqual(trimEnds(points.slice(0, 30), HIDE_RADIUS_M), [], 'a track that never leaves the start shares nothing');
+});
+
+test('routeFromSamples: nine positions at equal shares of the way, from the start to the end', () => {
+  // Two speeds: the positions follow the metres, not the clock.
+  const slowThenFast = Array.from({ length: 600 }, (_, s) => ({ t: s, lat: 39 + (s < 400 ? s * 0.00001 : 0.004 + (s - 400) * 0.00006), lng: -0.4 }));
+  const points = routeFromSamples(slowThenFast)?.waypoints ?? [];
+  assert.equal(points.length, WAYPOINTS);
+  assert.deepEqual([points[0], points[8]], [[39, -0.4], [39.0159, -0.4]]);
+  const steps = points.slice(1).map((p, i) => p[0] - points[i][0]);
+  assert.ok(steps.every((d) => Math.abs(d - 0.0159 / 8) < 0.0002), steps.join());
 });
 
 test('routeFromSamples: whole track for the athlete, trimmed for friends, none indoors', () => {

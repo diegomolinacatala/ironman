@@ -111,7 +111,7 @@ export interface FakeState {
   profiles: Profile[];
   workouts: Workout[];
   /** GPS tracks saved with the analysis, by workout id. */
-  routes: Record<UUID, { polyline: string; shared: string | null }>;
+  routes: Record<UUID, { polyline: string; shared: string | null; waypoints: [number, number][] }>;
   series: Record<UUID, ActivitySeries>;
   races: (Race & { userId: UUID })[];
   events: (LifeEvent & { userId: UUID })[];

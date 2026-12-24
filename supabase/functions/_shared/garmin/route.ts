@@ -3,6 +3,7 @@
  * algorithm, 5 decimals ≈ 1 m), simplified with Douglas-Peucker so a long ride
  * stays in a few KB. Two versions: the whole track for the athlete and one
  * without the surroundings of the start and the end (home) for friends.
+ * And WAYPOINTS positions along it, to recognise the same route on another day.
  * The app decodes it in `src/domain/route.ts`. Pure.
  */
 import type { ActivitySample } from './fit.ts';
@@ -16,6 +17,8 @@ export interface ActivityRoute {
   polyline: string;
   /** Without the first and last HIDE_RADIUS_M; null when nothing is left to show. */
   shared: string | null;
+  /** [lat, lng] at equal shares of the way, from the start to the end. */
+  waypoints: [number, number][];
 }
 
 export const HIDE_RADIUS_M = 200;
@@ -24,6 +27,8 @@ const MAX_POINTS = 1000;
 const MIN_POINTS = 10;
 const MIN_LENGTH_M = 200;
 const M_PER_DEG = 111_320;
+/** `private.same_route()` compares them one by one: change both. */
+export const WAYPOINTS = 9;
 
 /** Metres between two close points (equirectangular: exact enough under a few hundred km). */
 export function distanceM(a: LatLng, b: LatLng): number {
@@ -108,6 +113,18 @@ function compact(points: readonly LatLng[]): string | null {
   return out.length >= 2 ? encodePolyline(out) : null;
 }
 
+function waypointsOf(points: readonly LatLng[]): [number, number][] {
+  const done = [0];
+  for (let i = 1; i < points.length; i += 1) done.push(done[i - 1] + distanceM(points[i - 1], points[i]));
+  const total = done[done.length - 1];
+  const round = (x: number) => Math.round(x * 1e4) / 1e4;
+  let i = 0;
+  return Array.from({ length: WAYPOINTS }, (_, k) => {
+    while (i < points.length - 1 && done[i] < (total * k) / (WAYPOINTS - 1)) i += 1;
+    return [round(points[i].lat), round(points[i].lng)];
+  });
+}
+
 /** null for an indoor session or one without a usable GPS track. */
 export function routeFromSamples(samples: readonly ActivitySample[]): ActivityRoute | null {
   const points = samples
@@ -119,5 +136,5 @@ export function routeFromSamples(samples: readonly ActivitySample[]): ActivityRo
   for (let i = 1; i < points.length && length < MIN_LENGTH_M; i += 1) length += distanceM(points[i - 1], points[i]);
   const polyline = length >= MIN_LENGTH_M ? compact(points) : null;
   if (!polyline) return null;
-  return { polyline, shared: compact(trimEnds(points, HIDE_RADIUS_M)) };
+  return { polyline, shared: compact(trimEnds(points, HIDE_RADIUS_M)), waypoints: waypointsOf(points) };
 }

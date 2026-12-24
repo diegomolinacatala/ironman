@@ -385,14 +385,21 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
         rowsOf(
           await db
             .from('workout_routes')
-            .upsert({ workout_id: workoutId, user_id: userId, polyline: route.polyline, shared_polyline: route.shared, updated_at: now().toISOString() })
+            .upsert({
+              workout_id: workoutId,
+              user_id: userId,
+              polyline: route.polyline,
+              shared_polyline: route.shared,
+              waypoints: route.waypoints,
+              updated_at: now().toISOString(),
+            })
             .select('workout_id'),
           'save activity route',
         );
       }
       if (series) {
         // The best efforts have their own column: ranking them must not read every series.
-        const { bests, ...streams } = series.streams;
+        const { bests, powerCurve, ...streams } = series.streams;
         rowsOf(
           await db
             .from('workout_streams')
@@ -401,7 +408,7 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
               user_id: userId,
               source: externalId.startsWith('coros:') ? 'coros' : 'garmin',
               streams,
-              bests,
+              bests: [...bests, ...powerCurve],
               heart: series.heart,
               updated_at: now().toISOString(),
             })

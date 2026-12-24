@@ -6,7 +6,7 @@ import type { TestDb } from './harness.ts';
 
 type Json = Record<string, unknown>;
 
-const STREAMS = { stepS: 10, speedMps: [3, null, 3.1], totals: { elapsedS: 30 }, splits: [], laps: [], powerCurve: [], speedZones: { seconds: [30, 0, 0, 0, 0], bounds: [3.2, 3.5, 3.8, 4] } };
+const STREAMS = { stepS: 10, speedMps: [3, null, 3.1], totals: { elapsedS: 30 }, splits: [], laps: [], speedZones: { seconds: [30, 0, 0, 0, 0], bounds: [3.2, 3.5, 3.8, 4] } };
 const HEART = { bpm: [140, null, 150], avg: 145, min: 140, max: 150, splits: [], laps: [], zones: { seconds: [0, 30, 0, 0, 0], bounds: [130, 150, 160, 170] } };
 
 describe('a session along its time', () => {
@@ -43,7 +43,11 @@ describe('a session along its time', () => {
 
   test('the athlete gets everything; a full friend, all but where the zones start; nobody else, nothing', async () => {
     const id = await session('2026-06-01', 250);
-    assert.deepEqual(await own(alex, id), { streams: { ...STREAMS, bests: [{ distanceM: 1000, seconds: 250, rank: 1, of: 1 }] }, heart: HEART });
+    assert.deepEqual(await own(alex, id), {
+      streams: { ...STREAMS, bests: [{ distanceM: 1000, seconds: 250, rank: 1, of: 1 }], powerCurve: [] },
+      heart: HEART,
+      sameRoute: [],
+    });
     assert.equal(await own(diego, id), null, 'the own function only opens own sessions');
 
     const friend = await seen(diego, id);
@@ -82,6 +86,46 @@ describe('a session along its time', () => {
     const bests = ((await own(alex, id))?.streams as Json).bests;
     // 1 and 2 June (250, 260) and 1 July (230) count; 20 July does not.
     assert.deepEqual(bests, [{ distanceM: 1000, seconds: 240, rank: 2, of: 4 }]);
+  });
+
+  test('power bests go by watts, with the best of the six weeks before; the longest one counts every session', async () => {
+    const ride = async (date: string, watts: number, distanceM: number) => {
+      const [w] = await t.asUser<{ id: string }>(alex, `insert into public.workouts (date, sport, title, duration_min, intensity) values ($1, 'bike', 'Bici', 60, 'endurance') returning id`, [date]);
+      const id = w?.id ?? '';
+      await t.asUser(alex, `update public.workouts set status = 'completed', completed = $2::jsonb where id = $1`, [id, JSON.stringify({ source: 'garmin', externalId: `b-${date}`, durationMin: 60, distanceM })]);
+      await t.admin(`insert into public.workout_streams (workout_id, user_id, source, streams, bests) values ($1, $2, 'garmin', $3::jsonb, $4::jsonb)`, [
+        id, alex, JSON.stringify(STREAMS), JSON.stringify([{ distanceM: 5000, seconds: 600 }, { seconds: 300, watts }]),
+      ]);
+      return id;
+    };
+    await ride('2026-03-01', 320, 60000);
+    await ride('2026-05-20', 280, 40000);
+    const id = await ride('2026-06-10', 300, 50000);
+    const streams = (await own(alex, id))?.streams as Json;
+    assert.deepEqual(streams.powerCurve, [{ seconds: 300, watts: 300, rank: 2, of: 3, recentW: 280 }], '320 W were more than six weeks before');
+    assert.deepEqual(streams.bests, [{ distanceM: 5000, seconds: 600, rank: 1, of: 3 }]);
+    assert.deepEqual(streams.longest, { rank: 2, of: 3 });
+  });
+
+  test('the other times on the same route: same way, same length; only the athlete sees them', async () => {
+    const waypoints = (lat: number) => Array.from({ length: 9 }, (_, i) => [lat + i * 0.01, -0.37 + (i % 2) * 0.001]);
+    const run = async (date: string, seconds: number, points: number[][], distanceM = 10000) => {
+      const id = await session(date, seconds, { distanceM });
+      await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, waypoints) values ($1, $2, 'x', $3::jsonb)`, [id, alex, JSON.stringify(points)]);
+      return id;
+    };
+    const first = await run('2026-08-01', 250, waypoints(39.4));
+    const id = await run('2026-08-08', 240, waypoints(39.4005));
+    await run('2026-08-09', 240, waypoints(39.5));
+    await run('2026-08-10', 240, waypoints(39.4), 12000);
+    await run('2026-08-11', 240, [...waypoints(39.4)].reverse());
+    assert.deepEqual((await own(alex, id))?.sameRoute, [
+      { workoutId: id, date: '2026-08-08', seconds: 3000, distanceM: 10000 },
+      { workoutId: first, date: '2026-08-01', seconds: 3000, distanceM: 10000 },
+    ]);
+    assert.equal((await seen(diego, id))?.sameRoute, undefined);
+    assert.ok(!/waypoints|39\.4/.test(JSON.stringify(await seen(diego, id))));
+    await assert.rejects(t.asUser(alex, `update public.workout_routes set waypoints = null where workout_id = $1`, [id]), /permission denied/);
   });
 
   test('a session that is no longer that activity shows no series', async () => {

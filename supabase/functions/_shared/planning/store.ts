@@ -246,7 +246,7 @@ export interface PlanningWriter {
     workoutId: UUID,
     externalId: string,
     analysis: Partial<CompletedData>,
-    route?: { polyline: string; shared: string | null } | null,
+    route?: { polyline: string; shared: string | null; waypoints: [number, number][] } | null,
     series?: ActivitySeries | null,
   ): Promise<boolean>;
   /** Finds a workout already linked to an external activity (external_id or completed.externalId). */

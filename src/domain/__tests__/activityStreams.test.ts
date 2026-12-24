@@ -81,7 +81,9 @@ test('the watch standing still with the clock running is not moving time', () =>
 test('uphill the pace on the flat is faster than the real one', () => {
   expect(slopeCost(0)).toBe(1);
   expect(slopeCost(0.1)).toBeCloseTo(1.66, 2);
-  expect(slopeCost(-0.1)).toBeLessThan(1);
+  // Downhill helps at most a little, near −9 %, and a steep descent costs again.
+  expect(slopeCost(-0.0875)).toBeCloseTo(0.88, 2);
+  expect(slopeCost(-0.2)).toBeGreaterThan(1);
   const file = { samples: samples(900, (s) => ({ speedMps: 3, distanceM: s * 3, altitudeM: 100 + s * 0.15 })) };
   const { streams } = built({ sport: 'run', file });
   expect(streams.totals.ascentM).toBeGreaterThan(125);

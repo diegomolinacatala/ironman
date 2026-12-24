@@ -214,11 +214,16 @@ function climb(altitude: readonly number[]): { up: number; down: number } {
 }
 
 const SLOPE_REACH_M = 20;
-const MAX_SLOPE = 0.45;
+const MAX_SLOPE = 0.3;
 
-/** Energy cost of running on a slope against the flat (Minetti et al., J Appl Physiol 93, 2002). */
+/**
+ * Effort of running on a slope against the flat. Uphill, the energy cost of Minetti et al. (J Appl Physiol
+ * 93, 2002). Downhill that curve gives back far more than real runs do: there, a parabola through what
+ * Strava published of its runners' heart rate, 12 % at most, near −9 %.
+ */
 export function slopeCost(slope: number): number {
   const i = Math.max(-MAX_SLOPE, Math.min(MAX_SLOPE, slope));
+  if (i < 0) return 1 + 2.8 * i + 16 * i * i;
   return (((((155.4 * i - 30.4) * i - 43.3) * i + 46.3) * i + 19.5) * i + 3.6) / 3.6;
 }
 

@@ -1466,6 +1466,10 @@ export interface BestEffort {
 export interface PowerBest {
   seconds: number;
   watts: number;
+  rank?: number;
+  of?: number;
+  /** Best of the six weeks before this session, W. */
+  recentW?: number;
 }
 
 export interface ActivityTotals {
@@ -1506,6 +1510,8 @@ export interface ActivityStreams {
   laps: ActivitySegment[];
   bests: BestEffort[];
   powerCurve: PowerBest[];
+  /** Position of its distance among the athlete's sessions of that sport up to that day (1 = the longest). */
+  longest?: { rank: number; of: number };
   speedZones?: ZoneTime;
   powerZones?: ZoneTime;
   /** Seconds in each 25 W band, from 0 W. */
@@ -1522,4 +1528,20 @@ export interface ActivityHeart {
   /** Mean of each split and of each lap, in the order of `ActivityStreams`. */
   splits: StreamSeries;
   laps: StreamSeries;
+}
+
+/** One of the athlete's sessions over the same route (only they see it). */
+export interface SameRouteSession {
+  workoutId: UUID;
+  date: ISODate;
+  seconds: number;
+  distanceM: number;
+}
+
+/** What a session has along its time (`get_workout_streams`, `get_feed_activity`); a part it lacks, or that is not shared, is null. */
+export interface ActivityDetail {
+  streams: ActivityStreams;
+  heart: ActivityHeart | null;
+  /** Newest first, this one included; empty for a friend's session. */
+  sameRoute: SameRouteSession[];
 }

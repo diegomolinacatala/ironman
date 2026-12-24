@@ -3,13 +3,14 @@
 -- 1. workout_streams: series, zones, splits, laps and best efforts of a session (domain/activityStreams.ts),
 --    written by the Garmin and COROS syncs from the activity file. `heart` holds everything that comes
 --    from the heart rate, apart from the rest, so that leaving it out is leaving out one column. `bests`
---    is apart too: ranking them must not read every series.
+--    is apart too: ranking them must not read every series. workout_routes.waypoints: positions along the
+--    track, to recognise the same route on another day.
 -- 2. profiles.share_heart_rate: whether friends with visibility 'full' also see the heart rate.
 --    profiles.coros_files: the athlete agreed to bring the file of each COROS session.
 -- 3. get_feed_activity(): adds `streams` and `heart`. The heart rate (also its mean, maximum, drift and
 --    decoupling) only with share_heart_rate. A friend never gets where the zones start: it would tell
 --    the athlete's thresholds.
--- 4. get_workout_streams(): the same for the athlete's own session.
+-- 4. get_workout_streams(): the same for the athlete's own session, plus the other times on that route.
 -- 5. save_workout_heart(): the heart rate the iPhone reads from Apple Salud.
 
 create table if not exists public.workout_streams (
@@ -17,7 +18,8 @@ create table if not exists public.workout_streams (
   user_id uuid not null references public.profiles (id) on delete cascade,
   source text not null check (source in ('garmin', 'coros', 'healthkit')),
   streams jsonb not null check (jsonb_typeof(streams) = 'object' and octet_length(streams::text) <= 131072),
-  bests jsonb not null default '[]' check (jsonb_typeof(bests) = 'array' and jsonb_array_length(bests) <= 20),
+  -- [{distanceM, seconds}, …, {seconds, watts}, …]
+  bests jsonb not null default '[]' check (jsonb_typeof(bests) = 'array' and jsonb_array_length(bests) <= 40),
   heart jsonb check (heart is null or (jsonb_typeof(heart) = 'object' and octet_length(heart::text) <= 32768)),
   updated_at timestamptz not null default now()
 );
@@ -28,12 +30,16 @@ alter table public.workout_streams enable row level security;
 revoke all on public.workout_streams from public, anon, authenticated;
 grant all on public.workout_streams to service_role;
 
+alter table public.workout_routes add column if not exists waypoints jsonb
+  check (waypoints is null or (jsonb_typeof(waypoints) = 'array' and jsonb_array_length(waypoints) = 9));
+
 alter table public.profiles add column if not exists share_heart_rate boolean not null default true;
 alter table public.profiles add column if not exists coros_files boolean not null default false;
 grant update (share_heart_rate, coros_files) on public.profiles to authenticated;
 
 -- What a session has along its time: {streams, heart}; null when it has no series, or when it is no
--- longer the activity they came from (undone and marked by hand). The callers check who is asking.
+-- longer the activity they came from (undone and marked by hand). Its best efforts carry their position
+-- among the athlete's sessions of that sport up to that day. The callers check who is asking.
 create or replace function private.workout_series(p_workout_id uuid, p_own boolean, p_heart boolean)
 returns jsonb
 language sql
@@ -42,40 +48,100 @@ security definer
 set search_path = ''
 as $$
   with target as (
-    select s.*, w.sport, w.date
+    select s.*, w.sport, w.date, private.jsonb_number(w.completed -> 'distanceM') as metres
     from public.workout_streams s
     join public.workouts w on w.id = s.workout_id
     where s.workout_id = p_workout_id and w.status = 'completed' and w.completed ->> 'externalId' is not null
   ),
-  -- The same distances in the athlete's other sessions of that sport up to that day.
+  mine as (
+    select b.value, private.jsonb_number(b.value -> 'distanceM') as metres,
+      private.jsonb_number(b.value -> 'seconds') as seconds, private.jsonb_number(b.value -> 'watts') as watts
+    from target t
+    cross join lateral jsonb_array_elements(t.bests) b
+  ),
   others as (
-    select private.jsonb_number(b.value -> 'distanceM') as distance, private.jsonb_number(b.value -> 'seconds') as seconds
+    select w.date, private.jsonb_number(b.value -> 'distanceM') as metres,
+      private.jsonb_number(b.value -> 'seconds') as seconds, private.jsonb_number(b.value -> 'watts') as watts
     from target t
     join public.workout_streams s on s.user_id = t.user_id and s.workout_id <> t.workout_id
     join public.workouts w on w.id = s.workout_id and w.sport = t.sport and w.date <= t.date and w.status = 'completed'
     cross join lateral jsonb_array_elements(s.bests) b
   ),
-  ranked as (
-    select jsonb_agg(
-      b.value || jsonb_build_object(
-        'rank', 1 + (select count(*) from others o where o.distance = b.distance and o.seconds < b.seconds),
-        'of', 1 + (select count(*) from others o where o.distance = b.distance)
-      ) order by b.distance
-    ) as bests
-    from (
-      select e.value, private.jsonb_number(e.value -> 'distanceM') as distance, private.jsonb_number(e.value -> 'seconds') as seconds
-      from target t
-      cross join lateral jsonb_array_elements(t.bests) e
-    ) b
+  longest as (
+    select jsonb_build_object('rank', 1 + count(*) filter (where d.metres > t.metres), 'of', count(*)) as place
+    from target t
+    join lateral (
+      select private.jsonb_number(w.completed -> 'distanceM') as metres
+      from public.workouts w
+      where w.user_id = t.user_id and w.sport = t.sport and w.status = 'completed' and w.date <= t.date
+    ) d on d.metres > 0
+    where t.metres > 0
   )
   select jsonb_build_object(
     'streams',
-    (case when p_own then t.streams else t.streams #- '{speedZones,bounds}' #- '{powerZones,bounds}' end)
-      || jsonb_build_object('bests', coalesce(r.bests, '[]'::jsonb)),
+    (case when p_own then t.streams else t.streams #- '{speedZones,bounds}' #- '{powerZones,bounds}' end) || jsonb_build_object(
+      -- Fastest time over each distance.
+      'bests', coalesce((
+        select jsonb_agg(m.value || jsonb_build_object(
+          'rank', 1 + (select count(*) from others o where o.metres = m.metres and o.seconds < m.seconds),
+          'of', 1 + (select count(*) from others o where o.metres = m.metres)
+        ) order by m.metres)
+        from mine m where m.metres is not null
+      ), '[]'::jsonb),
+      -- Best power over each duration, also against the six weeks before.
+      'powerCurve', coalesce((
+        select jsonb_agg(m.value || jsonb_build_object(
+          'rank', 1 + (select count(*) from others o where o.metres is null and o.seconds = m.seconds and o.watts > m.watts),
+          'of', 1 + (select count(*) from others o where o.metres is null and o.seconds = m.seconds),
+          'recentW', (select max(o.watts) from others o where o.metres is null and o.seconds = m.seconds and o.date >= t.date - 42)
+        ) order by m.seconds)
+        from mine m where m.watts is not null
+      ), '[]'::jsonb),
+      'longest', (select l.place from longest l where (l.place ->> 'of')::int > 0)
+    ),
     'heart',
     case when p_heart then case when p_own then t.heart else t.heart #- '{zones,bounds}' end end
   )
-  from target t, ranked r;
+  from target t;
+$$;
+
+-- The athlete's sessions over the route of this one, newest first, itself included: same sport, about the
+-- same length and every waypoint close (150 m, or 2 % of the way on a long one). Only for the athlete.
+create or replace function private.same_route(p_workout_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with target as (
+    select w.user_id, w.sport, r.waypoints, private.jsonb_number(w.completed -> 'distanceM') as metres
+    from public.workout_routes r
+    join public.workouts w on w.id = r.workout_id
+    where r.workout_id = p_workout_id and r.waypoints is not null
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('workoutId', m.id, 'date', m.date, 'seconds', m.seconds, 'distanceM', m.metres)
+    order by m.date desc, m.start_time desc nulls last), '[]'::jsonb)
+  from (
+    select w.id, w.date, w.start_time, private.jsonb_number(w.completed -> 'distanceM') as metres,
+      coalesce(
+        private.jsonb_number(s.streams #> '{totals,movingS}'),
+        private.jsonb_number(w.completed -> 'durationMin') * 60
+      ) as seconds
+    from target t
+    join public.workouts w on w.user_id = t.user_id and w.sport = t.sport and w.status = 'completed'
+      and private.jsonb_number(w.completed -> 'distanceM') between t.metres * 0.95 and t.metres * 1.05
+    join public.workout_routes r on r.workout_id = w.id and r.waypoints is not null
+    left join public.workout_streams s on s.workout_id = w.id
+    where not exists (
+      select 1 from generate_series(0, 8) i
+      where power((r.waypoints -> i ->> 0)::float8 - (t.waypoints -> i ->> 0)::float8, 2)
+        + power(((r.waypoints -> i ->> 1)::float8 - (t.waypoints -> i ->> 1)::float8) * cos(radians((t.waypoints -> i ->> 0)::float8)), 2)
+        > power(greatest(150, t.metres::float8 * 0.02) / 111320, 2)
+    )
+    order by w.date desc, w.start_time desc nulls last
+    limit 20
+  ) m;
 $$;
 
 create or replace function public.get_feed_activity(p_event_id uuid)
@@ -134,7 +200,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select jsonb_strip_nulls(private.workout_series(w.id, true, true))
+  select jsonb_strip_nulls(private.workout_series(w.id, true, true) || jsonb_build_object('sameRoute', private.same_route(w.id)))
   from public.workouts w
   where w.id = p_workout_id and w.user_id = private.require_uid();
 $$;
@@ -214,6 +280,7 @@ end;
 $$;
 
 revoke all on function private.workout_series(uuid, boolean, boolean) from public, anon, authenticated;
+revoke all on function private.same_route(uuid) from public, anon, authenticated;
 revoke all on function private.is_number_list(jsonb, int) from public, anon, authenticated;
 revoke all on function public.get_feed_activity(uuid) from public, anon;
 revoke all on function public.get_workout_streams(uuid) from public, anon;
