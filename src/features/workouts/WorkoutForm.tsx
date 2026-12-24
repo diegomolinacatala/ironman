@@ -47,7 +47,7 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
 
   return (
     <View style={styles.root}>
-      <Section label="Deporte" info={state.sport === 'brick' ? 'brick' : undefined}>
+      <Section label={state.sport === 'brick' ? 'Deporte: brick' : 'Deporte'} info={state.sport === 'brick' ? 'brick' : undefined}>
         <SportPicker value={state.sport} onChange={(sport) => onChange(changeSport(state, sport))} />
       </Section>
       {templates.length > 0 ? (
@@ -103,7 +103,7 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
             <IntensityPicker value={state.intensity} onChange={(i) => set('intensity', i)} />
             <TargetPreview state={state} thresholds={thresholds} raceDistance={raceDistance} />
           </Section>
-          <Row>
+          <Row gap="lg">
             <Chip label="Sesión clave" selected={state.isKey} onPress={() => set('isKey', !state.isKey)} />
             <InfoButton term="keySession" />
           </Row>

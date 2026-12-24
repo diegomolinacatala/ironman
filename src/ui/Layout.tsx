@@ -302,7 +302,7 @@ export function Metric({ value, unit, label, size = 'large', align = 'left', ton
   const deep = tone === 'onDeep';
   const spoken = [value, unit, label].filter((part) => part !== undefined && part !== '').join(' ');
   const figure = (
-    <View accessible accessibilityLabel={spoken} style={center ? styles.metricCenter : undefined}>
+    <View accessible accessibilityLabel={spoken} style={[center && styles.metricCenter, info && styles.metricFigure]}>
       <View style={styles.metricLine}>
         <Text variant={size === 'large' ? 'metric' : 'metricSmall'} style={deep ? { color: WHITE } : undefined}>
           {value}
@@ -463,6 +463,7 @@ const styles = StyleSheet.create({
   metricLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
   metricCenter: { alignItems: 'center' },
   metricInfo: { alignItems: 'flex-end' },
+  metricFigure: { flexShrink: 1 },
   metricUnit: { fontFamily: fonts.bodyMedium },
   avatar: { alignItems: 'center', justifyContent: 'center' },
 });

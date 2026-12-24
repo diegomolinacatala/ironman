@@ -161,6 +161,35 @@ describe('Carreras', () => {
     expect(await screen.findByText('Patada suave para despertar las piernas antes de la transición.')).toBeTruthy();
   });
 
+  test('the food sheet explains its grams and its salt, and not the salt of a short race', async () => {
+    const info = (term: 'carbsPerHour' | 'sodium') => screen.queryAllByRole('button', { name: `Información sobre ${GLOSSARY[term].title}` });
+    mockRaces = [race('a', 12)];
+    await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Nutrición\./ }));
+    expect(await screen.findByText('En la bici · 70 g/h')).toBeTruthy();
+    expect([info('carbsPerHour').length, info('sodium').length]).toEqual([1, 1]);
+  });
+
+  test('the sheet of a leg explains the word of its target: FTP, or RPE without thresholds', async () => {
+    mockRaces = [race('a', 12)];
+    const { unmount } = await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Bici\./ }));
+    expect(await screen.findByRole('button', { name: 'Información sobre FTP' })).toBeTruthy();
+    await unmount();
+    mockThresholds = {};
+    await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Bici\./ }));
+    expect(await screen.findByRole('button', { name: 'Información sobre Esfuerzo (RPE)' })).toBeTruthy();
+  });
+
+  test('a short race drinks water: nothing to explain', async () => {
+    mockRaces = [race('s', 12, { distance: 'run_5k' })];
+    await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Nutrición\./ }));
+    expect(await screen.findByText('Durante la carrera')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Información sobre (Hidratos|Sodio)/ })).toBeNull();
+  });
+
   test('without thresholds: a link to add them', async () => {
     mockThresholds = {};
     mockRaces = [race('a', 10, { distance: 'olympic' })];

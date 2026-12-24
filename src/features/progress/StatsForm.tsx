@@ -23,7 +23,7 @@ export function StatsForm({ series, race }: { series: PmcSeries; race: Pick<Race
         <View style={styles.metrics}>
           <Metric value={formatInt(point.ctl)} label="Forma" info="fitness" />
           <Metric value={formatInt(point.atl)} label="Fatiga" info="fatigue" />
-          <Metric value={formatInt(point.tsb)} label={formWord(point.tsb)} info="freshness" />
+          <Metric value={formatInt(point.tsb)} label={`Frescura · ${formWord(point.tsb)}`} info="freshness" />
         </View>
         {isToday ? <Text variant="callout">{interpretFreshness(point.tsb).text}</Text> : null}
         {isToday && series.balance?.warning ? (
@@ -42,5 +42,5 @@ export function StatsForm({ series, race }: { series: PmcSeries; race: Pick<Race
 }
 
 const styles = StyleSheet.create({
-  metrics: { flexDirection: 'row', gap: space.xl },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.md },
 });

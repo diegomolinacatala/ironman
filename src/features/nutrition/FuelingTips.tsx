@@ -2,11 +2,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { formatDuration } from '@/domain/dates';
 import { fuelingHint } from '@/domain/fueling';
+import type { TermId } from '@/domain/glossary';
 import { intensityLabel } from '@/domain/labels';
 import type { Workout } from '@/domain/types';
-import { List, ListRow, Sheet, Text, fonts, sportIcon, space, useSheetTarget, useTheme } from '@/ui';
+import { InfoButton, List, ListRow, Sheet, Text, fonts, sportIcon, space, useSheetTarget, useTheme } from '@/ui';
 
-function TipLine({ label, text }: { label: string; text: string }) {
+function TipLine({ label, text, info }: { label: string; text: string; info?: TermId }) {
   return (
     <View style={styles.tipLine}>
       <Text variant="caption" color="textMuted" style={styles.tipLabel}>
@@ -15,11 +16,12 @@ function TipLine({ label, text }: { label: string; text: string }) {
       <Text variant="callout" style={styles.flex}>
         {text}
       </Text>
+      {info ? <InfoButton term={info} /> : null}
     </View>
   );
 }
 
-function hintOf(workout: Workout) {
+export function hintOf(workout: Workout) {
   return fuelingHint({ sport: workout.sport, durationMin: workout.durationMin, intensity: workout.intensity });
 }
 
@@ -50,7 +52,7 @@ export function FuelingTips({ workouts }: { workouts: readonly Workout[] }) {
         {hint ? (
           <View style={styles.tips}>
             <TipLine label="Antes" text={hint.before} />
-            {hint.during ? <TipLine label="Durante" text={hint.during} /> : null}
+            {hint.during ? <TipLine label="Durante" text={hint.during} info={/\bsodio\b/.test(hint.during) ? 'sodium' : undefined} /> : null}
             <TipLine label="Después" text={hint.after} />
             <Text variant="caption" color="textMuted">
               Orientación general, no es consejo médico.

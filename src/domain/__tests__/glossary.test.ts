@@ -17,6 +17,6 @@ describe('glossary', () => {
   test.each(entries)('%s follows the copy rules and names no trademark', (_id, { title, text }) => {
     const copy = `${title} ${text}`;
     expect(copy).not.toMatch(/[!¡—–]|\p{Extended_Pictographic}/u);
-    expect(copy).not.toMatch(/\b(TSS|CTL|ATL|TSB|IF|NP|Ironman)\b|70[.,]3/i);
+    expect(copy).not.toMatch(/\b(TSS|CTL|ATL|TSB|IF|NP|normalizad[ao]|Ironman)\b|70[.,]3/i);
   });
 });

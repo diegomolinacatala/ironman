@@ -30,7 +30,7 @@ export const GLOSSARY = {
   },
   maxHr: {
     title: 'FC máxima',
-    text: 'Son las pulsaciones por minuto más altas a las que llega tu corazón en un esfuerzo a tope. Sirven para calcular tus zonas de pulso si no sabes tu FC umbral. La fórmula de 220 menos la edad es una media y puede fallar en más de diez pulsaciones: vale más un dato medido.',
+    text: 'Son las pulsaciones por minuto más altas a las que llega tu corazón en un esfuerzo a tope; con ellas la app calcula tus zonas si no sabes tu FC umbral. La fórmula de 220 menos la edad puede fallar en más de diez pulsaciones. Si tienes un problema de corazón, habla con tu médico antes de medirla a tope.',
   },
   thresholdHr: {
     title: 'FC umbral',
@@ -38,15 +38,15 @@ export const GLOSSARY = {
   },
   restingHr: {
     title: 'FC en reposo',
-    text: 'Son las pulsaciones por minuto de tu corazón en calma, mejor medidas al despertar. En adultos lo normal es de 60 a 100, y quien entrena resistencia suele tenerlas más bajas. Si un día suben frente a tu media, puede ser por estrés, calor, una mala noche o una enfermedad: es una pista, no un diagnóstico.',
+    text: 'Son las pulsaciones por minuto de tu corazón en calma, mejor medidas al despertar. En adultos lo normal es de 60 a 100, y menos en quien entrena resistencia. Si un día suben, puede ser estrés, calor, una mala noche o una enfermedad; si siguen fuera de lo tuyo o notas mareos, consulta a un médico.',
   },
   zones: {
     title: 'Zonas',
-    text: 'Son cinco niveles de esfuerzo, del más suave al más duro: recuperación (Z1), fondo (Z2), tempo (Z3), umbral (Z4) y VO2 (Z5). Tus umbrales dan a cada uno su ritmo, su pulso o sus vatios; el RPE es lo que te cuesta, del 1 al 10. Respetarlos hace que lo suave sea suave de verdad y llegues con fuerzas a lo duro.',
+    text: 'Son cinco niveles de esfuerzo, de menos a más: recuperación (Z1), fondo (Z2), tempo (Z3), umbral (Z4) y VO2 (Z5); el ritmo de carrera es el de tu prueba. Tus umbrales les ponen ritmo, pulso o vatios; el RPE es lo que te cuesta, del 1 al 10. Respetarlos hace que lo suave sea suave y llegues con fuerzas a lo duro.',
   },
   rpe: {
     title: 'Esfuerzo (RPE)',
-    text: 'Es lo duro que se hace el entreno entero, del 1, un paseo, al 10, al límite. Completa lo que dice el reloj, porque también recoge el calor, el sueño o el estrés. Si no hay datos del reloj, la app calcula con él la carga de la sesión.',
+    text: 'Es lo duro que se hace un esfuerzo, del 1, un paseo, al 10, al límite. Completa lo que dice el reloj, porque también recoge el calor, el sueño o el estrés. Al terminar cuenta el entreno entero: si no hay datos del reloj, la app calcula con él la carga, salvo en fuerza y movilidad.',
   },
   intensityModel: {
     title: 'Polarizado y piramidal',
@@ -64,15 +64,15 @@ export const GLOSSARY = {
   },
   fatigue: {
     title: 'Fatiga',
-    text: 'Es la media de tu carga de la última semana, así que cambia deprisa. Sube con varios días duros seguidos y baja en cuanto descansas. Tenerla alta es normal en las semanas fuertes; lo importante es bajarla antes de competir.',
+    text: 'Es la media de tu carga de la última semana, así que cambia deprisa. Sube con varios días duros seguidos y baja en cuanto descansas. Tenerla alta unos días es normal en las semanas fuertes; si pasan semanas sin que baje, toca descansar, y a la carrera conviene llegar con ella baja.',
   },
   freshness: {
     title: 'Frescura',
-    text: 'Es tu forma física menos tu fatiga. En positivo, has descansado; en negativo, arrastras cansancio, algo normal cuando entrenas fuerte. Lo que buscas es llegar a la carrera en positivo.',
+    text: 'Es tu forma física menos tu fatiga al empezar el día, antes de entrenar. En positivo, has descansado; en negativo, arrastras cansancio, algo normal cuando entrenas fuerte. Lo que buscas es llegar a la carrera en positivo.',
   },
   intensitySplit: {
     title: 'Reparto de intensidad',
-    text: 'Es cómo se reparte tu tiempo entre las zonas, de recuperación, lo más suave, a VO2, lo más duro, según lo que pedía cada sesión; el ritmo de carrera cuenta en la zona de tu prueba. En resistencia lo habitual es que la mayor parte sea suave: así sumas horas y llegas con fuerzas a lo duro.',
+    text: 'Es cuánto tiempo has entrenado en cada zona, de la más suave, recuperación, a la más dura, VO2. Sale de lo que pedía cada sesión; el ritmo de carrera suma en la zona propia de tu distancia. En resistencia lo habitual es que la mayor parte sea suave: así llegas con fuerzas a lo duro.',
   },
   easyRuns: {
     title: 'Rodajes suaves',
@@ -80,13 +80,13 @@ export const GLOSSARY = {
   },
   compliance: {
     title: 'Cumplimiento',
-    text: 'Es la parte del tiempo previsto que has entrenado; alargar una sesión no compensa otra que falta. Con el 80 % o más la semana cuenta como cumplida, desde el 50 % como desviada y por debajo como muy desviada. Si no llegas semana tras semana, conviene ajustar el plan a tu vida.',
+    text: 'Es la parte del tiempo previsto hasta hoy que has entrenado, sin contar las sesiones que saltas; alargar una no compensa otra que falta. Con el 80 % o más la semana cuenta como cumplida, desde el 50 % como desviada y por debajo como muy desviada. Si no llegas semana tras semana, ajusta el plan a tu vida.',
   },
 
   // Recovery
   recovery: {
     title: 'Recuperación',
-    text: 'Junta tres señales de cómo te sientan el entreno y el descanso: VFC, pulso en reposo y sueño, cada una frente a tu rango habitual. Si varias empeoran a la vez durante unos días, conviene aflojar. Es una orientación, no un diagnóstico.',
+    text: 'Junta tres señales de cómo te sientan el entreno y el descanso: variabilidad del pulso (VFC), pulso en reposo y sueño, cada una frente a tu rango habitual. Si varias empeoran a la vez durante unos días, conviene aflojar. Es una orientación, no un diagnóstico.',
   },
   hrv: {
     title: 'VFC',
@@ -94,7 +94,7 @@ export const GLOSSARY = {
   },
   readiness: {
     title: 'Disposición',
-    text: 'Resume de 0 a 100 cómo llegas hoy al entreno, con tu sueño, tu pulso, tu VFC y lo que respondes por la mañana. Cuanto más baja, más conviene suavizar la sesión. Es una orientación, no un diagnóstico: si te encuentras mal, hazle caso a tu cuerpo.',
+    text: 'Resume de 0 a 100 cómo llegas hoy al entreno, con tu sueño, tu pulso y su variabilidad (VFC), la recuperación que dé tu reloj y lo que respondes por la mañana. Cuanto más baja, más conviene suavizar la sesión. Es una orientación, no un diagnóstico: si te encuentras mal, hazle caso a tu cuerpo.',
   },
   bodyBattery: {
     title: 'Body Battery',
@@ -102,13 +102,13 @@ export const GLOSSARY = {
   },
   sleepScore: {
     title: 'Puntuación de sueño',
-    text: 'Es la nota que tu reloj le pone a la noche, hasta 100, según cuánto y cómo has dormido. Una noche floja importa poco; varias seguidas ayudan a entender por qué te cuesta entrenar. Cada marca la calcula a su manera, así que compárala solo contigo.',
+    text: 'Es la nota que tu reloj le pone a la noche, hasta 100, según cuánto y cómo has dormido. Una mala noche puede notarse al día siguiente; varias seguidas ayudan a entender por qué te cuesta entrenar. Cada marca la calcula a su manera, así que compárala solo contigo.',
   },
 
   // Plan
   phases: {
     title: 'Semanas y fases',
-    text: 'En las semanas de carga sumas horas poco a poco y, tras dos o tres, una de descarga deja que el cuerpo las asimile. Las fases marcan en qué te centras: base, en la resistencia; construcción, en lo que pide la prueba; pico y afinamiento, en llegar con las piernas frescas. Así cada semana tiene un fin.',
+    text: 'En las semanas de carga sumas horas poco a poco y, tras dos o tres, una de descarga deja que el cuerpo las asimile. Las fases marcan en qué te centras: base, en la resistencia; construcción, en lo que pide la prueba; pico y afinamiento, en llegar con las piernas frescas. Así cada semana tiene su porqué.',
   },
   recoveryWeek: {
     title: 'Descarga',
@@ -124,13 +124,13 @@ export const GLOSSARY = {
   },
   brick: {
     title: 'Brick',
-    text: 'Es una sesión con dos deportes seguidos, casi siempre bici y carrera a pie sin descanso en medio. Sirve para acostumbrar las piernas a correr cuando vienen cansadas de pedalear, como en un triatlón. Que los primeros minutos corriendo se noten raros es normal.',
+    text: 'Es una sesión con dos deportes seguidos, casi siempre bici y carrera a pie sin descanso en medio. Sirve para acostumbrar las piernas a correr cuando vienen cansadas de pedalear, como en un triatlón. Que las piernas pesen los primeros minutos es normal.',
   },
 
   // Races and ranking
   prediction: {
     title: 'Previsión',
-    text: 'Es el tiempo que puedes esperar en la carrera, del mejor caso al más prudente, calculado sobre todo con tus umbrales. Supone un recorrido llano, sin viento, y que sigues el plan. Sirve para elegir con qué ritmo salir; no es una promesa.',
+    text: 'Es el tiempo que puedes esperar en la carrera, del mejor caso al más prudente, calculado sobre todo con tus umbrales: el ritmo y los vatios que aguantas una hora. Supone un recorrido llano, sin viento, y que sigues el plan. Sirve para elegir con qué ritmo salir; no es una promesa.',
   },
   score: {
     title: 'Nota',
@@ -138,7 +138,7 @@ export const GLOSSARY = {
   },
   league: {
     title: 'Puntos del ranking',
-    text: `Suma hasta ${LEAGUE.compliance} puntos por hacer tu plan, hasta ${LEAGUE.execution} por la nota media de tus sesiones y hasta ${LEAGUE.consistency} por las veces que entrenas, que se completan con ${LEAGUE.consistencySessions}. Cada cual se mide con su propio plan, así que no gana quien más horas entrena. Hacen falta ${LEAGUE.minSessions} sesiones, y una lesión o enfermedad registrada no penaliza.`,
+    text: `Suma hasta ${LEAGUE.compliance} puntos por hacer tu plan, hasta ${LEAGUE.execution} por lo bien que te salieron las sesiones (la nota) y hasta ${LEAGUE.consistency} por constancia: con ${LEAGUE.consistencySessions} sesiones del plan los tienes todos. Cada cual se mide con su propio plan, así que no gana quien más horas entrena. Hacen falta ${LEAGUE.minSessions} sesiones para puntuar.`,
   },
 
   // Food
@@ -152,24 +152,24 @@ export const GLOSSARY = {
   },
   carbLoading: {
     title: 'Carga de hidratos',
-    text: 'Es comer más hidratos de lo normal uno o dos días antes de una carrera larga, para salir con las reservas de los músculos llenas. Tiene sentido en esfuerzos de más de hora y media; en los cortos no hace falta. Ensáyala antes de un entreno largo, para saber qué te sienta bien.',
+    text: 'Es comer más hidratos de lo normal uno o dos días antes de una carrera larga, para salir con las reservas de los músculos llenas. Solo tiene sentido en esfuerzos de más de hora y media, y conviene ensayarla antes. Es una guía para adultos sanos: si tienes diabetes, háblalo con tu médico.',
   },
   carbsPerHour: {
     title: 'Hidratos por hora (g/h)',
-    text: 'Son los gramos de hidratos que conviene tomar en cada hora de esfuerzo; un gel suele llevar unos 25. Hasta una hora basta con agua, y cuanto más largo es el entreno, más hacen falta. Sirven para no quedarte sin energía, y conviene ensayarlos para acostumbrar el estómago.',
+    text: 'Son los gramos de hidratos que conviene tomar en cada hora de esfuerzo; un gel suele llevar unos 25. Hasta una hora suele bastar con agua; en los entrenos largos evitan que te quedes sin energía, y conviene ensayarlos. Es una guía para adultos sanos: si tienes diabetes, sigue la pauta de tu médico.',
   },
   sodium: {
     title: 'Sodio',
-    text: 'Es la parte de la sal que pierdes al sudar. Conviene reponerlo en esfuerzos de más de dos horas, con calor o si sudas mucho; en los cortos no hace falta. No compensa beber de más: pasarse mucho de agua también es peligroso.',
+    text: 'Es un mineral de la sal, y lo pierdes al sudar. Conviene reponerlo en esfuerzos de más de dos horas, y antes si hace calor o sudas mucho; en los cortos no hace falta. No te protege si bebes agua de más, que también es peligroso, y si te han pedido comer con poca sal, pregunta a tu médico.',
   },
 
   // Watch data of one activity: also read on a friend's, so nothing says «tu»
   avgHr: {
     title: 'FC media',
-    text: 'Son las pulsaciones por minuto de media en toda la sesión. Dicen si se fue en la zona prevista y, frente a sesiones parecidas, si el mismo ritmo cuesta menos que antes. El calor y el cansancio las suben.',
+    text: 'Son las pulsaciones por minuto de media en toda la sesión. Dicen si se fue en la zona prevista y, frente a sesiones parecidas, si el mismo ritmo cuesta menos que antes. El calor las sube, y el cansancio también las cambia.',
   },
   normalizedPower: {
-    title: 'Potencia normalizada',
+    title: 'Potencia media ponderada',
     text: 'Es la potencia constante que habría cansado lo mismo que la salida real, con sus cuestas, acelerones y paradas. Por eso casi siempre sale más alta que la media. Cuanto más se parecen las dos, más regular fue el esfuerzo.',
   },
   best20: {
@@ -183,6 +183,34 @@ export const GLOSSARY = {
   efficiency: {
     title: 'Eficiencia',
     text: 'Compara lo rápido que se fue con las pulsaciones que costó, frente a otras sesiones suaves parecidas. Si mejora, se va más deprisa con el mismo pulso, que suele ser señal de más resistencia. Mira la tendencia: el calor y las cuestas también cuentan.',
+  },
+  cadence: {
+    title: 'Cadencia',
+    text: 'Son los pasos por minuto al correr, las vueltas de pedal por minuto en bici o las brazadas por minuto al nadar. No hay una cifra buena para todos: cambia con la velocidad, las cuestas y cada persona. Sirve para ver si el gesto se mantiene cuando llega el cansancio.',
+  },
+  swolf: {
+    title: 'SWOLF',
+    text: 'Suma los segundos y las brazadas de cada largo: 30 segundos y 15 brazadas dan 45. Cuanto más bajo, más se avanza con cada brazada, y por eso sirve para ver si mejora la técnica. Solo se puede comparar con uno mismo y en piscinas igual de largas.',
+  },
+  flatPace: {
+    title: 'Ritmo en llano',
+    text: 'Es el ritmo que se habría llevado en llano con el mismo esfuerzo. Cuesta arriba sale más rápido que el real y, en bajadas suaves, más lento. Sirve para comparar tramos y recorridos con distinto desnivel; es una estimación.',
+  },
+  relativeIntensity: {
+    title: 'Intensidad (%)',
+    text: 'Compara la potencia media ponderada de la salida con el FTP, la que se puede sostener una hora, más o menos. Una salida de recuperación suele quedar por debajo del 75 %; cerca del 100 % es ir casi al límite durante una hora. Sirve para saber si lo suave fue suave de verdad.',
+  },
+  work: {
+    title: 'Trabajo (kJ)',
+    text: 'Es la energía que ha llegado a los pedales, en kilojulios. El cuerpo gasta unas cuatro o cinco veces más, así que la cifra se parece a las kilocalorías gastadas. Sirve para hacerse una idea de cuánto reponer después de una salida larga.',
+  },
+  powerCurve: {
+    title: 'Mejores potencias',
+    text: 'Es la potencia media más alta de la salida para cada duración, de unos segundos a un par de horas. Las cortas hablan de fuerza y velocidad; las largas, de resistencia. Compararlas con las de las seis semanas anteriores enseña dónde se ha mejorado.',
+  },
+  wattsPerKg: {
+    title: 'Vatios por kilo (W/kg)',
+    text: 'Son los vatios divididos entre el peso. Cuentan sobre todo en las subidas, donde hay que levantar el cuerpo; en llano importan más los vatios totales y la postura. No es motivo para comer menos: entrenar sin energía suficiente puede perjudicar la salud y el rendimiento.',
   },
 } satisfies Record<string, GlossaryEntry>;
 

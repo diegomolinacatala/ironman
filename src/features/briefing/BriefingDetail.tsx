@@ -13,13 +13,13 @@ import { readinessWord } from '@/features/today/todayModel';
 import { Button, ErrorNotice, FadeInView, InfoButton, Metric, Row, Screen, Text, space } from '@/ui';
 import { errorMessage } from '@/lib/logger';
 
-import { afterFirstSentence, dataAttribution, firstSentence, hasSleepData, noSleepNote, paragraphsOf, sleepFacts, withoutGreeting } from './briefingModel';
+import { afterFirstSentence, dataAttribution, firstSentence, hasSleepData, noSleepNote, paragraphsOf, sleepFacts, withoutGreeting, type SleepFact } from './briefingModel';
 import { Skeleton } from './Skeleton';
 import { useBriefingController, type BriefingController } from './useBriefingController';
 import { useBriefingPlayer, type BriefingPlayer } from './useBriefingPlayer';
 
 /** The figures of the night that need explaining, by `sleepFacts` key. */
-const FACT_INFO: Readonly<Record<string, TermId>> = { score: 'sleepScore', hrv: 'hrv', battery: 'bodyBattery' };
+const FACT_INFO: Readonly<Partial<Record<SleepFact['key'], TermId>>> = { score: 'sleepScore', hrv: 'hrv', battery: 'bodyBattery' };
 
 /** Room for the pinned play button at the bottom. */
 const PLAYER_CLEARANCE = 120;

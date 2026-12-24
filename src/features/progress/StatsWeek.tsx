@@ -8,7 +8,7 @@ import { formatDecimal, formatPct } from './format';
 import { WeekChart } from './WeekChart';
 import { trimLeadingEmpty, complianceBand, complianceBandLabel, type ComplianceBand, type VolumeWeek } from './volumeModel';
 
-const BAND_ICON: Record<ComplianceBand, IconName> = { done: 'check', partial: 'info', off: 'warning' };
+const BAND_ICON: Record<ComplianceBand, IconName> = { done: 'check', partial: 'warning', off: 'close' };
 
 /** Hours by week, large: tap or drag a week to read it, then what was done and how each week complied. */
 export function StatsWeek({ weeks: all }: { weeks: readonly VolumeWeek[] }) {
@@ -70,5 +70,5 @@ function ComplianceRow({ week }: { week: VolumeWeek }) {
 }
 
 const styles = StyleSheet.create({
-  metrics: { flexDirection: 'row', gap: space.xl },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.md },
 });

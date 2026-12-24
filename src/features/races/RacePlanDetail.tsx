@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { FUELING_DISCLAIMER } from '@/domain/constants';
 import { fuelingScheduleText, type FuelingSchedule } from '@/domain/fueling';
 import type { TermId } from '@/domain/glossary';
 import { InfoButton, Row, Text, fonts, space } from '@/ui';
@@ -30,8 +31,18 @@ function schedule(s: FuelingSchedule | null): string {
 export function RacePlanDetail({ detail }: { detail: PlanDetail }) {
   if (detail.kind === 'leg') {
     const { leg, note } = detail;
+    const main = leg.targets[0];
+    const info = main?.includes('FTP') ? 'ftp' : main?.includes('RPE') ? 'rpe' : undefined;
     return (
       <View style={styles.root}>
+        {info ? (
+          <Row gap="xs">
+            <Text variant="callout" style={styles.label}>
+              {main}
+            </Text>
+            <InfoButton term={info} />
+          </Row>
+        ) : null}
         <Text variant="callout">{leg.feel}</Text>
         {note ? <Text variant="callout">{note}</Text> : null}
         {leg.steps.map((step) => (
@@ -45,15 +56,16 @@ export function RacePlanDetail({ detail }: { detail: PlanDetail }) {
   if (detail.kind === 'fuel') {
     const { fuel, triathlon } = detail;
     const carbs = fuel.targetCarbsPerHour > 0 ? 'carbsPerHour' : undefined;
+    const main = `${triathlon ? 'En la bici' : 'Durante la carrera'}${carbs ? ` · ${fuel.targetCarbsPerHour} g/h` : ''}`;
     return (
       <View style={styles.root}>
         <Block label="Antes">{fuel.before}</Block>
         {triathlon ? (
-          <Block label="En la bici" info={carbs}>
+          <Block label={main} info={carbs}>
             {schedule(fuel.bike)}
           </Block>
         ) : null}
-        <Block label={triathlon ? 'Corriendo' : 'Durante la carrera'} info={triathlon ? undefined : carbs}>
+        <Block label={triathlon ? 'Corriendo' : main} info={triathlon ? undefined : carbs}>
           {schedule(fuel.run)}
         </Block>
         {fuel.notes.map((note) => (
@@ -64,6 +76,9 @@ export function RacePlanDetail({ detail }: { detail: PlanDetail }) {
             {/\bsal\b/.test(note) ? <InfoButton term="sodium" /> : null}
           </Row>
         ))}
+        <Text variant="caption" color="textMuted">
+          {FUELING_DISCLAIMER}
+        </Text>
       </View>
     );
   }

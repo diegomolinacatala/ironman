@@ -233,7 +233,7 @@ export function ScorePicker({ label, value, onChange, ends, inverted = false }: 
 
 const styles = StyleSheet.create({
   field: { gap: space.xs + 2 },
-  label: { fontFamily: fonts.bodySemibold },
+  label: { fontFamily: fonts.bodySemibold, flexShrink: 1 },
   input: {
     minHeight: 48,
     borderRadius: radius.md,

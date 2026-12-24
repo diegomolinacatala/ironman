@@ -16,13 +16,16 @@ export interface SeasonWeekDetailProps {
 export function SeasonWeekDetail({ week, keySessions, onOpen, onAdjust }: SeasonWeekDetailProps) {
   const blocked = adjustBlockedReason(week);
   const trend = formatTrend(week.trend);
+  const term = weekTerm(week);
   return (
     <View style={styles.root} testID="season-week-detail">
       <View style={styles.head}>
         <View style={styles.title}>
           <Row gap="xs">
-            <Text variant="heading">{week.label}</Text>
-            <InfoButton term={weekTerm(week)} />
+            <Text variant="heading" style={styles.label}>
+              {week.label}
+            </Text>
+            {term ? <InfoButton term={term} /> : null}
           </Row>
           <Text variant="caption" color="textMuted">
             {[weekDates(week.weekStart), week.phaseLabel, week.isCurrent ? 'esta semana' : '', week.plan ? 'ajustada' : ''].filter(Boolean).join(' · ')}
@@ -57,6 +60,7 @@ const styles = StyleSheet.create({
   root: { gap: space.sm },
   head: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md },
   title: { flex: 1, gap: 2 },
+  label: { flexShrink: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   blocked: { flex: 1 },
 });

@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   surface: { borderRadius: radius.xl, ...continuous },
   block: { padding: space.xl, gap: space.sm },
   names: { gap: space.sm },
-  figures: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.lg, paddingVertical: space.sm },
+  figures: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.lg, paddingVertical: space.sm },
   days: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   predicted: { alignItems: 'flex-end' },
   predictedLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xs },

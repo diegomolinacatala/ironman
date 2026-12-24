@@ -1,6 +1,6 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Pressable, StyleSheet } from 'react-native';
+import { Keyboard, Pressable, StyleSheet } from 'react-native';
 
 import { GLOSSARY } from '@/domain/glossary';
 
@@ -15,9 +15,11 @@ jest.mock(
 
 describe('InfoButton', () => {
   test('opens the meaning of its term and closes it again', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
     await render(<InfoButton term="ftp" />);
     expect(screen.queryByText(GLOSSARY.ftp.text)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Información sobre FTP' }));
+    expect(dismiss).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('header', { name: 'FTP' })).toBeTruthy();
     expect(screen.getByText(GLOSSARY.ftp.text)).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: 'Cerrar' }).at(-1)!);

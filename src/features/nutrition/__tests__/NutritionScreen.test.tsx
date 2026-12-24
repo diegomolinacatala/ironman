@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import NutritionScreen from '@/app/nutrition';
-import type { NutritionLog } from '@/domain/types';
+import type { NutritionLog, Race, Workout } from '@/domain/types';
+import { makeRace, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockDelete = jest.fn(async (_id: string) => undefined);
@@ -12,6 +13,8 @@ let mockQueued: Record<string, unknown>[] = [];
 const mockRemoveQueued = jest.fn();
 const mockDeletePhoto = jest.fn(async (_id: string) => undefined);
 const mockConfirm = jest.fn(async () => true);
+let mockRaces: Race[] = [];
+let mockWorkouts: Workout[] = [];
 const mockLogs: NutritionLog[] = [
   {
     id: 'n1',
@@ -50,10 +53,10 @@ jest.mock('@/features/meal/mealQueue', () => ({
 jest.mock('@/data/queries', () => ({
   useMealPlan: () => ({ data: null }),
   useNutritionProfile: () => ({ data: { weightKg: 70, diet: 'omnivore', allergens: [], dislikes: [], servings: 1 }, error: null, refetch: jest.fn() }),
-  useRaces: () => ({ data: [], error: null, refetch: jest.fn() }),
+  useRaces: () => ({ data: mockRaces, error: null, refetch: jest.fn() }),
   useUpdateNutrition: () => ({ mutateAsync: mockUpdate, isPending: false }),
   useNutrition: () => ({ data: mockLogs, isLoading: false, error: null, isRefetching: false, refetch: jest.fn() }),
-  useWorkouts: () => ({ data: [], isLoading: false, error: null, refetch: jest.fn() }),
+  useWorkouts: () => ({ data: mockWorkouts, isLoading: false, error: null, refetch: jest.fn() }),
   useCreateNutrition: () => ({ mutateAsync: mockCreate, isPending: false }),
   useDeleteNutrition: () => ({ mutateAsync: mockDelete, isPending: false }),
 }));
@@ -66,6 +69,8 @@ jest.mock('@/integrations/camera/mealPhoto', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockQueued = [];
+  mockRaces = [];
+  mockWorkouts = [];
 });
 
 describe('Nutrition', () => {
@@ -74,6 +79,32 @@ describe('Nutrition', () => {
     expect(screen.getByText('Pasta con atún')).toBeTruthy();
     expect(screen.getByText('640')).toBeTruthy();
     expect(screen.queryByText(/Combustible para tus sesiones/)).toBeNull();
+  });
+
+  test('the day is explained by what it is: a target, or the carb load before a long race', async () => {
+    const { unmount } = await render(<NutritionScreen />);
+    expect(screen.getByRole('button', { name: 'Información sobre Objetivo del día' })).toBeTruthy();
+    await unmount();
+    mockRaces = [makeRace({ date: '2026-10-28', distance: 'half' })];
+    await render(<NutritionScreen />);
+    expect(screen.queryByRole('button', { name: 'Información sobre Objetivo del día' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Información sobre Carga de hidratos' })).toBeTruthy();
+  });
+
+  test('the sodium of a long session is explained in its sheet', async () => {
+    mockWorkouts = [makeWorkout({ date: '2026-10-27', sport: 'bike', title: 'Tirada larga', durationMin: 180 })];
+    await render(<NutritionScreen />);
+    expect(screen.queryByRole('button', { name: 'Información sobre Sodio' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Información sobre Hidratos por hora (g/h)' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /^Tirada larga/ }));
+    expect(await screen.findByRole('button', { name: 'Información sobre Sodio' })).toBeTruthy();
+  });
+
+  test('a day of water has no grams per hour to explain', async () => {
+    mockWorkouts = [makeWorkout({ date: '2026-10-27', durationMin: 40 })];
+    await render(<NutritionScreen />);
+    expect(screen.getByText('Combustible')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Información sobre Hidratos por hora/ })).toBeNull();
   });
 
   test('deleting an entry also deletes its private photo', async () => {

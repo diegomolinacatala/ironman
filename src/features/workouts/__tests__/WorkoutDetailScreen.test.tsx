@@ -208,6 +208,17 @@ describe('workout detail · the coach’s prescription', () => {
     expect(screen.queryByLabelText(HR_HINT_TEXT)).toBeNull();
   });
 
+  test('«Pasos» explains the zones, or the RPE when the sport has none', async () => {
+    mockWorkout = { data: series(), isLoading: false };
+    const { unmount } = await render(<WorkoutDetailScreen />);
+    expect(screen.getByRole('button', { name: 'Información sobre Zonas' })).toBeTruthy();
+    await unmount();
+    mockWorkout = { data: series({ sport: 'strength', title: 'Fuerza' }), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.queryByRole('button', { name: 'Información sobre Zonas' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Información sobre Esfuerzo (RPE)' })).toBeTruthy();
+  });
+
   test('a missed session from a past day offers no plan B and no easier version', async () => {
     mockEasierPatch.mockReturnValue(EASIER);
     mockWorkout = { data: series({ date: addDays(todayISO(), -2) }), isLoading: false };

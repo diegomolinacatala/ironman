@@ -21,7 +21,7 @@ import { useMealConsent } from '@/features/meal/useMealConsent';
 import { DaySwitcher } from '@/features/nutrition/DaySwitcher';
 import { DayTotalsBar } from '@/features/nutrition/DayTotalsBar';
 import { FREQUENT_DAYS, frequentMeals, repeatDraft } from '@/features/nutrition/frequentMeals';
-import { FuelingTips } from '@/features/nutrition/FuelingTips';
+import { FuelingTips, hintOf } from '@/features/nutrition/FuelingTips';
 import { MealEditSheet } from '@/features/nutrition/MealEditSheet';
 import { MealGroup } from '@/features/nutrition/MealGroup';
 import { NutritionEntryForm } from '@/features/nutrition/NutritionEntryForm';
@@ -256,7 +256,7 @@ export default function NutritionScreen() {
         </List>
         {workouts.error ? <ErrorNotice message={errorMessage(workouts.error)} onRetry={() => void workouts.refetch()} /> : null}
         {sessions.length > 0 ? (
-          <Section title="Combustible" info="carbsPerHour">
+          <Section title="Combustible" info={sessions.some((w) => (hintOf(w).carbsPerHour ?? 0) > 0) ? 'carbsPerHour' : undefined}>
             <FuelingTips workouts={sessions} />
           </Section>
         ) : null}

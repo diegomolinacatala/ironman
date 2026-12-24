@@ -1300,14 +1300,15 @@ screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: 
 | `/stats/form` · `/stats/recovery` · `/stats/week` | `fitness` `fatigue` `freshness` · `hrv` `restingHr` · `compliance` |
 | Progreso › Estadísticas | `intensitySplit` `easyRuns` `load` |
 | Report and check-in | `readiness` `sleepScore` `hrv` `bodyBattery` |
-| Session, its form and «Hecho» | `zones` · `zones` `keySession` `brick` · `rpe` |
-| Plan › Temporada | `phases`, `recoveryWeek` or `taper`, by the kind of the week (`weekTerm`) |
-| `/races` and its food sheet | `prediction` · `carbsPerHour` `sodium` |
-| `/nutrition` · recipe | `dayTarget` or `carbLoading`, `macros`, `carbsPerHour` · `macros` |
+| Session, its form and «Hecho» | `zones`, or `rpe` in strength and mobility · `zones` `keySession` `brick` · `rpe` |
+| Plan › Temporada | `phases`, `recoveryWeek` or `taper`, by the kind of the week (`weekTerm`); none in race weeks, weeks off and the recovery after a race |
+| `/races`, its legs and its food sheet | `prediction` · `ftp` or `rpe`, by the target of the leg · `carbsPerHour` `sodium` |
+| `/nutrition`, its session sheet · recipe | `dayTarget` or `carbLoading`, `macros`, `carbsPerHour` when a session has g/h, `sodium` when its sheet names it · `macros` |
 | `/ranking` | `league` |
 
-Written and not placed yet, because other branches were changing those screens: `score`, `avgHr`, `normalizedPower`, `best20`,
-`decoupling` and `efficiency` (the activity and the feed).
+Written and not placed yet, because other branches were changing those screens (the activity and the feed): `score`, `avgHr`,
+`normalizedPower` («Potencia media ponderada»: the usual name is a trademark), `best20`, `decoupling`, `efficiency`, and for the new
+charts of the activity `cadence`, `swolf`, `flatPace`, `relativeIntensity`, `work`, `powerCurve` and `wattsPerKg`.
 
 Sources of the texts:
 
@@ -1315,7 +1316,7 @@ Sources of the texts:
 | --- | --- |
 | FTP, normalised power, best 20 minutes | TrainingPeaks: «Power Training Levels», «What Is Threshold Power?», «Normalized Power» |
 | CSS | Wakayoshi 1992; PMC10875687, PMC6942486 |
-| Maximum, threshold and resting heart rate, zones | Tanaka 2001 (PubMed 11153730), PMC7523886; Friel's guide to setting zones; Mayo Clinic, Cleveland Clinic |
+| Maximum, threshold and resting heart rate, zones | Tanaka 2001 (PubMed 11153730), PMC7523886; Friel's guide to setting zones; American Heart Association, Mayo Clinic, Cleveland Clinic |
 | HRV | Cleveland Clinic, Harvard Health; PMC3936188 |
 | RPE | Foster 2001; PMC5673663 |
 | Polarised, pyramidal, intensity split | PMC4621419, PMC11329428 |
@@ -1323,8 +1324,11 @@ Sources of the texts:
 | Taper, recovery week, phases | Bosquet 2007 (PubMed 17762369), PMC10171681; Bell 2023 (PMC10511399); Friel on periodisation |
 | Day's target, macros | ACSM, AND and DC 2016 position (PubMed 26917108); EU register 432/2012 for protein |
 | Carbohydrate per hour and loading | Jeukendrup 2014 (PMC4008807); Burke 2011 (PubMed 21660838); doi 10.1007/s40279-022-01757-1 |
-| Sodium | NBK572128, PMC8001428 |
-| Body Battery, sleep score | Garmin's manual and blog |
+| Carbohydrate and diabetes | Riddell 2017 (Lancet Diabetes Endocrinol 5(5):377-390) |
+| Sodium | NBK572128, PMC8001428; doi 10.3390/ijerph19063651 |
+| Body Battery, sleep score | Garmin's manual and blog; Craven 2022 (PMC9584849) for the day after a bad night |
 | Decoupling, efficiency | TrainingPeaks on aerobic decoupling (the 5 % is a coaching rule of thumb); PubMed 1447078, 22410803 |
+| Cadence, SWOLF, pace on the flat | University of Michigan 2019 on 100 km runners; Garmin's «Swim Terminology»; Strava's help on Grade Adjusted Pace |
+| Intensity in %, work, best powers, W/kg | TrainingPeaks help on Intensity Factor; TrainerRoad and TrainRight on kJ and kcal; IOC 2023 statement on REDs (PubMed 37752011) |
 | Brick | World Triathlon |
 | Compliance, nota, ranking, forecast, readiness | our own code: `domain/{load,score,readiness}.ts`, `features/social/leagueModel.ts`, `features/races/racePlanModel.ts` |

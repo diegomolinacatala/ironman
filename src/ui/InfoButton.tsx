@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { GLOSSARY, type GlossaryEntry, type TermId } from '@/domain/glossary';
 
@@ -29,6 +29,8 @@ export function InfoButton({ term }: { term: TermId }) {
         accessibilityLabel={`Información sobre ${entry.title}`}
         onPress={() => {
           haptics.tap();
+          // Beside a field the keyboard may be up, and it would cover the sheet.
+          Keyboard.dismiss();
           sheet.open(entry);
         }}
         style={({ pressed }) => [styles.button, pressed && { opacity: PRESS_OPACITY }]}>

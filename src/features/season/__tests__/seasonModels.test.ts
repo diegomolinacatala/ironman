@@ -70,13 +70,13 @@ describe('season copy', () => {
     expect(weekWhy(week({ plan: plan({ note: ' Viaje a Londres ' }) }))).toBe('Viaje a Londres');
   });
 
-  test('the «i» of a week explains its own word, or the phases when it has none', () => {
+  test('the «i» of a week explains its word, and there is none when the word needs no explaining', () => {
     expect(weekTerm(week({ kind: 'recovery', phase: 'base' }))).toBe('recoveryWeek');
     expect(weekTerm(week({ kind: 'taper', phase: 'taper' }))).toBe('taper');
     // «Recuperación» after a race and «Pico» are not a Descarga nor an Afinamiento.
-    expect(weekTerm(week({ kind: 'recovery', phase: 'recovery' }))).toBe('phases');
+    expect(weekTerm(week({ kind: 'recovery', phase: 'recovery' }))).toBeUndefined();
     expect(weekTerm(week({ kind: 'taper', phase: 'peak' }))).toBe('phases');
-    expect(weekTerm(week({ kind: 'load' }))).toBe('phases');
+    expect((['load', 'push', 'race', 'rest', 'transition'] as const).map((kind) => weekTerm(week({ kind })))).toEqual(['phases', 'phases', undefined, undefined, undefined]);
   });
 
   test('race countdown counts days under two weeks and weeks after that', () => {

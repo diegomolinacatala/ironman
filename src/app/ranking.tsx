@@ -40,11 +40,9 @@ export default function RankingScreen() {
             return <ListRow key={e.profile.id} left={<Avatar name={e.profile.displayName || e.profile.username} photo={e.profile.avatarUrl} size={36} />} title={row.title} subtitle={row.subtitle} value={row.value} />;
           })}
         </List>
-        {group ? (
-          <Text variant="caption" color="textMuted">
-            {group}
-          </Text>
-        ) : null}
+        <Text variant="caption" color="textMuted">
+          {[group, 'Una lesión o enfermedad registrada no penaliza.'].filter(Boolean).join('. ')}
+        </Text>
       </Section>
     </Screen>
   );

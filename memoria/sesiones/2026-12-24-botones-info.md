@@ -5,9 +5,9 @@
 **Petición de David.** Un botón de información junto a cada métrica, gráfica o concepto deportivo o de alimentación que alguien sin formación pueda no entender, con un recuadro breve que diga qué es, para qué sirve y por qué importa. Lo cotidiano, no.
 
 **Cambios.**
-- `InfoButton` (`src/ui`) y el glosario tipado `src/domain/glossary.ts`, con 39 términos. `Section`, `Metric` y `TextField` aceptan `info="…"`.
+- `InfoButton` (`src/ui`) y el glosario tipado `src/domain/glossary.ts`, con 46 términos. `Section`, `Metric` y `TextField` aceptan `info="…"`.
 - Montado en umbrales y zonas, preferencias, Progreso, Forma, Recuperación, Semana, Estadísticas, informe, check-in, sesión, «Hecho», Temporada, Carreras, Nutrición, receta y ranking. La tabla está en `docs/ARCHITECTURE.md` §42.
-- Se quitan las notas de pantalla que repetían lo que ahora dice la «i»: reglas del ranking, márgenes de «Cumplida», cómo se calcula la intensidad y qué es g/h.
+- Se quitan las notas de pantalla que repetían lo que ahora dice la «i»: reglas del ranking, márgenes de «Cumplida», cómo se calcula la intensidad, qué son Forma y Fatiga y qué es g/h. En el ranking sigue a la vista que una lesión o enfermedad no penaliza.
 - En «En números», VoiceOver lee cada cifra por separado: antes la tarjeta era una sola frase y no dejaba llegar al botón.
 
 **Decisiones y por qué.** Ver [[Decisiones]].
@@ -22,6 +22,7 @@
 
 **Pendiente.**
 - En iPhone: VoiceOver, letra grande y la hoja que se abre sobre otra hoja (Esfuerzo en «Hecho» y Nutrición en Carreras).
-- Colocar los textos de la actividad y del feed al juntar las ramas: nota, potencia normalizada, mejores 20 minutos, desacople, eficiencia y FC media.
+- Colocar los textos de la actividad y del feed al juntar las ramas. Están escritos los de la pantalla de hoy y los de las gráficas nuevas (cadencia, SWOLF, ritmo en llano, intensidad, trabajo, mejores potencias y W/kg).
+- El rótulo «Potencia normalizada» de la actividad debe pasar a «Potencia media ponderada»: el nombre en inglés es una marca.
 - Que Diego vea la excepción en `docs/DESIGN.md` §5.
 - Fuera de este encargo: la actividad enseña «TSS» (`activityModel.ts`) e «IF» (`activityInsights.ts`), que §10 no permite; y en Temporada se pisan los rótulos de las fases cortas de la gráfica.
