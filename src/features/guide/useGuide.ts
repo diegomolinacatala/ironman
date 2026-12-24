@@ -118,7 +118,8 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
     key: id,
     kind: 'lesson',
     lesson,
-    first: active?.past.length === 0,
+    // A session already done that day is learnt by itself, before the coach has said a word.
+    first: active?.past.every((p) => p.id === 'done') === true,
     close: dismiss,
     open: () => {
       // What has a fact of its own («Hecho») is learnt by doing it, not by going to see it.
