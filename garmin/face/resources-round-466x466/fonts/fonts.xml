@@ -1,0 +1,6 @@
+<resources>
+    <fonts>
+        <font id="Digits" filename="digits.fnt" antialias="true" />
+        <font id="Thin" filename="thin.fnt" antialias="true" />
+    </fonts>
+</resources>

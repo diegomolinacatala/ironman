@@ -44,6 +44,8 @@ export interface WatchFaceInput {
 
 /** From yesterday (the watch may be in an earlier time zone) to six days ahead without a phone. */
 const DAYS = 8;
+/** Today and the two days after carry every block; the rest one per session, so the answer fits in the watch's memory. */
+const DETAILED_DAYS = [1, 2, 3];
 const MAX_SESSIONS = 4;
 const MAX_TEXT = 40;
 /** Degrees of the shortest block, and how many still read as a ring instead of a comb. */
@@ -100,16 +102,16 @@ function endMinute(w: Workout): number {
   return h * 60 + m + w.durationMin;
 }
 
-function daySessions(workouts: readonly Workout[], ctx: Parameters<typeof mainTargetLine>[1]): WatchFaceSession[] {
+function daySessions(workouts: readonly Workout[], ctx: Parameters<typeof mainTargetLine>[1], detailed: boolean): WatchFaceSession[] {
   const sessions = workouts
     .filter((w) => w.sport !== 'rest' && w.status !== 'skipped')
     .sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99') || a.title.localeCompare(b.title, 'es'))
     .slice(0, MAX_SESSIONS);
-  const detailed = sessions.map((w) => stepBlocks(w.steps, w.intensity));
-  const crowded = detailed.flat().length > MAX_BLOCKS;
+  const steps = sessions.map((w) => stepBlocks(w.steps, w.intensity));
+  const whole = !detailed || steps.flat().length > MAX_BLOCKS;
   const blocks = sessions.flatMap((w, session) => {
-    const steps = crowded ? [] : (detailed[session] ?? []);
-    const own = steps.length > 0 ? steps : [{ intensity: w.intensity, weight: 1 }];
+    const split = whole ? [] : (steps[session] ?? []);
+    const own = split.length > 0 ? split : [{ intensity: w.intensity, weight: 1 }];
     const total = own.reduce((sum, b) => sum + b.weight, 0);
     return own.map((b) => ({ session, level: intensityRank(b.intensity) + 1, weight: (Math.max(1, w.durationMin) * b.weight) / total }));
   });
@@ -133,7 +135,7 @@ export function buildWatchFace({ today, workouts, races, thresholds }: WatchFace
     from: dayNumber(from),
     days: Array.from({ length: DAYS }, (_, i) => {
       const date = addDays(from, i);
-      return daySessions(workouts.filter((w) => w.date === date), ctx);
+      return daySessions(workouts.filter((w) => w.date === date), ctx, DETAILED_DAYS.includes(i));
     }),
     race: race ? { name: plain(raceShortName(race.name)).slice(0, MAX_TEXT).trim(), day: dayNumber(race.date) } : null,
   };
