@@ -74,7 +74,7 @@ const viaOf = (v: Via) =>
     : { lat: v.lat, lon: v.lng, type: 'through', radius: 50, search_cutoff: 150, search_filter: { min_road_class: 'unclassified' } };
 
 /** Road bike: prefers roads to paths next to them, good asphalt; hills as they come or on purpose. */
-const costing = (hilly: boolean) => ({ bicycle: { bicycle_type: 'Road', use_roads: 0.9, use_hills: hilly ? 1 : 0.5, avoid_bad_surfaces: 0.9 } });
+const costing = (hilly: boolean) => ({ bicycle: { bicycle_type: 'Road', use_roads: 0.9, use_hills: hilly ? 1 : 0.5, avoid_bad_surfaces: 0.9, maneuver_penalty: 60, service_penalty: 60, living_street_penalty: 60 } });
 
 /** From `start` through `vias` and back; null when it cannot be ridden. */
 export async function fetchRound(deps: ValhallaDeps, start: LatLng, vias: readonly Via[], hilly: boolean): Promise<RoadPoint[] | null> {

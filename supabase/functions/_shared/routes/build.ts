@@ -1,5 +1,5 @@
 /**
- * Looks for the rides around a start: loops in every direction of the length asked for, or rides over
+ * Looks for the rides around a start: there and back and loops in every direction, or rides over
  * the mountain passes nearby when the session wants climbs. The answer is the same for everyone who
  * starts there, so it is kept (`route_pools`) and each phone fits its own session to it
  * (src/domain/rideRoutes.ts).
@@ -18,10 +18,12 @@ import type { RoadPoint } from './track.ts';
 import { fetchRound, fetchTrace } from './valhalla.ts';
 import type { ValhallaDeps, Via } from './valhalla.ts';
 
-/** Routes per set: enough to choose three good ones, few enough for a free server. */
+/** Rides per set, loops aside: enough to choose three good ones, few enough for a free server. */
 const POOL_SIZE = 8;
 /** A road is this much longer than the straight line it follows. */
 const DETOUR = 1.25;
+/** Rides there and back are asked for longer: the phone turns round where the session needs. */
+const OUT = 1.25;
 /** Accepted distance from the kilometres asked for; beyond the first, the loop is tried again. */
 const CLOSE = 0.1;
 const FAR = 0.25;
@@ -36,6 +38,9 @@ export interface BuildDeps {
   now: () => number;
   logger: Logger;
 }
+
+/** Straight metres to the farthest point of a ride. */
+const reachM = (key: PoolKey): number => (key.km * OUT * 1000) / (2 * DETOUR);
 
 /** The point `m` metres away from `p` towards `heading` (degrees, 0 = north). */
 export function away(p: LatLng, m: number, heading: number): LatLng {
@@ -61,45 +66,56 @@ interface Ride {
   points: RoadPoint[];
 }
 
-/** A loop towards `heading`; asked for twice at most, the second time corrected by how long the first came out. */
-async function loop(deps: BuildDeps, key: PoolKey, heading: number): Promise<Ride | null> {
-  const start = { lat: key.lat, lng: key.lon };
-  let best: { points: RoadPoint[]; off: number } | null = null;
-  let km = key.km;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const line = await fetchRound(deps.valhalla, start, circle(start, km, heading), key.hilly);
-    if (!line) break;
-    const points = withoutSpurs(line);
-    if (points.length < 2) break;
-    const got = flatKm(points);
-    const off = Math.abs(got / key.km - 1);
-    if (!best || off < best.off) best = { points, off };
-    if (off <= CLOSE) break;
-    km = Math.max(0.5, Math.min(1.7, key.km / got)) * km;
-  }
-  return best && best.off <= FAR ? { id: `loop-${heading}`, points: best.points } : null;
+/** Out to a far point and home by the best road back, usually the same one. */
+function farPoint(start: LatLng, km: number, heading: number): Via[] {
+  return [{ ...away(start, (km * 1000) / (2 * DETOUR), heading), snap: 'road' }];
 }
 
-async function loops(deps: BuildDeps, key: PoolKey, wanted: number, until: number): Promise<Ride[]> {
-  const found = new Map<number, Ride>();
+/** A ride towards `heading`; asked for twice at most, the second time corrected by how long the first came out. */
+async function ride(deps: BuildDeps, key: PoolKey, heading: number, shape: 'loop' | 'out'): Promise<Ride | null> {
+  const start = { lat: key.lat, lng: key.lon };
+  let best: { points: RoadPoint[]; off: number } | null = null;
+  const wanted = shape === 'loop' ? key.km : key.km * OUT;
+  let km = wanted;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const line = await fetchRound(deps.valhalla, start, (shape === 'loop' ? circle : farPoint)(start, km, heading), key.hilly);
+    if (!line) break;
+    const points = shape === 'loop' ? withoutSpurs(line) : line;
+    if (points.length < 2) break;
+    const got = flatKm(points);
+    const off = Math.abs(got / wanted - 1);
+    if (!best || off < best.off) best = { points, off };
+    if (off <= CLOSE) break;
+    km = Math.max(0.5, Math.min(1.7, wanted / got)) * km;
+  }
+  return best && best.off <= FAR ? { id: `${shape}-${heading}`, points: best.points } : null;
+}
+
+/** There and back in every direction, then a few loops for variety. */
+async function around(deps: BuildDeps, key: PoolKey, wanted: number, until: number): Promise<Ride[]> {
+  const out = new Map<number, Ride>();
   const visit = async (heading: number) => {
-    if (found.size >= wanted || deps.now() > until) return;
-    const ride = await loop(deps, key, heading);
-    if (ride) found.set(heading, ride);
+    if (out.size >= wanted || deps.now() > until) return;
+    const found = await ride(deps, key, heading, 'out');
+    if (found) out.set(heading, found);
   };
   for (let heading = 0; heading < 360; heading += 45) await visit(heading);
   // Sea or mountains on one side: the missing ones go between those that did come out.
-  for (const heading of [...found.keys()]) if (found.has((heading + 45) % 360)) await visit(heading + 22.5);
-  return [...found.values()];
+  for (const heading of [...out.keys()]) if (out.has((heading + 45) % 360)) await visit(heading + 22.5);
+  const loops: Ride[] = [];
+  for (let heading = 0; heading < 360 && !key.hilly && deps.now() <= until; heading += 90) {
+    const found = await ride(deps, key, heading, 'loop');
+    if (found) loops.push(found);
+  }
+  return [...out.values(), ...loops];
 }
 
 /** Named passes within reach, the highest first, away from each other. */
 export function passesFor(key: PoolKey, controls: readonly Control[]): Control[] {
   const start = { lat: key.lat, lng: key.lon };
-  const reach = key.km / (2 * DETOUR);
   const near = controls.filter((c) => {
     const km = distanceM(start, { lat: c.lat, lng: c.lon }) / 1000;
-    return c.kind === 'pass' && km >= MIN_PASS_KM && km <= reach;
+    return c.kind === 'pass' && km >= MIN_PASS_KM && km <= reachM(key) / 1000;
   });
   const out: Control[] = [];
   for (const pass of near.sort((a, b) => (b.ele ?? 0) - (a.ele ?? 0))) {
@@ -108,34 +124,13 @@ export function passesFor(key: PoolKey, controls: readonly Control[]): Control[]
   return out;
 }
 
-/** Up to the pass and home another way, as far round as the kilometres allow. */
-export function overPass(key: PoolKey, pass: Control, side: 1 | -1): Via[] {
-  const start = { lat: key.lat, lng: key.lon };
-  const top = { lat: pass.lat, lng: pass.lon };
-  const straight = distanceM(start, top);
-  const heading = (Math.atan2((top.lng - start.lng) * Math.cos((start.lat * Math.PI) / 180), top.lat - start.lat) * 180) / Math.PI;
-  const climb: Via = { ...top, snap: 'exact' };
-  let back: LatLng | null = null;
-  for (let m = 3_000; m < key.km * 500; m += 1_000) {
-    const corner = away(start, m, heading + 45 * side);
-    if ((straight + distanceM(top, corner) + m) * DETOUR > key.km * 1000) break;
-    back = corner;
-  }
-  return back ? [climb, { ...back, snap: 'road' }] : [climb];
-}
-
+/** Up to the passes and back; the phone turns round earlier when the climb is long enough. */
 async function climbs(deps: BuildDeps, key: PoolKey, controls: readonly Control[], until: number): Promise<Ride[]> {
   const out: Ride[] = [];
-  let side: 1 | -1 = 1;
-  for (const pass of passesFor(key, controls).slice(0, 2 * POOL_SIZE)) {
-    if (out.length >= POOL_SIZE || deps.now() > until) break;
-    const line = await fetchRound(deps.valhalla, { lat: key.lat, lng: key.lon }, overPass(key, pass, side), true);
-    if (!line) continue;
-    // A road that ends at the pass is climbed and descended: that detour is the point of the ride.
-    const points = withoutSpurs(line, { lat: pass.lat, lng: pass.lon });
-    if (points.length < 2 || Math.abs(flatKm(points) / key.km - 1) > 2 * FAR) continue;
-    out.push({ id: `pass-${pass.lat.toFixed(3)}-${pass.lon.toFixed(3)}`, points });
-    side = side === 1 ? -1 : 1;
+  for (const pass of passesFor(key, controls).slice(0, POOL_SIZE)) {
+    if (deps.now() > until) break;
+    const points = await fetchRound(deps.valhalla, { lat: key.lat, lng: key.lon }, [{ lat: pass.lat, lng: pass.lon, snap: 'exact' }], true);
+    if (points && flatKm(points) < 2 * key.km) out.push({ id: `pass-${pass.lat.toFixed(3)}-${pass.lon.toFixed(3)}`, points });
   }
   return out;
 }
@@ -154,7 +149,7 @@ function boxAround(rides: readonly Ride[]): Box {
 /** Everything a ride of these kilometres can reach. */
 function reachOf(key: PoolKey): Box {
   const start = { lat: key.lat, lng: key.lon };
-  const m = (key.km * 1000) / (2 * DETOUR);
+  const m = reachM(key);
   return { south: away(start, m, 180).lat, north: away(start, m, 0).lat, west: away(start, m, 270).lng, east: away(start, m, 90).lng };
 }
 
@@ -165,7 +160,7 @@ export async function buildPool(deps: BuildDeps, key: PoolKey): Promise<RideTrac
   const map = controlsIn(deps.overpass, reachOf(key));
   map.catch(() => undefined);
   const rides = key.hilly ? await climbs(deps, key, await map, until) : [];
-  if (rides.length < POOL_SIZE / 2) rides.push(...(await loops(deps, key, POOL_SIZE - rides.length, until)));
+  if (rides.length < POOL_SIZE) rides.push(...(await around(deps, key, POOL_SIZE - rides.length, until)));
   const controls = [...(await map), ...(await controlsIn(deps.overpass, boxAround(rides)).catch(() => { throw new RoutesError('overpass unavailable'); }))];
   const tracks: RideTrack[] = [];
   for (const ride of rides) {
