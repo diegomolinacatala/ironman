@@ -1,4 +1,4 @@
--- RoadTo: deletes the expired reaction photos every night (Supabase only; skipped by the PGlite tests).
+-- RoadTo: deletes the expired photos of the feed every night (Supabase only; skipped by the PGlite tests).
 --
 -- Its own job, apart from private.schedule_platform_jobs(). If pg_cron was not enabled when this ran,
 -- run the cron.schedule line below once in the SQL editor.
@@ -9,7 +9,7 @@ begin
     raise notice 'pg_cron missing: rti-photo-purge not scheduled';
     return;
   end if;
-  perform cron.schedule('rti-photo-purge', '20 3 * * *', 'select private.purge_reaction_photos()');
+  perform cron.schedule('rti-photo-purge', '20 3 * * *', 'select private.purge_feed_photos()');
 exception when others then
   raise notice 'rti-photo-purge not scheduled (%)', sqlerrm;
 end;

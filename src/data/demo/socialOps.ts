@@ -143,7 +143,7 @@ export function removeFriendship(db: DemoDb, me: UUID, friendshipId: UUID): Demo
 }
 
 /** Me + accepted friends whose visibility is not 'busy' (mirrors `list_feed`). */
-function visibleActors(db: DemoDb, me: UUID): Set<UUID> {
+export function visibleActors(db: DemoDb, me: UUID): Set<UUID> {
   const friends = db.friendships
     .filter((f) => f.status === 'accepted' && (f.requesterId === me || f.addresseeId === me))
     .map((f) => otherParty(f, me))
@@ -152,13 +152,13 @@ function visibleActors(db: DemoDb, me: UUID): Set<UUID> {
 }
 
 /** Friends with 'summary' visibility never expose titles/names in the feed. */
-function maskedPayload(payload: Record<string, unknown>, actor: Profile, me: UUID): Record<string, unknown> {
+export function maskedPayload(payload: Record<string, unknown>, actor: Profile, me: UUID): Record<string, unknown> {
   if (actor.id === me || actor.visibility !== 'summary') return payload;
   return Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'title' && key !== 'name'));
 }
 
 /** The stored nota, or (demo only: every athlete's data is on the device) the computed one. */
-function demoScore(db: DemoDb, w: Workout): number | null {
+export function demoScore(db: DemoDb, w: Workout): number | null {
   if (w.status !== 'completed') return null;
   const stored = w.completed?.score;
   if (typeof stored === 'number' && stored >= 0 && stored <= 100) return Math.round(stored);
@@ -166,7 +166,7 @@ function demoScore(db: DemoDb, w: Workout): number | null {
 }
 
 /** The nota is read live from the workout, like `private.feed_payload`. */
-function withScore(db: DemoDb, type: string, payload: Record<string, unknown>): Record<string, unknown> {
+export function withScore(db: DemoDb, type: string, payload: Record<string, unknown>): Record<string, unknown> {
   if (type !== 'workout_completed') return payload;
   const workout = db.workouts.find((w) => w.id === payload.workoutId);
   const score = workout ? demoScore(db, workout) : null;

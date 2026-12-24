@@ -71,6 +71,13 @@ import type {
   ISODate,
   ISODateTime,
   WeatherPlaceOption,
+  FeedCursor,
+  FeedPost,
+  FeedReactionInput,
+  FeedSocial,
+  PostComment,
+  ReactionPhoto,
+  Sport,
 } from '@/domain/types';
 import type { WeatherForecast } from '@/domain/weather';
 
@@ -360,6 +367,31 @@ export interface Repository {
   listTokens(): Promise<PersonalToken[]>;
   createToken(scope: TokenScope, label: string): Promise<CreatedToken>;
   revokeToken(id: UUID): Promise<void>;
+
+  // Social feed (§38) --------------------------------------------------------
+  /** A page of posts, newest first; the next one starts after the last post of this one. */
+  listFeedPage(page: { before?: FeedCursor | null; sport?: Sport | null; limit: number }): Promise<FeedPost[]>;
+  /** A post by its id or by one of my own sessions; null when there is none I may see. */
+  getFeedPost(ref: { eventId: UUID } | { workoutId: UUID }): Promise<FeedPost | null>;
+  /** Takes one of my posts out of the feed; the session stays in the plan. */
+  deleteFeedPost(eventId: UUID): Promise<void>;
+  setPostLike(eventId: UUID, liked: boolean): Promise<FeedSocial>;
+  /** Null removes my reaction. */
+  setPostReaction(eventId: UUID, reaction: FeedReactionInput | null): Promise<FeedSocial>;
+  listPostComments(eventId: UUID): Promise<PostComment[]>;
+  addPostComment(eventId: UUID, body: string): Promise<PostComment>;
+  deletePostComment(commentId: UUID): Promise<void>;
+  setCommentLike(commentId: UUID, liked: boolean): Promise<void>;
+  /** My saved photos, at most one per sticker. */
+  listReactionPhotos(): Promise<ReactionPhoto[]>;
+  /** Saves or replaces my photo of a sticker (`data:image/jpeg;base64,…`, 45 KB at most). */
+  saveReactionPhoto(sticker: Sticker, image: string): Promise<void>;
+  deleteReactionPhoto(photoId: UUID): Promise<void>;
+  /** A photo as a data URL; null when it is gone or not for me. */
+  getReactionPhoto(photoId: UUID): Promise<string | null>;
+  /** Friends whose posts I keep out of my feed (they are never told). */
+  listMutedFriends(): Promise<UUID[]>;
+  setFriendMuted(friendId: UUID, muted: boolean): Promise<void>;
 
   // Realtime -----------------------------------------------------------------
   /** Calls `onChange` when data that affects the user changes remotely. Returns unsubscribe. */

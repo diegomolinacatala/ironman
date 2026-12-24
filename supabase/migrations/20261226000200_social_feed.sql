@@ -2,15 +2,16 @@
 --
 -- 1. activity_likes: the like, apart from the reaction. `kudos` stays as the reactions table, so the
 --    builds already installed (list_feed, toggle_kudos, react_to_event) keep working.
--- 2. reaction_photos: a selfie used as a reaction. «saved» = one per sticker, reused until replaced;
---    «instant» = taken for one post, gone after 30 days. A photo is only ever served to friends of
---    the person in it; everyone else sees the sticker.
+-- 2. feed_photos: «saved» = my face for one sticker, reused until replaced; «instant» = a face taken
+--    for one reaction; «post» = the photo of a session. The last two are gone after 30 days. A photo
+--    is only ever served to friends of whoever took it; everyone else sees the sticker, or nothing.
 -- 3. activity_comments + activity_comment_likes: comments on any post of the feed.
--- 4. feed_mutes: whose posts I do not want in my feed (they are never told).
--- 5. Reports reach posts, comments and photos; a reported photo is hidden at once, for everybody,
---    until it is reviewed.
--- 6. feed_page(): the feed in pages, with the map, the likes, the reactions and the last comment;
---    who trained together shares one post. get_feed_post(): the same shape for a single post.
+-- 4. What each one decides: feed_mutes (whose posts I do not want), post_mutes (stop telling me about
+--    this post), feed_prefs (sports of mine that are not posted by themselves).
+-- 5. Moderation: reports reach posts, comments and photos; a reported photo is hidden at once, for
+--    everybody, until it is reviewed; slurs are refused before they are posted.
+-- 6. feed_page(): the feed in pages, with the map, the photos, the likes, the reactions and the last
+--    comment; who trained together shares one post. get_feed_post(): the same for a single post.
 --
 -- No table here is readable by clients: everything goes through the RPCs, which re-check on every
 -- call that the caller may still see the post (own, or a friend's who is not 'busy').
@@ -26,22 +27,33 @@ create table if not exists public.activity_likes (
 );
 create index if not exists activity_likes_user_idx on public.activity_likes (user_id);
 
--- shortcut: the photos live in Postgres (about 20 KB each), no bucket to keep in step; move them to Storage when the table passes 200 MB.
-create table if not exists public.reaction_photos (
+-- shortcut: the photos live in Postgres (a face is about 20 KB, a session photo about 120 KB) and most
+-- last 30 days, so there is no bucket to keep in step; move them to Storage when the table passes 200 MB.
+create table if not exists public.feed_photos (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
-  kind text not null check (kind in ('saved', 'instant')),
-  sticker text not null check (sticker in ('clap', 'fire', 'strong', 'rocket', 'laugh', 'crown')),
-  image bytea not null check (octet_length(image) between 100 and 45000 and substring(image from 1 for 3) = '\xffd8ff'::bytea),
+  kind text not null check (kind in ('saved', 'instant', 'post')),
+  sticker text check (sticker in ('clap', 'fire', 'strong', 'rocket', 'laugh', 'crown')),
+  event_id uuid references public.activity_events (id) on delete set null,
+  image bytea not null check (
+    substring(image from 1 for 3) = '\xffd8ff'::bytea
+    and octet_length(image) between 100 and case kind when 'post' then 200000 else 45000 end
+  ),
   created_at timestamptz not null default now(),
   -- Reported: hidden for everyone until reviewed (null it to restore, delete the row to remove it).
-  hidden_at timestamptz
+  hidden_at timestamptz,
+  -- The photo of a session belongs to a post; a face, to a sticker.
+  check ((kind = 'post') = (sticker is null)),
+  check (kind = 'post' or event_id is null)
 );
-create unique index if not exists reaction_photos_saved_idx on public.reaction_photos (user_id, sticker)
+create unique index if not exists feed_photos_saved_idx on public.feed_photos (user_id, sticker)
   where kind = 'saved' and hidden_at is null;
-create index if not exists reaction_photos_user_idx on public.reaction_photos (user_id, created_at);
+create unique index if not exists feed_photos_post_idx on public.feed_photos (event_id, user_id)
+  where kind = 'post' and hidden_at is null;
+create index if not exists feed_photos_event_idx on public.feed_photos (event_id) where event_id is not null;
+create index if not exists feed_photos_user_idx on public.feed_photos (user_id, created_at);
 
-alter table public.kudos add column if not exists photo_id uuid references public.reaction_photos (id) on delete set null;
+alter table public.kudos add column if not exists photo_id uuid references public.feed_photos (id) on delete set null;
 create index if not exists kudos_photo_idx on public.kudos (photo_id) where photo_id is not null;
 
 create table if not exists public.activity_comments (
@@ -70,6 +82,18 @@ create table if not exists public.feed_mutes (
   check (user_id <> muted_id)
 );
 
+create table if not exists public.post_mutes (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  event_id uuid not null references public.activity_events (id) on delete cascade,
+  primary key (user_id, event_id)
+);
+create index if not exists post_mutes_event_idx on public.post_mutes (event_id);
+
+create table if not exists public.feed_prefs (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  hidden_sports text[] not null default '{}'
+);
+
 -- The posts of one quedada (feed_page joins them).
 create index if not exists activity_events_joint_idx on public.activity_events ((payload ->> 'jointSessionId'))
   where payload ? 'jointSessionId';
@@ -78,7 +102,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['activity_likes', 'reaction_photos', 'activity_comments', 'activity_comment_likes', 'feed_mutes'] loop
+  foreach t in array array['activity_likes', 'feed_photos', 'activity_comments', 'activity_comment_likes', 'feed_mutes', 'post_mutes', 'feed_prefs'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant all on public.%I to service_role', t);
@@ -123,8 +147,26 @@ begin
 end;
 $$;
 
--- A reaction photo is only for the person in it and their friends, never once reported or expired.
-create or replace function private.can_see_photo(p_viewer uuid, p_photo public.reaction_photos)
+-- Whose post it is: its author and, in a shared one, everyone who trained.
+create or replace function private.post_people(p_event uuid)
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select e.actor_id from public.activity_events e where e.id = p_event
+  union
+  select sp.user_id
+  from public.activity_events e
+  join public.joint_session_participants sp
+    on sp.session_id = private.try_uuid(e.payload ->> 'jointSessionId') and sp.status = 'accepted'
+  where e.id = p_event and e.type = 'joint_completed';
+$$;
+
+-- A photo is only for whoever took it and their friends, never once reported or expired. The photo of
+-- a session, besides, only for who sees its post.
+create or replace function private.can_see_photo(p_viewer uuid, p_photo public.feed_photos)
 returns boolean
 language sql
 stable
@@ -134,7 +176,8 @@ as $$
   select p_photo.id is not null
     and p_photo.hidden_at is null
     and (p_photo.kind = 'saved' or p_photo.created_at > now() - interval '30 days')
-    and (p_photo.user_id = p_viewer or private.are_friends(p_photo.user_id, p_viewer));
+    and (p_photo.user_id = p_viewer or private.are_friends(p_photo.user_id, p_viewer))
+    and (p_photo.kind <> 'post' or private.can_see_event(p_viewer, p_photo.event_id));
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -167,7 +210,7 @@ as $$
     from author a
     join public.kudos k on k.event_id = p_event
     join public.profiles p on p.id = k.user_id
-    left join public.reaction_photos ph on ph.id = k.photo_id
+    left join public.feed_photos ph on ph.id = k.photo_id
     where not private.is_blocked(k.user_id, p_viewer) and not private.is_blocked(k.user_id, a.id)
   ),
   comments as (
@@ -195,7 +238,8 @@ as $$
     'lastComment', (
       select jsonb_build_object('displayName', x.display_name, 'body', x.body)
       from comments x order by x.created_at desc, x.id desc limit 1
-    )
+    ),
+    'muted', exists (select 1 from public.post_mutes m where m.event_id = p_event and m.user_id = p_viewer)
   );
 $$;
 
@@ -213,7 +257,8 @@ as $$
 $$;
 
 -- One post for one viewer. The route is always the shared one (no 200 m around start and end), also
--- on my own posts: the feed shows me what my friends see.
+-- on my own posts: the feed shows me what my friends see. In a shared post the map comes out only when
+-- everyone who trained shares everything: one track gives away where all of them were.
 create or replace function private.feed_post(p_viewer uuid, p_event public.activity_events)
 returns jsonb
 language sql
@@ -235,7 +280,7 @@ as $$
         jsonb_build_object(
           'eventId', m.id, 'userId', m.actor_id, 'displayName', mp.display_name, 'workoutId', mw.id, 'sport', mw.sport,
           'score', private.feed_payload(p_viewer, m.actor_id, m.type, m.payload, mp.visibility) -> 'score',
-          'route', case when m.actor_id = p_viewer or mp.visibility = 'full' then mr.shared_polyline end
+          'route', case when g.all_full then mr.shared_polyline end
         ) || private.live_numbers(mw.completed)
         order by mp.display_name, m.id
       )
@@ -243,9 +288,21 @@ as $$
       join public.profiles mp on mp.id = m.actor_id
       join public.workouts mw on mw.id = private.try_uuid(m.payload ->> 'workoutId') and mw.user_id = m.actor_id and mw.status = 'completed'
       left join public.workout_routes mr on mr.workout_id = mw.id
+      cross join (
+        select not exists (
+          select 1 from private.post_people(e.id) x (id) join public.profiles xp on xp.id = x.id where xp.visibility <> 'full'
+        ) as all_full
+      ) g
       where m.type = 'workout_completed' and m.payload ->> 'jointSessionId' = e.payload ->> 'jointSessionId'
         and private.can_see_event(p_viewer, m.id)
     ), '[]'::jsonb) end,
+    'photos', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', ph.id, 'userId', ph.user_id, 'displayName', private.display_name_of(ph.user_id)
+      ) order by ph.created_at)
+      from public.feed_photos ph
+      where ph.event_id = e.id and private.can_see_photo(p_viewer, ph)
+    ), '[]'::jsonb),
     'social', private.event_social(p_viewer, e.id)
   )
   from (select (p_event).*) e
@@ -299,8 +356,10 @@ as $$
   from me, page;
 $$;
 
--- One post, by its id or by one of my own sessions. Null when there is none the caller may see.
-create or replace function public.get_feed_post(p_event_id uuid default null, p_workout_id uuid default null)
+-- One post: by its id, by one of my own sessions, or a race's. Null when there is none the caller may see.
+create or replace function public.get_feed_post(
+  p_event_id uuid default null, p_workout_id uuid default null, p_race_id uuid default null
+)
 returns jsonb
 language sql
 stable
@@ -312,7 +371,10 @@ as $$
   from me
   join public.activity_events e on e.id = coalesce(p_event_id, (
     select x.id from public.activity_events x
-    where x.actor_id = me.id and x.type = 'workout_completed' and x.payload ->> 'workoutId' = p_workout_id::text
+    where (x.actor_id = me.id and x.type = 'workout_completed' and x.payload ->> 'workoutId' = p_workout_id::text)
+      or (x.actor_id = (select r.user_id from public.races r where r.id = p_race_id)
+        and x.type = 'race_added' and x.payload ->> 'raceId' = p_race_id::text)
+    order by x.created_at desc
     limit 1
   ))
   where private.can_see_event(me.id, e.id);
@@ -335,9 +397,136 @@ begin
 end;
 $$;
 
+-- The photos of a post go with it; a reported one waits for its review.
+create or replace function private.on_activity_event_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.feed_photos ph where ph.event_id = old.id and ph.hidden_at is null;
+  return old;
+end;
+$$;
+
+drop trigger if exists activity_events_photos on public.activity_events;
+create trigger activity_events_photos
+  before delete on public.activity_events
+  for each row execute function private.on_activity_event_delete();
+
+-- Sports I keep out of the feed: their sessions are not posted by themselves.
+create or replace function private.on_activity_event_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- Depth 2 = the trigger on workouts is posting; publish_workout() inserts directly and always goes through.
+  if new.type = 'workout_completed' and pg_catalog.pg_trigger_depth() > 1 and exists (
+    select 1 from public.feed_prefs f where f.user_id = new.actor_id and new.payload ->> 'sport' = any (f.hidden_sports)
+  ) then
+    return null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_events_hidden_sports on public.activity_events;
+create trigger activity_events_hidden_sports
+  before insert on public.activity_events
+  for each row execute function private.on_activity_event_insert();
+
+create or replace function public.my_hidden_sports()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with me as (select private.require_uid() as id)
+  select to_jsonb(coalesce((select f.hidden_sports from public.feed_prefs f where f.user_id = me.id), '{}'::text[])) from me;
+$$;
+
+create or replace function public.set_hidden_sports(p_sports text[])
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := private.require_uid();
+begin
+  if p_sports is null or not p_sports <@ array['swim', 'bike', 'run', 'brick', 'strength', 'mobility', 'other'] then
+    perform private.raise_error('validation', 'Deporte no válido');
+  end if;
+  insert into public.feed_prefs (user_id, hidden_sports) values (v_me, p_sports)
+  on conflict (user_id) do update set hidden_sports = excluded.hidden_sports;
+end;
+$$;
+
+-- Posts one of my completed sessions that is not in the feed (hidden sport, or a post I had removed).
+create or replace function public.publish_workout(p_workout_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := private.require_uid();
+  v_visibility text;
+  w public.workouts%rowtype;
+begin
+  -- Locked: two taps must not post it twice.
+  select * into w from public.workouts x
+  where x.id = p_workout_id and x.user_id = v_me and x.status = 'completed' and x.sport <> 'rest'
+  for update;
+  if w.id is null then
+    perform private.raise_error('not_found', 'Ese entreno ya no está disponible');
+  end if;
+  select p.visibility into v_visibility from public.profiles p where p.id = v_me;
+  if v_visibility = 'busy' then
+    perform private.raise_error('validation', 'Has elegido que tus amigos no vean tus entrenos');
+  end if;
+  if not exists (
+    select 1 from public.activity_events e
+    where e.actor_id = v_me and e.type = 'workout_completed' and e.payload ->> 'workoutId' = w.id::text
+  ) then
+    insert into public.activity_events (actor_id, type, payload)
+    values (v_me, 'workout_completed', jsonb_strip_nulls(jsonb_build_object(
+      'workoutId', w.id,
+      'sport', w.sport,
+      'title', case when v_visibility = 'full' then w.title end,
+      'date', w.date,
+      'durationMin', coalesce(round(private.jsonb_number(w.completed -> 'durationMin'))::int, w.duration_min),
+      'distanceM', coalesce(round(private.jsonb_number(w.completed -> 'distanceM'))::int, w.distance_m),
+      'jointSessionId', w.joint_session_id
+    )));
+  end if;
+  return public.get_feed_post(null, w.id);
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 5. Like and reactions
 -- ---------------------------------------------------------------------------
+
+-- The post, when I may like or react to it: any but my own, and a shared one also when I trained in it.
+create or replace function private.require_reactable(p_viewer uuid, p_event uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if private.require_event(p_viewer, p_event) = p_viewer
+    and (select e.type from public.activity_events e where e.id = p_event) <> 'joint_completed' then
+    perform private.raise_error('validation', 'Esta publicación es tuya');
+  end if;
+end;
+$$;
 
 -- Sets (never toggles) my like, so a repeated or late call cannot undo it. Returns the social part.
 create or replace function public.like_event(p_event_id uuid, p_like boolean)
@@ -349,9 +538,7 @@ as $$
 declare
   v_me uuid := private.require_uid();
 begin
-  if private.require_event(v_me, p_event_id) = v_me then
-    perform private.raise_error('validation', 'Esta publicación es tuya');
-  end if;
+  perform private.require_reactable(v_me, p_event_id);
   if coalesce(p_like, false) then
     insert into public.activity_likes (event_id, user_id) values (p_event_id, v_me) on conflict do nothing;
   else
@@ -361,8 +548,8 @@ begin
 end;
 $$;
 
--- The bytes of a `data:image/jpeg;base64,…` photo, checked to be a JPEG and small.
-create or replace function private.jpeg_bytes(p_image text)
+-- The bytes of a `data:image/jpeg;base64,…` photo, checked to be a JPEG of `p_max` bytes at most.
+create or replace function private.jpeg_bytes(p_image text, p_max int default 45000)
 returns bytea
 language plpgsql
 immutable
@@ -371,21 +558,21 @@ as $$
 declare
   v_bytes bytea;
 begin
-  if char_length(p_image) <= 60000 and p_image ~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$' then
+  if char_length(p_image) <= p_max * 4 / 3 + 30 and p_image ~ '^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$' then
     begin
       v_bytes := decode(substr(p_image, 24), 'base64');
     exception when others then
       v_bytes := null;
     end;
   end if;
-  if v_bytes is null or octet_length(v_bytes) not between 100 and 45000 or substring(v_bytes from 1 for 3) <> '\xffd8ff'::bytea then
+  if v_bytes is null or octet_length(v_bytes) not between 100 and p_max or substring(v_bytes from 1 for 3) <> '\xffd8ff'::bytea then
     perform private.raise_error('validation', 'La foto no es válida');
   end if;
   return v_bytes;
 end;
 $$;
 
--- 30 photos a day per person, saved and instant together.
+-- 30 photos a day per person, of any kind.
 create or replace function private.require_photo_quota(p_user uuid)
 returns void
 language plpgsql
@@ -393,7 +580,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if (select count(*) from public.reaction_photos ph where ph.user_id = p_user and ph.created_at > now() - interval '1 day') >= 30 then
+  if (select count(*) from public.feed_photos ph where ph.user_id = p_user and ph.created_at > now() - interval '1 day') >= 30 then
     perform private.raise_error('rate_limited', 'Has hecho muchas fotos hoy. Inténtalo mañana.');
   end if;
 end;
@@ -414,9 +601,7 @@ declare
   v_sticker text := p_sticker;
   v_photo uuid;
 begin
-  if private.require_event(v_me, p_event_id) = v_me then
-    perform private.raise_error('validation', 'Esta publicación es tuya');
-  end if;
+  perform private.require_reactable(v_me, p_event_id);
   if v_sticker is not null and v_sticker not in ('clap', 'fire', 'strong', 'rocket', 'laugh', 'crown') then
     perform private.raise_error('validation', 'Reacción no válida');
   end if;
@@ -424,12 +609,12 @@ begin
   if p_image is not null then
     perform private.require_photo_quota(v_me);
     v_sticker := coalesce(v_sticker, 'clap');
-    insert into public.reaction_photos (user_id, kind, sticker, image)
+    insert into public.feed_photos (user_id, kind, sticker, image)
     values (v_me, 'instant', v_sticker, private.jpeg_bytes(p_image))
     returning id into v_photo;
   elsif p_photo_id is not null then
     select ph.id, ph.sticker into v_photo, v_sticker
-    from public.reaction_photos ph
+    from public.feed_photos ph
     where ph.id = p_photo_id and ph.user_id = v_me and ph.kind = 'saved' and ph.hidden_at is null;
     if v_photo is null then
       perform private.raise_error('not_found', 'Esa foto ya no existe');
@@ -476,6 +661,24 @@ begin
 end;
 $$;
 
+-- The author takes someone's reaction off their post.
+create or replace function public.delete_post_reaction(p_event_id uuid, p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := private.require_uid();
+begin
+  if private.require_event(v_me, p_event_id) <> v_me then
+    perform private.raise_error('forbidden', 'Solo puedes quitar reacciones de tus publicaciones');
+  end if;
+  delete from public.kudos k where k.event_id = p_event_id and k.user_id = p_user_id;
+  return private.event_social(v_me, p_event_id);
+end;
+$$;
+
 -- An instant photo lives as long as its reaction. A reported one waits for its review.
 create or replace function private.on_reaction_photo_dropped()
 returns trigger
@@ -485,7 +688,7 @@ set search_path = ''
 as $$
 begin
   if old.photo_id is not null and (tg_op = 'DELETE' or new.photo_id is distinct from old.photo_id) then
-    delete from public.reaction_photos ph where ph.id = old.photo_id and ph.kind = 'instant' and ph.hidden_at is null;
+    delete from public.feed_photos ph where ph.id = old.photo_id and ph.kind = 'instant' and ph.hidden_at is null;
   end if;
   return null;
 end;
@@ -497,7 +700,7 @@ create trigger kudos_photo_cleanup
   for each row execute function private.on_reaction_photo_dropped();
 
 -- ---------------------------------------------------------------------------
--- 6. My saved photos
+-- 6. Photos: my saved faces and the photo of a session
 -- ---------------------------------------------------------------------------
 create or replace function private.photo_data_url(p_image bytea)
 returns text
@@ -520,7 +723,7 @@ as $$
     'id', ph.id, 'sticker', ph.sticker, 'image', private.photo_data_url(ph.image)
   ) order by ph.sticker), '[]'::jsonb)
   from me
-  join public.reaction_photos ph on ph.user_id = me.id and ph.kind = 'saved' and ph.hidden_at is null;
+  join public.feed_photos ph on ph.user_id = me.id and ph.kind = 'saved' and ph.hidden_at is null;
 $$;
 
 -- Saves (or replaces) my photo of a sticker. The reactions that used the old one get the new one,
@@ -542,14 +745,14 @@ begin
   end if;
   perform private.require_photo_quota(v_me);
 
-  select ph.id into v_old from public.reaction_photos ph
+  select ph.id into v_old from public.feed_photos ph
   where ph.user_id = v_me and ph.sticker = p_sticker and ph.kind = 'saved' and ph.hidden_at is null
   for update;
   if v_old is not null then
     select array_agg(k.event_id) into v_events from public.kudos k where k.photo_id = v_old;
-    delete from public.reaction_photos ph where ph.id = v_old;
+    delete from public.feed_photos ph where ph.id = v_old;
   end if;
-  insert into public.reaction_photos (user_id, kind, sticker, image)
+  insert into public.feed_photos (user_id, kind, sticker, image)
   values (v_me, 'saved', p_sticker, private.jpeg_bytes(p_image))
   returning id into v_new;
   update public.kudos k set photo_id = v_new where k.user_id = v_me and k.event_id = any (v_events);
@@ -567,15 +770,40 @@ as $$
 declare
   v_me uuid := private.require_uid();
 begin
-  delete from public.reaction_photos ph where ph.id = p_photo_id and ph.user_id = v_me and ph.hidden_at is null;
+  delete from public.feed_photos ph where ph.id = p_photo_id and ph.user_id = v_me and ph.hidden_at is null;
   if not found then
     perform private.raise_error('not_found', 'Esa foto ya no existe');
   end if;
 end;
 $$;
 
+-- My photo of a post of mine, or of a shared one I trained in. Null removes it.
+create or replace function public.set_post_photo(p_event_id uuid, p_image text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := private.require_uid();
+begin
+  perform private.require_event(v_me, p_event_id);
+  if not exists (select 1 from private.post_people(p_event_id) x (id) where x.id = v_me) then
+    perform private.raise_error('forbidden', 'Solo puedes poner fotos en tus publicaciones');
+  end if;
+  if p_image is not null then
+    perform private.require_photo_quota(v_me);
+  end if;
+  delete from public.feed_photos ph where ph.event_id = p_event_id and ph.user_id = v_me and ph.hidden_at is null;
+  if p_image is not null then
+    insert into public.feed_photos (user_id, kind, event_id, image)
+    values (v_me, 'post', p_event_id, private.jpeg_bytes(p_image, 200000));
+  end if;
+end;
+$$;
+
 -- One photo as a data URL. Null when the caller may not see it.
-create or replace function public.get_reaction_photo(p_photo_id uuid)
+create or replace function public.get_feed_photo(p_photo_id uuid)
 returns text
 language sql
 stable
@@ -585,12 +813,12 @@ as $$
   with me as (select private.require_uid() as id)
   select private.photo_data_url(ph.image)
   from me
-  join public.reaction_photos ph on ph.id = p_photo_id
+  join public.feed_photos ph on ph.id = p_photo_id
   where private.can_see_photo(me.id, ph);
 $$;
 
--- Instant photos are kept 30 days; a reported one, at most the same.
-create or replace function private.purge_reaction_photos()
+-- All but the saved ones are kept 30 days; a reported one, at most the same.
+create or replace function private.purge_feed_photos()
 returns integer
 language plpgsql
 security definer
@@ -599,8 +827,8 @@ as $$
 declare
   v_count integer;
 begin
-  delete from public.reaction_photos ph
-  where (ph.kind = 'instant' and ph.created_at < now() - interval '30 days')
+  delete from public.feed_photos ph
+  where (ph.kind <> 'saved' and ph.created_at < now() - interval '30 days')
     or ph.hidden_at < now() - interval '30 days';
   get diagnostics v_count = row_count;
   return v_count;
@@ -622,6 +850,7 @@ as $$
     'eventId', c.event_id,
     'userId', c.user_id,
     'displayName', private.display_name_of(c.user_id),
+    'username', (select p.username from public.profiles p where p.id = c.user_id),
     'body', c.body,
     'createdAt', c.created_at,
     'likes', (select count(*) from public.activity_comment_likes l where l.comment_id = c.id),
@@ -666,8 +895,39 @@ as $$
   end;
 $$;
 
--- At most 5 comments a minute per person and 300 per post. The author, whoever trained with them and
--- whoever already commented hear about it, as long as they can still see the post.
+-- Slurs against a group of people, and telling someone to kill themselves, are refused in any comment
+-- (App Store guideline 1.2: a filter before posting). Everyday swearing between friends is not.
+-- shortcut: a word list, so it misses what is spelled on purpose to dodge it; reports cover the rest.
+create or replace function private.reject_offensive()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if translate(lower(new.body), 'áéíóúàèìòùäëïöü', 'aeiouaeiouaeiou') ~ (
+    '\m(maricon(es|a|as)?|bujarras?|travelos?|sudacas?|negratas?|moros? de mierda|negros? de mierda|gitanos? de mierda'
+    || '|mongolic[oa]s?|mongol[oa]s?|subnormal(es)?|suicidate|matate'
+    || '|n[i1]gg(er|a)s?|fag(got)?s?|trann(y|ies)|retards?|kikes?|chinks?|spics?|kys|kill yourself)\M'
+  ) then
+    perform private.raise_error('validation', 'Ese mensaje no se puede enviar. Cámbialo.');
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_comments_filter on public.activity_comments;
+create trigger activity_comments_filter
+  before insert on public.activity_comments
+  for each row execute function private.reject_offensive();
+drop trigger if exists joint_comments_filter on public.joint_comments;
+create trigger joint_comments_filter
+  before insert on public.joint_comments
+  for each row execute function private.reject_offensive();
+
+-- At most 5 comments a minute per person and 300 per post. The author, whoever trained with them,
+-- whoever already commented and whoever is named with @ hear about it, as long as they can still see
+-- the post and have not asked to hear no more of it.
 create or replace function public.add_event_comment(p_event_id uuid, p_body text)
 returns jsonb
 language plpgsql
@@ -678,6 +938,7 @@ declare
   v_me uuid := private.require_uid();
   v_author uuid := private.require_event(v_me, p_event_id);
   v_body text := private.trim_text(coalesce(p_body, ''));
+  v_named uuid[];
   e public.activity_events%rowtype;
   c public.activity_comments%rowtype;
 begin
@@ -697,25 +958,30 @@ begin
   insert into public.activity_comments (event_id, user_id, body) values (p_event_id, v_me, v_body) returning * into c;
 
   select * into e from public.activity_events where id = p_event_id;
+  -- A username may end in a dot, and so may a sentence.
+  select array_agg(p.id) into v_named
+  from regexp_matches(lower(v_body), '@([a-z0-9_.]{3,24})', 'g') m
+  join public.profiles p on p.username in (m[1], rtrim(m[1], '.'));
+
   -- Type 'joint_comment' (any comment): installed builds know it and open Juntos; this one opens the post by eventId.
   insert into public.notifications (user_id, type, title, body, data)
   select r.id, 'joint_comment',
-    left(format('%s ha comentado %s', private.display_name_of(v_me), case
-      when r.id = v_author then private.post_noun(e.type, 'tu')
-      when v_me = v_author then private.post_noun(e.type, 'su')
-      else private.post_noun(e.type, null, private.display_name_of(v_author))
-    end), 120),
+    left(private.display_name_of(v_me) || case
+      when r.id = any (v_named) then ' te ha mencionado en un comentario'
+      when r.id = v_author then ' ha comentado ' || private.post_noun(e.type, 'tu')
+      when v_me = v_author then ' ha comentado ' || private.post_noun(e.type, 'su')
+      else ' ha comentado ' || private.post_noun(e.type, null, private.display_name_of(v_author))
+    end, 120),
     v_body,
     jsonb_build_object('url', '/together', 'eventId', e.id, 'fromUserId', v_me)
   from (
-    select v_author as id
+    select x.id from private.post_people(e.id) x (id)
     union
     select x.user_id from public.activity_comments x where x.event_id = e.id
     union
-    select sp.user_id from public.joint_session_participants sp
-    where e.type = 'joint_completed' and sp.session_id = private.try_uuid(e.payload ->> 'jointSessionId') and sp.status = 'accepted'
+    select unnest(v_named)
   ) r
-  where r.id <> v_me and not private.is_blocked(r.id, v_me) and private.can_see_event(r.id, e.id);
+  where r.id <> v_me and private.wants_news(r.id, e.id, v_me);
 
   return private.comment_json(v_me, c);
 end;
@@ -763,8 +1029,26 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 8. Muted friends
+-- 8. Muted friends and muted posts
 -- ---------------------------------------------------------------------------
+create or replace function public.set_post_muted(p_event_id uuid, p_muted boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := private.require_uid();
+begin
+  perform private.require_event(v_me, p_event_id);
+  if coalesce(p_muted, false) then
+    insert into public.post_mutes (user_id, event_id) values (v_me, p_event_id) on conflict do nothing;
+  else
+    delete from public.post_mutes m where m.user_id = v_me and m.event_id = p_event_id;
+  end if;
+end;
+$$;
+
 create or replace function public.set_friend_muted(p_user uuid, p_muted boolean)
 returns void
 language plpgsql
@@ -839,7 +1123,7 @@ begin
 
   -- A reported photo disappears for everyone right away: only someone who can see it can do that.
   if p_context = 'photo' then
-    update public.reaction_photos ph set hidden_at = now()
+    update public.feed_photos ph set hidden_at = now()
     where ph.id = p_target and ph.user_id = p_user and private.can_see_photo(v_me, ph);
     if not found then
       perform private.raise_error('not_found', 'Esa foto ya no existe');
@@ -857,8 +1141,24 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 10. Notifications of likes and reactions: one a day per person and post, whichever comes first
+-- 10. Notifications of likes and reactions: once per person and post
 -- ---------------------------------------------------------------------------
+
+-- Whether p_user should hear what p_from does on a post.
+create or replace function private.wants_news(p_user uuid, p_event uuid, p_from uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.can_see_event(p_user, p_event)
+    and not private.is_blocked(p_user, p_from)
+    and not exists (select 1 from public.post_mutes m where m.user_id = p_user and m.event_id = p_event);
+$$;
+
+-- Everyone in the post hears it. While the last notification about the post is unread it counts one
+-- more person instead of sending another push.
 create or replace function private.notify_reaction(p_event uuid, p_from uuid, p_title text, p_mark text)
 returns void
 language plpgsql
@@ -867,21 +1167,44 @@ set search_path = ''
 as $$
 declare
   e public.activity_events%rowtype;
+  v_name text := private.display_name_of(p_from);
+  v_noun text;
+  v_what text;
+  v_to uuid;
+  n record;
 begin
   select * into e from public.activity_events where id = p_event;
-  if e.id is null or e.actor_id = p_from or exists (
-    select 1 from public.notifications n
-    where n.user_id = e.actor_id and n.type = 'kudos'
-      and n.data ->> 'eventId' = e.id::text and n.data ->> 'fromUserId' = p_from::text
-      and n.created_at > now() - interval '1 day'
-  ) then
+  if e.id is null then
     return;
   end if;
-  perform private.notify(
-    e.actor_id, 'kudos', format(p_title, private.display_name_of(p_from), private.post_noun(e.type, 'tu')),
-    concat_ws(' ', p_mark, coalesce(e.payload ->> 'title', e.payload ->> 'name')),
-    jsonb_build_object('url', '/together', 'eventId', e.id, 'fromUserId', p_from)
-  );
+  v_noun := private.post_noun(e.type, 'tu');
+  v_what := coalesce(e.payload ->> 'title', e.payload ->> 'name');
+  for v_to in
+    select x.id from private.post_people(p_event) x (id) where x.id <> p_from and private.wants_news(x.id, p_event, p_from)
+  loop
+    continue when exists (
+      select 1 from public.notifications x
+      where x.user_id = v_to and x.type = 'kudos' and x.data ->> 'eventId' = p_event::text
+        and (x.data ->> 'fromUserId' = p_from::text or x.data -> 'fromUserIds' ? p_from::text)
+    );
+    select x.id, coalesce(x.data -> 'fromUserIds', jsonb_build_array(x.data ->> 'fromUserId')) as people into n
+    from public.notifications x
+    where x.user_id = v_to and x.type = 'kudos' and x.data ->> 'eventId' = p_event::text and x.read_at is null
+    order by x.created_at desc limit 1;
+    if n.id is null then
+      perform private.notify(
+        v_to, 'kudos', format(p_title, v_name, v_noun), concat_ws(' ', p_mark, v_what),
+        jsonb_build_object('url', '/together', 'eventId', p_event, 'fromUserId', p_from, 'fromUserIds', jsonb_build_array(p_from))
+      );
+    else
+      update public.notifications x
+      set title = left(format('%s y %s más han reaccionado a %s', v_name, jsonb_array_length(n.people), v_noun), 120),
+        body = coalesce(v_what, ''),
+        created_at = now(),
+        data = x.data || jsonb_build_object('fromUserId', p_from, 'fromUserIds', n.people || jsonb_build_array(p_from))
+      where x.id = n.id;
+    end if;
+  end loop;
 end;
 $$;
 
@@ -913,7 +1236,7 @@ begin
     new.event_id, new.user_id,
     case when new.photo_id is null then '%s ha reaccionado a %s' else '%s ha reaccionado con una foto a %s' end,
     -- An instant photo has no sticker of its own.
-    case when not exists (select 1 from public.reaction_photos ph where ph.id = new.photo_id and ph.kind = 'instant') then
+    case when not exists (select 1 from public.feed_photos ph where ph.id = new.photo_id and ph.kind = 'instant') then
       case new.sticker when 'clap' then '👏' when 'fire' then '🔥' when 'strong' then '💪' when 'rocket' then '🚀' when 'laugh' then '😂' when 'crown' then '👑' end
     end
   );
@@ -927,15 +1250,21 @@ $$;
 revoke all on function
   private.can_see_event(uuid, uuid),
   private.require_event(uuid, uuid),
-  private.can_see_photo(uuid, public.reaction_photos),
+  private.post_people(uuid),
+  private.can_see_photo(uuid, public.feed_photos),
   private.event_social(uuid, uuid),
   private.live_numbers(jsonb),
   private.feed_post(uuid, public.activity_events),
-  private.jpeg_bytes(text),
+  private.on_activity_event_delete(),
+  private.on_activity_event_insert(),
+  private.require_reactable(uuid, uuid),
+  private.jpeg_bytes(text, int),
   private.require_photo_quota(uuid),
   private.on_reaction_photo_dropped(),
   private.photo_data_url(bytea),
-  private.purge_reaction_photos(),
+  private.purge_feed_photos(),
+  private.reject_offensive(),
+  private.wants_news(uuid, uuid, uuid),
   private.comment_json(uuid, public.activity_comments),
   private.post_noun(text, text, text),
   private.notify_reaction(uuid, uuid, text, text),
@@ -944,36 +1273,48 @@ from public, anon, authenticated;
 
 revoke all on function
   public.feed_page(timestamptz, uuid, int, text),
-  public.get_feed_post(uuid, uuid),
+  public.get_feed_post(uuid, uuid, uuid),
   public.delete_feed_post(uuid),
+  public.publish_workout(uuid),
+  public.my_hidden_sports(),
+  public.set_hidden_sports(text[]),
   public.like_event(uuid, boolean),
   public.set_event_reaction(uuid, text, uuid, text),
+  public.delete_post_reaction(uuid, uuid),
+  public.set_post_photo(uuid, text),
   public.my_reaction_photos(),
   public.save_reaction_photo(text, text),
   public.delete_reaction_photo(uuid),
-  public.get_reaction_photo(uuid),
+  public.get_feed_photo(uuid),
   public.list_event_comments(uuid),
   public.add_event_comment(uuid, text),
   public.delete_event_comment(uuid),
   public.like_event_comment(uuid, boolean),
   public.set_friend_muted(uuid, boolean),
-  public.list_muted_friends()
+  public.list_muted_friends(),
+  public.set_post_muted(uuid, boolean)
 from public, anon;
 
 grant execute on function
   public.feed_page(timestamptz, uuid, int, text),
-  public.get_feed_post(uuid, uuid),
+  public.get_feed_post(uuid, uuid, uuid),
   public.delete_feed_post(uuid),
+  public.publish_workout(uuid),
+  public.my_hidden_sports(),
+  public.set_hidden_sports(text[]),
   public.like_event(uuid, boolean),
   public.set_event_reaction(uuid, text, uuid, text),
+  public.delete_post_reaction(uuid, uuid),
+  public.set_post_photo(uuid, text),
   public.my_reaction_photos(),
   public.save_reaction_photo(text, text),
   public.delete_reaction_photo(uuid),
-  public.get_reaction_photo(uuid),
+  public.get_feed_photo(uuid),
   public.list_event_comments(uuid),
   public.add_event_comment(uuid, text),
   public.delete_event_comment(uuid),
   public.like_event_comment(uuid, boolean),
   public.set_friend_muted(uuid, boolean),
-  public.list_muted_friends()
+  public.list_muted_friends(),
+  public.set_post_muted(uuid, boolean)
 to authenticated, service_role;

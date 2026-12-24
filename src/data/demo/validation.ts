@@ -23,7 +23,7 @@ import { RepositoryError } from '../repository';
 export const MAX_FRIEND_WEEK_DAYS = 31;
 export const MAX_REPORT_DETAILS = 500;
 const REPORT_REASONS: readonly ReportReason[] = ['spam', 'harassment', 'inappropriate', 'other'];
-const REPORT_CONTEXTS: readonly UserReportDraft['context'][] = ['profile', 'request', 'comment'];
+const REPORT_CONTEXTS: readonly UserReportDraft['context'][] = ['profile', 'request', 'comment', 'post', 'post_comment', 'photo'];
 
 /** Validates a report and returns it with trimmed details (null when empty). */
 export function assertReport(report: UserReportDraft): UserReportDraft {
@@ -166,4 +166,14 @@ export function assertCheckinDraft(draft: CheckinDraft): void {
     throw new RepositoryError('validation', `Las horas de sueño van de 0 a ${CHECKIN_SLEEP_MAX_HOURS}.`);
   }
   if (draft.notes !== null && draft.notes.length > CHECKIN_NOTES_MAX) throw new RepositoryError('validation', `La nota admite hasta ${CHECKIN_NOTES_MAX} caracteres.`);
+}
+
+export const MAX_POST_COMMENT = 500;
+
+/** The trimmed comment, or the same errors as `add_event_comment`. */
+export function assertPostComment(body: string): string {
+  const text = body.trim();
+  if (!text) throw new RepositoryError('validation', 'Escribe un comentario.');
+  if (text.length > MAX_POST_COMMENT) throw new RepositoryError('validation', `Comentario demasiado largo (máximo ${MAX_POST_COMMENT} caracteres).`);
+  return text;
 }
