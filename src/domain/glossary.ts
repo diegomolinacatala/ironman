@@ -160,7 +160,7 @@ export const GLOSSARY = {
   },
   sodium: {
     title: 'Sodio',
-    text: 'Es un mineral de la sal, y lo pierdes al sudar. Conviene reponerlo en esfuerzos de más de dos horas, y antes si hace calor o sudas mucho; en los cortos no hace falta. No te protege si bebes agua de más, que también es peligroso, y si te han pedido comer con poca sal, pregunta a tu médico.',
+    text: 'Es un mineral de la sal, y lo pierdes al sudar. Conviene reponerlo en esfuerzos largos, a partir de hora y media si son exigentes, y antes si hace calor o sudas mucho; en los cortos no hace falta. No te protege si bebes agua de más, que también es peligroso, y si te han pedido comer con poca sal, pregunta a tu médico.',
   },
 
   // Watch data of one activity: also read on a friend's, so nothing says «tu»
@@ -190,7 +190,7 @@ export const GLOSSARY = {
   },
   swolf: {
     title: 'SWOLF',
-    text: 'Suma los segundos y las brazadas de cada largo: 30 segundos y 15 brazadas dan 45. Cuanto más bajo, más se avanza con cada brazada, y por eso sirve para ver si mejora la técnica. Solo se puede comparar con uno mismo y en piscinas igual de largas.',
+    text: 'Suma los segundos y las brazadas de cada largo: 30 segundos y 15 brazadas dan 45. Si baja, se tarda menos, se dan menos brazadas o las dos cosas, y por eso sirve para ver si mejora la técnica. Solo se puede comparar con uno mismo y en piscinas igual de largas.',
   },
   flatPace: {
     title: 'Ritmo en llano',
@@ -198,15 +198,15 @@ export const GLOSSARY = {
   },
   relativeIntensity: {
     title: 'Intensidad (%)',
-    text: 'Compara la potencia media ponderada de la salida con el FTP, la que se puede sostener una hora, más o menos. Una salida de recuperación suele quedar por debajo del 75 %; cerca del 100 % es ir casi al límite durante una hora. Sirve para saber si lo suave fue suave de verdad.',
+    text: 'Compara la potencia media ponderada de la salida con el FTP, la que se puede sostener una hora, más o menos. Una salida suave suele quedar por debajo del 75 %; cerca del 100 % es ir casi al límite durante una hora. Sirve para saber si lo suave fue suave de verdad.',
   },
   work: {
     title: 'Trabajo (kJ)',
-    text: 'Es la energía que ha llegado a los pedales, en kilojulios. El cuerpo gasta unas cuatro o cinco veces más, así que la cifra se parece a las kilocalorías gastadas. Sirve para hacerse una idea de cuánto reponer después de una salida larga.',
+    text: 'Es la energía que ha llegado a los pedales, en kilojulios. El cuerpo gasta unas cuatro o cinco veces más, pero una kilocaloría son unos cuatro kilojulios: por eso la cifra se parece a las kilocalorías gastadas. Sirve para comparar salidas y ver cuáles piden comer más, sin cuadrarla con la comida.',
   },
   powerCurve: {
     title: 'Mejores potencias',
-    text: 'Es la potencia media más alta de la salida para cada duración, de unos segundos a un par de horas. Las cortas hablan de fuerza y velocidad; las largas, de resistencia. Compararlas con las de las seis semanas anteriores enseña dónde se ha mejorado.',
+    text: 'Es la potencia media más alta de la salida para cada duración, de unos segundos a un par de horas. Las cortas hablan de fuerza y velocidad; las largas, de resistencia. Si se fue a tope, compararlas con las de las seis semanas anteriores enseña dónde se ha mejorado.',
   },
   wattsPerKg: {
     title: 'Vatios por kilo (W/kg)',

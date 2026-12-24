@@ -16,7 +16,11 @@ function TipLine({ label, text, info }: { label: string; text: string; info?: Te
       <Text variant="callout" style={styles.flex}>
         {text}
       </Text>
-      {info ? <InfoButton term={info} /> : null}
+      {info ? (
+        <View style={styles.tipInfo}>
+          <InfoButton term={info} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -68,5 +72,7 @@ const styles = StyleSheet.create({
   tips: { gap: space.md },
   tipLine: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   tipLabel: { width: 62, paddingTop: 2, fontFamily: fonts.bodySemibold },
+  // The word it explains closes the text.
+  tipInfo: { alignSelf: 'flex-end' },
   flex: { flex: 1 },
 });
