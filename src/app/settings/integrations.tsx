@@ -8,6 +8,7 @@ import { HealthCard } from '@/features/settings/HealthCard';
 import { KeyboardAvoider } from '@/features/settings/KeyboardAvoider';
 import { useWatchBrand } from '@/features/settings/useWatchBrand';
 import { WatchBrandPicker } from '@/features/settings/WatchBrandPicker';
+import { CorosWorkouts, GarminWorkouts } from '@/features/settings/WatchWorkouts';
 import { Loading, Screen } from '@/ui';
 
 /** Tú › Reloj: Garmin or COROS, and Apple Salud. */
@@ -37,10 +38,14 @@ export default function IntegrationsScreen() {
         {coros ? (
           <>
             <CorosDirectCard returnUrl={corosReturn} />
+            <CorosWorkouts />
             <CorosCard />
           </>
         ) : (
-          <GarminCard />
+          <>
+            <GarminCard />
+            <GarminWorkouts />
+          </>
         )}
         {/* With COROS, Apple Salud is the watch connection itself (the COROS card). */}
         {coros ? null : <HealthCard />}

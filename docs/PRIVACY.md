@@ -1,6 +1,6 @@
 # Política de privacidad de RoadTo
 
-**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 23 de diciembre de 2026
+**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 24 de diciembre de 2026
 
 ## Qué datos tratamos y para qué
 
@@ -53,6 +53,10 @@
   - **Apple (Apple Maps)**, en el iPhone con iOS 17 o posterior.
   - **OpenStreetMap** (Fundación OpenStreetMap), en la versión web y en iPhone con iOS anterior. Los
     datos del mapa son © colaboradores de OpenStreetMap (licencia ODbL).
+- **Tu cuenta de COROS o de Garmin**, solo si la conectas para que tus entrenos lleguen al reloj: enviamos el título tal como lo ves en RoadTo, la fecha, los
+  pasos y los objetivos (pulso, ritmo o potencia) de tus sesiones de carrera y bici de hoy y de mañana. No enviamos la descripción, las notas,
+  tus lesiones ni tus métricas de salud. Para no repetir entrenos leemos tu calendario de esos días: si ya hay uno con el mismo título, lo sustituimos, y si quitas la sesión queda como «Sin entreno». Guardamos cifrado
+  el acceso a tu cuenta y, dos semanas, qué hemos enviado. Lo apagas en *Tú › Reloj*; lo ya enviado se queda en tu cuenta. El envío a Garmin aún no está activo.
 - **Tu propio Claude**, solo si tú creas el conector: lo que tu Claude lea o escriba en la app queda
   sujeto también a tu relación con Anthropic. La app no envía nada a Anthropic por su cuenta.
 

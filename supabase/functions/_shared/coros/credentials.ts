@@ -42,8 +42,8 @@ export interface CorosCredentialDeps extends CorosSyncDeps {
   fetch: FetchLike;
 }
 
-async function markState(
-  deps: CorosCredentialDeps,
+export async function markState(
+  deps: Pick<CorosCredentialDeps, 'credentials'>,
   c: CorosCredential,
   state: IntegrationStatus['state'],
   lastError: string | null,
@@ -63,11 +63,13 @@ export interface SyncOptions {
  * mean a concurrent sync (cron or user) spent the token first, so the stored bundle is re-read and used once
  * more before the connection is given up.
  */
-async function currentBundle(deps: CorosCredentialDeps, c: CorosCredential): Promise<CorosTokenBundle> {
+export async function currentBundle(deps: Pick<CorosCredentialDeps, 'credentials' | 'tokenSecret' | 'fetch' | 'now'>, c: CorosCredential): Promise<CorosTokenBundle> {
   const attempt = async (ciphertext: string): Promise<CorosTokenBundle> => {
     const stored = await decryptBundle(ciphertext, deps.tokenSecret, c.userId);
     const { bundle, refreshed } = await freshBundle(deps.fetch, stored, deps.now().getTime());
     if (refreshed) {
+      // Disconnected while COROS answered: saving would connect it again.
+      if (!(await deps.credentials.getCredential(c.userId))) throw new CorosApiError(401, 'COROS no está conectado.');
       await deps.credentials.saveCredential(c.userId, { ciphertext: await encryptBundle(bundle, deps.tokenSecret, c.userId), keyExpiresAt: null });
     }
     return bundle;

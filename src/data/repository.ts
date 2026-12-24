@@ -70,6 +70,8 @@ import type {
   CompletedData,
   ISODate,
   ISODateTime,
+  WatchDelivery,
+  WatchProvider,
   WeatherPlaceOption,
 } from '@/domain/types';
 import type { WeatherForecast } from '@/domain/weather';
@@ -364,4 +366,15 @@ export interface Repository {
   // Realtime -----------------------------------------------------------------
   /** Calls `onChange` when data that affects the user changes remotely. Returns unsubscribe. */
   subscribe(onChange: (topic: ChangeTopic) => void): () => void;
+
+  // Today's and tomorrow's sessions on the watch (docs/ARCHITECTURE.md §39) ---
+  getWatchDelivery(provider: WatchProvider): Promise<WatchDelivery>;
+  /** Sends them now, without waiting for the server's next try. */
+  sendToWatch(provider: WatchProvider): Promise<WatchDelivery>;
+  setWatchDelivery(provider: WatchProvider, enabled: boolean): Promise<WatchDelivery>;
+  /** Garmin's consent page for sending workouts; it comes back to roadtoironman://settings/integrations?garmin=authorized&code&state. */
+  startGarminTraining(): Promise<string>;
+  /** Only the athlete who asked for the consent can finish it. */
+  finishGarminTraining(consent: { code: string; state: string }): Promise<void>;
+  disconnectGarminTraining(): Promise<void>;
 }

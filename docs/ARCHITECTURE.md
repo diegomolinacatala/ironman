@@ -1359,3 +1359,42 @@ No migration, no server, no AI: everything is worked out on the phone from what 
 - **Whoever else talks about food** — the coach without AI answers with `workoutFuel` and the same profile (`demo/coachReply.ts`). Texts that everybody
   reads (briefing, session tips) say «hidratos» and name no food; only the race plan still suggests a gel before the start.
 - **The clock** — `lib/useNow.ts` keeps the time in state (new on coming back to the app and every ten minutes). A `new Date()` in render would be frozen by the React Compiler.
+
+## 39. Today's workout on the watch (2026-12-24)
+
+Migrations `20261226000300_watch_workouts.sql` and `20261226000310_watch_workouts_platform.sql`, function `watch-workouts` (deploy in
+that order, then `coros` and `mcp`, then the app). Code in `_shared/watch-workouts/`. Tests: `supabase/tests/watch-workouts.test.ts`,
+`_shared/watch-workouts/watch.test.ts` (fake COROS and Garmin servers that keep a calendar), `features/settings/__tests__/watchWorkouts.test.tsx`.
+
+The planned sessions of **today and tomorrow** (athlete's time zone) are kept in the calendar of the watch account, structured and with one
+target per step. Tomorrow goes ahead because a watch only takes a workout when it syncs with the phone.
+
+| | COROS | Garmin |
+| --- | --- | --- |
+| How | official MCP, the connection that already existed (`coros_mcp`) | Training API, own OAuth (`garmin_training`) |
+| State | on for whoever has COROS connected | off until the server has `GARMIN_CLIENT_ID/SECRET` + `GARMIN_TOKEN_SECRET` (`docs/GARMIN_STARTER.md`) |
+| Sports | run, bike; a brick is two workouts | the same |
+| Changed session | same entry, replaced (`updateScheduledWorkout`) | same workout, replaced (`PUT`) |
+| Moved or removed | no delete: the entry becomes «Sin entreno» and is used again for the next session of that day and sport | deleted |
+
+- **When** — triggers on `workouts`, `profiles` (thresholds, time zone), `races` and `integration_credentials` set `watch_deliveries.requested_at`,
+  whoever wrote the change (app, coach, Claude, a proposal, an import). A statement trigger calls the function at once through `pg_net`; `rti-watch-workouts`
+  (every 5 min) picks up what was lost, the retries and each athlete's new day.
+- **Once** — `svc_claim_watch_delivery` leases a delivery for 5 minutes. A change during a delivery sets `requested_at` again, so the newest plan always follows.
+- **Only what changed** — `watch_workouts` is the ledger: which session is in which remote entry, with the hash of what was sent. Same hash, no call.
+- **Never two copies** — before creating, the calendar is read, and an entry of that day with **exactly the session's name** is taken as the
+  session: an answer lost on the way, a new connection, or a copy made by the athlete or their Claude. That entry is then replaced like any
+  other, even if the athlete typed it. One already done is only taken for a session we had sent: a new
+  session of the same name is sent, since leaving a workout out would be worse than an extra one. A calendar that is not understood stops the delivery. COROS ids carry their date (`2026-12-24/101`): COROS promises no more.
+- **A missed session moved to today** — the ledger rows of the wanted sessions are read whatever their day, so the old one is let go first (deleted in Garmin).
+- **Connection** — both tables outlive a disconnection: the switch stays as it was and the entries are found again. Garmin's callback only hands the code to the app,
+  which finishes with its own session (`finish`); deleting the account ends Garmin's permission first.
+- **Told** — the migration leaves a notice to whoever had COROS connected; the screen says it before connecting.
+- **Hands off** — completed entries, the athlete's other entries and COROS plans are never written. What the athlete deletes there stays deleted until the session changes or «Reintentar».
+- **Failures** — retries after 5, 15, 60 and 180 min (or `Retry-After`), then it waits for a change or a new day. One refused workout does not stop the others. A
+  refused access marks the credential `expired`.
+- **What leaves** — title (as written, so whatever the athlete put in it), date, structure and targets (`StepContext.plain`). Never the description, cues, coaching or notes.
+- **App** — Tú › Reloj (`features/settings/WatchWorkouts.tsx`): switch, each session with since when it is there, and the failure with its next try.
+- **Claude** — the MCP texts tell it not to create today's and tomorrow's run and bike when COROS is connected.
+- Garmin rows are not returned by `integration_status()`: released apps read any unknown provider as the personal Garmin key.
+- Unverified without a watch and an account: that an edited workout reaches the watch by itself (COROS documents only new ones), and Garmin's exact answers.

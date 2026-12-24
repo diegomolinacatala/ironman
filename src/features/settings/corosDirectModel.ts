@@ -35,7 +35,7 @@ export function corosDirectView(status: IntegrationStatus | undefined): CorosDir
       return {
         tone: 'danger',
         label: 'Conexión caducada',
-        detail: 'COROS ya no acepta la conexión. Vuelve a conectar para seguir recibiendo tus datos.',
+        detail: 'COROS ya no acepta la conexión. Vuelve a conectar para recibir tus datos y enviar tus entrenos.',
         isConnected: true,
         canConnect: true,
       };

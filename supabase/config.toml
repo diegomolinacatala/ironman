@@ -161,6 +161,11 @@ verify_jwt = false
 [functions.coros]
 verify_jwt = false
 
+# Today's and tomorrow's sessions on the watch: `run` with the server secret key (database triggers and
+# pg_cron), the rest with the user JWT, plus GET /watch-workouts/garmin/callback (no JWT, encrypted state).
+[functions.watch-workouts]
+verify_jwt = false
+
 # v2 morning briefing ("Informe de hoy"): called by the app with the user's JWT. verify_jwt = false
 # like garmin: the function verifies the JWT in code (userIdFromJwt) and answers JSON errors.
 [functions.briefing]

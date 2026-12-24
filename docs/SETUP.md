@@ -282,6 +282,9 @@ ejecución y lo arreglo.
 
 ## 8. Garmin y tu Claude (cada uno)
 
+> **Entrenos al reloj Garmin:** la clave personal solo lee. El envío está hecho y apagado hasta que Garmin apruebe el nivel Starter. La
+> solicitud, lista para enviar, y los pasos de después están en `docs/GARMIN_STARTER.md`.
+
 > Desde la v2 el onboarding hace esto contigo: abre la página de Garmin, pega la clave, copia el enlace de
 > Claude y comprueba en directo que Claude se ha conectado. Lo de abajo es por si lo haces a mano.
 
@@ -310,6 +313,12 @@ ejecución y lo arreglo.
 > Puesta en marcha (Diego): `supabase db push` (migraciones `20261127000100_coros_mcp.sql` y
 > `20261127000900_coros_platform.sql`), secreto `COROS_TOKEN_SECRET` y `supabase functions deploy coros`
 > (ver `supabase/functions/README.md`). Los caminos de abajo siguen valiendo sin ella.
+>
+> **Entrenos en el reloj (dic-2026).** Con la conexión directa, la carrera y la bici de hoy y de mañana se ponen solas en el
+> calendario de COROS y se actualizan si cambia el plan. Se ve en *Tú → Reloj*. Puesta en marcha (Diego): `supabase db push`
+> (`20261226000300_watch_workouts.sql` y `20261226000310_watch_workouts_platform.sql`) y `supabase functions deploy watch-workouts coros mcp`.
+> Sin secretos nuevos. **Quien ya tenga COROS conectado empieza a recibirlos al desplegar**, sin hacer nada, y la
+> migración le deja un aviso (con notificación) que lo cuenta. El interruptor para apagarlo llega con la versión nueva de la app: conviene publicarla el mismo día.
 
 1. **Apple Salud (automático).** En la app **COROS**: *Perfil → Ajustes → Apps de terceros →
    Sincronización de datos → Apple Health* → actívalo y, cuando Salud lo pida, *Activar todo* → *Permitir*.
@@ -324,9 +333,8 @@ ejecución y lo arreglo.
    - Primera vez: «Lee de COROS mi VFC, FC en reposo, sueño y recuperación de los últimos 14 días y
      guárdalos en RoadTo. Después registra mis entrenos de COROS de esas dos semanas.»
    - Cada mañana (30 s): «Guarda en RoadTo mi sueño, VFC y recuperación de COROS de anoche.»
-   - Entrenos al reloj: «Pasa a mi calendario de COROS los entrenos de carrera y bici de esta semana de
-     RoadTo.» (COROS aún no deja crear natación ni fuerza por IA, ni mover o borrar: borra a mano
-     en la app COROS los que cambien.)
+   - El resto de la semana al reloj: «Pasa a mi calendario de COROS los entrenos de carrera y bici de esta semana de
+     RoadTo.» (Hoy y mañana van solos con la conexión directa. COROS no recibe natación ni fuerza, ni deja mover o borrar desde fuera.)
 3. **Mismos umbrales en las dos apps**: FC máxima, FC umbral, ritmo umbral y FTP en RoadTo
    (*Tú → Perfil*) y en COROS, para que el reloj y la app hablen de las mismas pulsaciones.
 4. Sin Claude: copia la sesión del día en *COROS → Perfil → Biblioteca de entrenamientos → «+»*.

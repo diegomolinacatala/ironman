@@ -160,6 +160,7 @@ jest.mock('@/data/queries', () => {
     useStartCorosConnect: () => mutation(mockStartCoros),
     useSyncCoros: () => mutation(jest.fn()),
     useDisconnectCoros: () => mutation(jest.fn()),
+    useWatchDelivery: () => ({ data: undefined, isError: false, refetch: jest.fn() }),
   };
 });
 
