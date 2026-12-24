@@ -23,8 +23,10 @@
 | **Recorrido GPS** de tus entrenos al aire libre | El fichero de la actividad en Garmin o en COROS (este se activa al conectar y se apaga en «Recorrido y gráficas») | Enseñarte el mapa del recorrido y las otras veces que lo hiciste. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
 | **Ciudades para tus carreras** (las de *Sitios* y las que añadas, nunca la ubicación del iPhone) y las distancias de las que quieres avisos | Tú | Enseñarte las carreras de tus ciudades y de cerca, y avisarte cuando se abren las inscripciones |
-| Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
-| Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
+| Mensajes en las quedadas, comentarios, me gusta, reacciones y tu @usuario | Tú | Que tus amigos te encuentren, os organicéis y os animéis |
+| **Fotos de tu cara** para reaccionar (opcionales): las que guardas para reutilizar y las que haces en el momento | Tú, con la cámara | Enseñarlas a tus amigos como reacción. No hacemos reconocimiento facial ni las analizamos |
+| **Foto de un entreno** (opcional, sin la ubicación que guarda la cámara) | Tú | Enseñarla a tus amigos junto a ese entreno |
+| Denuncias que envías (motivo, a quién y el mensaje, la publicación o la foto) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
 | Token de notificaciones | Tu iPhone | Enviarte avisos |
 
 **No** vendemos datos, **no** hay publicidad y **no** usamos tus datos de salud para marketing.
@@ -40,6 +42,12 @@
   estimar. Si lo apagas, dejan de verlo al momento, también en las sesiones pasadas. Con «todo» ven además las gráficas,
   los parciales y las marcas de la sesión, y con «resumen» solo el deporte, el día, la hora, la intensidad, la duración, la distancia y la nota. La nota, la carga y
   las calorías pueden depender en parte del pulso, y se ven aunque no compartas el pulso.
+- **Lo que publicas en Juntos.** Tus entrenos hechos salen en *Juntos* al completarlos; en *Tú › Perfil y zonas › Qué se publica en Juntos* eliges
+  los deportes que no quieres publicar, y puedes quitar cualquier publicación. Tu nombre, tu
+  @usuario y tus me gusta, reacciones y comentarios los ven quienes pueden ver esa publicación, aunque no sean amigos
+  tuyos; tus fotos, solo tus amigos. En una quedada, el mapa solo se enseña si todos los que fuisteis compartís «todo», y
+  la publicación conjunta sale con el nombre de todos y solo puede quitarla quien la organizó. Al dejar de ser amigos o
+  bloquear a alguien se borra lo que cada uno dejó en las publicaciones del otro.
 - **Encargados del tratamiento** que hacen funcionar el servicio:
   - Supabase (base de datos y autenticación, servidores en la UE).
   - Apple (envío de notificaciones push).
@@ -64,7 +72,7 @@
   carreras te hemos avisado, para no repetirlo, y se borra con tu cuenta. Los avisos se quitan en
   *Tú › Notificaciones* o con «No» en el propio aviso; si el aviso pregunta por una distancia (por ejemplo, los
   maratones), el «No» quita los de esa distancia.
-- **Mapa del recorrido.** Al abrir una sesión con recorrido, el mapa de esa zona se pide desde tu
+- **Mapa del recorrido.** Al abrir una sesión con recorrido o al pasar por ella en *Juntos*, el mapa de esa zona se pide desde tu
   dispositivo. Quien lo sirve recibe tu dirección IP y qué zona del mapa se pide, nunca el recorrido,
   tu nombre ni tu cuenta. La app no usa ni pide tu ubicación:
   - **Apple (Apple Maps)**, en el iPhone con iOS 17 o posterior.
@@ -90,6 +98,12 @@ la respiración y los pasos no los ve ningún amigo. Puedes retirar el permiso e
 Conservamos tus datos mientras tengas cuenta. En **Tú > Cuenta > Eliminar cuenta** eliminas tu cuenta y todos tus
 datos de forma inmediata e irreversible (si entraste con Apple, también revocamos el acceso de la app a
 tu Apple ID). Las claves de Garmin y de COROS se guardan cifradas y se borran al desconectar.
+
+Las **fotos de los entrenos** y las **hechas en el momento** para reaccionar se borran solas a los 30 días. Las de tu cara que
+guardas para reutilizar duran hasta que las cambias o las borras en *Juntos › Reaccionar › Mis caras*: al hacerlo
+desaparecen también de las reacciones donde las usaste. Una foto denunciada se oculta a todos al momento y la conservamos
+hasta revisar la denuncia, aunque se borre la publicación. De una publicación o un comentario
+denunciado guardamos una copia con la denuncia, que se borra 90 días después de revisarla.
 
 ## Tus derechos
 

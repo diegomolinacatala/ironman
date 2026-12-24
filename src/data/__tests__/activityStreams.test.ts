@@ -104,7 +104,7 @@ describe('the demo', () => {
   it('a full friend shows it all but where their zones start; without sharing it, nothing of the heart rate', async () => {
     const repo = await signedInRepo();
     const opened = async (): Promise<FeedActivity> => {
-      for (const item of await repo.listFeed()) {
+      for (const item of await repo.listFeedPage({ limit: 50 })) {
         const a = item.type === 'workout_completed' && item.actor.id === DEMO_USERS.alex ? await repo.getFeedActivity(item.id) : null;
         if (a?.detail) return a;
       }

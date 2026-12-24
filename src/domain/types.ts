@@ -1006,14 +1006,14 @@ export interface PublicProfile {
 export type FriendshipStatus = 'pending' | 'accepted' | 'declined' | 'blocked';
 
 export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'other';
-/** Where the report was made: a friend's screen, a friend request or a quedada message. */
-export type ReportContext = 'profile' | 'request' | 'comment';
+/** Where the report was made: a friend's screen, a friend request, a quedada message or something of the feed. */
+export type ReportContext = 'profile' | 'request' | 'comment' | 'post' | 'post_comment' | 'photo';
 
 export interface UserReportDraft {
   userId: UUID;
   reason: ReportReason;
   context: ReportContext;
-  /** The reported message (context 'comment'). */
+  /** What is reported: the message, post, comment or photo (none for 'profile' and 'request'). */
   targetId?: UUID | null;
   details?: string | null;
 }
@@ -1123,21 +1123,6 @@ export interface FriendRace {
 }
 
 export type FeedEventType = 'workout_completed' | 'race_added' | 'joint_confirmed' | 'plan_updated' | 'joint_completed';
-
-export interface FeedItem {
-  id: UUID;
-  actor: PublicProfile;
-  type: FeedEventType;
-  /** Shape depends on type, e.g. { sport, title, durationMin } for workout_completed. */
-  payload: Record<string, unknown>;
-  createdAt: ISODateTime;
-  kudosCount: number;
-  hasKudoed: boolean;
-  /** How many friends left each sticker (absent = none). */
-  reactions: Partial<Record<Sticker, number>>;
-  /** My reaction, or null. */
-  mySticker: Sticker | null;
-}
 
 /**
  * A completed session of the feed, opened (`get_feed_activity`). A friend who shares only a
@@ -1692,4 +1677,96 @@ export interface ActivityDetail {
   heart: ActivityHeart | null;
   /** Newest first, this one included; empty for a friend's session. */
   sameRoute: SameRouteSession[];
+}
+
+// ---------------------------------------------------------------------------
+// Social feed (docs/ARCHITECTURE.md §38)
+// ---------------------------------------------------------------------------
+
+export interface FeedPerson {
+  userId: UUID;
+  displayName: string;
+}
+
+/** One person's reaction to a post: a sticker, on its own or on a photo of their face. */
+export interface FeedReaction extends FeedPerson {
+  sticker: Sticker;
+  /** Null without a photo, and for whoever is not a friend of the person in it. */
+  photoId: UUID | null;
+  /** The photo was taken for this post (else it is one of their saved ones). */
+  instant: boolean;
+}
+
+/** Likes, reactions and comments of a post, for the person reading it. */
+export interface FeedSocial {
+  likes: number;
+  liked: boolean;
+  /** Newest first, at most 50. */
+  likers: FeedPerson[];
+  reactions: FeedReaction[];
+  comments: number;
+  lastComment: (FeedPerson & { body: string }) | null;
+  /** I asked to hear no more of this post. */
+  muted: boolean;
+}
+
+/** The photo someone added to their session. */
+export interface FeedPhoto extends FeedPerson {
+  id: UUID;
+}
+
+/** One person's part of a quedada everyone finished (`joint_completed`). */
+export interface FeedPostSession extends FeedPerson {
+  /** Their own post, which opens the activity. */
+  eventId: UUID;
+  sport: Sport;
+  durationMin: number | null;
+  distanceM: number | null;
+  score: number | null;
+  route: string | null;
+}
+
+export interface FeedPost {
+  id: UUID;
+  type: FeedEventType;
+  createdAt: ISODateTime;
+  actor: { id: UUID; username: string; displayName: string };
+  /** Shape depends on type, e.g. { sport, title, durationMin, distanceM, score } for workout_completed. */
+  payload: Record<string, unknown>;
+  startTime: ISOTime | null;
+  /** Shared track (no 200 m around start and end, also on my own posts); null for a 'summary' friend, indoors or without GPS. */
+  route: string | null;
+  /** Who trained together; empty unless `joint_completed`. */
+  sessions: FeedPostSession[];
+  /** At most one per person who trained; gone after 30 days. */
+  photos: FeedPhoto[];
+  social: FeedSocial;
+}
+
+/** A post by its id, by one of my completed sessions, or a race's. */
+export type FeedPostRef = { eventId: UUID } | { workoutId: UUID } | { raceId: UUID };
+
+/** Where the next page starts: the last post of this one. */
+export type FeedCursor = Pick<FeedPost, 'createdAt' | 'id'>;
+
+/** My reaction: a sticker, one of my saved photos, or a photo taken now (`data:image/jpeg;base64,…`). */
+export type FeedReactionInput = { sticker: Sticker } | { photoId: UUID } | { image: string };
+
+export interface PostComment extends FeedPerson {
+  id: UUID;
+  eventId: UUID;
+  username: string;
+  body: string;
+  createdAt: ISODateTime;
+  likes: number;
+  liked: boolean;
+  /** Mine, or on a post of mine. */
+  canDelete: boolean;
+}
+
+/** A photo of my face I keep for one sticker and reuse. */
+export interface ReactionPhoto {
+  id: UUID;
+  sticker: Sticker;
+  image: string;
 }

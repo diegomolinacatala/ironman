@@ -5,10 +5,11 @@
 import { addDays, startOfWeek } from '@/domain/dates';
 import { isUnplanned } from '@/domain/load';
 import { workoutScore } from '@/domain/score';
-import type { FeedActivity, FeedItem, Friend, ISODate, Profile, PublicProfile, Sticker, UUID, WeekStanding, Workout } from '@/domain/types';
+import type { FeedActivity, Friend, ISODate, Profile, PublicProfile, UUID, WeekStanding, Workout } from '@/domain/types';
 
 import { RepositoryError } from '../repository';
 import { profileOf, type DemoClock, type DemoDb, type DemoFriendship } from './db';
+import { DEMO_ROUTE_CASA_DE_CAMPO, DEMO_ROUTE_PARDO, DEMO_ROUTE_RIO } from './demoMedia';
 import { displayName, notify } from './events';
 import { demoDetailFor } from './streams';
 
@@ -144,7 +145,7 @@ export function removeFriendship(db: DemoDb, me: UUID, friendshipId: UUID): Demo
 }
 
 /** Me + accepted friends whose visibility is not 'busy' (mirrors `list_feed`). */
-function visibleActors(db: DemoDb, me: UUID): Set<UUID> {
+export function visibleActors(db: DemoDb, me: UUID): Set<UUID> {
   const friends = db.friendships
     .filter((f) => f.status === 'accepted' && (f.requesterId === me || f.addresseeId === me))
     .map((f) => otherParty(f, me))
@@ -153,13 +154,13 @@ function visibleActors(db: DemoDb, me: UUID): Set<UUID> {
 }
 
 /** Friends with 'summary' visibility never expose titles/names in the feed. */
-function maskedPayload(payload: Record<string, unknown>, actor: Profile, me: UUID): Record<string, unknown> {
+export function maskedPayload(payload: Record<string, unknown>, actor: Profile, me: UUID): Record<string, unknown> {
   if (actor.id === me || actor.visibility !== 'summary') return payload;
   return Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'title' && key !== 'name'));
 }
 
 /** The stored nota, or (demo only: every athlete's data is on the device) the computed one. */
-function demoScore(db: DemoDb, w: Workout): number | null {
+export function demoScore(db: DemoDb, w: Workout): number | null {
   if (w.status !== 'completed') return null;
   const stored = w.completed?.score;
   if (typeof stored === 'number' && stored >= 0 && stored <= 100) return Math.round(stored);
@@ -167,38 +168,11 @@ function demoScore(db: DemoDb, w: Workout): number | null {
 }
 
 /** The nota is read live from the workout, like `private.feed_payload`. */
-function withScore(db: DemoDb, type: string, payload: Record<string, unknown>): Record<string, unknown> {
+export function withScore(db: DemoDb, type: string, payload: Record<string, unknown>): Record<string, unknown> {
   if (type !== 'workout_completed') return payload;
   const workout = db.workouts.find((w) => w.id === payload.workoutId);
   const score = workout ? demoScore(db, workout) : null;
   return score !== null ? { ...payload, score } : payload;
-}
-
-export function feedFor(db: DemoDb, me: UUID, limit: number): FeedItem[] {
-  const actors = visibleActors(db, me);
-  return db.feed
-    .filter((e) => actors.has(e.actorId))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, Math.max(1, Math.min(limit, 100)))
-    .flatMap((e) => {
-      const actor = profileOf(db, e.actorId);
-      if (!actor) return [];
-      const kudos = db.kudos.filter((k) => k.eventId === e.id);
-      const reactions: FeedItem['reactions'] = {};
-      for (const k of kudos) reactions[k.sticker ?? 'clap'] = (reactions[k.sticker ?? 'clap'] ?? 0) + 1;
-      const mine = kudos.find((k) => k.userId === me);
-      return [{
-        id: e.id,
-        actor: toPublicProfile(actor),
-        type: e.type,
-        payload: withScore(db, e.type, maskedPayload(e.payload, actor, me)),
-        createdAt: e.createdAt,
-        kudosCount: kudos.length,
-        hasKudoed: mine !== undefined,
-        reactions,
-        mySticker: mine ? (mine.sticker ?? 'clap') : null,
-      }];
-    });
 }
 
 const DEMO_ROUTE =
@@ -207,10 +181,12 @@ const DEMO_ROUTE =
 const DEMO_ROUTE_SHARED =
   'qu}oF`yaAgEfD{CrEkBjFkDxPmJrMaBjFFxKzEfYr@nI]tHqD`MxAnODtFq@~FuBvFuLbNxAbHoAbQJpEnAlC~CdBpUrCfFzA~RxRbMvGxPtCxOq@pH`DrDf@bAm@@kBgFeS{@mIXqFrCgLb@sE{Ai\\AwLxBaUfKq`@pAmIDwGwAqZnAw_@G}HgBeHuE_EmGaB}RsBmMkE';
 
-/** Demo stand-in for `workout_routes`: every completed run or ride was outdoors on the same loop. */
+/** Demo stand-in for `workout_routes`: every completed run or ride was outdoors; runs take turns on three loops. */
 export function demoRouteFor(w: Workout, mine: boolean): string | null {
   if (w.status !== 'completed' || (w.sport !== 'run' && w.sport !== 'bike')) return null;
-  return mine ? DEMO_ROUTE : DEMO_ROUTE_SHARED;
+  if (w.sport === 'bike') return DEMO_ROUTE_PARDO;
+  const other = [null, DEMO_ROUTE_RIO, DEMO_ROUTE_CASA_DE_CAMPO][Number(w.date.slice(8)) % 3];
+  return other ?? (mine ? DEMO_ROUTE : DEMO_ROUTE_SHARED);
 }
 
 /** Mirrors `get_feed_activity`: full numbers for me or a 'full' friend, the feed's own for 'summary'. */
@@ -242,25 +218,6 @@ export function feedActivityFor(db: DemoDb, me: UUID, eventId: UUID): FeedActivi
   };
 }
 
-/** Mirrors `react_to_event`: null or the same sticker removes it; a new reaction notifies the actor. */
-export function reactIn(db: DemoDb, me: UUID, eventId: UUID, sticker: Sticker | null, clock: DemoClock): DemoDb {
-  const event = db.feed.find((e) => e.id === eventId);
-  if (!event || !visibleActors(db, me).has(event.actorId)) {
-    throw new RepositoryError('not_found', 'Esa actividad ya no está disponible.');
-  }
-  const current = db.kudos.find((k) => k.eventId === eventId && k.userId === me);
-  const others = db.kudos.filter((k) => k !== current);
-  if (sticker === null || (current && (current.sticker ?? 'clap') === sticker)) return { ...db, kudos: others };
-  const next = { ...db, kudos: [...others, { eventId, userId: me, sticker, createdAt: current?.createdAt ?? clock.now }] };
-  if (current || event.actorId === me) return next;
-  return notify(next, event.actorId, {
-    type: 'kudos',
-    title: `${displayName(db, me)} te ha dado kudos`,
-    body: kudosBody(event.type, event.payload),
-    data: { url: '/together', eventId, fromUserId: me },
-  }, clock);
-}
-
 /** Mirrors `week_standings`: me + friends who are not 'busy', `weeks` weeks ending at `weekStart`. A friend's days off never show. */
 export function weekStandingsFor(db: DemoDb, me: UUID, weekStart: ISODate, weeks: number): WeekStanding[] {
   const last = startOfWeek(weekStart);
@@ -285,11 +242,4 @@ export function weekStandingsFor(db: DemoDb, me: UUID, weekStart: ISODate, weeks
       }];
     }),
   );
-}
-
-function kudosBody(type: string, payload: Record<string, unknown>): string {
-  if (type === 'workout_completed') return typeof payload.title === 'string' ? `Por «${payload.title}»` : 'Por tu entreno';
-  if (type === 'race_added') return 'Por tu nueva carrera';
-  if (type === 'joint_confirmed') return 'Por vuestra quedada';
-  return 'Por tu actividad';
 }

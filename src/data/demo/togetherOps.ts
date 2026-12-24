@@ -254,7 +254,7 @@ export function addComment(
 // ---------------------------------------------------------------------------
 
 /** Mirrors `private.on_joint_workout_completed`: one event once every accepted participant (2+) is done. */
-export function feedForJointCompletion(db: DemoDb, workout: Workout, clock: DemoClock): DemoDb {
+export function feedForJointCompletion(db: DemoDb, workout: Workout, clock: DemoClock, createdAt?: string): DemoDb {
   if (!workout.jointSessionId || workout.status !== 'completed') return db;
   const s = db.jointSessions.find((x) => x.id === workout.jointSessionId);
   if (!s || s.status === 'cancelled') return db;
@@ -264,7 +264,7 @@ export function feedForJointCompletion(db: DemoDb, workout: Workout, clock: Demo
   if (!done) return db;
   if (db.feed.some((e) => e.type === 'joint_completed' && e.payload.jointSessionId === s.id)) return db;
   const visibility = profileOf(db, s.organizerId)?.visibility ?? 'full';
-  if (visibility === 'busy') return db;
+  if (visibility === 'busy' || (s.organizerId === db.meId && db.hiddenSports?.includes(s.sport))) return db;
   const names = accepted.map((p) => displayName(db, p.userId)).sort((a, b) => a.localeCompare(b, 'es'));
   return addFeedEvent(db, s.organizerId, 'joint_completed', {
     jointSessionId: s.id,
@@ -273,7 +273,7 @@ export function feedForJointCompletion(db: DemoDb, workout: Workout, clock: Demo
     date: s.date,
     durationMin: s.durationMin,
     participants: names,
-  }, clock);
+  }, clock, createdAt);
 }
 
 export function friendRacesFor(db: DemoDb, me: UUID, today: string): FriendRace[] {

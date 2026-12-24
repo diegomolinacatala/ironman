@@ -292,24 +292,6 @@ export interface FriendWeekRpcRow {
   joint_session_id: string | null;
 }
 
-/** `list_feed(p_limit)` */
-export interface FeedRpcRow {
-  id: string;
-  actor_id: string;
-  actor_username: string;
-  actor_display_name: string;
-  actor_avatar_url: string | null;
-  actor_sports: string[] | null;
-  type: string;
-  payload: unknown;
-  created_at: string;
-  kudos_count: number | string;
-  has_kudoed: boolean;
-  /** Absent on a backend older than 20261222000100. */
-  my_sticker?: string | null;
-  reactions?: unknown;
-}
-
 /** `week_standings(p_week_start, p_weeks)` */
 export interface WeekStandingRpcRow {
   user_id: string;

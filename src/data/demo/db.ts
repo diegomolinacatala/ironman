@@ -27,6 +27,7 @@ import type {
   PlanProposal,
   Profile,
   Race,
+  Sport,
   UUID,
   WeekPlan,
   Workout,
@@ -73,7 +74,36 @@ export interface DemoKudos {
   userId: UUID;
   /** Absent in a demo DB saved before stickers: a clap. */
   sticker?: Sticker;
+  photoId?: UUID | null;
   createdAt: ISODateTime;
+}
+
+export interface DemoLike {
+  eventId: UUID;
+  userId: UUID;
+  createdAt: ISODateTime;
+}
+
+/** «saved» and «instant» are faces with their sticker; «post» is the photo of a session. */
+export interface DemoFeedPhoto {
+  id: UUID;
+  userId: UUID;
+  kind: 'saved' | 'instant' | 'post';
+  sticker: Sticker | null;
+  eventId?: UUID;
+  image: string;
+  createdAt: ISODateTime;
+  /** Reported: nobody sees it. */
+  hidden?: boolean;
+}
+
+export interface DemoPostComment {
+  id: UUID;
+  eventId: UUID;
+  userId: UUID;
+  body: string;
+  createdAt: ISODateTime;
+  likedBy: UUID[];
 }
 
 export interface DemoPushToken {
@@ -145,6 +175,16 @@ export interface DemoDb {
   /** «Tu alimentación» and the weekly menus. Optional: older stored databases have none. */
   nutritionProfiles?: DemoNutritionProfile[];
   mealPlans?: DemoMealPlan[];
+  /** Social feed (docs/ARCHITECTURE.md §38). Optional: older stored databases have none. */
+  postLikes?: DemoLike[];
+  feedPhotos?: DemoFeedPhoto[];
+  postComments?: DemoPostComment[];
+  /** Friends whose posts Diego keeps out of the feed. */
+  mutedFriends?: UUID[];
+  /** Posts Diego asked to hear no more of. */
+  mutedPosts?: UUID[];
+  /** Sports of Diego's that are not posted by themselves. */
+  hiddenSports?: Sport[];
 }
 
 /** Clock + id factory injected into pure demo operations. */

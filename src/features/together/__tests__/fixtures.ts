@@ -2,7 +2,7 @@
 import type {
   AppNotification,
   BusyBlock,
-  FeedItem,
+  FeedPost,
   Friend,
   FriendWeekItem,
   JointParticipant,
@@ -95,17 +95,18 @@ export function notification(patch: Partial<AppNotification> = {}): AppNotificat
   };
 }
 
-export function feedItem(patch: Partial<FeedItem> = {}): FeedItem {
+export function feedItem(patch: Partial<FeedPost> = {}): FeedPost {
   return {
     id: 'f1',
-    actor: { id: ALEX, username: 'alex', displayName: 'Álex', avatarUrl: null, sports: ['run'] },
+    actor: { id: ALEX, username: 'alex', displayName: 'Álex' },
     type: 'workout_completed',
     payload: { sport: 'run', title: 'Rodaje Z2', durationMin: 70, distanceM: 12500 },
     createdAt: '2026-10-25T08:00:00Z',
-    kudosCount: 1,
-    hasKudoed: false,
-    reactions: { clap: 1 },
-    mySticker: null,
+    startTime: null,
+    route: null,
+    sessions: [],
+    photos: [],
+    social: { likes: 0, liked: false, likers: [], reactions: [], comments: 0, lastComment: null, muted: false },
     ...patch,
   };
 }

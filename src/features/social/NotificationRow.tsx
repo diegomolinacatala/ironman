@@ -1,21 +1,23 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { AppNotification } from '@/domain/types';
-import { Text, haptics, space, useTheme } from '@/ui';
+import { Button, Text, haptics, space, useTheme } from '@/ui';
 
 import { relativeTime } from './relativeTime';
 
 export interface NotificationRowProps {
   notification: AppNotification;
   onPress: () => void;
+  /** One more thing to do from the row («Devolver»). */
+  action?: { label: string; onPress: () => void };
 }
 
 /** Plain inbox row: title (bold while unread), body, time at the right and an unread dot. */
-export function NotificationRow({ notification, onPress }: NotificationRowProps) {
+export function NotificationRow({ notification, onPress, action }: NotificationRowProps) {
   const { colors } = useTheme();
   const unread = notification.readAt === null;
   const when = relativeTime(notification.createdAt);
-  return (
+  const row = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${unread ? 'No leído. ' : ''}${notification.title}. ${notification.body} ${when}`}
@@ -43,11 +45,20 @@ export function NotificationRow({ notification, onPress }: NotificationRowProps)
       </View>
     </Pressable>
   );
+  if (!action) return row;
+  // Beside the row, not inside it: VoiceOver reads a button within a button as one.
+  return (
+    <View>
+      {row}
+      <Button label={action.label} variant="secondary" size="sm" onPress={action.onPress} style={styles.action} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg, minHeight: 52 },
   text: { flex: 1, gap: 2 },
+  action: { alignSelf: 'flex-start', marginLeft: space.lg, marginBottom: space.md },
   meta: { alignItems: 'flex-end', gap: space.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

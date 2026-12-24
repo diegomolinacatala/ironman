@@ -115,8 +115,12 @@ describe('demo seed (relative to today)', () => {
     expect(invite?.organizerId).toBe(DEMO_USERS.alex);
     expect(invite?.participants.find((p) => p.userId === DEMO_USERS.diego)?.status).toBe('invited');
 
-    const feed = await repo.listFeed();
-    expect(feed.length).toBeGreaterThanOrEqual(2);
+    const feed = await repo.listFeedPage({ limit: 30 });
+    // More than one page, with a finished quedada, photos, likes and comments to look at.
+    expect(feed.length).toBeGreaterThan(15);
+    const shared = feed.find((p) => p.type === 'joint_completed');
+    expect(shared).toMatchObject({ sessions: [{ displayName: 'Álex' }, { displayName: 'Diego' }], photos: [{ displayName: 'Álex' }], social: { likes: 1, comments: 1 } });
+    expect(feed.flatMap((p) => p.social.reactions).filter((r) => r.photoId !== null)).toHaveLength(3);
     const notifications = await repo.listNotifications();
     const unreadTypes = notifications.filter((n) => n.readAt === null).map((n) => n.type);
     expect(unreadTypes).toEqual(expect.arrayContaining(['joint_invite', 'friend_request']));

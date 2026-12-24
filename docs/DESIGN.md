@@ -17,8 +17,8 @@ The athlete said: functional, but unpleasant to open every day. Observed causes:
 
 ## 1. Principles
 
-- **One answer per screen.** Hoy: what do I do today? Plan: what does my week look like? Juntos: who do I
-  train with? Progreso: am I getting better? Tú: change a setting. Anything else goes one tap away.
+- **One answer per screen.** Hoy: what do I do today? Plan: what does my week look like? Juntos: what did my
+  friends do, and when do we train together? Progreso: am I getting better? Tú: change a setting. Anything else goes one tap away.
 - **Show the thing, not a door to the thing.** A chart, a session, a number. Never a closed row that
   describes what is inside.
 - **Ink chrome, sport colour.** The interface is black, white and grey. Colour comes from the sport.
@@ -38,7 +38,7 @@ The athlete said: functional, but unpleasant to open every day. Observed causes:
 | `accent` / `accentPressed` / `onAccent` | `#0B0C0E` / `#2A2C31` / `#FFFFFF` | `#F5F5F7` / `#D6D7DB` / `#0B0C0E` | primary button, selected state, today marker |
 | `accentInk` | `#2459C4` | `#8DB2FF` | text links, text actions and the «i» of technical words, only |
 | `accentSoft` / `onAccentSoft` | `#ECECEF` / `#0B0C0E` | `#1E2025` / `#F5F5F7` | neutral highlight |
-| `success` `warning` `danger` `info` | unchanged | unchanged | status only, with icon or text |
+| `success` `warning` `danger` `info` | unchanged | unchanged | status only, with icon or text; `danger` also fills the heart of my own like |
 
 Sports keep `base` and `tint` and gain **`deep`** (white text on it ≥ 5:1 in both schemes):
 swim `#1F5F9E`, bike `#5A43B0`, run `#0C6E69`, brick `#8C3B7D`, strength `#47505D`,
@@ -100,7 +100,7 @@ Every rule here exists because the athlete noticed its absence.
 - Buttons: one or two words, a verb: «Hecho», «Aceptar», «Guardar», «Planificar».
 - Empty state: one line and one button. Error: what failed and «Reintentar».
 - Coach-written text (briefing, verdicts) shows its first sentence; the rest after «Leer más».
-- No exclamation marks, no em dashes, no emoji, no uppercase labels. The one exception is the six feed stickers (`features/social/stickers.ts`): there the emoji is the content, not copy. Likewise gold, silver and bronze exist only on the medals of Monday's podium (`features/social/Podium.tsx`).
+- No exclamation marks, no em dashes, no emoji, no uppercase labels. The one exception is the six feed stickers (`domain/stickers.ts`): there the emoji is the content, not copy. Likewise gold, silver and bronze exist only on the medals of Monday's podium (`features/social/Podium.tsx`).
 - **Technical words carry an «i»** (`InfoButton`, 2026-12-23): sport and food words that somebody without training would not
   know (FTP, VFC, Carga, Afinamiento…) are explained in a small sheet, never on the screen itself. Texts live in
   `domain/glossary.ts`: two or three sentences with what it is, what it is for and why it matters. One «i» per word and screen,
@@ -112,7 +112,7 @@ Every rule here exists because the athlete noticed its absence.
 
 | Piece | What |
 | --- | --- |
-| `Screen` | large title, optional `headerRight`, compact bar on scroll, gutter 20, section gap 32 |
+| `Screen` | large title, optional `headerRight`, compact bar on scroll, gutter 20, section gap 32. `renderList` for an endless list |
 | `Section` | `title?`, `action?: {label, onPress}`, children, 12 gap |
 | `List` + `ListRow` | `surface`, radius 16, hairlines. Row: optional bare glyph, title, `value` at the right, chevron. 52 pt min |
 | `Metric` | number + unit + small label, tabular |
@@ -178,12 +178,22 @@ targets. Objective in one sentence, keys as a short list. «Nutrición»: `FuelD
 Done: plan vs done in numbers, the coach's first sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
 
 ### Juntos
-Invites and requests as compact rows with «Aceptar» / «No». Friends as a row of avatars (add = «+»), tap → both
-agendas, with that friend's races on top («La corréis los dos» on the shared ones). «Próximas»: upcoming sessions
-together, «Proponer» as section action. «Mis carreras»: the next one big, up to three more as rows, «Con Nico» on the
-ones a friend also runs; it is the one place for my races (Hoy's countdown, Progreso's race line and Temporada only
-link to them). Nobody else's races here. «Actividad»: the feed, visible,
-latest five, «Ver más».
+Segmented Actividad / Agenda. In both, first what waits for an answer: invites and requests as compact rows with
+«Aceptar» / «No». Then friends as a row of avatars without a title (add = «+»), tap → both agendas, with that friend's races on
+top («La corréis los dos» on the shared ones; tap = its post, to cheer).
+- **Actividad**: the feed, newest first, no end until «No hay más». The filter icon of the header opens the sport chips (nothing
+  there: «Nada de natación», «Ver todo»). A card: who and when, sport glyph in `base`, title, up to four `Metric`s, the map and the photos (one fills the
+  width, several slide sideways), the faces that reacted, then heart, reaction and comment, and the last comment. Together = one card with
+  one line per person. News (a race, a quedada) = who, one line of text and when, no image. No card animates. The heart is `danger` when mine, with its count;
+  my reaction takes the place of its icon. On my own post there is no heart to press, only how many.
+- **Reaction sheet**: the six stickers in a row (my face on the ones I have a photo for), «Enviar una foto» as the one primary, «Mis caras».
+  A face is round with its sticker on the corner, or a bolt when the photo was taken for that post; without a photo, the profile picture.
+- **Post** (`/post/[id]`): the card, who liked it in one line, the faces large (tap = the photo), the comments, and the field to write
+  one pinned above the keyboard. The picture to share has two versions, «Con fondo» (the sport's `deep`) and «Sin fondo».
+- **Avisos**: a like has «Devolver» under it while that friend's newest session has none of mine. On Mondays, a row to the ranking.
+- **Agenda**: the week of everyone together and its bar, «Próximas», upcoming sessions together, «Proponer» as section action. «Mis carreras»: the next one big, up to three
+  more as rows, «Con Nico» on the ones a friend also runs; it is the one place for my races (Hoy's countdown, Progreso's race
+  line and Temporada only link to them). Nobody else's races here.
 
 ### Progreso
 No folds. Race line (days and predicted time). Then real charts in full width, each with one big number:
@@ -192,7 +202,7 @@ lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nut
 
 ### Tú
 iOS Settings: name, photo and username (tap = choose or remove the photo), then `List`s with every row visible and its value at the right. No folds, no
-subtitles. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta.
+subtitles. «Qué se publica en Juntos» is in Perfil y zonas: one chip per sport. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta.
 
 ### Coach
 A chat. Messages, composer (camera for a meal, mic), nothing else. Empty: the coach big, waving, «Hola, soy el coach
@@ -206,7 +216,7 @@ are `modal` page sheets that close with a swipe. From code, switch tabs with `ro
 Every screen must be reachable. Avisos (`/notifications`) is the inbox: things to answer first, then news.
 
 **Coach figure** (`src/features/buddy`, mounted in the root layout): a 64 pt bubble in the day's sport `tint`
-over every signed-in screen except onboarding, `/talk`, settings and forms (it covered their pickers). Big head, small body, dressed for the next session
+over every signed-in screen except onboarding, `/talk`, settings, forms (it covered their pickers), Juntos and `/post` (it covered the buttons of each card and comment). Big head, small body, dressed for the next session
 of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; hoodie, mug and closed eyes on rest days). Tap =
 `/talk`. Drag = move, it rests on the nearest side; past an edge = pushed aside, a tap brings it back. It is
 never closed. Tú › Aspecto (saved on the device): name («el coach» / «la coach» without one), man or woman, skin, a

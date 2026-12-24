@@ -61,7 +61,8 @@ https://diegomolinacatala.github.io/ironman/privacy/ · normas https://diegomoli
    aquí la red social del usuario; no se lee la agenda del iPhone.
 
    *Fotos o vídeos* (desde el 23-12-2026): la foto de perfil, opcional, que ven los amigos y quien
-   busca al atleta por su @usuario.
+   busca al atleta por su @usuario. Desde el feed social (§38), también la foto de un entreno y las de la cara usadas como
+   reacción, solo entre amigos. La respuesta en App Store Connect no cambia.
 
    Después pulsa **Publicar**.
 
@@ -126,6 +127,27 @@ workflow con *submit* y responde en el Centro de resoluciones:
 - **Denuncias:** Supabase → *Table editor* → `user_reports` (pendientes: `reviewed_at` vacío). Respóndelas
   en menos de 24 h: borra el contenido o la cuenta y rellena `reviewed_at`. Por ahora no hay botón para
   desbloquear: se hace borrando la fila `blocked` en `friendships`.
+- **Denuncias del feed:** `context` dice qué es y `target_id` cuál. En el *SQL editor*, con ese id:
+
+  | `context` | Dónde está | Retirar | Si no incumple |
+  |---|---|---|---|
+  | `post` | `activity_events` | borrar la fila | nada |
+  | `post_comment` | `activity_comments` | borrar la fila | nada |
+  | `photo` | `feed_photos` (ya oculta a todos) | borrar la fila | `update feed_photos set hidden_at = null where id = '…'` |
+
+  Lo denunciado queda copiado en `user_reports.evidence`, aunque después se borre. **Marca primero la denuncia como revisada**
+  (`update user_reports set reviewed_at = now() where id = '…'`): hasta entonces una foto no se borra, solo se oculta. Si al
+  devolver una foto da error de duplicado, su dueño ya puso otra: borra la denunciada.
+- **No publiques §38 sin** `ActivitySocial` montado y `get_feed_activity` corregido para las quedadas (nota `2026-12-24-feed-social`).
+- **Tras desplegar §38**, comprueba en el *SQL editor* que la limpieza de fotos está programada:
+  `select jobname, schedule, active from cron.job where jobname = 'rti-photo-purge'` (una fila, activa). Sin ella no se cumplen
+  los 30 días de la política de privacidad.
+
+  Para ver una foto: `select 'data:image/jpeg;base64,' || encode(image, 'base64') from feed_photos where id = '…'` y pega
+  el resultado, sin saltos de línea, en la barra del navegador. Avisa a quien la subió de por qué se retira.
+- **Norma 1.2 (contenido de usuarios):** filtro de insultos antes de publicar (`private.reject_offensive`), denunciar en cada
+  publicación, comentario y foto, bloquear, y contacto en la política de privacidad y en la página de soporte. Cuéntalo en las notas de
+  revisión de la primera versión que lleve el feed.
 - **Capturas nuevas:** `npx expo start --web --port 8081`, luego
   `PLAYWRIGHT=…/node_modules/playwright/index.mjs node scripts/store-screenshots.mjs`, y relanza el
   workflow.

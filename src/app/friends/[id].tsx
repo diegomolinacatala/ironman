@@ -7,7 +7,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { useFriends, useProfile, useRemoveFriend } from '@/data/queries';
+import { useFriends, useMutedFriends, useMuteFriend, useProfile, useRemoveFriend } from '@/data/queries';
 import { startOfWeek, todayISO } from '@/domain/dates';
 import type { Friend, ISODate, ISOTime, UUID } from '@/domain/types';
 import { confirmAction, showActionMenu, showNotice } from '@/features/social/confirm';
@@ -145,6 +145,8 @@ export default function FriendWeekScreen() {
   const data = useTogetherWeek(friend?.profile.id, weekStart, today);
   const confirmRemove = useRemoveFlow(friend);
   const moderation = useModeration();
+  const muted = useMutedFriends().data?.includes(params.id) ?? false;
+  const mute = useMuteFriend();
 
   const headerOptions = {
     title: friend ? friend.profile.displayName : 'Juntos',
@@ -156,6 +158,14 @@ export default function FriendWeekScreen() {
             onPress={() =>
               showActionMenu(friend.profile.displayName, [
                 { label: 'Eliminar amigo', destructive: true, onSelect: () => void confirmRemove() },
+                {
+                  label: muted ? 'Dejar de silenciar' : 'Silenciar en Juntos',
+                  onSelect: () =>
+                    mute.mutate(
+                      { friendId: friend.profile.id, muted: !muted },
+                      { onError: (error) => showNotice('No se ha podido guardar', errorMessage(error)) },
+                    ),
+                },
                 ...moderation.actions({ userId: friend.profile.id, displayName: friend.profile.displayName }, 'profile', {
                   onBlocked: returnToTogether,
                 }),

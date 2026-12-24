@@ -67,7 +67,6 @@ jest.mock('@/data/queries', () => ({
   useJointSession: () => ({ data: null, isLoading: false, error: null }),
   useWorkoutRoute: () => ({ data: mockRoute }),
   useWorkoutStreams: (_id: string, enabled: boolean) => ({ ...(enabled ? mockStreams : { data: undefined, error: null }), refetch: mockRetryStreams }),
-  useNutritionProfile: () => ({ data: null }),
   useProfile: () => ({ data: { thresholds: mockThresholds, ...mockProfile } }),
   useRaces: () => ({ data: [] }),
   useCompleteWorkout: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),

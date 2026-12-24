@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useEffect, useState, type Ref } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import type { TermId } from '@/domain/glossary';
@@ -37,6 +37,7 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   error?: string | null;
   /** Technical word of the label: adds its «i» (§5). */
   info?: TermId;
+  ref?: Ref<TextInputInstance>;
 }
 
 export function TextField({ label, hint, error, info, multiline, onFocus, onBlur, accessibilityLabel, ...rest }: TextFieldProps) {

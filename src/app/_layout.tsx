@@ -88,6 +88,7 @@ function RootNavigator() {
         <Stack.Screen name="friends/[id]" options={{ ...header, title: 'Juntos' }} />
         <Stack.Screen name="joint/new" options={{ ...modal, title: 'Entrenar juntos' }} />
         <Stack.Screen name="joint/[id]" options={{ ...header, title: 'Quedada' }} />
+        <Stack.Screen name="post/[id]" options={{ ...header, title: 'Publicación' }} />
         <Stack.Screen name="notifications" options={{ ...header, title: 'Avisos' }} />
 
         <Stack.Screen name="settings/profile" options={{ ...header, title: 'Perfil y zonas' }} />

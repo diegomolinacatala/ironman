@@ -4,7 +4,6 @@ import { buildLeague } from '@/domain/score';
 import type { WeekStanding } from '@/domain/types';
 
 import { groupLine, leagueRow, leagueWeek, myPlaceLine, podiumOf } from '../leagueModel';
-import { reactionSummary } from '../stickers';
 
 const W = '2026-12-14';
 const row = (id: string, planned: number, completed: number, extra: Partial<WeekStanding> = {}): WeekStanding => ({
@@ -57,10 +56,5 @@ describe('league texts', () => {
     expect(myPlaceLine(podiumOf(injured, 'me').mine!, injured)).toBe('Estabas de baja: esta semana no te cuenta');
     const short = buildLeague([row('me', 5, 1), row('a', 6, 5)], W);
     expect(myPlaceLine(podiumOf(short, 'me').mine!, short)).toBe('Sin puntuar: hacen falta 3 sesiones');
-  });
-
-  test('reactions read most used first', () => {
-    expect(reactionSummary({ clap: 1, fire: 2 })).toBe('🔥 2  👏 1');
-    expect(reactionSummary({})).toBeNull();
   });
 });

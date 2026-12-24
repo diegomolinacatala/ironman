@@ -44,6 +44,7 @@ describe('notificationHref', () => {
     expect(notificationHref(notification({ type: 'friend_completed', data: { workoutId: 'w1' } }))).toBe('/workout/w1');
     expect(notificationHref(notification({ type: 'friend_request', data: {} }))).toBe('/together');
     expect(notificationHref(notification({ type: 'kudos', data: {} }))).toBe('/together');
+    expect(notificationHref(notification({ type: 'kudos', data: { url: '/together', eventId: 'e1' } }))).toBe('/post/e1');
     expect(notificationHref(notification({ type: 'joint_cancelled', data: {} }))).toBeNull();
   });
 
