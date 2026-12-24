@@ -6,14 +6,13 @@
 import type { RideTrack } from '@/domain/types';
 
 import type { Repository } from '../../repository';
+import tracks from '../seed/rideTracks.json';
 import { requireMe, type DemoDeps } from './common';
 
 export function routesDemo({ store }: DemoDeps): Required<Pick<Repository, 'getRideRoutes'>> {
   return {
     async getRideRoutes() {
       await requireMe(store);
-      // Loaded only when asked for: nobody else needs it in memory.
-      const { default: tracks } = await import('../seed/rideTracks.json');
       return { status: 'ready', start: { name: 'Castellón de la Plana', usual: false }, tracks: tracks as unknown as RideTrack[] };
     },
   };
