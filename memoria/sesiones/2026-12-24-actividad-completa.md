@@ -27,7 +27,9 @@
 - La mejor marca de 100 m en piscina salía del calentamiento y no de las series. Ahora se calcula por largos enteros.
 - La política decía que los datos de Apple Salud no llegan a los amigos.
 
-**Comprobaciones.** Tipos, pruebas de la app, de base de datos y de funciones, y recorrido en la vista previa web (claro, oscuro y letra grande). Tres revisores independientes (lógica, privacidad e interfaz): los tres aprueban en la tercera ronda. Conjunto completo: 3.271 pruebas de la app, 228 de base de datos, 808 de funciones y 38 del worker.
+**Comprobaciones.** Tipos, pruebas de la app, de base de datos y de funciones, y recorrido en la vista previa web (claro, oscuro y letra grande). Tres revisores independientes (lógica, privacidad e interfaz): los tres aprueban en la tercera ronda. Conjunto completo tras la pregunta del pulso: 3.284 pruebas de la app, 229 de base de datos, 808 de funciones; las 38 del worker, antes de ella.
+
+**La pregunta del pulso.** David decidió que solo se comparte con un «sí». Se abre sola una vez, en una entrada en la que no se haya abierto nada más en Hoy; nunca en lunes, por el ranking. Los tres revisores aprueban también este cambio. Si alguien tiene dos ciudades y toca el selector justo al entrar, puede salirle encima.
 
 **Sin comprobar.**
 - COROS con una cuenta real: la forma de la respuesta no está documentada.

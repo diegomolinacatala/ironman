@@ -36,7 +36,8 @@ jest.mock('@/data/queries', () => ({
   useUpdateProfile: () => ({ mutateAsync: mockUpdate, isPending: false }),
 }));
 
-const mount = (today = TUESDAY, ready = true) => renderHook(() => useHeartRatePrompt({ today, ready }));
+let mockBusy = false;
+const mount = (today = TUESDAY, ready = true) => renderHook(() => useHeartRatePrompt({ today, ready, busy: mockBusy }));
 const wait = (ms = 5000) => act(async () => jest.advanceTimersByTime(ms));
 /** Out to the background and back. */
 async function enter(): Promise<void> {
@@ -51,6 +52,7 @@ beforeEach(async () => {
   mockStored.mockClear();
   mockUpdate.mockReset().mockResolvedValue(undefined);
   mockPath = '/today';
+  mockBusy = false;
   mockProfile = PROFILE;
   resetPendingFlags({});
   listeners = [];
@@ -97,6 +99,20 @@ describe('useHeartRatePrompt', () => {
     expect(mockPush).toHaveBeenCalledTimes(1);
   });
 
+  test('nor in an entry in which a sheet of Hoy has been open, not even once it is closed', async () => {
+    const view = await mount();
+    await enter();
+    mockBusy = true;
+    await view.rerender(undefined);
+    mockBusy = false;
+    await view.rerender(undefined);
+    await wait();
+    expect(mockPush).not.toHaveBeenCalled();
+    await enter();
+    await wait();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
   test.each([
     ['yes already said', { shareHeartRate: true }],
     ['no already said', { shareHeartRate: false }],
@@ -111,7 +127,7 @@ describe('useHeartRatePrompt', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  test('nor on a Monday, nor before knowing whether the morning ritual opens, nor over a sheet of Hoy', async () => {
+  test('nor on a Monday, nor before knowing whether the morning ritual opens', async () => {
     await mount('2026-10-26');
     await mount(TUESDAY, false);
     await enter();

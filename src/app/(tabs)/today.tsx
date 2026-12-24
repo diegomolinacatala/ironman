@@ -55,7 +55,7 @@ export default function TodayScreen() {
   useContextPrompt();
   useMorningRitual({ today, ready: data.checkinsReady, checkinDone: data.checkinDone });
   useMondayRanking(today);
-  useHeartRatePrompt({ today, ready: data.checkinsReady && !sheet.visible && !completing.visible && !moving.visible });
+  useHeartRatePrompt({ today, ready: data.checkinsReady, busy: sheet.visible || completing.visible || moving.visible });
 
   const openMore = (workout: Workout) =>
     sheet.open(

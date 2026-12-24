@@ -16,15 +16,16 @@ const OPEN_DELAY_MS = 2400;
 /** Right after signing up there have been enough questions. */
 const SIGN_UP_MS = 10 * 60_000;
 
-/** Another screen has been open since the app was entered. In memory: a new launch starts clean. */
+/** Another screen, or a sheet of Hoy, has been open since the app was entered. In memory: a new launch starts clean. */
 let taken = false;
 
 /**
  * Asks once whether friends may see the heart rate. Only a yes shares it (the server's rule), so waiting is safe:
  * it opens on an entry when Hoy has been alone, with «Sobre ti» answered and never on a Monday (the ranking's day).
- * `ready`: the check-in is known (the morning ritual goes first) and no sheet of Hoy is open.
+ * `ready`: the check-in is known (the morning ritual goes first). `busy`: a sheet of Hoy is open.
+ * shortcut: the city picker's own sheet is not seen, report it here if someone with two cities is interrupted.
  */
-export function useHeartRatePrompt({ today, ready }: { today: ISODate; ready: boolean }): void {
+export function useHeartRatePrompt({ today, ready, busy }: { today: ISODate; ready: boolean; busy: boolean }): void {
   const { data: profile, isSuccess, isFetching } = useProfile();
   const flags = usePendingFlags();
   const pathname = usePathname();
@@ -36,8 +37,8 @@ export function useHeartRatePrompt({ today, ready }: { today: ISODate; ready: bo
 
   useEffect(() => {
     // The app starts at «/» before Hoy.
-    if (pathname !== '/' && !isTabPath(pathname)) taken = true;
-  }, [pathname, entry]);
+    if (busy || (pathname !== '/' && !isTabPath(pathname))) taken = true;
+  }, [busy, pathname, entry]);
 
   useEffect(() => {
     if (!due || !onboardedAt) return undefined;
