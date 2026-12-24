@@ -69,6 +69,7 @@ as $$
     from target t
     join public.workout_streams s on s.user_id = t.user_id and s.workout_id <> t.workout_id
     join public.workouts w on w.id = s.workout_id and w.sport = t.sport and w.date <= t.date and w.status = 'completed'
+      and w.completed ->> 'externalId' = s.external_id
     cross join lateral jsonb_array_elements(s.bests) b
   ),
   longest as (

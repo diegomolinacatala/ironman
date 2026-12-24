@@ -139,6 +139,11 @@ test('laps of the watch: its own time and distance, the rest from the samples; o
   expect(built({ sport: 'run', file: { samples: steadyRun(501), laps: laps.slice(0, 1) } }).streams.laps).toEqual([]);
 });
 
+test('without any distance, a reading every 8 s is recording and minutes without one are a pause', () => {
+  const file = [...Array.from({ length: 10 }, (_, i) => ({ t: T0 + i * 8, hr: 120 })), { t: T0 + 400, hr: 120 }];
+  expect(resample(file)).toHaveLength(74);
+});
+
 test('a hole of days is not written second by second', () => {
   expect(resample([{ t: T0, distanceM: 0 }, { t: T0 + 4_000_000, distanceM: 12_000_000 }], 5, 'run')).toHaveLength(2);
 });
@@ -157,6 +162,30 @@ test('a pool swim: the distance comes from the lengths and stops at the wall', (
     [100, 180, 120],
   ]);
   expect(streams.speedZones?.seconds.reduce((a, b) => a + b, 0)).toBe(240);
+});
+
+test('a set after an easy warm-up: the best 100 m is the fastest repetition, whatever the watch writes', () => {
+  let t = T0;
+  const swim = (seconds: number) => {
+    const length = { startT: t, seconds, strokes: 18 };
+    t += seconds;
+    return length;
+  };
+  const lengths = Array.from({ length: 16 }, () => swim(30));
+  for (let rep = 0; rep < 5; rep += 1) {
+    t += 17.4;
+    lengths.push(...Array.from({ length: 4 }, () => swim(rep === 3 ? 25 : 26)));
+  }
+  const total = Math.ceil(t - T0);
+  for (const every of [1, 4, 25]) {
+    const file = { samples: samples(total, () => ({ hr: 130 })).filter((_, i) => i % every === 0), lengths, poolLengthM: 25 };
+    expect(built({ sport: 'swim', file }).streams.bests.map((b) => [b.distanceM, b.seconds])).toEqual([[100, 100], [200, 240], [400, 480]]);
+  }
+});
+
+test('one distance of zero in the middle of a run is a bad reading, not another leg', () => {
+  const file = { samples: samples(3000, (s) => ({ distanceM: s === 1500 ? 0 : s * 3 })) };
+  expect(built({ sport: 'run', file }).streams.distanceM?.at(-1)).toBeLessThan(9100);
 });
 
 test('Apple Salud: only the pulse, one reading every minute', () => {

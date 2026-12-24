@@ -494,6 +494,24 @@ test('an answer without a file is an error to try again, and says its shape but 
   await assert.rejects(mcp.callFile('downloadActivityFitFiles', {}), (error: Error) => /files: \[\{url: string\(\d+\)\}\]/.test(error.message) && !/secret/.test(error.message));
 });
 
+test('sync: older sessions stay pending when their list comes back empty', async () => {
+  const state = emptyState();
+  state.profiles = [{ ...(state.profiles.find((p) => p.id === USER) ?? profile()), corosFiles: true }];
+  const run = (mcp: CorosMcp) => syncCorosUser({ store: fakeStore(state), now: fixedNow, logger: silentLogger }, mcp, { userId: USER, timezone: TZ, days: 3, maxFiles: 9 });
+  await run(fakeMcp());
+  const old = state.workouts.find((w) => w.sport === 'run');
+  assert.ok(old?.completed);
+  old.date = '2026-10-01';
+  old.completed = { ...old.completed, externalId: 'coros:42', streamsAt: undefined };
+  let lists = 0;
+  const mcp = fakeMcp();
+  await run({ ...mcp, callTool: async (name, args) => (name === 'querySportRecords' && (lists += 1) === 2 ? 'Service busy, please try again later.' : mcp.callTool(name, args)) });
+  assert.equal(lists, 2);
+  const after = state.workouts.find((w) => w.completed?.externalId === 'coros:42');
+  assert.equal(after?.completed?.streamsAt, undefined);
+  assert.equal(after?.completed?.streamsTries, 1);
+});
+
 test('sync: the files are only asked for with the agreement, with the sport code COROS wants, and once', async () => {
   const state = emptyState();
   const run = async (mcp = fakeMcp()) => {

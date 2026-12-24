@@ -148,11 +148,13 @@ export interface ActivitySecond extends Omit<ActivitySample, 't' | 'lat' | 'lng'
 /**
  * One value per second: a sample is held until the next one (≤ `maxGapS`). A longer hole is a pause and counts once,
  * unless its metres say the athlete kept going: the watch wrote less often («smart recording»), or lost some readings.
+ * Without any distance (strength, a trainer) nothing tells them apart: a short hole is recording.
  */
 export function resample(samples: readonly ActivitySample[], maxGapS: number = MAX_GAP_S, sport: Sport = 'other'): ActivitySecond[] {
   const slowest = MOVING_MPS[sport] ?? 0.5;
   const fastest = LIMIT_MPS[sport] ?? 30;
   const sorted = [...samples].sort((a, b) => a.t - b.t);
+  const still = !sorted.some((s) => s.distanceM);
   const out: ActivitySecond[] = [];
   for (let i = 0; i < sorted.length; i += 1) {
     const { t, lat: _lat, lng: _lng, ...values } = sorted[i];
@@ -160,7 +162,7 @@ export function resample(samples: readonly ActivitySample[], maxGapS: number = M
     const dt = next ? next.t - t : 1;
     const advanced = dt >= 1 && next?.distanceM !== undefined && values.distanceM !== undefined ? Math.max(0, next.distanceM - values.distanceM) : null;
     const wentOn = dt > maxGapS && dt <= MAX_HOLE_S && advanced !== null && advanced / dt >= slowest && advanced / dt <= fastest;
-    const close = (dt >= 1 && dt <= maxGapS) || wentOn;
+    const close = (dt >= 1 && dt <= (still ? Math.max(MAX_HOLD_S, maxGapS) : maxGapS)) || wentOn;
     const metres = close ? advanced : null;
     if (metres !== null && (values.speedMps === undefined || wentOn)) values.speedMps = metres / dt;
     const copies = close ? dt : dt < 1 ? 0 : 1;
@@ -215,7 +217,7 @@ function withPoolDistance({ samples, lengths = [], poolLengthM }: ActivityFile):
 // ---------------------------------------------------------------------------
 
 /** Metres covered at each second, never going back; null without a distance. */
-function coveredMetres(secs: readonly ActivitySecond[]): number[] | null {
+function coveredMetres(secs: readonly ActivitySecond[], sport: Sport): number[] | null {
   const first = secs.find((s) => s.distanceM !== undefined)?.distanceM;
   if (first === undefined) return null;
   let last = 0;
@@ -224,7 +226,7 @@ function coveredMetres(secs: readonly ActivitySecond[]): number[] | null {
   const out = secs.map((s) => {
     if (s.distanceM !== undefined) {
       // Back to almost nothing: another leg of a multisport file, counted from zero.
-      if (s.distanceM < before - 100 && s.distanceM < before * 0.1) start = s.distanceM - last;
+      if (sport === 'brick' && s.distanceM < before - 100 && s.distanceM < before * 0.1) start = s.distanceM - last;
       last = Math.max(last, s.distanceM - start);
       before = s.distanceM;
     }
@@ -435,6 +437,32 @@ function lapStretches(secs: readonly ActivitySecond[], laps: readonly LapMark[],
 /** From seconds of the session to points of its series. */
 type PointsOf = (seconds: PointRange) => PointRange;
 
+/** In a pool the best efforts are whole lengths in a row, without a rest at the wall in between. */
+function poolBests({ lengths = [] }: ActivityFile, poolLengthM: number, secs: readonly ActivitySecond[], t0: number, pointsOf: PointsOf): BestEffort[] {
+  const swum = lengths.filter((l) => l.seconds > 0).sort((a, b) => a.startT - b.startT);
+  const twice = miscounted(swum);
+  const end = (l: PoolLength) => l.startT + l.seconds;
+  /** First second of the series at that time. */
+  const at = (t: number) => {
+    const i = secs.findIndex((s) => s.elapsed >= t - t0);
+    return i < 0 ? secs.length - 1 : i;
+  };
+  return (BEST_DISTANCES.swim ?? []).flatMap((distance) => {
+    const count = Math.ceil(distance / poolLengthM - 1e-6);
+    let best: { seconds: number; from: number; to: number } | null = null;
+    let first = 0;
+    for (let j = 0; j < swum.length; j += 1) {
+      if (j > 0 && swum[j].startT - end(swum[j - 1]) >= REST_S) first = j;
+      if (twice(swum[j])) first = j + 1;
+      const i = Math.max(first, j - count + 1);
+      if (j - i + 1 < count) continue;
+      const seconds = ((end(swum[j]) - swum[i].startT) * distance) / (count * poolLengthM);
+      if (distance / seconds <= (LIMIT_MPS.swim ?? Infinity) && (!best || seconds < best.seconds)) best = { seconds, from: swum[i].startT, to: end(swum[j]) };
+    }
+    return best ? [{ distanceM: distance, seconds: Math.round(best.seconds), ...pointsOf({ from: at(best.from), to: at(best.to) }) }] : [];
+  });
+}
+
 /** Fastest time over each distance, by the clock (a stop inside counts). */
 function bestEfforts(sport: Sport, metres: readonly number[], secs: readonly ActivitySecond[], pointsOf: PointsOf): BestEffort[] {
   const limit = LIMIT_MPS[sport] ?? Infinity;
@@ -454,7 +482,7 @@ function bestEfforts(sport: Sport, metres: readonly number[], secs: readonly Act
       if (secs[j].miscounted || still >= REST_S) bad = j;
       while (metres[j] - metres[i + 1] >= distance) i += 1;
       const over = metres[j] - metres[i] - distance;
-      if (over < 0 || i <= bad) continue;
+      if (over < 0 || i < bad) continue;
       // The metres left over belong to the first second.
       const seconds = secs[j].elapsed - secs[i].elapsed - over / (metres[i + 1] - metres[i]);
       if (seconds < best && distance / seconds <= limit) {
@@ -554,7 +582,7 @@ export function buildActivityStreams({ sport, file, thresholds, maxGapS }: Strea
   const t0 = samples.reduce((min, s) => Math.min(min, s.t), Infinity);
   const stepS = Math.max(MIN_STEP_S, Math.ceil(secs.length / MAX_POINTS));
 
-  const metres = coveredMetres(secs);
+  const metres = coveredMetres(secs, sport);
   const jumps = altitudeJumps(secs);
   const altitude = smoothAltitude(secs, jumps);
   const flat = sport === 'run' && metres && altitude ? flatMetres(metres, altitude) : null;
@@ -639,7 +667,7 @@ export function buildActivityStreams({ sport, file, thresholds, maxGapS }: Strea
     totals,
     splits: splits.map(toSplit),
     laps: laps.map(toSegment),
-    bests: metres ? bestEfforts(sport, metres, secs, pointsOf) : [],
+    bests: !metres ? [] : sport === 'swim' && file.poolLengthM && file.lengths?.length ? poolBests(file, file.poolLengthM, secs, t0, pointsOf) : bestEfforts(sport, metres, secs, pointsOf),
     powerCurve: power ? powerCurve(power, pointsOf) : [],
     climbs: climbs.length > 0 ? climbs : undefined,
     sets: setsOf(file.sets ?? [], secs, t0, pointsOf),

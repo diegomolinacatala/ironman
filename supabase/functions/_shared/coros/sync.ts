@@ -254,9 +254,13 @@ async function analyzeNewest(
     .filter((c) => !codes.has(c.activityId))
     .map((c) => c.date)
     .sort();
+  // An empty list may also be a COROS that is not answering: only a list with others in it says the session is gone.
+  let unanswered = false;
   if (older.length) {
     const range = { startDate: yyyymmdd(addDays(older[0], -1)), endDate: yyyymmdd(addDays(older[older.length - 1], 1)), limit: 100 };
-    for (const a of parseSportRecords(await mcp.callTool('querySportRecords', range), timezone)) codes.set(externalIdOf(a.id), a.sportType);
+    const listed = parseSportRecords(await mcp.callTool('querySportRecords', range), timezone);
+    unanswered = listed.length === 0;
+    for (const a of listed) codes.set(externalIdOf(a.id), a.sportType);
   }
   await analyzeActivities(deps, {
     userId,
@@ -267,8 +271,7 @@ async function analyzeNewest(
     limit: maxFiles,
     download: async ({ activityId }) => {
       const sportType = Number(codes.get(activityId));
-      // An empty list may also be a COROS that is not answering: only a list with others in it says the session is gone.
-      if (!sportType && codes.size === 0) throw new CorosApiError(502, 'COROS no devolvió la lista de actividades.');
+      if (!sportType && unanswered) throw new CorosApiError(502, 'COROS no devolvió la lista de actividades.');
       return sportType ? mcp.callFile('downloadActivityFitFiles', { labelId: activityId.replace(/^coros:/, ''), sportType }) : null;
     },
     isFinal: (error) => error instanceof CorosApiError && [401, 403, 429].includes(error.status),
