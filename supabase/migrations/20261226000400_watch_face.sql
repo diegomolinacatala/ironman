@@ -72,13 +72,13 @@ begin
   update public.watch_faces w set last_seen_at = now()
   where w.token_hash = p_token_hash and w.last_seen_at < now() - interval '1 minute';
 
+  -- On every request of any watch, as docs/PRIVACY.md promises: an unlinked watch is forgotten after a month.
+  delete from public.watch_faces w where w.user_id is null and w.last_seen_at < now() - interval '30 days';
+
   if not exists (select 1 from public.watch_faces w where w.token_hash = p_token_hash) then
-    -- Anyone can ask for a code, so unlinked rows are bounded: a month without asking, or the oldest above 5,000.
+    -- Anyone can ask for a code, so unlinked rows are bounded: the oldest above 5,000 go.
     delete from public.watch_faces w
-    where w.user_id is null and (
-      w.last_seen_at < now() - interval '30 days'
-      or w.id in (select x.id from public.watch_faces x where x.user_id is null order by x.last_seen_at desc offset 4999)
-    );
+    where w.id in (select x.id from public.watch_faces x where x.user_id is null order by x.last_seen_at desc offset 4999);
     insert into public.watch_faces (token_hash, code) values (p_token_hash, p_code)
     on conflict (token_hash) do nothing;
   end if;

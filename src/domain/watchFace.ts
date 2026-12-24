@@ -128,7 +128,7 @@ function daySessions(workouts: readonly Workout[], ctx: Parameters<typeof mainTa
 
 /** «Ironman 70.3 Vitoria» → «Vitoria»: the place is what tells one race from another when the line is cut. */
 export function raceLabel(name: string): string {
-  return plain(raceShortName(name)).replace(/^(?:ironman(?: 70\.3)?|challenge) (?!70\.3$)/i, '').slice(0, MAX_TEXT).trim();
+  return plain(raceShortName(name)).replace(/^(?:ironman(?: 70\.3)?|challenge) (?![\d. ]+$)/i, '').slice(0, MAX_TEXT).trim();
 }
 
 export function buildWatchFace({ today, workouts, races, thresholds }: WatchFaceInput): WatchFacePlan {

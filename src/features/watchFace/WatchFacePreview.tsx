@@ -24,8 +24,8 @@ function widthOf(text: string, size: number): number {
   return [...text].reduce((sum, c) => sum + (/[ .,:'·ijlI1|]/.test(c) ? 0.28 : /[mwMW]/.test(c) ? 0.82 : 0.56), 0) * size;
 }
 
-export function fit(text: string, sizes: readonly number[], y: number, byParts: boolean): { text: string; size: number } {
-  const inner = 0.5 - 1 / 22 - 1 / 66;
+export function fit(text: string, sizes: readonly number[], y: number, byParts: boolean, ring = 1 / 22): { text: string; size: number } {
+  const inner = 0.5 - ring - 1 / 66;
   const room = (size: number) => 2 * Math.sqrt(Math.max(0, inner ** 2 - (Math.abs(y - 0.5) + (size * 1.24) / 3) ** 2));
   const size = sizes.find((s) => widthOf(text, s) <= room(s)) ?? sizes[sizes.length - 1] ?? SMALL;
   let short = text;
@@ -54,7 +54,7 @@ export function WatchFacePreview({ plan, now, size }: { plan: WatchFacePlan; now
   const foot = faceFoot(plan, day);
   const sessions = sessionsOn(plan, day) ?? [];
   const blocks = ringBlocks(sessions, size);
-  const progress = sessions.length > 0 ? `${sessions.filter((s) => s.done).length} de ${sessions.length} sesiones hechas` : '';
+  const progress = sessions.length > 0 ? `sesiones hechas: ${sessions.filter((s) => s.done).length} de ${sessions.length}` : '';
 
   const text = (key: string, value: string, y: number, em: number, color: string, fontFamily: string = fonts.title) => (
     // Barlow's capitals are 0.7 em tall: half of that under the middle of the line.

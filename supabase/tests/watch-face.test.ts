@@ -66,6 +66,10 @@ describe('watch faces', () => {
 
   test('unlinked watches are forgotten after a month and capped; linked ones stay', async () => {
     await t.admin("update public.watch_faces set last_seen_at = now() - interval '31 days'");
+    // A watch the server already knows is enough: hash(10) is linked.
+    await ask(hash(10), code(10));
+    const [gone] = await t.admin<{ n: number }>('select count(*)::int as n from public.watch_faces where user_id is null');
+    assert.equal(gone?.n, 0);
     await ask(hash(50), code(50));
     const [old] = await t.admin<{ n: number }>('select count(*)::int as n from public.watch_faces where user_id is null');
     assert.equal(old?.n, 1);

@@ -26,7 +26,7 @@ describe('buildWatchFace', () => {
   });
 
   test('a race is named by its place', () => {
-    expect(['Ironman 70.3 Vitoria-Gasteiz', 'Challenge Salou', 'Ironman 70.3', 'Triatlón de Valencia'].map(raceLabel)).toEqual(['Vitoria-Gasteiz', 'Salou', 'Ironman 70.3', 'Valencia']);
+    expect(['Ironman 70.3 Vitoria-Gasteiz', 'Challenge Salou', 'Ironman 70.3', 'Ironman 2027', 'Ironman 70.3 2027', 'Triatlón de Valencia'].map(raceLabel)).toEqual(['Vitoria-Gasteiz', 'Salou', 'Ironman 70.3', 'Ironman 2027', 'Ironman 70.3 2027', 'Valencia']);
   });
 
   test('the ring shares 360 degrees between the sessions of the day by time, and thickens with intensity', () => {
