@@ -1249,3 +1249,21 @@ Deploy `20261223000100_profile_photo.sql` and `20261223000200_week_answers_kept.
   question again.
 - **Profile photo**: a 160 px JPEG as a data URL in `profiles.avatar_url` (≤ 20 000 characters), so every RPC that returns the
   profile already carries it. `Avatar` never loads a remote address.
+
+## 36. The coach cheers, and five minutes before an important race (2026-12-24)
+
+App only: no migration, no function, no AI call. New package: `expo-keep-awake` (it already came with `expo`).
+
+- **Where the figure rests**: bottom right by default, above the tab bar. `BOTTOM_BAR` (64 pt, `buddyModel.ts`) stays free on every
+  screen, so it can be dragged anywhere but over the tab bar or a pinned button. The stored place is `…place.v2`: everybody starts
+  once from the new corner. `useTabBottomPadding` leaves room to scroll the last row above it.
+- **What it says** (`features/buddy/cheer.ts`, pure; `CheerBubble`): one line next to the figure, only on Hoy, until it is tapped
+  (`pendingFlags.cheerSeen`). In this order: a session done as planned (nota ≥ 95, so one without pulse, RPE or sensations is not
+  congratulated), race day, the day before, a key or hard session today, and otherwise two days a week. Nothing that pushes with
+  an active injury or illness or with a red readiness. Pushed aside, the figure says nothing.
+- **Mental preparation** (`/mindset?race=<id>`, `features/races/mindsetModel.ts`, `MindsetSession`): for an A race, or a B race with
+  a goal. From the day before until it is done, `useMindsetPrompt` opens it on every entry over Hoy (`useEntryPrompt`, shared with
+  «Sobre ti»), not once a session of race day is done. Six steps that add up to 300 s; «Seguir» waits for the time of each one and
+  «Ahora no» puts it off to the next entry. The figures are the sessions done in the last 16 weeks. The phrase chosen at the end is
+  what the figure says on race day. Done = `pendingFlags.mindset[<race id>:<date>]`, on the device.
+- **Notice** `race_mindset` at 20:00 the day before (with «Antes de cada entreno» on), only while it is not done.

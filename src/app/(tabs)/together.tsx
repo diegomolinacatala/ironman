@@ -59,7 +59,7 @@ export default function TogetherScreen() {
       headerRight={<NotificationsBell />}
       onRefresh={onRefresh}
       refreshing={friends.isRefetching || feed.isRefetching || joint.isRefetching}
-      contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
+      contentStyle={{ paddingBottom: bottomPadding }}>
       {friends.isLoading ? <Loading label="Cargando amigos" /> : null}
       {friends.error ? (
         <ErrorNotice

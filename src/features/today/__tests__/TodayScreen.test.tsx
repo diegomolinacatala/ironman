@@ -68,6 +68,8 @@ jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (inp
 jest.mock('@/features/context/useContextPrompt', () => ({ useContextPrompt: () => undefined }));
 // Monday's podium opens by itself from Hoy: covered in social/__tests__/mondayRanking.test.tsx.
 jest.mock('@/features/social/LeagueSection', () => ({ useMondayRanking: () => undefined }));
+// So does the mental preparation of a race: covered in races/__tests__/mindset.test.tsx.
+jest.mock('@/features/races/useMindset', () => ({ useMindsetPrompt: () => undefined }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
   useTrainingCalendar: () => ({ enabled: false, syncedWorkoutIds: [] }),
 }));

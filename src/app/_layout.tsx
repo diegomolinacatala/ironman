@@ -66,6 +66,8 @@ function RootNavigator() {
         <Stack.Screen name="ranking" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         {/* Answered or «Ahora no», never swiped away: that is what puts it off to the next entry. */}
         <Stack.Screen name="about-you" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+        {/* The five minutes before an important race: finished or «Ahora no», never swiped away. */}
+        <Stack.Screen name="mindset" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="talk" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="meal" options={{ ...modal, title: 'Comida' }} />
         <Stack.Screen name="briefing" options={{ ...modal, title: 'Informe de hoy' }} />

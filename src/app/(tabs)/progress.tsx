@@ -76,7 +76,7 @@ export default function ProgressScreen() {
       title="Progreso"
       onRefresh={data.refetch}
       refreshing={data.isRefetching}
-      contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
+      contentStyle={{ paddingBottom: bottomPadding }}>
       <ProgressViewSwitch value={view} />
       {view === 'stats' ? <StatsView today={today} /> : null}
       {view === 'stats' ? null : (

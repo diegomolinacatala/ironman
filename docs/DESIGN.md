@@ -142,6 +142,11 @@ habits as chips that toggle on (off = no). Button «Listo» pinned at the bottom
 Saving swaps the content (one 160 ms fade) for the result: ring, one word, one sentence, the day's session as
 `SessionHero`, and «Empezar el día». The report fills its line when it arrives; nobody waits for it.
 
+### Before an important race (`/mindset`)
+Full screen, opens by itself from the day before until it is done. One thing per screen: breathing, what you trained, what went
+well, the wall, the race imagined and a phrase. The coach figure at the top right. «Seguir» waits for the time of the step, with the
+seconds in the button; «Ahora no» under it.
+
 ### «Sobre ti» (`/about-you`)
 Full screen, opens by itself on every entry while a required question is unanswered; the same screen is a step of the
 onboarding. One question per screen as the `display` title, answered with one tap on a chip, and «Ahora no» pinned at
@@ -192,8 +197,9 @@ Every screen must be reachable. Avisos (`/notifications`) is the inbox: things t
 **Coach figure** (`src/features/buddy`, mounted in the root layout): a 64 pt bubble in the day's sport `tint`
 over every signed-in screen except onboarding, `/talk`, settings and forms (it covered their pickers). Big head, small body, dressed for the next session
 of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; hoodie, mug and closed eyes on rest days). Tap =
-`/talk`. Drag = move, it rests on the nearest side; past an edge = pushed aside, a tap brings it back. It is
-never closed. Tú › Aspecto (saved on the device): name («el coach» / «la coach» without one), man or woman, skin, a
+`/talk`. It rests at the bottom right, above the tab bar, which it never covers. Drag = move, it rests on the nearest side; past an
+edge = pushed aside, a tap brings it back. It is never closed. On Hoy it says one short line now and then in an ink bubble
+(`accent` with `onAccent` text, `bodyStrong`), closed with a tap. Tú › Aspecto (saved on the device): name («el coach» / «la coach» without one), man or woman, skin, a
 hairstyle of that body, hair colour, and the clothes, accessories and colours of each kit (`lookModel.ts`). iOS sheets cover it while open.
 
 ## 9. Light, dark, accessibility

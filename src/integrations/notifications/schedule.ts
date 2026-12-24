@@ -8,13 +8,15 @@
 import { addDays, formatDuration, formatTime, startOfWeek } from '@/domain/dates';
 import { intensityLabel, sportLabel } from '@/domain/labels';
 import { BEDTIME, clockOf } from '@/domain/stressSleep';
-import type { ISODate, NotificationPrefs, Profile, RaceDistance, Thresholds, Workout } from '@/domain/types';
+import type { ISODate, NotificationPrefs, Profile, Race, RaceDistance, Thresholds, Workout } from '@/domain/types';
 import { weekendQuestionOn } from '@/domain/whereabouts';
 import { mainTargetLine } from '@/features/coach/prescriptionContext';
+import { mindsetHref } from '@/features/races/mindsetModel';
+import { raceShortName } from '@/features/races/raceModel';
 
 import { atLocal, parseTimeMinutes } from '../time';
 
-export const LOCAL_NOTIFICATION_KINDS = ['workout_reminder', 'morning_summary', 'evening_checkin', 'weekly_plan', 'bedtime', 'weekly_ranking'] as const;
+export const LOCAL_NOTIFICATION_KINDS = ['workout_reminder', 'morning_summary', 'evening_checkin', 'weekly_plan', 'bedtime', 'weekly_ranking', 'race_mindset'] as const;
 export type LocalNotificationKind = (typeof LOCAL_NOTIFICATION_KINDS)[number];
 
 /**
@@ -75,6 +77,8 @@ export interface ScheduleInput {
   bedtime?: BedtimeReminder | null;
   /** The athlete has friends: Monday morning announces last week's ranking (with `prefs.social`). */
   league?: boolean;
+  /** Important races whose mental preparation is not done (`useMindsetRaces`): the evening before (with `prefs.workoutReminders`). */
+  mindset?: readonly Race[];
 }
 
 export interface WeekQuestionReminders {
@@ -115,6 +119,7 @@ const UNTIMED_REMINDER_MIN = 7 * 60 + 30;
 const WEEKLY_PLAN_MIN = 19 * 60;
 const WEEKLY_REMINDERS = 2;
 const WEEKLY_RANKING_MIN = 9 * 60;
+const MINDSET_MIN = 20 * 60;
 const DEFAULT_MORNING_MIN = 7 * 60;
 const DEFAULT_EVENING_MIN = 21 * 60;
 const DEFAULT_LEAD_MIN = 30;
@@ -331,6 +336,22 @@ function weeklyRankingReminders(today: ISODate, now: Date, count: number): Notif
     }));
 }
 
+/** 20:00 the day before an important race: the five minutes of mental preparation. */
+function mindsetReminder(race: Race, now: Date): NotificationSpec | null {
+  const fireAt = atLocal(addDays(race.date, -1), MINDSET_MIN);
+  if (fireAt.getTime() <= now.getTime()) return null;
+  return {
+    id: `rti.mindset.${race.id}`,
+    kind: 'race_mindset',
+    title: `Mañana es ${raceShortName(race.name)}`,
+    body: 'Cinco minutos con el coach para preparar la cabeza.',
+    url: mindsetHref(race),
+    categoryId: 'weekly',
+    threadId: 'rti.mindset',
+    trigger: { type: 'date', date: fireAt },
+  };
+}
+
 /** The reminders input of the profile's questions (null while off). */
 export function weekQuestionRemindersOf(profile: Pick<Profile, 'weekQuestions' | 'places'>): WeekQuestionReminders | null {
   const q = profile.weekQuestions;
@@ -410,7 +431,10 @@ export function buildSchedule(input: ScheduleInput): NotificationSpec[] {
 
   const ranking = input.league && prefs.social ? weeklyRankingReminders(input.today, now, WEEKLY_REMINDERS) : [];
 
-  const dated = [...reminders, ...summaries, ...weekly, ...questions, ...bedtime, ...ranking]
+  const lastDay = days[days.length - 1] ?? input.today;
+  const mindset = prefs.workoutReminders ? (input.mindset ?? []).filter((r) => addDays(r.date, -1) <= lastDay).map((r) => mindsetReminder(r, now)) : [];
+
+  const dated = [...reminders, ...summaries, ...weekly, ...questions, ...bedtime, ...ranking, ...mindset]
     .filter((s): s is NotificationSpec => s !== null)
     .sort((a, b) => sortKey(a) - sortKey(b));
   return [...repeating, ...dated].slice(0, MAX_SCHEDULED);
