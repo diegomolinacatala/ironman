@@ -107,10 +107,10 @@ export function lapsTable(detail: ActivityDetail, sport: Sport): TableModel {
   const hardest = Math.max(...efforts);
   return tableOf(
     [
-      { title: 'Vuelta', flex: 0.9, of: (_, i) => String(i + 1) },
+      { title: 'Vuelta', flex: 1.2, of: (_, i) => String(i + 1) },
       hasPower
-        ? { title: 'Vatios', flex: 2, of: (l) => whole(l.powerW) }
-        : { title: speedTitle(sport), flex: 2, of: (l) => (speedOf(l) > 0 ? readSpeed(speedOf(l), sport).value : '') },
+        ? { title: 'Vatios', flex: 1.7, of: (l) => whole(l.powerW) }
+        : { title: speedTitle(sport), flex: 1.7, of: (l) => (speedOf(l) > 0 ? readSpeed(speedOf(l), sport).value : '') },
       { title: 'Distancia', flex: 1.4, of: (l) => (l.distanceM ? lapDistance(l.distanceM, sport) : '') },
       { title: 'Tiempo', flex: 1.1, of: (l) => formatClock(l.seconds) },
       { title: 'Pulso', flex: 0.9, of: (_, i) => whole(detail.heart?.laps[i]) },
