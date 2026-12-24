@@ -12,11 +12,11 @@
 
 **Decisiones.** Se pide el plan cada 30 min, no cada 5, por batería. El código solo da lectura del plan y se quita desde la app. Letras propias (Barlow) porque las del sistema no cabían en AMOLED.
 
-**Comprobado.** SDK 9.3.1: paquete completo, 5 pruebas en el simulador, petición de principio a fin contra la función real en local, error del servidor, reinicio, pantalla siempre encendida y memoria (peor caso 55 de 124 kB). Pantalla de la app en web, modo demo. Tipos y las 802 pruebas de funciones.
+**Comprobado.** SDK 9.3.1: paquete completo, 5 pruebas en el simulador, petición de principio a fin contra la función real en local, error del servidor, reinicio, pantalla siempre encendida y memoria (peor caso 55 de 124 kB). Pantalla de la app en web, modo demo. Suites completas: tipos, jest (3.193), funciones (802) y base de datos.
 
 **Sin comprobar.** Reloj real, Bluetooth, legibilidad al sol, guardar la imagen en un iPhone y si la pasarela de Supabase deja pasar `Bearer rb_…` (probarlo una vez tras desplegar).
 
-**En pausa (24-12, lo pidió David).** Falta cerrar la revisión: los tres revisores pidieron cambios en la primera ronda, están corregidos (`3804c02`, `8687c31`) y la segunda ronda se paró sin veredicto. Falta también pasar enteros jest y `test:db`, y repetir la exportación `--release`: la última es anterior al cambio de letra.
+**Revisión.** Tres revisores independientes (lógica, privacidad e interfaz) aprueban en la segunda ronda; los detalles menores que dejaron también están corregidos.
 
 **Pendiente.**
 1. Diego: desplegar la migración y la función `watch-face`.
