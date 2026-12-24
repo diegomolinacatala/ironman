@@ -35,7 +35,7 @@ RoadTo no tiene relación con Garmin.
 
 ## Imágenes
 
-Capturas del simulador (File › Save Screen Capture): sesión pendiente, día hecho y descanso.
+En esta carpeta, del simulador del Forerunner 265: `pendiente.png`, `hecho.png`, `descanso.png` y `codigo.png`.
 
 ## Para quien la revise
 

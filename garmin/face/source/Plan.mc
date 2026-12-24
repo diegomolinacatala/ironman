@@ -81,7 +81,7 @@ module Plan {
             return "";
         }
         var when = days == 0 ? "Hoy" : (days == 1 ? "Mañana" : days + " días");
-        return when + SEPARATOR + race["name"];
+        return when + SEPARATOR + (race["name"] as String);
     }
 
     //! "K7QF3MZ8" -> "K7QF 3MZ8"

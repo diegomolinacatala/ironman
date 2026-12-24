@@ -18,7 +18,9 @@ The time, today's next session, the day as a ring and the days to the race. Cont
    `openssl pkcs8 -topk8 -inform PEM -outform DER -in developer_key.pem -out developer_key.der -nocrypt`
 3. With `EXPO_PUBLIC_SUPABASE_URL`, `CIQ_SDK` and `CIQ_KEY` in the environment:
    - `node scripts/garmin/build-face.mjs fr265 --test`, then `monkeydo garmin/face/bin/fr265.prg fr265 -t` with the simulator open.
-   - `node scripts/garmin/build-face.mjs --release` writes `garmin/face/bin/RoadTo.iq`.
+   - `node scripts/garmin/build-face.mjs --release` writes `garmin/face/bin/RoadTo.iq` (about 10 minutes). Do not run another compile meanwhile: they share a temporary folder and the package comes out incomplete.
+
+Checked on 2026-12-24 with SDK 9.3.1 in the simulator: the package for the 86 products, unit tests, requests against the real handler, a server error, and memory (worst case 55 of 124 kB, fēnix 6X). Screens seen: 218, 240, 280, 416 and 454 px, and always-on. Not on a real watch.
 
 To try it on a watch without the store: copy the `.prg` of that model to `GARMIN/Apps` over USB.
 

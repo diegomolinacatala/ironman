@@ -20,7 +20,7 @@ TEXT = ''.join(map(chr, [*range(0x20, 0x7F), *range(0xA1, 0xAD), *range(0xAE, 0x
 FONTS = {
     'Digits': (SEMIBOLD, 0.27, TIME),
     'Thin': ('300Light/Barlow_300Light.ttf', 0.27, TIME),
-    'Small': (MEDIUM, 0.068, TEXT),
+    'Small': (MEDIUM, 0.065, TEXT),
     'Medium': (SEMIBOLD, 0.082, TEXT),
     'Large': (SEMIBOLD, 0.1, TEXT),
 }

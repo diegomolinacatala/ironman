@@ -9,7 +9,7 @@ import { FaceRing, type RingBlock } from './FaceRing';
 import { faceFoot, faceLines, sessionsOn, shorter, type FaceTone } from './watchFaceModel';
 
 /** Sizes and places as fractions of the screen, as in garmin/face/source/FaceView.mc: change both. */
-const SMALL = 0.068;
+const SMALL = 0.065;
 const MEDIUM = 0.082;
 const LARGE = 0.1;
 const LINE_SIZES = [[MEDIUM, SMALL], [LARGE, MEDIUM, SMALL], [SMALL]];
