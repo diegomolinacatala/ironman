@@ -41,6 +41,15 @@ Diego fusionó la PR 1. David corrigió el enfoque y hay una muestra en la [PR 2
 **Comprobaciones.** `npm test`, 170 de 170. Los siete MP4 revisados fotograma a fotograma y con el sonido medido. **Sin comprobar:** nadie los ha escuchado.
 
 **Pendiente.**
-- El visto bueno de David a la muestra. Después, el resto hasta 150.
 - Un enlace para instalar la app en el perfil de Instagram: sin él solo se publican los de atraer.
 - Experiencias reales de quien la usa, con su permiso. No se inventan.
+
+## 24-12: películas 3D y nueve muestras
+
+A David no le gustó la muestra de siete. «El quinto del grupo», en 3D, con giros y voces actuadas, sí: pidió nueve más con ese estilo, casi todas de 30-40 s y con humor. Están hechas, en la rama `feat/muestra-3d` de aquel repositorio.
+
+- **Qué se enseña de la app** (David): entrenador y nutricionista en el bolsillo; llegar a metas que parecían lejanas; quedar y cuadrar horarios; y los avisos de lluvia y viento.
+- **Nombre y logo definitivos:** RoadTo y la T de tres calles.
+- **Si cambian en la app** los avisos del tiempo, la comparación de semanas, el podio, la foto del plato o Temporada, hay que repetir sus capturas y esos vídeos.
+- **Comprobaciones:** `npm test`, 170 de 170, y cada vídeo revisado con un programa y mirado en una hoja de fotogramas. **Sin comprobar:** nadie los ha escuchado enteros.
+- **Pendiente:** la opinión de David. A los que gusten se les pone la voz de ElevenLabs, y se sigue con los 150 de `investigacion/originales.md`.
