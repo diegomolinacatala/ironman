@@ -25,7 +25,10 @@ jest.mock('@/integrations/calendar', () => ({
   getCalendarLastSync: async () => null,
   listDeviceCalendars: async () => [],
 }));
-jest.mock('@/integrations/notifications', () => ({ getNotificationPermission: async () => 'undetermined' }));
+jest.mock('@/integrations/notifications', () => ({
+  getNotificationPermission: async () => 'undetermined',
+  requestNotificationPermission: async () => false,
+}));
 jest.mock('@/integrations/healthkit', () => ({
   isHealthAvailable: () => true,
   requestHealthPermissions: async () => {
@@ -82,4 +85,8 @@ test('a read that takes too long never holds the sign-up, and says it is still r
   await pass(MAX_WAIT_MS);
   expect(held()).toBe(false);
   expect(screen.getByText(READING)).toBeTruthy();
+  // Turning something else on meanwhile does not start the wait again.
+  await fireEvent(screen.getByRole('switch', { name: 'Avisos' }), 'valueChange', true);
+  await pass(1_000);
+  expect(held()).toBe(false);
 });
