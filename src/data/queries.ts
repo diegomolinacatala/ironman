@@ -855,11 +855,13 @@ export function useIntegrations() {
   return useQuery({ queryKey: qk.integrations, queryFn: () => repo.listIntegrations(), enabled: useSignedIn() });
 }
 
+const SYNC_WATCH_KEY = ['syncWatch'] as const;
+
 export function useConnectGarmin() {
   const repo = useRepository();
   return useRepoMutation(
     ({ apiKey, expiresAt }: { apiKey: string; expiresAt: string | null }) => repo.connectGarmin(apiKey, expiresAt),
-    ['integrations', 'metrics', 'workouts'],
+    ['integrations', 'metrics', 'workouts'], SYNC_WATCH_KEY,
   );
 }
 
@@ -867,8 +869,6 @@ export function useDisconnectGarmin() {
   const repo = useRepository();
   return useRepoMutation(() => repo.disconnectGarmin(), ['integrations']);
 }
-
-const SYNC_WATCH_KEY = ['syncWatch'] as const;
 
 /** Garmin or COROS being read, from any screen: the sign-up waits for the first read, started in their guide. */
 export function useIsSyncingWatch(): boolean {
