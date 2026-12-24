@@ -1280,7 +1280,7 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
 ## 39. Today's workout on the watch (2026-12-24)
 
 Migrations `20261226000300_watch_workouts.sql` and `20261226000310_watch_workouts_platform.sql`, function `watch-workouts` (deploy in
-that order, then `mcp`, then the app). Code in `_shared/watch-workouts/`. Tests: `supabase/tests/watch-workouts.test.ts`,
+that order, then `coros` and `mcp`, then the app). Code in `_shared/watch-workouts/`. Tests: `supabase/tests/watch-workouts.test.ts`,
 `_shared/watch-workouts/watch.test.ts` (fake COROS and Garmin servers that keep a calendar), `features/settings/__tests__/watchWorkouts.test.tsx`.
 
 The planned sessions of **today and tomorrow** (athlete's time zone) are kept in the calendar of the watch account, structured and with one
@@ -1301,7 +1301,8 @@ target per step. Tomorrow goes ahead because a watch only takes a workout when i
 - **Only what changed** — `watch_workouts` is the ledger: which session is in which remote entry, with the hash of what was sent. Same hash, no call.
 - **Never two copies** — before creating, the calendar is read, and an entry of that day with **exactly the session's name** is taken as the
   session: an answer lost on the way, a new connection, or a copy made by the athlete or their Claude. That entry is then replaced like any
-  other, even if the athlete typed it. A calendar that is not understood stops the delivery. COROS ids carry their date (`2026-12-24/101`): COROS promises no more.
+  other, even if the athlete typed it. One already done is only taken for a session we had sent: a new
+  session of the same name is sent, since leaving a workout out would be worse than an extra one. A calendar that is not understood stops the delivery. COROS ids carry their date (`2026-12-24/101`): COROS promises no more.
 - **A missed session moved to today** — the ledger rows of the wanted sessions are read whatever their day, so the old one is let go first (deleted in Garmin).
 - **Connection** — both tables outlive a disconnection: the switch stays as it was and the entries are found again. Garmin's callback only hands the code to the app,
   which finishes with its own session (`finish`); deleting the account ends Garmin's permission first.

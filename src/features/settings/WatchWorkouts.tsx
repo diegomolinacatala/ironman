@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import {
@@ -28,8 +28,14 @@ export function CorosWorkouts() {
   const status = corosConnection(integrations.data)?.state;
   const connected = status === 'connected' || status === 'error';
   const delivery = useWatchDelivery('coros_mcp', connected);
+  // Refused while sending on its own: the connection card above has to say it too.
+  const refused = connected && delivery.data?.state === 'expired';
+  const { refetch } = integrations;
+  useEffect(() => {
+    if (refused) void refetch();
+  }, [refused, refetch]);
   if (!connected) {
-    return integrations.data ? (
+    return integrations.data && status !== 'expired' ? (
       <Text variant="caption" color="textMuted">
         Al conectar COROS, tus sesiones de carrera y bici de hoy y mañana se envían a tu cuenta.
       </Text>

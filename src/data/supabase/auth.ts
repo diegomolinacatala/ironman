@@ -38,7 +38,6 @@ async function clearDeviceData(client: SupabaseClient): Promise<void> {
   }
 }
 
-/** Where the sign-in email link lands: roadtoironman://auth/callback (localhost URL on web). */
 /** Garmin has to be told that the app no longer sends workouts. Best effort: the account is deleted in any case. */
 async function endGarminPermission(client: SupabaseClient): Promise<void> {
   try {
@@ -48,6 +47,7 @@ async function endGarminPermission(client: SupabaseClient): Promise<void> {
   }
 }
 
+/** Where the sign-in email link lands: roadtoironman://auth/callback (localhost URL on web). */
 export function emailRedirectUrl(): string {
   try {
     return Linking.createURL('auth/callback');

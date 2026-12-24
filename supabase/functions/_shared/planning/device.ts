@@ -142,10 +142,15 @@ function workoutDescription(ctx: StepContext): string {
   return [w.coaching?.objective, w.description, footer].filter(Boolean).join('\n').slice(0, 1000);
 }
 
+/** COROS answers in lines of text, so nothing the athlete writes may start a line of its own. */
+const oneLine = (text: string): string => text.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+
 /** Same name in every watch: the session's title and, in a brick, the part. */
 export function watchName({ workout, leg }: StepContext): string {
-  // One line, trimmed: COROS answers in lines of text and the name is how an entry is found again.
-  return `${workout.title.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 60 - leg.suffix.length).trimEnd()}${leg.suffix}`;
+  const title = oneLine(workout.title);
+  // Nor can it pass for one of the lines that give an entry its day, id or state.
+  const safe = /^(idInPlan|plan id|standalone workout|status|\d{4}-\d{2}-\d{2})\b/i.test(title) ? `RoadTo ${title}` : title;
+  return `${safe.slice(0, 60 - leg.suffix.length).trimEnd()}${leg.suffix}`;
 }
 
 export function garminWorkout(ctx: StepContext): Record<string, unknown> {
@@ -175,5 +180,5 @@ export function toGarminWorkouts(w: Workout, thresholds: Thresholds, opts: Devic
 /** "Carrera · Umbral 3×8' · 55 min · Umbral (Z4) · 3×8' Z4 · 162–168 ppm · 4:27–4:44 /km · RPE 7–8". */
 export function deviceSummary(w: Workout, thresholds: Thresholds, opts: DeviceOptions = {}): string {
   const targets = targetSummary(w, thresholds, { raceDistance: opts.raceDistance ?? null });
-  return [sportLabel(w.sport), w.title, formatDuration(w.durationMin), intensityLabel(w.intensity), targets].filter(Boolean).join(' · ');
+  return [sportLabel(w.sport), oneLine(w.title), formatDuration(w.durationMin), intensityLabel(w.intensity), targets].filter(Boolean).join(' · ');
 }

@@ -364,6 +364,32 @@ test('a title with line breaks travels as one line and cannot pose as another en
   assert.deepEqual(coros.names(), [`${TODAY} Con el club`, `${TODAY} Rodaje`, `${TODAY} Rodaje Standalone workout idInPlan: 1`]);
 });
 
+test('a title that looks like a line of the calendar does not jam it', async () => {
+  const coros = fakeCoros();
+  const s = await setup(coros);
+  s.state.workouts.push(threshold({ title: 'idInPlan: 5' }), workout({ date: TODAY, title: TOMORROW }));
+  await s.changed();
+  s.state.workouts[0] = { ...s.state.workouts[0], title: 'Umbral' };
+  assert.deepEqual(await s.changed(), { ok: 1, failed: 0 });
+  assert.deepEqual(coros.names(), [`${TODAY} RoadTo ${TOMORROW}`, `${TODAY} Umbral`]);
+});
+
+test('COROS: a workout already done never stands for another session of the same name', async () => {
+  const coros = fakeCoros();
+  const s = await setup(coros);
+  s.state.workouts.push(workout({ date: TODAY, title: 'Rodaje' }));
+  await s.changed();
+  coros.calendar[0].completed = true;
+  s.state.workouts[0] = workout({ date: TODAY, title: 'Rodaje' });
+  await s.changed();
+  assert.equal(coros.calendar.filter((w) => !w.completed).length, 1, 'the new one is there to be done');
+  // Connected again with one done and one to do: the one to do is the one that follows the plan.
+  s.ledger.forEach((r) => Object.assign(r, { remoteId: null, fingerprint: null }));
+  s.state.workouts[0] = { ...s.state.workouts[0], title: 'Series nuevas' };
+  await s.changed();
+  assert.deepEqual(coros.names(), [`${TODAY} Rodaje`, `${TODAY} Series nuevas`]);
+});
+
 test('a disconnection while the token is renewed is not undone', async () => {
   const garmin = fakeGarmin();
   const s = await setup(garmin, 'garmin_training');

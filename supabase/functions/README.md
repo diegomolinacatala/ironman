@@ -165,7 +165,7 @@ npx supabase functions deploy weather --use-api                           # tiem
 npx supabase functions deploy plan-import coach --use-api                 # importar un plan (tras db push de 20261128001000_plan_import.sql)
 npx supabase secrets set COROS_TOKEN_SECRET="$(openssl rand -base64 48)"   # conexión directa con COROS
 npx supabase functions deploy coros --use-api                             # tras db push de 20261127000100_coros_mcp.sql y 20261127000900_coros_platform.sql
-npx supabase functions deploy watch-workouts mcp --use-api                  # entrenos al reloj (tras db push de 20261226000300/000310_watch_workouts*; usa COROS_TOKEN_SECRET)
+npx supabase functions deploy watch-workouts coros mcp --use-api            # entrenos al reloj (tras db push de 20261226000300/000310_watch_workouts*; usa COROS_TOKEN_SECRET)
 npx supabase functions deploy analysis coach briefing mcp --use-api         # diario + análisis post-entreno (tras db push de 20261127001000_journal_and_analysis.sql)
 ```
 

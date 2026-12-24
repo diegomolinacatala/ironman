@@ -21,7 +21,7 @@
 
 **Pendiente.**
 - Decidir a nombre de quién va la solicitud a Garmin y enviarla (David o Diego).
-- Diego: `supabase db push`, desplegar `watch-workouts` y `mcp`, y después la app. Sin secretos nuevos para COROS. Quien ya tenga COROS conectado empieza a recibir entrenos en ese momento, con un aviso; publicar la app el mismo día para que pueda apagarlo.
+- Diego: `supabase db push`, desplegar `watch-workouts`, `coros` y `mcp`, y después la app. Sin secretos nuevos para COROS. Quien ya tenga COROS conectado empieza a recibir entrenos en ese momento, con un aviso; publicar la app el mismo día para que pueda apagarlo.
 - Con un COROS real: que al abrir Carrera ofrezca el entreno, y que un cambio del plan llegue al reloj. COROS solo documenta la llegada de entrenos nuevos.
 
 **Encontrado de paso, sin tocar.** La vuelta del permiso de COROS (`coros/callback`) conecta sin comprobar qué cuenta de RoadTo tiene abierta la app: quien reciba un enlace de otra persona y lo acepte le daría su COROS. En Garmin ya se comprueba (`finish`); llevarlo a COROS exige que la app antigua deje de usarse. El 17-12 COROS retiró herramientas de lectura que `_shared/coros/sync.ts` sigue llamando (`getActivityDetail`, `queryRestingHeartRate`, `queryRecoveryStatus`, `queryTrainingLoadAssessment`, `queryFitnessAssessmentOverview`): esos datos se pierden sin avisar.

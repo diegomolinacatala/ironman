@@ -20,7 +20,7 @@ const mockFinish = jest.fn(async (_consent: unknown) => undefined);
 
 jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: (url: string, back: string) => mockOpenAuthSession(url, back) }));
 jest.mock('@/data/queries', () => ({
-  useIntegrations: () => ({ data: mockState.integrations }),
+  useIntegrations: () => ({ data: mockState.integrations, refetch: mockRefetch }),
   useWatchDelivery: (provider: string, enabled: boolean) => {
     mockAsked(provider, enabled);
     return { data: mockState.delivery, isError: mockState.failed, error: new Error('x'), refetch: mockRefetch };
@@ -106,12 +106,18 @@ describe('Entrenos en el reloj', () => {
     expect(screen.getByText('Lo ya enviado sigue en COROS y no se actualiza.')).toBeTruthy();
   });
 
-  test('without COROS, or with its access expired, it says what connecting means and asks nothing', async () => {
+  test('access refused while sending on its own: the connection is read again', async () => {
+    mockState.delivery = delivery({ state: 'expired', sessions: [] });
+    await render(<CorosWorkouts />);
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('without COROS it says what connecting means; expired, the card above already does; neither asks', async () => {
     for (const integrations of [[], [coros('expired')]]) {
       mockState.integrations = integrations;
       await render(<CorosWorkouts />);
       expect(screen.queryByText('Entrenos en el reloj')).toBeNull();
-      expect(screen.getByText('Al conectar COROS, tus sesiones de carrera y bici de hoy y mañana se envían a tu cuenta.')).toBeTruthy();
+      expect(screen.queryAllByText('Al conectar COROS, tus sesiones de carrera y bici de hoy y mañana se envían a tu cuenta.')).toHaveLength(integrations.length === 0 ? 1 : 0);
       expect(mockAsked).toHaveBeenLastCalledWith('coros_mcp', false);
       await screen.unmount();
     }

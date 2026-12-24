@@ -81,9 +81,12 @@ export async function deliver(calendar: WatchCalendar, ledger: Ledger, input: De
   /**
    * An entry with the session's exact name that no row knows: a creation we never got the answer of, one from before
    * connecting again, or a copy of the session made by the athlete or their Claude. Two copies would be worse.
+   * One already done only counts for a session we did send: for a new one it is another workout.
    */
-  const byName = (date: ISODate, ...names: (string | undefined)[]): RemoteEntry | undefined =>
-    remote.find((r) => r.date === date && r.standalone && r.name !== null && names.includes(r.name) && !rows.some((x) => x.remoteId === r.remoteId));
+  const byName = (date: ISODate, done: boolean, ...names: (string | undefined)[]): RemoteEntry | undefined => {
+    const same = remote.filter((r) => r.date === date && r.standalone && r.name !== null && names.includes(r.name) && !rows.some((x) => x.remoteId === r.remoteId));
+    return same.find((r) => !r.completed) ?? (done ? same[0] : undefined);
+  };
 
   // 3. New and changed sessions.
   const failures: { entry: Pick<WatchEntry, 'name'>; error: WatchError }[] = [];
@@ -98,7 +101,7 @@ export async function deliver(calendar: WatchCalendar, ledger: Ledger, input: De
   for (const entry of todo) {
     await attempt(entry, async () => {
       let row = rowOf(entry);
-      let found = byId(row?.remoteId ?? null) ?? byName(entry.date, entry.name, row?.name);
+      let found = byId(row?.remoteId ?? null) ?? byName(entry.date, row !== undefined && !row.remoteId, entry.name, row?.name);
       if (found && row?.fingerprint === entry.fingerprint && row.remoteId === found.remoteId) return;
       if (!found) {
         const free = rows.find((r) => !r.workoutId && r.date === entry.date && r.sport === entry.sport && byId(r.remoteId)?.completed === false);
@@ -141,7 +144,7 @@ export async function deliver(calendar: WatchCalendar, ledger: Ledger, input: De
   // 4. What is no longer planned and nothing took the place of.
   for (const row of leftovers()) {
     await attempt(row, async () => {
-      const found = row.remoteId ? byId(row.remoteId) : byName(row.date, row.name);
+      const found = row.remoteId ? byId(row.remoteId) : byName(row.date, true, row.name);
       const ref = found ?? (calendar.canDelete && row.remoteId ? { remoteId: row.remoteId, scheduleId: row.scheduleId } : null);
       if (!ref || found?.completed) return drop(row);
       const left = await calendar.clear({ remoteId: ref.remoteId, scheduleId: ref.scheduleId }, row.date, row.sport);

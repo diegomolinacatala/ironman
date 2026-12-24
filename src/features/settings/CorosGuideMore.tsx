@@ -38,7 +38,7 @@ function WatchWorkoutsSection() {
   return (
     <StepCard title="Tus entrenos en el reloj">
       <Point icon="watch" title="Hoy y mañana" text="Con COROS conectado en Tú › Reloj, tus sesiones de carrera y bici se envían solas y se actualizan si cambia el plan." />
-      <Point icon="coach" title="El resto de la semana" text="Tu Claude puede pasarlo a tu calendario de COROS. Si cambias el plan, esas no se actualizan solas." />
+      <Point icon="coach" title="El resto de la semana" text="Tu Claude puede pasarlo a tu calendario de COROS. Si cambias el plan, esas sesiones no se actualizan solas." />
       <PromptList prompts={[COROS_CALENDAR_PROMPT]} />
       <Point icon="swim" title="Natación y fuerza" text="COROS no las recibe. Créalas en la app COROS: Perfil › Biblioteca de entrenamientos › «+»." />
       <Point icon="brick" title="Brick" text="Son dos entrenos: uno de bici y otro de carrera, seguidos." />

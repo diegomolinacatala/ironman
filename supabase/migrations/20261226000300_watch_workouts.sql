@@ -291,8 +291,8 @@ on conflict (user_id, provider) do nothing;
 
 -- They connected COROS to bring data in: they are told that workouts now go out, and how to stop it.
 insert into public.notifications (user_id, type, title, body, data)
-select c.user_id, 'plan_updated', 'Tus entrenos, en tu COROS',
-  'Tus sesiones de carrera y bici de hoy y de mañana se envían solas a tu cuenta de COROS. Se apaga en Tú › Reloj, con la app actualizada.',
+select c.user_id, 'plan_updated', 'Tus entrenos se envían a COROS',
+  'Tus sesiones de carrera y bici de hoy y mañana llegan solas a tu cuenta. Para apagarlo, actualiza la app y ve a Tú › Reloj.',
   '{"url":"/settings/integrations"}'::jsonb
 from public.integration_credentials c
 where c.provider = 'coros_mcp' and c.state in ('connected', 'error');
