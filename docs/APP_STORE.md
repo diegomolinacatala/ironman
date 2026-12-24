@@ -45,20 +45,23 @@ https://diegomolinacatala.github.io/ironman/privacy/ · normas https://diegomoli
    |---|---|
    | Salud y forma física | Salud · Forma física |
    | Información de contacto | Dirección de correo electrónico · Nombre |
-   | Contenido del usuario | Otro contenido del usuario |
+   | Contenido del usuario | Fotos o vídeos · Otro contenido del usuario |
    | Identificadores | ID de usuario |
    | Datos de uso | Interacción con el producto |
    | Ubicación | Ubicación exacta · Ubicación aproximada |
    | Contactos | Contactos (la red de amigos) |
 
    *Ubicación aproximada* (desde el 26-11-2026): la ciudad que el atleta elige para el tiempo (*Tú ›
-   Entrenamiento › Tu ciudad para el tiempo*) se guarda con sus coordenadas en el perfil. Nunca se pide
+   Sitios y tiempo*) se guarda con sus coordenadas en el perfil. Nunca se pide
    la ubicación del iPhone (no hay permiso de ubicación) y las coordenadas solo salen del servidor hacia
    MET Norway, redondeadas a unos 1 km. Rastreo **no**, fin **Funcionalidad de la app**.
 
    *Ubicación exacta* (desde el 23-12-2026): el recorrido GPS de los entrenos que llegan de Garmin
    (`workout_routes`), que los amigos pueden ver en el mapa de la actividad. *Contactos*: Apple incluye
    aquí la red social del usuario; no se lee la agenda del iPhone.
+
+   *Fotos o vídeos* (desde el 23-12-2026): la foto de perfil, opcional, que ven los amigos y quien
+   busca al atleta por su @usuario.
 
    Después pulsa **Publicar**.
 

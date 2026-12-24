@@ -131,7 +131,8 @@ Bell at the right. Then, in order:
 4. **One pending thing** (`pending.ts`, one ranked list: invite, plan proposal, plan relief, adapt nudge,
    weekly questions, ride companion): the first one only, with its one or two actions, and
    «2 más» → `/notifications`.
-5. **Coach bar**: one line that looks like a text field, «Habla con tu coach», mic and camera.
+No coach bar: the figure is the way to the coach. With a second city, the header has one more `callout` line with
+the city that counts now and a chevron: tap = choose the other one.
 With nothing in 4, for five days after signing up the floating coach may say one thing (§8): never two things asking at once.
 No meals, no folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
 
@@ -146,6 +147,11 @@ Saving swaps the content (one 160 ms fade) for the result: ring, one word, one s
 Five steps with a segmented bar on top, which moves with every answer, and one pinned button. Everything is a tap except
 the name. «¿Qué conectamos?» is one list, all off: three buttons for the watch and a switch each for the rest. Its second lines say what each one is for, the one place
 where a row may (App Review asks for the reason next to the switch).
+
+### Before an important race (`/mindset`)
+Full screen, opens by itself from the day before until it is done. One thing per screen: breathing, what you trained, what went
+well, the wall, the race imagined and a phrase. The coach figure at the top right. «Seguir» waits for the time of the step, with the
+seconds in the button; «Ahora no» under it.
 
 ### «Sobre ti» (`/about-you`)
 Full screen, opens by itself on every entry while a required question is unanswered; the same screen is a step of the
@@ -168,22 +174,26 @@ sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the
 
 ### Juntos
 Invites and requests as compact rows with «Aceptar» / «No». Friends as a row of avatars (add = «+»), tap → both
-agendas. «Próximas»: upcoming sessions together, «Proponer» as section action. «Actividad»: the feed, visible,
+agendas, with that friend's races on top («La corréis los dos» on the shared ones). «Próximas»: upcoming sessions
+together, «Proponer» as section action. «Mis carreras»: the next one big, up to three more as rows, «Con Nico» on the
+ones a friend also runs; it is the one place for my races (Hoy's countdown, Progreso's race line and Temporada only
+link to them). Nobody else's races here. «Actividad»: the feed, visible,
 latest five, «Ver más».
 
 ### Progreso
 No folds. Race line (days and predicted time). Then real charts in full width, each with one big number:
 Esta semana (hours by week, eight weeks), Forma (fitness curve), Recuperación (HRV, pulse, sleep as three small
-lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nutrición, Hábitos, Carreras.
+lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nutrición, Hábitos.
 
 ### Tú
-iOS Settings: name and username, then `List`s with every row visible and its value at the right. No folds, no
+iOS Settings: name, photo and username (tap = choose or remove the photo), then `List`s with every row visible and its value at the right. No folds, no
 subtitles. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta. In a new account the rows of the later phases are
-behind «Ver todo · 9 más» for up to two days (`features/guide/stage.ts`): too much at once was the first thing people
+behind «Ver todo» for up to two days (`features/guide/stage.ts`): too much at once was the first thing people
 noticed. Guía is the index: titles only, except a gesture, which no screen explains.
 
 ### Coach
-A chat. Messages, composer, nothing else. Three short example prompts when empty. A proposal is one card with
+A chat. Messages, composer (camera for a meal, mic), nothing else. Empty: the coach big, waving, «Hola, soy el coach
+Adrián», one question, «Editar» under it (→ Aspecto), and three short example prompts. A proposal is one card with
 what changes («mar: Series → Rodaje 40'»), «Aplicar» and «Ver».
 
 ## 8. Navigation
@@ -193,10 +203,12 @@ are `modal` page sheets that close with a swipe. From code, switch tabs with `ro
 Every screen must be reachable. Avisos (`/notifications`) is the inbox: things to answer first, then news.
 
 **Coach figure** (`src/features/buddy`, mounted in the root layout): a 64 pt bubble in the day's sport `tint`
-over every signed-in screen except onboarding and `/talk`. Big head, small body, dressed for the next session
-of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; cap and whistle on rest days). Tap =
-`/talk`. Drag = move, it rests on the nearest side; past an edge = pushed aside, a tap brings it back. It is
-never closed. Man or woman, skin and hair in Tú › Aspecto, saved on the device. iOS sheets cover it while open.
+over every signed-in screen except onboarding, `/talk`, settings and forms (it covered their pickers). Big head, small body, dressed for the next session
+of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; hoodie, mug and closed eyes on rest days). Tap =
+`/talk`. It rests at the bottom right, above the tab bar, which it never covers. Drag = move, it rests on the nearest side; past an
+edge = pushed aside, a tap brings it back. It is never closed. After the first five days, on Hoy it says one short line now and then in an ink bubble
+(`accent` with `onAccent` text, `bodyStrong`), closed with a tap. Tú › Aspecto (saved on the device): name («el coach» / «la coach» without one), man or woman, skin, a
+hairstyle of that body, hair colour, and the clothes, accessories and colours of each kit (`lookModel.ts`). iOS sheets cover it while open.
 For five days after signing up it speaks on Hoy (`CoachBubble.tsx`): a `surface` bubble with a hairline, the colour of
 what the coach says in the chat, that hangs from the figure, opens towards the free side and starts in the free space
 over the tabs. One sentence and one button, or one question with its chips, and a cross. Pushed aside, it says nothing.

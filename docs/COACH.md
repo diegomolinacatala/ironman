@@ -89,7 +89,8 @@ Lo usan el coach y el MCP. Devuelve **solo lo que los cambios empeoran**: un pro
 export type PlanWarningCode =
   | 'hard_days_in_a_row' | 'two_hard_same_day' | 'same_sport_twice' | 'busy_clash' | 'session_overlap'
   | 'quedada_touched' | 'key_session_removed' | 'run_cap' | 'over_target' | 'under_target' | 'no_easy_day' | 'duplicate_session'
-  | 'too_many_days';
+  | 'too_many_days'
+  | 'sport_unavailable' | 'day_too_long' | 'week_over_max'; // ciudad del día y máximos del atleta (ARCHITECTURE §35)
 export interface PlanWarning { code: PlanWarningCode; severity: 'fix' | 'note'; date: ISODate | null; text: string /* español, con relativeDay */ }
 export interface WeekTotalsView { weekStart: ISODate; beforeMin: number; afterMin: number; targetMin: number | null }
 export interface PlanCheck { after: Workout[]; weeks: WeekTotalsView[]; warnings: PlanWarning[] }

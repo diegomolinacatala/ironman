@@ -6,6 +6,8 @@
  */
 import type { UUID } from '../types.ts';
 import type { AthletePlace, CachedForecast, ForecastCache, ForecastPoint, GeocodeCache, PlaceResult, PlaceStore, ProviderThrottle } from '../weather/ports.ts';
+import { mapProfile } from '../db/rows.ts';
+import { cityOn } from '../planning/domain/whereabouts.ts';
 import { unwrap } from './db.ts';
 import type { Db } from './db.ts';
 
@@ -20,7 +22,7 @@ export function createPlaceStore(db: Db): PlaceStore {
   return {
     async getPlace(userId: UUID): Promise<AthletePlace | null> {
       const row = unwrap(
-        await db.from('profiles').select('weather_place,weather_lat,weather_lon,timezone').eq('id', userId).maybeSingle(),
+        await db.from('profiles').select('weather_place,weather_lat,weather_lon,timezone,places,week_questions').eq('id', userId).maybeSingle(),
         'weather place',
       );
       if (!isObj(row)) return null;
@@ -28,7 +30,8 @@ export function createPlaceStore(db: Db): PlaceStore {
       const lat = num(row.weather_lat);
       const lon = num(row.weather_lon);
       if (!name || lat === null || lon === null) return null;
-      return { name, lat, lon, timezone: str(row.timezone) ?? 'Europe/Madrid' };
+      const { places, weekQuestions } = mapProfile(row);
+      return { name, lat, lon, timezone: str(row.timezone) ?? 'Europe/Madrid', ...(places ? { cityOn: (date: string) => cityOn({ places, weekQuestions }, date) } : {}) };
     },
   };
 }

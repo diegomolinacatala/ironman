@@ -1,18 +1,16 @@
 import { describe, expect, test } from '@jest/globals';
 
-import type { Availability, IntegrationStatus, PersonalToken, Race } from '@/domain/types';
+import type { Availability, IntegrationStatus, PersonalToken } from '@/domain/types';
 
 import { addNote, editNote, joinNoteLines, noteError, noteLines, removeNote } from '../coachNotesModel';
 import {
   calendarConnectionView,
   calendarFeedConnectionView,
   claudeConnectionView,
-  raceCountdown,
   watchValue,
 } from '../connectionsModel';
-import { appearanceValue, availabilityValue, contextValue, morningValue, placesValue, profileValue, raceValue, trainingPrefsValue } from '../hubModel';
+import { appearanceValue, availabilityValue, contextValue, morningValue, placesValue, profileValue, trainingPrefsValue } from '../hubModel';
 
-const TODAY = '2026-10-27';
 const NOW = new Date('2026-10-27T12:00:00');
 
 describe('coach notes', () => {
@@ -69,16 +67,6 @@ describe('connections', () => {
     expect(calendarConnectionView({ ...base, permission: 'denied' })).toMatchObject({ status: 'Sin permiso', action: { label: 'Arreglar' } });
     expect(calendarConnectionView(base)).toMatchObject({ status: 'Desactivado', action: { label: 'Activar' } });
   });
-
-  test('race countdown', () => {
-    const race = (date: string, priority: Race['priority'] = 'A'): Race =>
-      ({ id: date, name: `R ${date}`, date, priority }) as Race;
-    expect(raceCountdown([], TODAY)).toBeNull();
-    expect(raceCountdown([race('2026-10-01')], TODAY)).toBeNull();
-    expect(raceCountdown([race('2026-10-27')], TODAY)).toMatchObject({ days: 0, value: 'Hoy' });
-    expect(raceCountdown([race('2026-10-28')], TODAY)).toMatchObject({ value: '1 día' });
-    expect(raceCountdown([race('2026-11-05', 'B'), race('2027-04-18')], TODAY)).toMatchObject({ name: 'R 2027-04-18', days: 173 });
-  });
 });
 
 describe('calendar feed', () => {
@@ -102,19 +90,10 @@ describe('calendar feed', () => {
 });
 
 describe('Tú hub values', () => {
-  const race = (patch: Partial<Race>): Race =>
-    ({ id: 'r', name: 'Valencia', date: '2027-04-18', distance: 'olympic', priority: 'A', ...patch }) as Race;
-
-  test('race: days to the next race, empty without one', () => {
-    expect(raceValue([], TODAY)).toBe('');
-    expect(raceValue([race({})], TODAY)).toBe('173 días');
-    expect(raceValue([race({ date: TODAY })], TODAY)).toBe('Hoy');
-  });
-
   test('availability and training preferences', () => {
     const manual: Availability = { weeklyHoursTarget: 9.5, restDay: 6, longSessionDays: [], windows: [], poolDays: [] };
     expect(availabilityValue({ ...manual, mode: 'auto' })).toBe('Automático');
-    expect(availabilityValue({ ...manual, mode: 'manual' })).toBe('9,5 h/sem');
+    expect(availabilityValue({ ...manual, mode: 'manual' })).toBe('Hasta 9,5 h/sem');
     expect(trainingPrefsValue(null)).toBe('Automático');
   });
 

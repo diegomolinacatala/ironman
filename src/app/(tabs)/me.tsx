@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth, useRepository } from '@/data/context';
-import { useIntegrations, useProfile, useRaces, useTokens } from '@/data/queries';
+import { useIntegrations, useProfile, useTokens } from '@/data/queries';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { AccountActions } from '@/features/account/AccountActions';
+import { ProfilePhoto } from '@/features/account/ProfilePhoto';
 import { useBuddyLook } from '@/features/buddy/buddyLook';
-import { hairLabel } from '@/features/buddy/buddyModel';
+import { coachTitle } from '@/features/buddy/lookModel';
 import { claudeConnectionView, calendarConnectionView, watchValue } from '@/features/account/connectionsModel';
 import {
   appearanceValue,
@@ -15,7 +16,6 @@ import {
   morningValue,
   placesValue,
   profileValue,
-  raceValue,
   trainingPrefsValue,
 } from '@/features/account/hubModel';
 import { noteLines } from '@/features/account/coachNotesModel';
@@ -30,7 +30,6 @@ import { coachVoiceName, useCoachVoice } from '@/integrations/speech/coachVoice'
 import { useTrainingCalendar } from '@/integrations/calendar/trainingCalendar';
 import { useHealthIntegration } from '@/integrations/hooks';
 import { errorMessage } from '@/lib/logger';
-import { useToday } from '@/lib/useToday';
 import {
   EmptyState,
   ErrorNotice,
@@ -82,15 +81,13 @@ function Group({ title, rows }: { title: string; rows: readonly Row[] }) {
 export default function MeScreen() {
   const { mode } = useAuth();
   const profile = useProfile();
-  const races = useRaces();
   const integrations = useIntegrations();
   const tokens = useTokens();
   const isDemo = mode === 'demo';
   const bottomPadding = useTabBottomPadding();
-  const contentStyle = bottomPadding != null ? { paddingBottom: bottomPadding } : undefined;
+  const contentStyle = { paddingBottom: bottomPadding };
   const refresh = () => {
     void profile.refetch();
-    void races.refetch();
     void integrations.refetch();
     void tokens.refetch();
   };
@@ -118,12 +115,10 @@ export default function MeScreen() {
   const me = profile.data;
   return (
     <Screen title={me.displayName} onRefresh={refresh} refreshing={profile.isRefetching} contentStyle={contentStyle}>
-      <View style={styles.username}>
-        <Text variant="body" color="textMuted">
-          @{me.username}
-        </Text>
+      <View style={styles.identity}>
+        <ProfilePhoto profile={me} />
       </View>
-      <TrainingGroup profile={me} races={races.data} />
+      <TrainingGroup profile={me} />
       <ConnectionsGroup profile={me} tokens={tokens.data} integrations={integrations.data} />
       <CoachGroup profile={me} />
       <AppGroup />
@@ -135,13 +130,11 @@ export default function MeScreen() {
 
 type Me = NonNullable<ReturnType<typeof useProfile>['data']>;
 
-function TrainingGroup({ profile, races }: { profile: Me; races: ReturnType<typeof useRaces>['data'] }) {
-  const today = useToday();
+function TrainingGroup({ profile }: { profile: Me }) {
   return (
     <Group
       title="Entrenamiento"
       rows={[
-        { icon: 'flag', title: 'Carreras', value: raceValue(races, today), href: '/races' },
         { icon: 'clock', title: 'Horarios', value: availabilityValue(profile.availability), href: '/settings/availability' },
         { icon: 'target', title: 'Preferencias', value: trainingPrefsValue(profile.trainingPrefs), href: '/settings/training' },
         { icon: 'profile', title: 'Perfil y zonas', value: profileValue(profile), href: '/settings/profile' },
@@ -189,7 +182,7 @@ function CoachGroup({ profile }: { profile: Me }) {
       rows={[
         { icon: 'sunrise', title: 'Rutina de la mañana', value: morningValue(profile.notificationPrefs), href: '/settings/morning' },
         { icon: 'speaker', title: 'Voz', value: coachVoiceName(voice), href: '/settings/voice' },
-        { icon: 'edit', title: 'Aspecto', value: hairLabel(look), href: '/settings/coach-look' },
+        { icon: 'edit', title: 'Aspecto', value: coachTitle(look), href: '/settings/coach-look' },
         { icon: 'waveform', title: 'Respiración', href: BREATHING_PATH },
         { icon: 'lightbulb', title: 'Notas', value: String(noteLines(profile.coachNotes).length), href: '/settings/coach-notes' },
       ]}
@@ -225,5 +218,5 @@ function ShowAll() {
 }
 
 const styles = StyleSheet.create({
-  username: { marginTop: -space.xl + 4 },
+  identity: { marginTop: -space.md },
 });

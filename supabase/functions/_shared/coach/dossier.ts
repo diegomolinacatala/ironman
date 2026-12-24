@@ -13,6 +13,7 @@ import { agendaSection, mentionsSection, nowSection, pendingQuedadasSection, rec
 import { athleteSection, knowsSection } from './dossier-athlete.ts';
 import { undoSection } from './undo.ts';
 import {
+  dayLimitsSection,
   lifeEventsSection,
   loadHistorySection,
   nutritionSection,
@@ -63,6 +64,7 @@ export function buildDossier(input: DossierInput): string {
     recentSection(context.recentSessions),
     stateSection(context),
     weekSection(context, input.workouts),
+    dayLimitsSection(context),
     seasonSection(context, withSeason),
     withSeason || topics.has('status') ? loadHistorySection(context) : '',
     athleteSection(context, withZones),

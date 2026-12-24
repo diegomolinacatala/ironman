@@ -26,11 +26,12 @@ import {
   WORK_SCHEDULES,
   CONTEXT_MAX_NOTES,
   CONTEXT_NOTE_MAX,
+  CONTEXT_PERIOD_LABEL_MAX,
   CONTEXT_TEXT_MAX,
   periodRange,
 } from '@/domain/athleteContext';
 import { ATHLETE_LEVELS, levelLabel } from '@/domain/labels';
-import type { AthleteContext, AthleteLevel, ContextHabits, ContextPeriod, ContextSport, LifeEventDraft, TrainableSport } from '@/domain/types';
+import type { AthleteContext, AthleteLevel, ContextHabits, ContextPeriod, ContextSport, ISODate, LifeEventDraft, TrainableSport } from '@/domain/types';
 
 export type Section = 'sport' | 'life' | 'habits' | 'more';
 
@@ -113,6 +114,16 @@ function sportQuestions(sport: ContextSport): Question[] {
 export const NONE = 'none';
 /** «¿Cuántos días…?»: the plan decides. */
 const AUTO_DAYS_LABEL = 'Decide tú';
+
+/** Exam periods still ahead: «¿menos tiempo?» asks about them first. */
+export function examPeriodsAhead(ctx: AthleteContext, today: ISODate): ContextPeriod[] {
+  return ctx.periods.filter((p) => p.kind === 'exams' && p.to >= today);
+}
+
+/** «Sí, con menos tiempo en exámenes»: the same dates as a period with less time. */
+export function lessTimeInExams(exam: ContextPeriod): ContextPeriod {
+  return { kind: 'busy', from: exam.from, to: exam.to, label: `Menos tiempo: ${exam.label}`.slice(0, CONTEXT_PERIOD_LABEL_MAX), eventId: null };
+}
 
 /** Every question, in order. Which ones apply depends on the athlete (`questionsFor`). */
 export const QUESTIONS: readonly Question[] = [
@@ -456,7 +467,12 @@ function applyValue(ctx: AthleteContext, id: string, a: Answer): AthleteContext 
     case 'busy': {
       const kind = id === 'exams' ? 'exams' : 'busy';
       const others = ctx.periods.filter((p) => p.kind !== kind);
-      return { ...ctx, periods: [...others, ...(a.periods ?? []).filter((p) => p.kind === kind)].slice(0, 8) };
+      const mine = (a.periods ?? []).filter((p) => p.kind === kind);
+      // Exams that are gone take with them the «menos tiempo» of their dates, and that question is open again.
+      const gone = ctx.periods.filter((p) => kind === 'exams' && p.kind === 'exams' && !mine.some((m) => m.from === p.from && m.to === p.to));
+      const kept = others.filter((p) => !gone.some((g) => g.from === p.from && g.to === p.to));
+      const answered = kept.length < others.length ? ctx.answered.filter((q) => q !== 'busy') : ctx.answered;
+      return { ...ctx, answered, periods: [...kept, ...mine].slice(0, 8) };
     }
     case 'meals':
     case 'sleep':

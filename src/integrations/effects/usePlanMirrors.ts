@@ -39,6 +39,8 @@ export interface PlanSnapshot {
   bedtime?: BedtimeReminder | null;
   /** The athlete has friends: the Monday ranking notice. */
   league?: boolean;
+  /** Important races still without their mental preparation (`useMindsetRaces`). */
+  mindset?: readonly Race[];
 }
 
 /** jointSessionId → first names of the other accepted participants ("David y Marta"). */
@@ -57,7 +59,7 @@ export function jointPartnerNames(sessions: readonly JointSession[], myId: strin
 }
 
 export function usePlanMirrors(enabled: boolean, snapshot: PlanSnapshot): void {
-  const { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake = false, bedtime = null, league = false } = snapshot;
+  const { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake = false, bedtime = null, league = false, mindset } = snapshot;
   const timeZone = profile?.timezone ?? null;
   const { thresholds, raceDistance } = prescriptionContext(profile?.thresholds, races, today);
 
@@ -67,13 +69,13 @@ export function usePlanMirrors(enabled: boolean, snapshot: PlanSnapshot): void {
       // Reminder bodies name the main target: `buildSchedule` (ScheduleInput) takes the profile
       // thresholds and this race distance (what race-pace sessions mean).
       const jointPartners = jointPartnerNames(jointSessions ?? [], profile.id);
-      rescheduleLocalNotifications({ workouts, profile, today, jointPartners, raceDistance, serverWake, bedtime, league })
+      rescheduleLocalNotifications({ workouts, profile, today, jointPartners, raceDistance, serverWake, bedtime, league, mindset })
         .then((count) => logger.debug(`notifications: ${count} scheduled`))
         .catch((error: unknown) => logger.warn('notifications: reschedule failed', error));
       syncWidgets({ workouts, races: races ?? [], jointSessions: jointSessions ?? [], profile, today, briefing });
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [enabled, workouts, races, jointSessions, profile, today, tick, briefing, raceDistance, serverWake, bedtime, league]);
+  }, [enabled, workouts, races, jointSessions, profile, today, tick, briefing, raceDistance, serverWake, bedtime, league, mindset]);
 
   // No-op unless this account turned "Añadir mis entrenos al calendario" on.
   useEffect(() => {

@@ -36,7 +36,9 @@ import type {
   WorkoutPatch,
 } from '@/domain/types';
 
+import { addDays, todayISO } from '@/domain/dates';
 import type { PlanImportDraft, PlanParseInput } from '@/domain/planImport';
+import { cityOn } from '@/domain/whereabouts';
 
 import { useAuth, useRepository } from './context';
 import { checkinKey, completeKey, getOfflineItems, removeOfflineKey, useOfflineItems, type OfflineItem } from './offline/offlineQueue';
@@ -205,7 +207,12 @@ export function useProfile() {
 
 export function useUpdateProfile() {
   const repo = useRepository();
-  return useRepoMutation((patch: ProfilePatch) => repo.upsertMyProfile(patch), ['profile']);
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (patch: ProfilePatch) => repo.upsertMyProfile(patch),
+    // A new photo also shows on the athlete's own rows in Juntos.
+    onSuccess: (_profile, patch) => invalidate(patch.avatarUrl === undefined ? ['profile'] : ['profile', 'friends', 'joint_sessions']),
+  });
 }
 
 export function useUsernameAvailable(username: string) {
@@ -915,20 +922,24 @@ export function useRevokeToken() {
 /** How long a forecast stays fresh on the device (the server keeps MET's answer for longer). */
 export const WEATHER_STALE_MS = 30 * 60_000;
 
-/** Hourly forecast of the athlete's city; disabled (data undefined) without a city. */
+/** Hourly forecast of the city the athlete is in each day; disabled (data undefined) without a city. */
 export function useWeather() {
   const repo = useRepository();
-  const place = useProfile().data?.weatherPlace ?? null;
+  const profile = useProfile().data;
+  const place = profile?.weatherPlace ?? null;
+  const today = todayISO();
+  // Another city on any of the days ahead is another forecast.
+  const cities = profile ? Array.from({ length: 9 }, (_, i) => cityOn(profile, addDays(today, i))).map((c) => (c ? `${c.lat},${c.lon}` : '')).join('|') : '';
   const signedIn = useSignedIn();
   return useQuery({
-    queryKey: qk.weather(place ? `${place.lat},${place.lon}` : 'none'),
+    queryKey: qk.weather(place ? `${place.lat},${place.lon} ${cities}` : 'none'),
     queryFn: () => (repo.getWeather ? repo.getWeather() : Promise.resolve(null)),
     enabled: signedIn && place !== null && Boolean(repo.getWeather),
     staleTime: WEATHER_STALE_MS,
   });
 }
 
-/** City search of "Tu ciudad para el tiempo": only when the athlete taps Buscar (no autocomplete). */
+/** City search of «Sitios y tiempo»: once per finished name (no autocomplete). */
 export function useSearchWeatherPlaces() {
   const repo = useRepository();
   return useMutation({

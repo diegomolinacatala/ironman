@@ -3,6 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
+import { todayISO } from '@/domain/dates';
+import { startState } from '@/features/guide/guideModel';
+import { resetGuide } from '@/features/guide/guideStore';
 import { setFlag } from '@/features/guide/quiet';
 
 import { BUDDY_PLACE_STORAGE_KEY } from '../buddyModel';
@@ -36,6 +39,7 @@ beforeEach(async () => {
   mockPathname = '/today';
   setFlag('quiet', false);
   setFlag('aside', false);
+  resetGuide(startState(todayISO()), 'u1');
   await AsyncStorage.clear();
 });
 
@@ -85,7 +89,7 @@ describe('what the coach says to whoever has just arrived', () => {
     mockPathname = '/today';
     await AsyncStorage.setItem(BUDDY_PLACE_STORAGE_KEY, JSON.stringify({ side: 'right', y: 0.8, tucked: true }));
     await render(<CoachBuddy />);
-    await screen.findByLabelText('Coach apartado');
+    await screen.findByLabelText('El coach, apartado');
     expect(screen.queryByTestId('coach-bubble')).toBeNull();
   });
 

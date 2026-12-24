@@ -287,7 +287,7 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `(tabs)/today` | ui-plan | Hoy |
 | `(tabs)/week` (`?week=YYYY-MM-DD`) | ui-plan | Plan |
 | `(tabs)/together` (`?friend`) | ui-together | Juntos (tab): requests and invites, friends, upcoming quedadas, shared races, feed (the week compare is in `friends/[id]`) |
-| `(tabs)/progress` | ui-coach | Progreso (tab): race line, three charts (week, form, recovery), then Nutrición, Hábitos, Carreras |
+| `(tabs)/progress` | ui-coach | Progreso (tab): race line, three charts (week, form, recovery), then Nutrición, Hábitos |
 | `stats/[section]` (`week`, `form`, `recovery`, `habits`) | ui-coach | detail of a Progreso chart |
 | `(tabs)/me` | ui-account | Tú (tab): settings as iOS-style lists (Entrenamiento, Conexiones, Coach, App) |
 | `morning` | ui-today | the daily check-in as one sheet (illness question, Sueño, Piernas, habits) then the result; opens by itself the first time Hoy is seen between 04:00 and 14:00 |
@@ -732,7 +732,7 @@ The product contract is `docs/V4.md`; this section lists what changed in the arc
   from Apple Salud on the iPhone (HealthKit importer, `source 'healthkit'`) and, optionally, from the athlete's
   Claude with the official COROS connector writing through our MCP (`log_daily_metrics` `source 'coros'`).
   Metrics merge priority everywhere: garmin > coros > healthkit > manual. The onboarding connects any
-  watch through Apple Salud (§35); `/settings/coros` is the full guide. `get_plan_for_device` is
+  watch through Apple Salud (§37); `/settings/coros` is the full guide. `get_plan_for_device` is
   device-neutral (Garmin JSON + provider-neutral steps Claude can push to the COROS calendar).
 - **Deploy order:** `supabase db push` (`20261109000100_coach_v4.sql`, then `20261109000900_week_plans_platform.sql`)
   before deploying the edge functions or shipping the app.
@@ -841,8 +841,8 @@ Weather is a **separate layer that proposes changes to an existing week**; the p
 without the athlete reviewing a proposal.
 
 - **City, never the device location.** `profiles.weather_place / weather_lat / weather_lon` (all three or
-  none, client-updatable; `Profile.weatherPlace`). Picked in *Tú › Entrenamiento › Tu ciudad para el
-  tiempo* (`/settings/weather`, `WeatherPlaceSettings`): one search per tap on *Buscar*, never while typing.
+  none, client-updatable; `Profile.weatherPlace`). Nothing to switch on: it follows the cities of *Tú › Sitios y
+  tiempo* (`features/weather/useCityWeather.ts`, §35); one search per finished name, never while typing.
   (The old Plan hint for athletes without a city, `WeatherPlaceHint`, was removed in the 2026-12 redesign.)
 - **Providers (free, allowed in a free App Store app).** Forecast: **MET Norway Locationforecast 2.0**
   (`compact`; NLOD 2.0 / CC BY 4.0: credit «Datos del tiempo: MET Norway», linking to the licence, wherever a
@@ -991,8 +991,8 @@ checked by the database, every field by `athleteContextSchema`). Mirrored `domai
 ## 24. «Mis sitios», the Sunday/Wednesday questions and «¿Sales con alguien?» (2026-11-27)
 
 Migration `20261128000800_week_questions_places.sql`: `profiles.places` and `profiles.week_questions` (jsonb, own row
-only, outline + size checked; PGlite tests `supabase/tests/week-questions-places.test.ts`). App only for now: the edge
-functions do not read them.
+only, outline + size checked; PGlite tests `supabase/tests/week-questions-places.test.ts`). Which city counts each day,
+the two switches and what the server reads: §35.
 
 - **Mis sitios** (Tú › Entrenamiento › Mis sitios, `domain/places.ts`): main city + optional city of the weekends away,
   each with bici de carretera / rodillo / piscina / gimnasio. The athlete is at home every day except Saturday and
@@ -1214,7 +1214,7 @@ No migration: `purpose`, `aim` and `days` are new keys of `profiles.athlete_cont
 - **Purpose** (`AppPurpose`, `PURPOSES` in `domain/athleteContext.ts`): «Preparar una carrera», «Mejorar mi nivel», «Ponerme en forma», «Volver tras una lesión o un parón», «Complementar otro deporte», «Entrenar con amigos». One answer, first question of the interview. `athleteContextSummary` opens with «usa la app para …». It decides which questions come next; the plan follows the answers to those, not the purpose itself.
 - **Level, aim and days** — right after the purpose. «¿Qué nivel tienes ahora?» is saved in `profile.level` (the same as Tú › Perfil). «¿Cuánto quieres mejorar?» (`aim`: «Mantener», «Mejorar un poco», «Mejorar mucho») is asked once, or sport by sport (`<sport>_goal`) to prepare a race or improve and when it was already told that way. «¿Cuántos días a la semana quieres entrenar?» (`days`): 2 to 6, or «Decide tú» (null).
 - **What is asked at the start** — only what changes the first plan (`required` in `interviewModel.ts`): purpose, level, aim (not for a race or to improve: there it is told by sport, optional), days, injuries and time of day. One question per screen, one tap each, and no «Saltar»: every one has a neutral answer («Decide tú», «Ninguna», «Me da igual») and the app works the same with «Ahora no». The rest of the interview is optional, in Tú › Sobre ti (§23), and never opens by itself. A new question goes there.
-- **Onboarding** — the goal step asks the purpose and the sports. For «Preparar una carrera» the race form opens with «Añadir carrera (opcional)» (already open when a race is saved) and may be left blank (`knowsRace` in `goalModel.ts`): it is added any day in Plan › Temporada or Tú › Carreras. The step «Sobre ti» (`steps/ContextStep.tsx`) runs the required questions before the plan, which uses the answers; «Atrás» goes back one question (`reopenLast`). Short path: welcome → goal → context → plan, 7 or 8 screens in all. Guided path: after the connections.
+- **Onboarding** — the goal step asks the purpose and the sports. For «Preparar una carrera» the race form opens with «Añadir carrera (opcional)» (already open when a race is saved) and may be left blank (`knowsRace` in `goalModel.ts`): it is added any day in Plan › Temporada or Juntos › Mis carreras. The step «Sobre ti» (`steps/ContextStep.tsx`) runs the required questions before the plan, which uses the answers; «Atrás» goes back one question (`reopenLast`). Short path: welcome → goal → context → plan, 7 or 8 screens in all. Guided path: after the connections.
 - **Every entry until answered** — `features/context/useContextPrompt.ts` (mounted by Hoy) opens `/about-you` full screen 750 ms after the app is opened or comes back from the background, over any tab and never over another screen; the morning check-in waits behind it. «Ahora no» puts it off to the next entry (in memory: nothing is stored) and a swipe does not close it. Only the required questions open it. Athletes who finished the interview before this change are asked only what is new: purpose, level, aim (unless they told it by sport) and days. It replaces the card on Hoy and in Avisos: `promptDismissed` is gone and is ignored in the rows that still carry it.
 - **One interview, three places** — `ContextFlow` (`features/context/ContextScreen.tsx`) serves `settings/context` (summary, editable rows, optional questions and closing chat), the onboarding step and `/about-you` (both with `onDone`: only the required questions left, the question as the screen title, and the last answer waits for the save because the first plan reads it).
 - **Hours by days and aim** — `autoVolume(ctx)`: the automatic hours × days/6 × aim (mantener 0.8, mejorar un poco 0.9, mejorar mucho 1), and never less than 45' for each of the first three days (`minMinutes`, also in a descarga). `weeklyHoursFor`/`weekMinutesFor` apply it, so the planner, Plan › Temporada, the week view and the server show the same number. Manual hours stay as they are. Reference for a load week without a race, 3 days and no aim told: 2.3 h beginner, 3.2 h intermediate, 3.9 h advanced.
@@ -1222,14 +1222,59 @@ No migration: `purpose`, `aim` and `days` are new keys of `profiles.athlete_cont
 - **Days in the coach and Claude** — `phase.maxDays` in the planning context, the availability line of the dossier and the `too_many_days` warning of `checkPlan` (`docs/COACH.md` §4.2 and §4.9).
 - **Known limits** — moving a session because of rain (`weatherPlan.ts`) or because it was missed (`findMoveTarget`) does not count days; the athlete accepts each of those changes.
 
-## 35. Sign-up in five steps, one thing per entry and the five-day guide (2026-12-23)
+## 35. Cities by day, maximums, my races and the profile photo (2026-12-23)
+
+Deploy `20261223000100_profile_photo.sql` and `20261223000200_week_answers_kept.sql`, then the functions, then the app.
+
+- **Where the athlete is** (`domain/whereabouts.ts`, mirrored): the city chosen on Hoy (`places.here = { key, since }`)
+  → the weekend answer → the main city. With the Wednesday question on, a choice lasts until that Friday or that
+  Sunday; with it off, until it is changed. `cityOn` gives the forecast city, `placeRestrictionOn` the sports that
+  cannot be trained (`gear.run` is new; absent = yes).
+- **Weather by itself**: `useCityWeather` locates the cities without coordinates and keeps `weatherPlace` on today's
+  city. The server (`weather/service.ts` › `hoursByCity`) gives each day the forecast of its city; a city that fails
+  leaves its days empty, never with the other one's weather.
+- **Two questions, two switches**: `week_questions.enabled` = Sunday, `weekend` = Wednesday (absent = same as `enabled`).
+  `answersFor` only gives the answers of the question that is on.
+- **Proposals**: the Wednesday answer and `CityPicker` (Hoy) run `usePlacesReplan` over the next seven days; the new
+  proposal replaces the previous one of its kind and the picker opens it. A quedada that does not fit is only told.
+- **Maximums**: manual hours are the most of a week (`weekMinutesFor`, `computeBudget`; minutes set for that very week may
+  go over). `availability.dayMaxMin` (`domain/dayCap.ts`, both modes) is `DayState.dayCapMin` for the planner and
+  `fitsDayCap` for the moves (re-planner and weather); a race ignores it. The suggestion is a quarter of what the usual
+  day leaves free between 07:00 and 22:00 [H].
+- **Coach and Claude**: `dayLimits` in the planning context (city, sports, only trainer, maximum), «LÍMITES POR DÍA» in the
+  dossier, and the warnings `sport_unavailable`, `day_too_long` and `week_over_max` of `checkPlan`. The first one always
+  blocks a change; the maximums only a week the coach plans (in the chat the athlete may be asking for it). The prompt is
+  the same.
+- **«¿Menos tiempo?»** asks first about the exam dates already told; changing those dates removes the period and opens the
+  question again.
+- **Profile photo**: a 160 px JPEG as a data URL in `profiles.avatar_url` (≤ 20 000 characters), so every RPC that returns the
+  profile already carries it. `Avatar` never loads a remote address.
+
+## 36. The coach cheers, and five minutes before an important race (2026-12-24)
+
+App only: no migration, no function, no AI call. New package: `expo-keep-awake` (it already came with `expo`).
+
+- **Where the figure rests**: bottom right by default, above the tab bar. `BOTTOM_BAR` (64 pt, `buddyModel.ts`) stays free on every
+  screen, so it can be dragged anywhere but over the tab bar or a pinned button. The stored place is `…place.v2`: everybody starts
+  once from the new corner. `useTabBottomPadding` leaves room to scroll the last row above it.
+- **What it says** (`features/buddy/cheer.ts`, pure; `CheerBubble`): one line next to the figure, only on Hoy, until it is tapped
+  (`pendingFlags.cheerSeen`). In this order: a session done as planned (nota ≥ 95, so one without pulse, RPE or sensations is not
+  congratulated), race day, the day before, a key or hard session today, and otherwise two days a week. Nothing that pushes with
+  an active injury or illness or with a red readiness. Pushed aside, the figure says nothing.
+- **Mental preparation** (`/mindset?race=<id>`, `features/races/mindsetModel.ts`, `MindsetSession`): for an A race, or a B race with
+  a goal. From the day before until it is done, `useMindsetPrompt` opens it on every entry over Hoy (`useEntryPrompt`), not once a session of race day is done. Six steps that add up to 300 s; «Seguir» waits for the time of each one and
+  «Ahora no» puts it off to the next entry. The figures are the sessions done in the last 16 weeks. The phrase chosen at the end is
+  what the figure says on race day. Done = `pendingFlags.mindset[<race id>:<date>]`, on the device.
+- **Notice** `race_mindset` at 20:00 the day before (with «Antes de cada entreno» on), only while it is not done.
+
+## 37. Sign-up in five steps, one thing per entry and the five-day guide (2026-12-23)
 
 No migration and nothing to deploy: the guide's state lives on the device.
 
 - **Steps** (`features/onboarding/onboardingModel.ts`): `welcome` (name), `goal` (purpose and sports, none chosen beforehand), `context` (the required questions, one tap each; the bar moves with every answer), `connect` and `plan`. The web without demo has no `connect`. Saved progress of the old steps resumes at `context`. «Atrás» from `connect` opens the last question again, and an answer that is stored late never moves a step that is already behind (the plan would be made twice). With «Ahora no» before saying the level the first plan is a beginner's (`gentle` in the stored progress, saved when the plan is asked for); the question stays unanswered. The guided steps for Garmin, COROS, Claude, calendar and morning report are one screen now (`connect`), which opens the guides of Tú instead of having its own.
 - **«¿Qué conectamos?»** (`steps/ConnectStep.tsx`): one list, all off and optional. Watch = three buttons: Garmin and COROS save `watchBrand` and open their guide over the sign-up (`/settings/integrations`: the Garmin key, the COROS account or Apple Salud), Apple Watch is Apple Salud at once (`watchBrand: 'coros'` is set by itself when a COROS source writes in it); calendar = write the sessions, without an alarm of their own, and read busy time from the calendars listed under it, each one a chip to leave out; alerts = the iOS permission; morning report = its time, only on with that permission (`morning` in the stored progress); Claude opens its own screen, which says what it will read. A switch opens the iOS prompt at once, with no screen of ours in between (App Review 5.1.1(iv)). «Continuar» waits for the first read once iOS has the permission, never more than 10 s (2.1a).
 - **Notifications of a new account** (`calmPrefs`, saved with `onboardedAt`): the reminder before each session and the news of friends, which is what the row says. The morning report starts off unless they asked for it in «¿Qué conectamos?»; the evening question, the Sunday reminder and the bedtime one start off and are turned on in Tú. iOS is not asked out of the blue after signing up (`registerForPush(repo, ask)`); a known account on a new phone still is.
-- **One thing at most opens by itself each time the app is entered** (`lib/entry.ts`: `useEntry`, `claimEntry`): «Sobre ti», else the morning sheet, else Monday's ranking. In a new account the morning sheet has to earn its place: it opens only while it is being answered, and closed it does not come back by itself (`shouldOpenMorning`). Existing accounts keep it every morning.
+- **One thing at most opens by itself each time the app is entered** (`lib/entry.ts`: `useEntry`, `claimEntry`): «Sobre ti», else the morning sheet, else Monday's ranking. The mental preparation of §36 is the exception: the day before an important race it opens after them. In a new account the morning sheet has to earn its place: it opens only while it is being answered, and closed it does not come back by itself (`shouldOpenMorning`). Existing accounts keep it every morning.
 - **The guide** (`features/guide`) exists only for who signs up on this device (`startGuide` in `OnboardingFlow`) and lasts five days (`GUIDE_DAYS`). `lessons.ts` is the catalogue: one function, one sentence and the screen it opens. Opening that screen by any way teaches it (`useGuideVisits`, in `AppEffects`), so nobody is told about what they already use. What the sign-up already offered, or asks for a permission, is only in the index (`indexOnly`): nobody is asked twice. `needs` leaves out what makes no sense for the athlete (the season without a race, the photo of a meal without the permission of the AI).
 - **Pace** (`guideModel.ts`): one thing at a time, one per entry and two a day at most. What is read and left there gives way to something else the next day. Closed, nothing else until tomorrow and that one does not come back; three closed in a row silence it, but the phases go on. From the second day, every two lessons, an optional question of «Sobre ti» that one tap answers (`nextOneTap`), never while a required one is unanswered. The last day says goodbye and points at Tú › Guía. It is silent while Hoy has something pending, and nothing is spent under another screen; for those five days, whatever was closed, Hoy does not scold for missed sessions (`usePending`), because nobody has yet learnt to mark them.
 - **Phases** (`stage.ts`): the first day only the basics are in sight; a phase more every day, or every three lessons tried, whichever comes first, and everything by the third. It hides ways in, never screens: the switch of Plan (Temporada), the switch and the list of Progreso, and the rows of Tú in `LATER`; links, the coach and Tú › Guía reach everything. «Ver todo» in Tú opens it all at once and the guide goes on. What is done with friends has its own tab, in sight from the first day. The empty charts of Progreso wait until the guide is over (`useNewcomer`).
@@ -1237,4 +1282,4 @@ No migration and nothing to deploy: the guide's state lives on the device.
 - **Tú › Guía** (`/guide`) is the index of everything, forever, with what was tried marked «Visto».
 - **State** — `rti.guide.v1.user.<id>` in AsyncStorage: ids of what was on offer, opened or answered and a few dates. It never leaves the phone, a new phone starts without a guide, existing accounts have none (they see the whole app, as always), and deleting the account removes it (`forgetGuide`). The answers go where they always did, `profiles.athlete_context`.
 - **Tú › Reloj** says where the data really comes from (`watchValue`), not the brand chosen; every screen shares the Apple Salud opt-in (`healthChanged` in `integrations/hooks.ts`), and pull-to-refresh reads it when there is no Garmin link (`refreshSyncFor`).
-- **The floating coach** rests right over the tabs, never on them, unless it was moved, and waits for the sign-up to end. Hoy leaves room under its last row (`useTabBottomPadding(room)`), so that whatever it covers can be scrolled into the clear.
+- **One voice** (`CoachBuddy.tsx`): for those five days the figure says what the guide has; the cheers of §36 start afterwards. It waits for the sign-up to end, and Hoy leaves extra room under its last row for the bubble (`useTabBottomPadding(room)`).

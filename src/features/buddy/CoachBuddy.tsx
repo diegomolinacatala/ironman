@@ -9,14 +9,18 @@ import { useAuth } from '@/data/context';
 import { useProfile, useWorkouts } from '@/data/queries';
 import { sportLabel } from '@/domain/labels';
 import { openTalk } from '@/features/accessory/coachActions';
+import { useGuideState } from '@/features/guide/guideStore';
 import { useSayFlag } from '@/features/guide/quiet';
+import { useNewcomer } from '@/features/guide/stage';
 import { useToday } from '@/lib/useToday';
 import { haptics, timing, usePressMotion, useTheme } from '@/ui';
 
-import { loadBuddyLook, useBuddyLook } from './buddyLook';
+import { useBuddyLook } from './buddyLook';
 import { BUDDY_PLACE_STORAGE_KEY, BUDDY_SIZE, buddyHidden, buddySport, clampPoint, parseBuddyPlace, placeToPoint, pointToPlace, type BuddyPlace } from './buddyModel';
+import { CheerBubble } from './CheerBubble';
 import { CoachBubble } from './CoachBubble';
 import { CoachFigure } from './CoachFigure';
+import { coachName, coachTitle } from './lookModel';
 
 const DRAG_SLOP = 4;
 
@@ -35,7 +39,7 @@ export function CoachBuddy() {
   return <FloatingBuddy speaks={pathname === '/today'} />;
 }
 
-/** `speaks`: on Hoy, the guide of whoever has just arrived is what the coach says. Pushed aside, it says nothing. */
+/** `speaks`: only on Hoy. One voice: the guide to whoever has just arrived, a cheer now and then to the rest. Pushed aside, nothing. */
 function FloatingBuddy({ speaks }: { speaks: boolean }) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
@@ -43,6 +47,9 @@ function FloatingBuddy({ speaks }: { speaks: boolean }) {
   const bounds = useMemo(() => ({ width, height, top, bottom }), [width, height, top, bottom]);
   const reduced = useReducedMotion();
   const look = useBuddyLook();
+  // Undefined while it is read: nothing is said yet.
+  const guide = useGuideState();
+  const newcomer = useNewcomer();
   const today = useToday();
   const sport = buddySport(useWorkouts({ from: today, to: today }).data ?? []);
   const press = usePressMotion();
@@ -50,7 +57,6 @@ function FloatingBuddy({ speaks }: { speaks: boolean }) {
   // Null until the remembered place is read, so the figure never jumps after appearing.
   const [place, setPlace] = useState<BuddyPlace | null>(null);
   useEffect(() => {
-    void loadBuddyLook();
     AsyncStorage.getItem(BUDDY_PLACE_STORAGE_KEY)
       .catch(() => null)
       .then((raw) => setPlace((chosen) => chosen ?? parseBuddyPlace(raw)));
@@ -125,7 +131,7 @@ function FloatingBuddy({ speaks }: { speaks: boolean }) {
           <Pressable
             testID="coach-buddy"
             accessibilityRole="button"
-            accessibilityLabel={tucked ? 'Coach apartado' : 'Habla con tu coach'}
+            accessibilityLabel={tucked ? `${coachTitle(look)}, apartado` : `Habla con ${coachName(look)}`}
             accessibilityHint={
               tucked ? 'Toca para traerlo de vuelta' : `Hoy toca ${sportLabel(sport).toLowerCase()}. Arrástralo para moverlo o sácalo por un lado para apartarlo`
             }
@@ -146,7 +152,7 @@ function FloatingBuddy({ speaks }: { speaks: boolean }) {
             </Animated.View>
           </Pressable>
         </View>
-        {speaks && !tucked ? <CoachBubble place={place} bounds={bounds} /> : null}
+        {!speaks || tucked || guide === undefined ? null : newcomer ? <CoachBubble place={place} bounds={bounds} /> : <CheerBubble today={today} place={place} screenWidth={width} dragging={dragging} />}
       </Animated.View>
     </View>
   );

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { addDays } from '@/domain/dates';
 import { nextRideToAsk, RIDE_ASK_DAYS } from '@/domain/rideCompanion';
 import type { ISODate, Profile, WeekAnswers } from '@/domain/types';
-import { dueQuestion, weekendOf, withAnswers } from '@/domain/weekQuestions';
+import { dueQuestion, withAnswers } from '@/domain/weekQuestions';
 import { useFriends, useProfile, useUpdateProfile, useWorkouts } from '@/data/queries';
 import type { QuestionKind } from '@/features/today/pending';
 import { logger } from '@/lib/logger';
@@ -21,8 +21,8 @@ export interface TodayQuestion {
 }
 
 /**
- * Hoy's one question at a time: the Sunday / Wednesday question when it is due (Tú › Mis
- * sitios, off by default), else «¿Sales con alguien?» for the next outdoor ride (everyone).
+ * Hoy's one question at a time: the Sunday / Wednesday question when it is due (Tú › Sitios
+ * y tiempo, off by default), else «¿Sales con alguien?» for the next outdoor ride (everyone).
  * Answered or closed = gone. Null when nothing is due.
  */
 export function useTodayQuestion(today: ISODate): TodayQuestion | null {
@@ -62,7 +62,7 @@ export function useTodayQuestion(today: ISODate): TodayQuestion | null {
           workouts={workouts.data ?? []}
           friends={friends}
           onSave={saveFor(due.weekStart)}
-          onAway={(saved) => void placesReplan.run(saved, weekendOf(due.weekStart).filter((d) => d >= today))}
+          onAnswered={(saved) => void placesReplan.run(saved)}
         />
       ),
     };

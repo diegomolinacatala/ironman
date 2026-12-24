@@ -57,7 +57,6 @@ function progressData(zoneTrend: ReviewTrend | null): ProgressData {
     race: null,
     predicted: null,
     racesLoaded: false,
-    upcomingRaces: 0,
     phase: null,
     zoneTrend,
     nutrition: null,

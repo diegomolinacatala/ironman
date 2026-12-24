@@ -58,7 +58,7 @@ export function WeekView({ weekParam }: { weekParam: unknown }) {
       }
       onRefresh={() => void data.refresh()}
       refreshing={data.isRefreshing}
-      contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
+      contentStyle={{ paddingBottom: bottomPadding }}>
       <PlanViewSwitch value="week" />
       <WeekHeader weekStart={weekStart} currentWeekStart={currentWeekStart} summary={data.summary} onChange={(week) => router.setParams({ week })} />
       {data.isLoading ? <Loading label="Cargando la semana" /> : null}

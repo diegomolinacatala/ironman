@@ -7,6 +7,7 @@
 | Datos | Origen | Para qué |
 |---|---|---|
 | Email y nombre (o Apple ID anónimo) | Tú, al crear la cuenta | Iniciar sesión e identificarte ante tus amigos |
+| **Foto de perfil** (opcional, reducida a una miniatura) | Tú, en *Tú* | Que te reconozcan tus amigos y quien te busque por tu @usuario. La quitas cuando quieras y se borra con tu cuenta |
 | Perfil deportivo: deportes, nivel, umbrales, disponibilidad, notas para el coach | Tú | Planificar tus entrenos |
 | Lo que cuentas en **«Sobre ti»**: para qué usas la app, cuánto quieres mejorar, días, lesiones o molestias, estudios o trabajo y su carga, horarios y costumbres | Tú, solo lo que contestes (se cambia en *Tú › Sobre ti*) | Ajustar tu plan y que el coach te conozca |
 | Entrenos planificados y realizados, carreras, imprevistos, check-in diario, nutrición | Tú, tu Claude (si lo conectas) | Tu calendario, tu carga y las propuestas de cambios |
@@ -18,7 +19,7 @@
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
 | **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
-| **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Entrenamiento* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
+| **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
 | Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
 | Token de notificaciones | Tu iPhone | Enviarte avisos |

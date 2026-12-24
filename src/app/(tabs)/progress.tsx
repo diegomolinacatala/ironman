@@ -79,7 +79,7 @@ export default function ProgressScreen() {
       title="Progreso"
       onRefresh={data.refetch}
       refreshing={data.isRefetching}
-      contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
+      contentStyle={{ paddingBottom: bottomPadding }}>
       {view === 'stats' || inSight('fit') ? <ProgressViewSwitch value={view} /> : null}
       {view === 'stats' ? <StatsView today={today} /> : null}
       {view === 'stats' ? null : (
@@ -129,11 +129,6 @@ export default function ProgressScreen() {
             <List>
               <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
               <ListRow title="Hábitos" value={habitsCount > 0 ? String(habitsCount) : undefined} onPress={open('habits')} />
-              <ListRow
-                title="Carreras"
-                value={data.racesLoaded && data.upcomingRaces > 0 ? String(data.upcomingRaces) : undefined}
-                onPress={() => router.push('/races')}
-              />
             </List>
           ) : null}
         </>

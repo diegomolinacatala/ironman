@@ -141,7 +141,7 @@ export interface AutoVolume {
   minMinutes: number;
 }
 
-/** Hours of a normal week: the manual hours, else the automatic ones for the level, the distance and the athlete's days and aim. */
+/** Hours of a full load week: the manual maximum, else the automatic ones for the level, the distance and the athlete's days and aim. */
 export function weeklyHoursFor(
   manual: number | null | undefined,
   level: AthleteLevel | null | undefined,
@@ -210,10 +210,14 @@ export interface WeekMinutesInput {
   minMinutes?: number;
 }
 
-/** Target minutes of a week before rounding: weekly hours × factor, lifted to the habitual floor in automatic mode. */
+/** Target minutes of a week before rounding: weekly hours × factor, lifted to the habitual floor in automatic mode, never over the athlete's own hours in manual. */
 export function weekMinutesFor(input: WeekMinutesInput): number {
   const curve = input.weeklyHours * 60 * input.info.volumeFactor;
-  if (!input.auto) return curve;
+  if (!input.auto) {
+    // The athlete's hours are a maximum: only minutes set for that very week go over them.
+    const explicit = typeof input.plan?.targetMinutes === 'number' && Number.isFinite(input.plan.targetMinutes);
+    return explicit ? curve : Math.min(curve, input.weeklyHours * 60);
+  }
   return Math.max(curve, habitualFloorMinutes(input.info, input.weeklyHours, input.recentWeeklyMinutes, input.plan, input.minMinutes));
 }
 

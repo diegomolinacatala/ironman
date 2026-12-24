@@ -7,7 +7,7 @@
  * workout, the main-set targets, the coach's prescription and plan vs done.
  */
 import { addDays, datesBetween, DEFAULT_TZ, localParts, startOfWeek, todayIn, weekdayOf, WEEKDAYS_ES, zonedToUtc } from '../dates.ts';
-import type { BusyBlock, DailyCheckin, ISODate, JointSession, LifeEvent, Profile, Race, UUID, WeekPlan, Workout } from '../types.ts';
+import type { BusyBlock, DailyCheckin, ISODate, JointSession, LifeEvent, Profile, Race, Sport, UUID, WeekPlan, Workout } from '../types.ts';
 import { buildAgenda } from './agenda.ts';
 import { personName } from './person-name.ts';
 import type { AgendaDay, LocalNow } from './agenda.ts';
@@ -19,6 +19,7 @@ import { recentRunMinutes, runWeekCapMinutes } from './domain/runVolume.ts';
 import { autoVolume } from './domain/athleteContext.ts';
 import { habitAnswerLines } from './domain/habitCatalog.ts';
 import { manualWeeklyHours, weeklyHoursFor } from './domain/season.ts';
+import { bikeModeOf, placeOn, placeRestrictionOn } from './domain/whereabouts.ts';
 import { athleteLevel, phaseFor } from './phase.ts';
 import type { PhaseInfo } from './phase.ts';
 import { seasonOf, seasonView } from './season-view.ts';
@@ -71,7 +72,20 @@ export type WeekPhase = PhaseInfo & {
   runMaxMinutes: number | null;
   /** «Sobre ti» › días por semana: most days with training in a week; null = no limit. */
   maxDays: number | null;
+  /** Manual hours: most minutes of a week; absent = automatic. */
+  maxMinutes?: number;
 };
+
+export interface DayLimit {
+  date: ISODate;
+  /** The city, when something cannot be trained there. */
+  city?: string;
+  noSports?: Sport[];
+  /** In that city there is only the trainer: rides are indoors. */
+  onlyTrainer?: true;
+  /** «Máximo por día» of that weekday. */
+  maxMinutes?: number;
+}
 
 export interface PlanningContext {
   generatedAt: string;
@@ -114,6 +128,8 @@ export interface PlanningContext {
    * decision ('reduce' | 'keep' | null = not asked yet) and the reasons with their figures.
    */
   relief: ReliefView[];
+  /** Days from today with a limit: the city the athlete is in and the sports that cannot be trained there, or their most minutes that day. Absent = none. */
+  dayLimits?: DayLimit[];
   loadHistory: WeeklyLoad[];
   /** Done or skipped sessions of the last 14 days before this week (today included), compact. Always present from v6. */
   recentSessions?: WorkoutView[];
@@ -296,6 +312,20 @@ function wellnessBlock(raw: RawContext, detail: Detail): PlanningContext['wellne
   };
 }
 
+/** What the athlete has set for each day ahead: «Sitios y tiempo» and «Máximo por día». */
+export function dayLimitsOf(profile: Profile, from: ISODate, to: ISODate): DayLimit[] {
+  return (from <= to ? datesBetween(from, to) : []).flatMap((date): DayLimit[] => {
+    const noSports = placeRestrictionOn(profile, date)?.blockedSports ?? [];
+    const maxMinutes = profile.availability.dayMaxMin?.[weekdayOf(date)] ?? null;
+    const place = placeOn(profile, date);
+    const onlyTrainer = place !== null && profile.sports.includes('bike') && bikeModeOf(place.gear) === 'indoor';
+    if (noSports.length === 0 && maxMinutes === null && !onlyTrainer) return [];
+    return [{ date, ...(noSports.length > 0 || onlyTrainer ? { city: place?.name } : {}), ...(noSports.length > 0 ? { noSports } : {}), ...(onlyTrainer ? { onlyTrainer: true as const } : {}), ...(maxMinutes === null ? {} : { maxMinutes }) }];
+  });
+}
+
+const DAY_LIMITS_NOTE = 'dayLimits: noSports = deportes que no puede entrenar ese día en la ciudad donde está (muévelos o cámbialos); onlyTrainer = allí solo tiene rodillo: la bici, en rodillo; maxMinutes = lo más que puede entrenar ese día, sumando todas las sesiones.';
+
 const NOTES = [
   'Los cambios se proponen con propose_plan_changes y el atleta los acepta en la app (salvo apply_now).',
   'Cada sesión nueva o cambiada lleva su prescripción: steps con objetivos de athlete.zones (o target explícito), cue de sensaciones y coaching (objective, keys, success, planB). Nunca inventes cifras: si faltan umbrales (athlete.zones.missing), usa RPE y sensaciones.',
@@ -361,6 +391,7 @@ async function buildBaseContext(reader: PlanningReader, opts: ContextOptions): P
   });
   // The same weekly run cap as the app's planner (history from weekStart − 42 days covers its 3 weeks).
   const runMaxMinutes = runWeekCapMinutes(recentRunMinutes(raw.workouts, raw.weekStart));
+  const dayLimits = dayLimitsOf(raw.profile, raw.weekStart < raw.today ? raw.today : raw.weekStart, raw.windowEnd);
   const wellness = wellnessBlock(raw, opts.detail);
   const availabilityPlan = {
     normalWeekHours: weeklyHoursFor(hours, athleteLevel(raw.profile.level), phase.targetRace?.distance ?? null, volume),
@@ -378,7 +409,7 @@ async function buildBaseContext(reader: PlanningReader, opts: ContextOptions): P
     weekEnd,
     units: UNITS,
     athlete: athleteView(raw.profile, raceDistance, availabilityPlan),
-    phase: { ...phase, runMaxMinutes, maxDays: raw.profile.athleteContext?.days ?? null },
+    phase: { ...phase, runMaxMinutes, maxDays: raw.profile.athleteContext?.days ?? null, ...(hours === null ? {} : { maxMinutes: hours * 60 }) },
     season: seasonView(season, SEASON_ROWS[opts.detail]),
     races: raw.races.filter((r) => r.date >= addDays(raw.today, -14)).map((r) => raceView(r, raw.today)),
     week: weekBlock(raw, view, raw.weekStart, weekEnd),
@@ -394,6 +425,7 @@ async function buildBaseContext(reader: PlanningReader, opts: ContextOptions): P
     recentSessions: recentBlock(raw, view),
     ...(opts.detail === 'detailed' ? { nutrition: raw.nutrition.map((n) => ({ ...n })) } : {}),
     friends: raw.friends.map((f) => ({ friendId: f.friendId, name: personName(f.displayName), username: f.username })),
-    notes: NOTES,
+    ...(dayLimits.length > 0 ? { dayLimits } : {}),
+    notes: dayLimits.length > 0 ? [...NOTES, DAY_LIMITS_NOTE] : NOTES,
   };
 }

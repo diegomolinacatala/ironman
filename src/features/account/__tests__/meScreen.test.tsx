@@ -6,8 +6,8 @@ import MeScreen from '@/app/(tabs)/me';
 import AppearanceScreen from '@/app/settings/appearance';
 import CoachNotesScreen from '@/app/settings/coach-notes';
 import MorningRoutineScreen from '@/app/settings/morning';
-import { addDays, todayISO } from '@/domain/dates';
-import type { IntegrationStatus, PersonalToken, Profile, Race } from '@/domain/types';
+import { todayISO } from '@/domain/dates';
+import type { IntegrationStatus, PersonalToken, Profile } from '@/domain/types';
 import { startState } from '@/features/guide/guideModel';
 import { resetGuide } from '@/features/guide/guideStore';
 import { getMyWhooshEnabled, MYWHOOSH_STORAGE_KEY, resetMyWhooshForTests } from '@/features/workouts/myWhooshSetting';
@@ -37,9 +37,8 @@ const mockHealth = {
 };
 const mockAuth = { signOut: jest.fn(async () => undefined), deleteAccount: jest.fn(async () => undefined) };
 
-const mockData: { profile: Profile; races: Race[]; integrations: IntegrationStatus[]; tokens: PersonalToken[]; calendarEnabled: boolean } = {
+const mockData: { profile: Profile; integrations: IntegrationStatus[]; tokens: PersonalToken[]; calendarEnabled: boolean } = {
   profile: null as unknown as Profile,
-  races: [],
   integrations: [],
   tokens: [],
   calendarEnabled: false,
@@ -104,12 +103,13 @@ jest.mock('@/data/queries', () => {
   const query = <T,>(data: T) => ({ data, isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(async () => undefined) });
   return {
     useProfile: () => query(mockData.profile),
-    useRaces: () => query(mockData.races),
     useIntegrations: () => query(mockData.integrations),
     useTokens: () => query(mockData.tokens),
     useUpdateProfile: () => ({ mutateAsync: mockUpdateProfile, isPending: false }),
   };
 });
+const mockPickPhoto = jest.fn<() => Promise<string | null>>();
+jest.mock('@/integrations/camera/profilePhoto', () => ({ pickProfilePhoto: () => mockPickPhoto() }));
 jest.mock('@/integrations/hooks', () => ({
   FIRST_HEALTH_IMPORT_DAYS: 28,
   useNotificationPermission: () => ({ status: 'granted', request: async () => true }),
@@ -142,7 +142,6 @@ beforeEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
   mockData.profile = profile();
-  mockData.races = [];
   mockData.integrations = [];
   mockData.tokens = [];
   mockData.calendarEnabled = false;
@@ -152,20 +151,26 @@ beforeEach(() => {
 });
 
 describe('Tú', () => {
+  test('a photo chosen from the library is saved; cancelling the picker changes nothing', async () => {
+    mockPickPhoto.mockResolvedValueOnce(null).mockResolvedValueOnce('data:image/jpeg;base64,AAAA');
+    await render(<MeScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Poner foto de perfil' }));
+    await waitFor(() => expect(mockPickPhoto).toHaveBeenCalledTimes(1));
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Poner foto de perfil' }));
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ avatarUrl: 'data:image/jpeg;base64,AAAA' }));
+  });
+
   test('name and username on top, every row visible with its value at the right', async () => {
-    mockData.races = [
-      { id: 'r1', userId: 'u1', name: 'Valencia', date: addDays(todayISO(), 128), distance: 'olympic', priority: 'A', location: null, goal: null, notes: null, createdAt: '' },
-    ];
     await render(<MeScreen />);
     expect(screen.getByText('Diego')).toBeTruthy();
     expect(screen.getByText('@diego')).toBeTruthy();
-    for (const title of ['Carreras', 'Horarios', 'Preferencias', 'Perfil y zonas', 'Sobre ti', 'Sitios y tiempo', 'Importar plan']) {
+    for (const title of ['Horarios', 'Preferencias', 'Perfil y zonas', 'Sobre ti', 'Sitios y tiempo', 'Importar plan']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
     }
     for (const title of ['Reloj', 'Calendario', 'Claude', 'Rutina de la mañana', 'Voz', 'Aspecto', 'Respiración', 'Notas', 'Apariencia', 'Notificaciones', 'Privacidad', 'Guía']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
     }
-    expect(screen.getByText('128 días')).toBeTruthy();
     // Neither the watch nor Claude: the brand chosen is not a connection.
     expect(screen.getAllByText('Sin conectar')).toHaveLength(2);
     expect(screen.getAllByText('Automático').length).toBeGreaterThanOrEqual(2);
@@ -176,7 +181,7 @@ describe('Tú', () => {
     resetGuide(startState(todayISO()), 'u1');
     await render(<MeScreen />);
     // What friends see and what the coach notes down are never out of sight.
-    for (const title of ['Carreras', 'Horarios', 'Perfil y zonas', 'Sobre ti', 'Reloj', 'Calendario', 'Claude', 'Notas', 'Notificaciones', 'Privacidad', 'Guía']) {
+    for (const title of ['Horarios', 'Perfil y zonas', 'Sobre ti', 'Reloj', 'Calendario', 'Claude', 'Notas', 'Notificaciones', 'Privacidad', 'Guía']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${title}`) })).toBeTruthy();
     }
     const later = ['Preferencias', 'Sitios y tiempo', 'Importar plan', 'MyWhoosh', 'Rutina de la mañana', 'Voz', 'Aspecto', 'Respiración', 'Apariencia'];
@@ -193,7 +198,6 @@ describe('Tú', () => {
       await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${title}`) }));
       expect(mockRouter.push).toHaveBeenLastCalledWith(href);
     };
-    await open('Carreras', '/races');
     await open('Horarios', '/settings/availability');
     await open('Preferencias', '/settings/training');
     await open('Perfil y zonas', '/settings/profile');

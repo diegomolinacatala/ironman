@@ -49,7 +49,7 @@ function zoneLines(zones: Record<string, unknown>): string[] {
 function availabilityLine(a: Record<string, unknown>, maxDays: number | null): string {
   const windows = Array.isArray(a.windows) ? a.windows.map((w) => `${String(asRecord(w).day)} ${String(asRecord(w).start)}-${String(asRecord(w).end)}`).join(', ') : '';
   const parts = [
-    a.mode === 'auto' ? `automática (${maxDays ? '' : 'entrena lo máximo con cabeza, '}sin horas ni descanso fijados)` : `manual, ${String(a.weeklyHoursTarget ?? '?')} h/semana`,
+    a.mode === 'auto' ? `automática (${maxDays ? '' : 'entrena lo máximo con cabeza, '}sin horas ni descanso fijados)` : `manual, ${String(a.weeklyHoursTarget ?? '?')} h/semana como máximo`,
     maxDays ? `quiere entrenar ${maxDays} días a la semana como mucho (junta dos sesiones un día antes que abrir otro)` : '',
     a.normalWeekHours !== undefined ? `semana normal ${String(a.normalWeekHours)} h` : '',
     a.restDay ? `descanso ${String(a.restDay)}` : '',

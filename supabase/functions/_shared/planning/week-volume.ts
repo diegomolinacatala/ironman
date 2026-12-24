@@ -83,6 +83,15 @@ function targetWarning(view: WeekTotalsView): PlanWarning | null {
   return null;
 }
 
+/** The manual hours are a maximum (minutes set for that very week may go over them). */
+function maxWarning(view: WeekTotalsView, max: number | null): PlanWarning | null {
+  if (max === null || view.targetMin === null) return null;
+  const limit = Math.max(max, view.targetMin);
+  if (view.afterMin <= limit || view.afterMin <= view.beforeMin) return null;
+  const text = `La semana pasaría de ${formatMinutes(view.beforeMin)} a ${formatMinutes(view.afterMin)}, y su máximo son ${formatMinutes(limit)}.`;
+  return { code: 'week_over_max', severity: 'fix', date: null, text, excess: view.afterMin - limit };
+}
+
 function runCapWarning(view: WeekTotalsView, before: readonly Workout[], after: readonly Workout[], cap: number | null): PlanWarning | null {
   if (cap === null) return null;
   const was = weekRunMinutes(before, view.weekStart);
@@ -107,7 +116,7 @@ export function volumeWarnings(
   return views
     .filter((view) => !isPast(view.weekStart, now.date))
     .flatMap((view) => [
-      targetWarning(view),
+      maxWarning(view, context.phase.maxMinutes ?? null) ?? targetWarning(view),
       // The run cap is the current week's: next weeks have their own, which the context does not carry.
       view.weekStart === context.weekStart ? runCapWarning(view, before, after, context.phase.runMaxMinutes) : null,
     ])
