@@ -22,7 +22,7 @@ const HOW_TO: Readonly<Record<WatchBrand, string>> = {
   garmin:
     'Con el conector de Garmin, sube cada garminWorkouts y prográmalo en su scheduledDate (esta herramienta no escribe en el reloj). Sin conector, el atleta puede copiarlo en Garmin Connect › Entrenamiento › Entrenamientos.',
   coros:
-    'Con el conector oficial de COROS, crea en su calendario cada corosWorkouts con coros "connector" (carrera y bici) con estos pasos y objetivos; llegan al reloj al sincronizar. Los marcados "manual" (natación, fuerza…) se crean a mano en la app de COROS (Perfil › Biblioteca de entrenamientos › «+»). El conector aún no mueve ni borra entrenos: si uno cambia, avisa de borrar el antiguo a mano. Los umbrales (FC máx, FC umbral, ritmo umbral, FTP) deben ser los mismos en las dos apps.',
+    'Con COROS conectado en la app (Tú › Reloj), RoadTo ya pone en su calendario la carrera y la bici de hoy y de mañana y las actualiza si cambia el plan: no las crees tú. Para los demás días, con el conector oficial de COROS, crea en su calendario cada corosWorkouts con coros "connector" (carrera y bici) con estos pasos y objetivos; llegan al reloj al sincronizar. Los marcados "manual" (natación, fuerza…) se crean a mano en la app de COROS (Perfil › Biblioteca de entrenamientos › «+»). Si uno cambia, modifícalo con updateScheduledWorkout en lugar de crear otro; el conector no mueve ni borra entrenos: eso se hace a mano en la app de COROS. Los umbrales (FC máx, FC umbral, ritmo umbral, FTP) deben ser los mismos en las dos apps.',
 };
 
 const byDateTime = (a: Workout, b: Workout): number => (a.date + (a.startTime ?? '99')).localeCompare(b.date + (b.startTime ?? '99'));
