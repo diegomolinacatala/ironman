@@ -64,6 +64,7 @@ const SERVICE_RPCS = [
   'svc_record_wake_check',
   'svc_send_morning_briefing',
   'svc_skip_morning_briefing',
+  'svc_claim_watch_delivery',
 ];
 
 describe('schema, privileges and sign-up', () => {

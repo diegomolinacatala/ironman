@@ -161,8 +161,8 @@ create trigger profiles_watch_changed
   when (old.thresholds is distinct from new.thresholds or old.timezone is distinct from new.timezone)
   execute function private.profiles_request_watch();
 
--- Races decide what "race pace" means; a new or recovered connection starts from today's plan.
-create or replace function private.owner_request_watch()
+-- Races decide what "race pace" means.
+create or replace function private.races_request_watch()
 returns trigger
 language plpgsql
 security definer
@@ -177,21 +177,38 @@ $$;
 drop trigger if exists races_watch_changed on public.races;
 create trigger races_watch_changed
   after insert or update or delete on public.races
-  for each row execute function private.owner_request_watch();
+  for each row execute function private.races_request_watch();
+
+create or replace function private.credentials_request_watch()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    -- It may be another account of the athlete: nothing counts as sent until its calendar is read.
+    update public.watch_workouts w set fingerprint = null
+    where w.user_id = new.user_id and w.provider = new.provider and w.date >= current_date - 1;
+  end if;
+  perform private.request_watch_delivery(new.user_id);
+  return null;
+end;
+$$;
 
 drop trigger if exists integration_credentials_watch_connected on public.integration_credentials;
 create trigger integration_credentials_watch_connected
   after insert on public.integration_credentials
   for each row
   when (new.provider <> 'garmin_personal' and new.state = 'connected')
-  execute function private.owner_request_watch();
+  execute function private.credentials_request_watch();
 
 drop trigger if exists integration_credentials_watch_reconnected on public.integration_credentials;
 create trigger integration_credentials_watch_reconnected
   after update of state on public.integration_credentials
   for each row
-  when (new.provider <> 'garmin_personal' and new.state = 'connected' and old.state is distinct from new.state)
-  execute function private.owner_request_watch();
+  when (new.provider <> 'garmin_personal' and new.state = 'connected' and old.state in ('expired', 'disconnected'))
+  execute function private.credentials_request_watch();
 
 -- Every five minutes (platform migration): whoever has started a new local day, and old rows out.
 create or replace function private.request_watch_new_day()
@@ -218,7 +235,8 @@ $$;
 -- 4. Service role (the `watch-workouts` function)
 -- ---------------------------------------------------------------------------
 -- Takes one due delivery for five minutes, or this athlete's even if nothing is due («Reintentar»).
--- No row = nothing to do, or another run has it.
+-- No row = nothing to do, or another run has it. A run that never finishes is taken over by retry_at,
+-- up to five times: then it waits for a change or a new day.
 create or replace function public.svc_claim_watch_delivery(p_user uuid default null, p_provider text default null)
 returns table (user_id uuid, provider text, attempts integer, claimed_until timestamptz)
 language sql
@@ -226,10 +244,15 @@ security definer
 set search_path = ''
 as $$
   update public.watch_deliveries d
-  set claimed_until = now() + interval '5 minutes', retry_at = now() + interval '5 minutes', requested_at = null
+  set claimed_until = now() + interval '5 minutes',
+      requested_at = null,
+      attempts = due.attempt,
+      retry_at = case when due.attempt < 5 then now() + interval '5 minutes' end,
+      checked_on = (now() at time zone private.safe_tz(due.timezone))::date
   from (
-    select w.user_id, w.provider
+    select w.user_id, w.provider, p.timezone, case when p_user is null then w.attempts + 1 else 1 end as attempt
     from public.watch_deliveries w
+    join public.profiles p on p.id = w.user_id
     join public.integration_credentials c on c.user_id = w.user_id and c.provider = w.provider
     where w.enabled
       and c.state in ('connected', 'error')
@@ -252,7 +275,8 @@ $$;
 revoke all on function private.request_watch_delivery(uuid) from public, anon, authenticated;
 revoke all on function private.workouts_request_watch() from public, anon, authenticated;
 revoke all on function private.profiles_request_watch() from public, anon, authenticated;
-revoke all on function private.owner_request_watch() from public, anon, authenticated;
+revoke all on function private.races_request_watch() from public, anon, authenticated;
+revoke all on function private.credentials_request_watch() from public, anon, authenticated;
 revoke all on function private.request_watch_new_day() from public, anon, authenticated;
 revoke all on function public.svc_claim_watch_delivery(uuid, text) from public, anon, authenticated;
 grant execute on function public.svc_claim_watch_delivery(uuid, text) to service_role;
