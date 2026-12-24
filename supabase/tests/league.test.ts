@@ -145,7 +145,7 @@ describe('nota, stickers and the weekly league', () => {
     await assert.rejects(react(stranger, event.id, 'fire'), /Publicación no encontrada/);
   });
 
-  test('week_standings counts planned sessions only, excuses injured days and hides busy friends', async () => {
+  test('week_standings counts planned sessions only, excuses injured days to their owner alone and hides busy friends', async () => {
     // Álex: Monday done above (nota unreadable), + one done with nota 80, one missed, one missed while injured.
     await plan(alex, day(1), { durationMin: 50, score: 80 });
     await plan(alex, day(2));
@@ -161,11 +161,12 @@ describe('nota, stickers and the weekly league', () => {
 
     const rows = await standings(diego, 2);
     assert.equal(rows.length, 4, 'two people × two weeks');
-    const mine = rows.find((r) => r.user_id === alex && r.week_start === WEEK);
-    assert.deepEqual(
-      [mine?.planned, mine?.completed, mine?.excused, mine?.excused_days, Number(mine?.avg_score)],
-      [4, 2, 1, 3, 80],
-    );
+    const alexWeek = (list: typeof rows) => {
+      const r = list.find((s) => s.user_id === alex && s.week_start === WEEK);
+      return [r?.planned, r?.completed, r?.excused, r?.excused_days, Number(r?.avg_score)];
+    };
+    assert.deepEqual(alexWeek(await standings(alex)), [4, 2, 1, 3, 80], 'my own injured days');
+    assert.deepEqual(alexWeek(rows), [3, 2, 0, 0, 80], 'a friend never gets them, and what counts (3) is the same');
     const empty = rows.find((r) => r.user_id === diego && r.week_start === '2026-05-25');
     assert.deepEqual([empty?.planned, empty?.completed, empty?.avg_score], [0, 0, null]);
 

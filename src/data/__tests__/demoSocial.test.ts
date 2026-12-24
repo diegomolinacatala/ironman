@@ -201,6 +201,35 @@ describe('demo friends and feed', () => {
   });
 });
 
+describe('demo league', () => {
+  it("counts my injured days for me and never sends a friend's", async () => {
+    const repo = await signedInRepo();
+    const week = '2026-10-26';
+    const before = await repo.listWeekStandings(week, 1);
+    const mine = before.find((s) => s.profile.id !== DEMO_USERS.alex)!;
+    const alex = before.find((s) => s.profile.id === DEMO_USERS.alex)!;
+    await repo.store.update((db) => ({
+      db: {
+        ...db,
+        lifeEvents: [
+          ...db.lifeEvents,
+          ...[mine.profile.id, DEMO_USERS.alex].map((userId) => ({
+            ...db.lifeEvents[0]!, id: `injury-${userId}`, userId, kind: 'injury' as const, startDate: week, endDate: '2026-11-01',
+          })),
+        ],
+      },
+      result: undefined,
+    }));
+    const after = await repo.listWeekStandings(week, 1);
+    const of = (id: string) => after.find((s) => s.profile.id === id);
+    expect(mine.planned).toBeGreaterThan(0);
+    expect(alex.planned).toBeGreaterThan(0);
+    expect(of(mine.profile.id)).toMatchObject({ planned: mine.planned, excused: mine.planned - mine.completed, excusedDays: 7 });
+    expect(of(DEMO_USERS.alex)).toMatchObject({ planned: alex.completed, excused: 0, excusedDays: 0 });
+    await repo.store.dispose();
+  });
+});
+
 describe('demo moderation', () => {
   it('blocking a friend ends the friendship and stops their requests', async () => {
     const repo = await signedInRepo();

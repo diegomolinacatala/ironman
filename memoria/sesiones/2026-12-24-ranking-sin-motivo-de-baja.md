@@ -12,10 +12,10 @@
 
 **Comprobaciones.** Prueba nueva en `leagueModel.test.ts`; 6 suites y 66 pruebas en verde (liga, lunes, nota, avisos, Hoy, feed). `tsc` solo falla en `RouteMap.ios.tsx` porque `expo-maps` no está instalado en este ordenador. Sin probar en pantalla.
 
-**Pendiente: el servidor.** `week_standings` sigue enviando `excused` y `excused_days` de cada amigo a su móvil. No se ven, pero se pueden leer en la respuesta. No se ha tocado la base de datos; opciones:
+**Servidor (decisión de David, mismo día).** `week_standings` enviaba `excused` y `excused_days` de cada amigo a su móvil. La migración `20261226000300_league_injury_privacy.sql` los deja a 0 para los amigos y quita de `planned` las sesiones perdidas en días de baja. Mismos puntos y mismo formato; tu fila no cambia. La demo hace lo mismo (`weekStandingsFor`).
 
-| Opción | Qué cambia | A favor | En contra |
-| --- | --- | --- | --- |
-| A. Dejarlo | Nada | Sin despliegue | El dato llega al móvil del amigo |
-| B. Ocultarlo en el servidor (recomendada) | Migración nueva: para los amigos, `planned` ya sin las bajas y `excused` = `excused_days` = 0; tu fila igual | Mismos puntos y mismo formato, la app no cambia | La racha de un amigo puede salir más corta tras una baja; comparando con su calendario visible aún se notan sesiones de menos |
-| C. Calcular la liga en el servidor | Devuelve puntos, racha y puesto ya hechos | El más privado, racha exacta | Llevar `buildLeague` a SQL, más trabajo y dos copias de la regla |
+- **Descartado:** calcular la liga entera en el servidor. Es lo más privado, pero duplica `buildLeague` en SQL.
+- **Límites aceptados:** la racha de un amigo puede salir más corta en tu móvil que en el suyo tras una baja, porque esa semana ya no la congela. Comparando con su calendario visible aún se notan sesiones de menos.
+- **Comprobaciones:** todas las pruebas de base de datos, `demoSocial`, `demoTogether` y `leagueModel` en verde.
+
+**Pendiente.** Desplegar la migración (Diego, tras fusionar). `20261222000100` está en producción desde el 22-12, así que hasta entonces el dato sigue saliendo. No depende de la versión de la app: también corrige las ya instaladas, donde un amigo de baja pasará a «Sin puntuar».
