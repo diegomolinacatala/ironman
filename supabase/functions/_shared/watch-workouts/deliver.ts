@@ -37,7 +37,7 @@ export interface DeliverInput {
   wanted: readonly WatchEntry[];
   /** Every session of the days: a completed one stays where it was done. */
   workouts: readonly Pick<Workout, 'id' | 'date' | 'status'>[];
-  /** Ledger rows of the days. */
+  /** Ledger rows of the days, and those of an earlier day whose session has moved into them. */
   rows: readonly LedgerRow[];
   from: ISODate;
   to: ISODate;
@@ -77,10 +77,13 @@ export async function deliver(calendar: WatchCalendar, ledger: Ledger, input: De
   if (todo.length === 0 && leftovers().length === 0) return [];
 
   const remote = await calendar.list(input.from, input.to);
-  const byId = (id: string | null): RemoteEntry | undefined => (id ? remote.find((r) => r.remoteId === id) : undefined);
-  /** An entry with our name that no row knows: a creation we never got the answer of, or one made by the athlete's Claude. */
+  const byId = (id: string | null): RemoteEntry | undefined => (id ? remote.find((r) => r.remoteId === id && r.standalone) : undefined);
+  /**
+   * An entry with the session's exact name that no row knows: a creation we never got the answer of, one from before
+   * connecting again, or a copy of the session made by the athlete or their Claude. Two copies would be worse.
+   */
   const byName = (date: ISODate, ...names: (string | undefined)[]): RemoteEntry | undefined =>
-    remote.find((r) => r.date === date && r.standalone && !r.completed && r.name !== null && names.includes(r.name) && !rows.some((x) => x.remoteId === r.remoteId));
+    remote.find((r) => r.date === date && r.standalone && r.name !== null && names.includes(r.name) && !rows.some((x) => x.remoteId === r.remoteId));
 
   // 3. New and changed sessions.
   const failures: { entry: Pick<WatchEntry, 'name'>; error: WatchError }[] = [];
@@ -95,21 +98,14 @@ export async function deliver(calendar: WatchCalendar, ledger: Ledger, input: De
   for (const entry of todo) {
     await attempt(entry, async () => {
       let row = rowOf(entry);
-      let found = byId(row?.remoteId ?? null);
-      if (found && row?.fingerprint === entry.fingerprint) return;
-      if (row && found?.completed) {
-        // Already done on the watch: it cannot change any more.
-        await save({ ...row, fingerprint: entry.fingerprint, sentAt: row.sentAt ?? now });
-        return;
-      }
+      let found = byId(row?.remoteId ?? null) ?? byName(entry.date, entry.name, row?.name);
+      if (found && row?.fingerprint === entry.fingerprint && row.remoteId === found.remoteId) return;
       if (!found) {
         const free = rows.find((r) => !r.workoutId && r.date === entry.date && r.sport === entry.sport && byId(r.remoteId)?.completed === false);
         if (free) {
           if (row) await drop(row);
           row = free;
           found = byId(free.remoteId);
-        } else {
-          found = byName(entry.date, entry.name, row?.name);
         }
       }
       const known = [...remote.map((r) => r.remoteId), ...rows.flatMap((r) => r.remoteId ?? [])];
@@ -119,6 +115,11 @@ export async function deliver(calendar: WatchCalendar, ledger: Ledger, input: De
           ? { remoteId: row.remoteId, scheduleId: null }
           : null;
       const { workoutId, leg, date, sport, name } = entry;
+      if (found?.completed) {
+        // Already done on the watch: it cannot change any more.
+        await save({ id: row?.id ?? null, workoutId, leg, date, sport, name, remoteId: found.remoteId, scheduleId: found.scheduleId, fingerprint: entry.fingerprint, sentAt: row?.sentAt ?? now });
+        return;
+      }
       let stored = await save({
         id: row?.id ?? null,
         workoutId, leg, date, sport, name,

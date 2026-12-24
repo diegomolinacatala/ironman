@@ -49,7 +49,7 @@ export const getPlanForDeviceTool: RegisteredTool = defineTool({
   description: [
     'Devuelve los próximos entrenos planificados (no completados) con su estructura lista para el reloj del usuario (Garmin o COROS), con los mismos objetivos que muestra la app:',
     'las series van en UN bloque de repetición (trabajo + recuperación), un brick se separa en bici y carrera según sus pasos, y cada paso lleva su objetivo explícito o, si no, el de las zonas del atleta.',
-    'watch=garmin: garminWorkouts en JSON compatible con Garmin Connect (sport RUNNING/CYCLING/LAP_SWIMMING/STRENGTH_TRAINING/OTHER, WARMUP/ACTIVE/RECOVERY/COOLDOWN, segundos o metros, potencia en vatios o FC en ppm; ritmo, RPE y sensaciones en la descripción) para subirlos con el conector de Garmin.',
+    'watch=garmin: garminWorkouts en JSON compatible con Garmin Connect (sport RUNNING/CYCLING/LAP_SWIMMING/STRENGTH_TRAINING/OTHER, WARMUP/ACTIVE/RECOVERY/COOLDOWN, segundos o metros, potencia en vatios, FC en ppm o ritmo en m/s; RPE y sensaciones en la descripción) para subirlos con el conector de Garmin.',
     'watch=coros: corosWorkouts con pasos neutros (durationSec o distanceM por repetición, FC en ppm y en % de la FC umbral, ritmo en segundos enteros por km o por 100 m, vatios, RPE y cue) para crearlos con el conector oficial de COROS; natación y fuerza van marcadas «créalo a mano en COROS».',
     'Esta herramienta no escribe en ningún reloj; howTo explica los pasos.',
   ].join(' '),

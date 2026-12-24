@@ -317,7 +317,8 @@ ejecución y lo arreglo.
 > **Entrenos en el reloj (dic-2026).** Con la conexión directa, la carrera y la bici de hoy y de mañana se ponen solas en el
 > calendario de COROS y se actualizan si cambia el plan. Se ve en *Tú → Reloj*. Puesta en marcha (Diego): `supabase db push`
 > (`20261226000300_watch_workouts.sql` y `20261226000310_watch_workouts_platform.sql`) y `supabase functions deploy watch-workouts mcp`.
-> Sin secretos nuevos. **Quien ya tenga COROS conectado empieza a recibirlos al desplegar**, sin hacer nada.
+> Sin secretos nuevos. **Quien ya tenga COROS conectado empieza a recibirlos al desplegar**, sin hacer nada, y la
+> migración le deja un aviso (con notificación) que lo cuenta. El interruptor para apagarlo llega con la versión nueva de la app: conviene publicarla el mismo día.
 
 1. **Apple Salud (automático).** En la app **COROS**: *Perfil → Ajustes → Apps de terceros →
    Sincronización de datos → Apple Health* → actívalo y, cuando Salud lo pida, *Activar todo* → *Permitir*.

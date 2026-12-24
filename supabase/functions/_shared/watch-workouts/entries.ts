@@ -52,8 +52,8 @@ export interface WatchSession {
   date: ISODate;
   sport: Sport;
   title: string;
-  /** sent: the account holds this very version; pending: not yet; unsupported: that watch account does not take the sport. */
-  state: 'sent' | 'pending' | 'unsupported';
+  /** sent: the account holds this very version; changed: an earlier one; pending: none yet; unsupported: it does not take the sport. */
+  state: 'sent' | 'changed' | 'pending' | 'unsupported';
   /** When this version was sent. */
   sentAt: ISODateTime | null;
 }
@@ -69,7 +69,7 @@ export function watchSessions(workouts: readonly Workout[], wanted: readonly Wat
       const base = { workoutId: w.id, date: w.date, sport: w.sport, title: w.title };
       return {
         ...base,
-        state: parts.length === 0 ? 'unsupported' : all ? 'sent' : 'pending',
+        state: parts.length === 0 ? 'unsupported' : all ? 'sent' : rows.some((r) => r.workoutId === w.id && r.sentAt) ? 'changed' : 'pending',
         sentAt: all ? (sent.map((r) => r?.sentAt ?? '').sort().at(-1) || null) : null,
       };
     });

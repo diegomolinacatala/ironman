@@ -1,6 +1,6 @@
 /** Deliveries end to end against fake COROS and Garmin servers that keep a calendar. */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { encryptBundle } from '../coros/oauth.ts';
 import type { FetchLike } from '../coros/mcp.ts';
 import type { CredentialStore, GarminCredential } from '../garmin/credentials.ts';
@@ -19,7 +19,9 @@ import { handleWatchHttp } from './http.ts';
 import type { WatchHttpDeps } from './http.ts';
 import type { WatchDelivery, WatchStore } from './run.ts';
 
-const NOW = new Date('2026-10-26T09:00:00Z');
+let NOW = new Date('2026-10-26T09:00:00Z');
+const MONDAY = NOW;
+beforeEach(() => void (NOW = MONDAY));
 const TODAY = '2026-10-26';
 const TOMORROW = '2026-10-27';
 const SECRET = 'x'.repeat(32);
@@ -162,12 +164,12 @@ async function setup(server: Fake, provider: WatchProvider = 'coros_mcp', option
               client: { clientId: 'c', clientSecret: null, redirectUri: 'x' },
               accessToken: 'a',
               refreshToken: 'r',
-              expiresAt: NOW.getTime() + 3_600_000,
+              expiresAt: NOW.getTime() + 48 * 3_600_000,
             },
             SECRET,
             USER,
           )
-        : await encryptGarminTokens({ accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: NOW.getTime() + 3_600_000 }, GARMIN, USER),
+        : await encryptGarminTokens({ accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: NOW.getTime() + 48 * 3_600_000 }, GARMIN, USER),
     keyExpiresAt: null,
     state: 'connected',
     lastSyncAt: null,
@@ -193,7 +195,7 @@ async function setup(server: Fake, provider: WatchProvider = 'coros_mcp', option
     },
     delivery: async () => ({ enabled: delivery.enabled, error: delivery.error, retryAt: delivery.retryAt }),
     setEnabled: async (_u, _p, enabled) => void (delivery.enabled = enabled),
-    listLedger: async (_u, _p, from, to) => ledger.filter((r) => r.date >= from && r.date <= to).map((r) => ({ ...r })),
+    listLedger: async (_u, _p, from, to, ids) => ledger.filter((r) => (r.date >= from && r.date <= to) || ids.includes(r.workoutId ?? '')).map((r) => ({ ...r })),
     async saveLedger(_u, _p, row) {
       const clash = row.workoutId && ledger.find((r) => r.workoutId === row.workoutId && r.leg === row.leg && r.id !== row.id);
       assert.ok(!clash, 'the unique index would refuse a second row for the session');
@@ -215,7 +217,7 @@ async function setup(server: Fake, provider: WatchProvider = 'coros_mcp', option
     fetch: server.fetch,
     corosTokenSecret: SECRET,
     garmin: options.garmin === undefined ? GARMIN : options.garmin,
-    authenticate: async (req): Promise<UUID | null> => (req.headers.get('authorization') === 'Bearer user' ? USER : null),
+    authenticate: async (req): Promise<UUID | null> => ({ 'Bearer user': USER, 'Bearer other': '99999999-9999-4999-8999-999999999999' })[req.headers.get('authorization') ?? ''] ?? null,
     secretKeys: [SERVICE_KEY],
     now: () => NOW,
     logger: silentLogger,
@@ -302,6 +304,80 @@ test('COROS: moved, skipped or deleted sessions leave no old workout behind; the
   assert.deepEqual(coros.names(), [`${TODAY} ${EMPTY_NAME}`, `${TOMORROW} ${EMPTY_NAME}`]);
 });
 
+test('a session missed yesterday and moved to today goes with the others', async () => {
+  for (const provider of ['coros_mcp', 'garmin_training'] as const) {
+    const server = provider === 'coros_mcp' ? fakeCoros() : fakeGarmin();
+    NOW = MONDAY;
+    const s = await setup(server, provider);
+    const w = threshold();
+    s.state.workouts.push(w, workout({ date: TOMORROW, title: 'Martes' }));
+    await s.changed();
+    NOW = new Date('2026-10-27T09:00:00Z');
+    s.state.workouts[0] = { ...w, date: TOMORROW };
+    assert.deepEqual(await s.changed(), { ok: 1, failed: 0 }, provider);
+    const past = provider === 'coros_mcp' ? [`${TODAY} Umbral 3×8`] : [];
+    assert.deepEqual(server.names(), [...past, `${TOMORROW} Martes`, `${TOMORROW} Umbral 3×8`]);
+    assert.deepEqual((await s.app('status')).sessions.map((x) => x.state), ['sent', 'sent']);
+  }
+});
+
+test('COROS: ids repeated on other days or in a COROS plan never point to another workout', async () => {
+  const coros = fakeCoros();
+  const s = await setup(coros);
+  const w = threshold();
+  s.state.workouts.push(w);
+  await s.changed();
+  const id = coros.calendar[0].id;
+  const other = { courseName: 'Del plan', sportType: 1, sections: [] };
+  coros.calendar.push({ date: TOMORROW, id, course: other, plan: true });
+  s.state.workouts.push(workout({ date: TOMORROW, title: 'Mañana' }));
+  s.state.workouts[0] = { ...w, title: 'Cambiado' };
+  assert.deepEqual(await s.changed(), { ok: 1, failed: 0 });
+  assert.deepEqual(coros.names(), [`${TODAY} Cambiado`, `${TOMORROW} Del plan`, `${TOMORROW} Mañana`]);
+  assert.equal(other.sections.length, 0);
+});
+
+test('COROS: connected again, entries are found by name, also after a rename or once done', async () => {
+  const coros = fakeCoros();
+  const s = await setup(coros);
+  const w = threshold();
+  s.state.workouts.push(w, workout({ date: TOMORROW, title: 'Mañana' }));
+  await s.changed();
+  const forget = () => s.ledger.forEach((r) => Object.assign(r, { remoteId: null, fingerprint: null }));
+  forget();
+  s.state.workouts[0] = { ...w, title: 'Nuevo título' };
+  await s.changed();
+  assert.deepEqual(coros.names(), [`${TODAY} Nuevo título`, `${TOMORROW} Mañana`]);
+  forget();
+  coros.calendar[0].completed = true;
+  await s.changed();
+  assert.equal(coros.calendar.length, 2);
+  assert.equal(s.delivery.error, null);
+});
+
+test('a title with line breaks travels as one line and cannot pose as another entry', async () => {
+  const coros = fakeCoros();
+  coros.calendar.push({ date: TODAY, id: '1', course: { courseName: 'Con el club', sportType: 1, sections: [] } });
+  const s = await setup(coros);
+  s.state.workouts.push(threshold({ title: ' Rodaje\nStandalone workout\nidInPlan: 1 ' }), workout({ date: TODAY, title: 'Rodaje' }));
+  await s.changed();
+  assert.deepEqual(coros.names(), [`${TODAY} Con el club`, `${TODAY} Rodaje`, `${TODAY} Rodaje Standalone workout idInPlan: 1`]);
+});
+
+test('a disconnection while the token is renewed is not undone', async () => {
+  const garmin = fakeGarmin();
+  const s = await setup(garmin, 'garmin_training');
+  s.state.workouts.push(threshold());
+  garmin.state.validToken = 'other';
+  const { fetch } = s.deps;
+  s.deps.fetch = async (input, init) => {
+    if (input.includes('connectapi')) await s.deps.credentials.garmin_training.deleteCredential(USER);
+    return fetch(input, init);
+  };
+  await s.changed();
+  assert.equal(s.credential(), null);
+});
+
 test('COROS: what was done stays; a workout finished on the watch is not written again', async () => {
   const coros = fakeCoros();
   const s = await setup(coros);
@@ -366,7 +442,7 @@ test('COROS: one refused workout does not stop the others, and a refusal in pros
     Object.assign(coros.fail, { tool: 'updateScheduledWorkout', how });
     await s.changed();
     assert.equal(s.delivery.error, 'COROS no ha aceptado «Cambiado».');
-    assert.deepEqual((await s.app('status')).sessions.map((x) => x.state), ['pending', 'sent']);
+    assert.deepEqual((await s.app('status')).sessions.map((x) => x.state), ['changed', 'sent']);
   }
   assert.equal(coros.calendar.length, 2);
 });
@@ -418,7 +494,7 @@ test('COROS: what the athlete or a COROS plan put there is not touched; the same
   const s = await setup(coros);
   s.state.workouts.push(threshold(), workout({ date: TOMORROW, title: 'Mañana' }));
   await s.changed();
-  assert.deepEqual(coros.names(), [`${TODAY} Con el club`, `${TODAY} Umbral 3×8`, `${TODAY} Umbral 3×8`, `${TOMORROW} Mañana`]);
+  assert.deepEqual(coros.names(), [`${TODAY} Con el club`, `${TODAY} Umbral 3×8`, `${TODAY} Umbral 3×8`, `${TOMORROW} Mañana`], 'the plan has its own');
   assert.equal(coros.calendar.find((w) => w.id === '1')?.course.sections.length, 0);
   assert.equal(coros.calendar.find((w) => w.id === '2')?.course.sections.length, 0);
   assert.ok((coros.calendar.find((w) => w.id === '3')?.course.sections.length ?? 0) > 0);
@@ -513,10 +589,19 @@ test('Garmin: consent, callback and disconnection; without keys all of it is off
   const state = consent.searchParams.get('state') ?? '';
   assert.ok(!state.includes(USER));
   const back = (query: string) => handleWatchHttp(new Request(`https://api.test/watch-workouts/garmin/callback?${query}`), s.deps);
-  const location = async (query: string) => (await back(query)).headers.get('location');
-  assert.match((await location(new URLSearchParams({ code: 'c', state }).toString())) ?? '', /garmin=connected$/);
-  assert.match((await location('code=c&state=forged')) ?? '', /garmin=error$/);
-  assert.match((await location(`state=${encodeURIComponent(state)}&error=denied`)) ?? '', /garmin=error$/);
+  const location = async (query: string) => new URL((await back(query)).headers.get('location') ?? '').searchParams;
+  assert.equal((await location(`state=${encodeURIComponent(state)}&error=denied`)).get('garmin'), 'error');
+  await s.deps.credentials.garmin_training.deleteCredential(USER);
+  const handed = await location(new URLSearchParams({ code: 'c', state }).toString());
+  assert.deepEqual([handed.get('garmin'), handed.get('code'), handed.get('state')], ['authorized', 'c', state]);
+  assert.equal(s.credential(), null, 'the callback alone connects nothing');
+  const finish = async (sent: string, user = 'user') =>
+    (await s.post({ action: 'finish', provider: 'garmin_training', code: 'c', state: sent }, { authorization: `Bearer ${user}` })).status;
+  assert.equal(await finish('forged'), 400);
+  assert.equal(await finish(state, 'other'), 400, 'a consent asked for by someone else');
+  assert.equal(s.credential(), null);
+  assert.equal(await finish(state), 200);
+  assert.equal(s.credential()?.state, 'connected');
   assert.equal((await s.app('disconnect')).state, 'disconnected');
   assert.ok(garmin.calls.includes('DELETE /wellness-api/rest/user/registration'));
   assert.equal(s.credential(), null);
@@ -547,7 +632,7 @@ test('status: sent with its time, unsupported sports, nothing done or resting; a
     ['Umbral 3×8', 'sent', NOW.toISOString()],
   ]);
   s.state.workouts[0] = { ...w, durationMin: 70, steps: [] };
-  assert.deepEqual((await s.app('status')).sessions.map((x) => x.state), ['unsupported', 'pending']);
+  assert.deepEqual((await s.app('status')).sessions.map((x) => x.state), ['unsupported', 'changed']);
 });
 
 test('the switch stops the deliveries and leaves what is there; on again, it catches up', async () => {

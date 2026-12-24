@@ -104,8 +104,8 @@ const OPERATORS_POINT: PrivacyPoint = {
 
 const WATCH_POINT: PrivacyPoint = {
   icon: 'watch',
-  title: 'Tu cuenta de COROS o Garmin',
-  text: 'Solo si la conectas: el nombre, los pasos y los objetivos de tu carrera y tu bici de hoy y mañana. Lo apagas en Tú › Reloj.',
+  title: 'Tu cuenta de COROS',
+  text: 'Solo si la conectas: el título, la fecha, los pasos y los objetivos de tus sesiones de carrera y bici de hoy y mañana. Lo apagas en Tú › Reloj.',
 };
 
 /** Only listed when the in-app AI coach is switched on. */

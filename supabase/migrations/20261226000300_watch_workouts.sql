@@ -36,7 +36,8 @@ $$;
 -- 2. Tables
 -- ---------------------------------------------------------------------------
 create table if not exists public.watch_deliveries (
-  user_id uuid not null,
+  -- Outlives a disconnection: connecting again must not forget the switch nor what the account holds.
+  user_id uuid not null references public.profiles (id) on delete cascade,
   provider text not null check (provider in ('coros_mcp', 'garmin_training')),
   -- The athlete can keep the watch connected and stop the workouts.
   enabled boolean not null default true,
@@ -49,12 +50,10 @@ create table if not exists public.watch_deliveries (
   -- Athlete's local day of the last run: a new day brings a new tomorrow.
   checked_on date,
   last_error text,
-  primary key (user_id, provider),
-  -- Disconnecting the watch (or deleting the account) takes these rows with it.
-  foreign key (user_id, provider) references public.integration_credentials (user_id, provider) on delete cascade
+  primary key (user_id, provider)
 );
 comment on table public.watch_deliveries is
-  'Workouts on the watch: one row per athlete and connected account, with what is due and the last failure.';
+  'Workouts on the watch: one row per athlete and account ever connected, with what is due and the last failure.';
 
 create table if not exists public.watch_workouts (
   id uuid primary key default gen_random_uuid(),
@@ -186,11 +185,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  if tg_op = 'UPDATE' then
-    -- It may be another account of the athlete: nothing counts as sent until its calendar is read.
-    update public.watch_workouts w set fingerprint = null
-    where w.user_id = new.user_id and w.provider = new.provider and w.date >= current_date - 1;
-  end if;
+  -- It may be another account of the athlete: nothing counts as sent until its calendar is read. COROS ids
+  -- are small numbers that the other account may use too, so there the entries are found again by name.
+  update public.watch_workouts w
+  set fingerprint = null,
+      remote_id = case when w.provider <> 'coros_mcp' then w.remote_id end
+  where w.user_id = new.user_id and w.provider = new.provider and w.date >= current_date - 1;
   perform private.request_watch_delivery(new.user_id);
   return null;
 end;
@@ -288,3 +288,11 @@ select c.user_id, c.provider
 from public.integration_credentials c
 where c.provider = 'coros_mcp'
 on conflict (user_id, provider) do nothing;
+
+-- They connected COROS to bring data in: they are told that workouts now go out, and how to stop it.
+insert into public.notifications (user_id, type, title, body, data)
+select c.user_id, 'plan_updated', 'Tus entrenos, en tu COROS',
+  'Tus sesiones de carrera y bici de hoy y de mañana se envían solas a tu cuenta de COROS. Se apaga en Tú › Reloj, con la app actualizada.',
+  '{"url":"/settings/integrations"}'::jsonb
+from public.integration_credentials c
+where c.provider = 'coros_mcp' and c.state in ('connected', 'error');

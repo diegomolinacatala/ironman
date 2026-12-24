@@ -1071,8 +1071,10 @@ export function useWatchDelivery(provider: WatchProvider, enabled: boolean) {
     enabled: useSignedIn() && enabled,
     // The server sends on its own: what was seen a moment ago may already be old.
     staleTime: 0,
-    refetchInterval: ({ state: { data } }) =>
-      data?.enabled && !data.error && data.sessions.some((s) => s.state === 'pending') ? WATCH_POLL_MS : false,
+    refetchInterval: ({ state: { data } }) => {
+      if (!data?.enabled || !data.sessions.some((s) => s.state === 'pending' || s.state === 'changed')) return false;
+      return data.error ? (data.retryAt ? 60_000 : false) : WATCH_POLL_MS;
+    },
   });
 }
 
@@ -1083,13 +1085,22 @@ export function useWatchDeliveryAction(provider: WatchProvider) {
   return useMutation({
     mutationFn: (vars: { enabled?: boolean }) =>
       vars.enabled === undefined ? repo.sendToWatch(provider) : repo.setWatchDelivery(provider, vars.enabled),
-    onSuccess: (delivery) => client.setQueryData(watchKey(provider), delivery),
+    onSuccess: async (delivery) => {
+      client.setQueryData(watchKey(provider), delivery);
+      // The access was refused: the connection card has to say so too.
+      if (delivery.state !== 'connected') await client.invalidateQueries({ queryKey: qk.integrations });
+    },
   });
 }
 
 export function useStartGarminTraining() {
   const repo = useRepository();
   return useMutation({ mutationFn: () => repo.startGarminTraining() });
+}
+
+export function useFinishGarminTraining() {
+  const repo = useRepository();
+  return useRepoMutation((consent: { code: string; state: string }) => repo.finishGarminTraining(consent), ['integrations']);
 }
 
 export function useDisconnectGarminTraining() {

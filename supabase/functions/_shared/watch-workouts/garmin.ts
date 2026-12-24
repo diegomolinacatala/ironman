@@ -28,7 +28,7 @@ async function readAnswer(res: Response): Promise<unknown> {
   if (res.status === 401) throw new WatchError('auth', 'Garmin ha rechazado el acceso.');
   if (res.status === 403 || res.status === 412) throw new WatchError('auth', 'Falta el permiso para importar entrenos en Garmin Connect.');
   if (res.status === 429) throw new WatchError('unavailable', 'Garmin ha llegado a su límite de peticiones.', Number(res.headers.get('retry-after')) || null);
-  if (res.status === 400) throw new WatchError('rejected', `Garmin rechazó el entreno: ${(await res.text()).slice(0, 200)}`);
+  if (res.status === 400) throw new WatchError('rejected', 'Garmin respondió 400.');
   if (!res.ok) throw new WatchError('unavailable', `Garmin respondió ${res.status}.`);
   const text = await res.text();
   try {

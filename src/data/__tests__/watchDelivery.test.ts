@@ -40,7 +40,7 @@ it('supabase: each action goes to its function and an odd answer is an error, no
     ['watch-workouts', { body: { action: 'set', provider: 'coros_mcp', enabled: false } }],
   ]);
   invoke.mockResolvedValue({ data: null, error: null });
-  await expect(api.getWatchDelivery('coros_mcp')).rejects.toMatchObject({ message: 'No hemos podido mirar qué hay en tu reloj.' });
+  await expect(api.getWatchDelivery('coros_mcp')).rejects.toMatchObject({ message: 'No hemos podido comprobar tus envíos.' });
   invoke.mockResolvedValue({ data: { url: 'javascript:alert(1)' }, error: null });
   await expect(api.startGarminTraining()).rejects.toMatchObject({ code: 'unknown' });
 });

@@ -92,7 +92,7 @@ export function parseSchedule(text: string): RemoteEntry[] {
       entries.push({ date, name: previous, standalone: /^standalone/i.test(line), id: null, completed: false });
     }
     const current = entries.at(-1);
-    const id = /\bidInPlan:\s*(\d+)/i.exec(line);
+    const id = /^idInPlan:\s*(\d+)/i.exec(line);
     if (id) {
       if (!current || current.id) throw unreadable;
       current.id = id[1];
@@ -123,20 +123,24 @@ export function corosCalendar(connect: () => Promise<CorosMcp>): WatchCalendar {
       return await (await client).callTool(tool, args);
     } catch (error) {
       if (!(error instanceof CorosApiError)) throw error;
-      if (error.status === 401 || error.status === 403) throw new WatchError('auth', error.message);
+      if (error.status === 401 || error.status === 403) throw new WatchError('auth', `COROS ${tool}: ${error.status}`);
       // 502 = the tool answered with an error: about this workout when it was writing one.
-      if (error.status === 502 && tool !== 'queryTrainingSchedule') throw new WatchError('rejected', error.message);
-      throw new WatchError('unavailable', error.message);
+      if (error.status === 502 && tool !== 'queryTrainingSchedule') throw new WatchError('rejected', `COROS ${tool}: ${error.status}`);
+      throw new WatchError('unavailable', `COROS ${tool}: ${error.status}`);
     }
   };
+  // COROS only promises an idInPlan to be unique on its date: ours carries the date too.
+  const key = (date: ISODate, id: string): string => `${date}/${id}`;
+  const idsOf = (date: ISODate, keys: readonly string[]): string[] => keys.flatMap((k) => (k.startsWith(`${date}/`) ? k.slice(11) : []));
   const list: WatchCalendar['list'] = async (from, to) =>
-    parseSchedule(await call('queryTrainingSchedule', { startDate: compact(from), endDate: compact(to) }));
+    parseSchedule(await call('queryTrainingSchedule', { startDate: compact(from), endDate: compact(to) })).map((e) => ({ ...e, remoteId: key(e.date, e.remoteId) }));
 
   const replace = async (ref: RemoteRef, date: ISODate, course: Record<string, unknown>, known: readonly string[]): Promise<RemoteRef> => {
-    const text = await call('updateScheduledWorkout', { date: compact(date), idInPlan: ref.remoteId, course });
-    const id = savedId(text, known, ref.remoteId);
-    if (!id) throw new WatchError('rejected', `COROS no confirmó el cambio: ${text.slice(0, 200)}`);
-    return { remoteId: id, scheduleId: null };
+    const [idInPlan] = idsOf(date, [ref.remoteId]);
+    const text = await call('updateScheduledWorkout', { date: compact(date), idInPlan, course });
+    const id = savedId(text, idsOf(date, known), idInPlan);
+    if (!id) throw new WatchError('rejected', 'COROS no confirmó el cambio.');
+    return { remoteId: key(date, id), scheduleId: null };
   };
 
   return {
@@ -148,10 +152,10 @@ export function corosCalendar(connect: () => Promise<CorosMcp>): WatchCalendar {
       if (ref) return replace(ref, entry.date, entry.payload, known);
       const text = await call('createScheduledWorkout', { date: compact(entry.date), course: entry.payload });
       // The answer also lists the other workouts of that day: only an id that was not there is ours.
-      const id = savedId(text, known, null);
-      if (id) return { remoteId: id, scheduleId: null };
+      const id = savedId(text, idsOf(entry.date, known), null);
+      if (id) return { remoteId: key(entry.date, id), scheduleId: null };
       const found = (await list(entry.date, entry.date)).find((e) => e.name === entry.name && e.standalone && !known.includes(e.remoteId));
-      if (!found) throw new WatchError('rejected', `COROS no confirmó el entreno: ${text.slice(0, 200)}`);
+      if (!found) throw new WatchError('rejected', 'COROS no confirmó el entreno.');
       return { remoteId: found.remoteId, scheduleId: null };
     },
     clear: (ref, date, sport) => replace(ref, date, emptyCourse(sport), []),

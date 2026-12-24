@@ -59,6 +59,7 @@ describe('watch deliveries', () => {
 
   beforeEach(async () => {
     await t.admin('delete from public.integration_credentials');
+    await t.admin('delete from public.watch_deliveries');
     await t.admin('delete from public.workouts');
     await connect(ana);
     await settle();
@@ -72,11 +73,35 @@ describe('watch deliveries', () => {
     await connect(bea);
     assert.equal((await delivery(bea))?.requested, true);
     await t.admin('delete from public.integration_credentials where user_id = $1', [bea]);
-    assert.equal(await delivery(bea), undefined);
+    await settle();
     await connect(bea, 'garmin_personal');
     assert.equal(await delivery(bea, 'garmin_personal'), undefined);
     await addWorkout(bea, isoDay());
-    assert.equal(await delivery(bea), undefined);
+    assert.equal((await delivery(bea))?.requested, false);
+    assert.deepEqual(await claim(bea, 'coros_mcp'), []);
+  });
+
+  test('disconnecting and connecting again keeps the switch and what the account holds, to be found by name', async () => {
+    const add = (provider: string) =>
+      t.admin(
+        `insert into public.watch_workouts (user_id, provider, date, workout_id, sport, name, remote_id, fingerprint)
+         values ($1, $2, $3, gen_random_uuid(), 'run', 'Rodaje', '7', 'hash')`,
+        [ana, provider, isoDay()],
+      );
+    await connect(ana, 'garmin_training');
+    await add('coros_mcp');
+    await add('garmin_training');
+    await t.admin('update public.watch_deliveries set enabled = false');
+    await t.admin('delete from public.integration_credentials');
+    await connect(ana);
+    await connect(ana, 'garmin_training');
+    const rows = await t.admin('select provider, name, remote_id, fingerprint from public.watch_workouts order by provider');
+    assert.deepEqual(rows, [
+      { provider: 'coros_mcp', name: 'Rodaje', remote_id: null, fingerprint: null },
+      { provider: 'garmin_training', name: 'Rodaje', remote_id: '7', fingerprint: null },
+    ]);
+    const [off] = await t.admin<{ n: number }>('select count(*)::int as n from public.watch_deliveries where not enabled');
+    assert.equal(off?.n, 2);
   });
 
   test('today and tomorrow count, whatever changes them; other days, a nota and other athletes do not', async () => {

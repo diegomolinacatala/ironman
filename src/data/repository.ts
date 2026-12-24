@@ -372,7 +372,9 @@ export interface Repository {
   /** Sends them now, without waiting for the server's next try. */
   sendToWatch(provider: WatchProvider): Promise<WatchDelivery>;
   setWatchDelivery(provider: WatchProvider, enabled: boolean): Promise<WatchDelivery>;
-  /** Garmin's consent page for sending workouts; it comes back to roadtoironman://settings/integrations?garmin=connected|error. */
+  /** Garmin's consent page for sending workouts; it comes back to roadtoironman://settings/integrations?garmin=authorized&code&state. */
   startGarminTraining(): Promise<string>;
+  /** Only the athlete who asked for the consent can finish it. */
+  finishGarminTraining(consent: { code: string; state: string }): Promise<void>;
   disconnectGarminTraining(): Promise<void>;
 }

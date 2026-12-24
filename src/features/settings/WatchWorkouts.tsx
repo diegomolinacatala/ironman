@@ -1,8 +1,10 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 
 import {
   useDisconnectGarminTraining,
+  useFinishGarminTraining,
   useIntegrations,
   useStartGarminTraining,
   useWatchDelivery,
@@ -16,23 +18,30 @@ import { Button, ErrorNotice, Icon, List, ListRow, Loading, Section, Text, hapti
 import { confirmAction } from './confirm';
 import { COROS_RETURN_URL, corosConnection } from './corosDirectModel';
 import { SwitchRow } from './SwitchRow';
-import { deliveryError, garminReturn, sessionLine, WATCH_ACCOUNT } from './watchWorkoutsModel';
+import { deliveryError, deliveryNote, garminConsent, sessionLine, WATCH_ACCOUNT } from './watchWorkoutsModel';
 
 const TITLE = 'Entrenos en el reloj';
 
-/** COROS: from the moment the direct connection works. */
+/** COROS: before connecting, what it means; from then on, what has been sent. */
 export function CorosWorkouts() {
-  const status = corosConnection(useIntegrations().data)?.state;
+  const integrations = useIntegrations();
+  const status = corosConnection(integrations.data)?.state;
   const connected = status === 'connected' || status === 'error';
   const delivery = useWatchDelivery('coros_mcp', connected);
-  if (!connected) return null;
+  if (!connected) {
+    return integrations.data ? (
+      <Text variant="caption" color="textMuted">
+        Al conectar COROS, tus sesiones de carrera y bici de hoy y mañana se envían a tu cuenta.
+      </Text>
+    ) : null;
+  }
   if (delivery.data) return delivery.data.state === 'connected' ? <Workouts delivery={delivery.data} /> : null;
   return (
     <Section title={TITLE}>
       {delivery.isError ? (
         <ErrorNotice message={errorMessage(delivery.error)} onRetry={() => void delivery.refetch()} />
       ) : (
-        <Loading label="Mirando qué hay en tu reloj" />
+        <Loading label="Comprobando envíos" />
       )}
     </Section>
   );
@@ -45,13 +54,13 @@ export function GarminWorkouts() {
   return delivery.data.state === 'connected' ? (
     <Workouts delivery={delivery.data} footer={<GarminDisconnect />} />
   ) : (
-    <GarminConnect expired={delivery.data.state === 'expired'} onDone={() => delivery.refetch()} />
+    <GarminConnect expired={delivery.data.state === 'expired'} />
   );
 }
 
 function Workouts({ delivery, footer }: { delivery: WatchDelivery; footer?: ReactNode }) {
   const { provider, enabled, sessions } = delivery;
-  const { brand, app } = WATCH_ACCOUNT[provider];
+  const { brand } = WATCH_ACCOUNT[provider];
   const action = useWatchDeliveryAction(provider);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,8 +74,8 @@ function Workouts({ delivery, footer }: { delivery: WatchDelivery; footer?: Reac
     }
   };
 
-  const travels = sessions.some((session) => session.state !== 'unsupported');
-  const note = !enabled ? null : sessions.length === 0 ? 'No hay sesiones para hoy ni mañana.' : travels ? `Pasan al reloj al sincronizarlo con ${app}.` : null;
+  const sending = action.isPending && action.variables?.enabled !== false;
+  const note = sending ? 'Enviando…' : deliveryNote(delivery);
   const failure = error ?? (enabled ? deliveryError(delivery) : null);
   return (
     <Section title={TITLE}>
@@ -79,9 +88,9 @@ function Workouts({ delivery, footer }: { delivery: WatchDelivery; footer?: Reac
         />
         {enabled ? sessions.map((session) => <SessionRow key={session.workoutId} session={session} brand={brand} />) : null}
       </List>
-      {failure ? <ErrorNotice message={failure} onRetry={action.isPending ? undefined : () => void run({})} /> : null}
+      {failure && !sending ? <ErrorNotice message={failure} onRetry={() => void run({})} /> : null}
       {note ? (
-        <Text variant="caption" color="textMuted">
+        <Text variant="caption" color="textMuted" accessibilityLiveRegion="polite">
           {note}
         </Text>
       ) : null}
@@ -92,29 +101,37 @@ function Workouts({ delivery, footer }: { delivery: WatchDelivery; footer?: Reac
 
 function SessionRow({ session, brand }: { session: WatchDelivery['sessions'][number]; brand: string }) {
   const { colors, sport } = useTheme();
+  const line = sessionLine(session, brand, todayISO());
   return (
-    <ListRow
-      title={session.title}
-      subtitle={sessionLine(session, brand, todayISO())}
-      icon={sportIcon(session.sport)}
-      iconColor={sport(session.sport).base}
-      right={session.state === 'sent' ? <Icon name="check" size={18} color={colors.success} /> : undefined}
-    />
+    <View accessible accessibilityLabel={`${session.title}. ${line}`}>
+      <ListRow
+        title={session.title}
+        subtitle={line}
+        icon={sportIcon(session.sport)}
+        iconColor={sport(session.sport).base}
+        right={session.state === 'sent' ? <Icon name="check" size={18} color={colors.success} /> : undefined}
+      />
+    </View>
   );
 }
 
-function GarminConnect({ expired, onDone }: { expired: boolean; onDone: () => Promise<unknown> }) {
+function GarminConnect({ expired }: { expired: boolean }) {
   const start = useStartGarminTraining();
+  const finish = useFinishGarminTraining();
   const [error, setError] = useState<string | null>(expired ? 'Garmin ya no acepta la conexión.' : null);
 
   const onConnect = async () => {
     setError(null);
     try {
       const result = await WebBrowser.openAuthSessionAsync(await start.mutateAsync(), COROS_RETURN_URL);
-      const back = result.type === 'success' ? garminReturn(result.url) : null;
-      await onDone();
-      if (back === 'connected') haptics.success();
-      if (back === 'error') setError('No se pudo conectar Garmin. Inténtalo de nuevo.');
+      if (result.type !== 'success') return;
+      const consent = garminConsent(result.url);
+      if (!consent) {
+        setError('No diste permiso en Garmin.');
+        return;
+      }
+      await finish.mutateAsync(consent);
+      haptics.success();
     } catch (err) {
       logger.warn('garmin training connect failed', err);
       setError(errorMessage(err));
@@ -124,7 +141,7 @@ function GarminConnect({ expired, onDone }: { expired: boolean; onDone: () => Pr
   return (
     <Section title={TITLE}>
       {error ? <ErrorNotice message={error} /> : null}
-      <Button label="Enviar entrenos a Garmin" icon="externalLink" size="lg" fullWidth loading={start.isPending} onPress={() => void onConnect()} />
+      <Button label="Enviar entrenos a Garmin" icon="externalLink" size="lg" fullWidth loading={start.isPending || finish.isPending} onPress={() => void onConnect()} />
     </Section>
   );
 }
@@ -136,7 +153,7 @@ function GarminDisconnect() {
   const onPress = async () => {
     const ok = await confirmAction({
       title: '¿Dejar de enviar a Garmin?',
-      message: 'Borramos el permiso del servidor. Lo que ya está en Garmin Connect se queda.',
+      message: 'Borramos el permiso. Lo que ya está en Garmin Connect se queda.',
       confirmLabel: 'Desconectar',
       destructive: true,
     });

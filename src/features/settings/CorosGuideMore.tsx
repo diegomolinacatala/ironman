@@ -37,12 +37,12 @@ function Point({ icon, title, text }: { icon: IconName; title: string; text: str
 function WatchWorkoutsSection() {
   return (
     <StepCard title="Tus entrenos en el reloj">
-      <Point icon="watch" title="Hoy y mañana" text="Con COROS conectado en Tú › Reloj, tu carrera y tu bici se envían solas y se actualizan si cambia el plan." />
-      <Point icon="coach" title="El resto de la semana" text="Tu Claude puede pasarlo a tu calendario de COROS." />
+      <Point icon="watch" title="Hoy y mañana" text="Con COROS conectado en Tú › Reloj, tus sesiones de carrera y bici se envían solas y se actualizan si cambia el plan." />
+      <Point icon="coach" title="El resto de la semana" text="Tu Claude puede pasarlo a tu calendario de COROS. Si cambias el plan, esas no se actualizan solas." />
       <PromptList prompts={[COROS_CALENDAR_PROMPT]} />
       <Point icon="swim" title="Natación y fuerza" text="COROS no las recibe. Créalas en la app COROS: Perfil › Biblioteca de entrenamientos › «+»." />
       <Point icon="brick" title="Brick" text="Son dos entrenos: uno de bici y otro de carrera, seguidos." />
-      <Point icon="trash" title="Sin entreno" text="Así queda en COROS una sesión que mueves o quitas, porque no deja borrarla desde fuera. Puedes borrarla en la app COROS." />
+      <Point icon="trash" title="¿Ves «Sin entreno» en COROS?" text="Es una sesión que enviamos y has movido o quitado. Bórrala en la app COROS." />
     </StepCard>
   );
 }

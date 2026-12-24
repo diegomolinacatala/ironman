@@ -67,9 +67,17 @@ export function createWatchStore(db: Db): WatchStore {
     async setEnabled(userId, provider, enabled) {
       unwrap(await db.from('watch_deliveries').update({ enabled }).eq('user_id', userId).eq('provider', provider), 'watch delivery switch');
     },
-    async listLedger(userId, provider, from: ISODate, to: ISODate) {
+    async listLedger(userId, provider, from: ISODate, to: ISODate, workoutIds) {
+      const days = `and(date.gte.${from},date.lte.${to})`;
       return rowsOf(
-        await db.from('watch_workouts').select(LEDGER_COLS).eq('user_id', userId).eq('provider', provider).gte('date', from).lte('date', to).order('date').order('id'),
+        await db
+          .from('watch_workouts')
+          .select(LEDGER_COLS)
+          .eq('user_id', userId)
+          .eq('provider', provider)
+          .or(workoutIds.length > 0 ? `${days},workout_id.in.(${[...new Set(workoutIds)].join(',')})` : days)
+          .order('date')
+          .order('id'),
         'watch workouts',
       ).map(mapLedger);
     },

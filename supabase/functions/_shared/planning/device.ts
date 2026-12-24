@@ -144,7 +144,8 @@ function workoutDescription(ctx: StepContext): string {
 
 /** Same name in every watch: the session's title and, in a brick, the part. */
 export function watchName({ workout, leg }: StepContext): string {
-  return `${workout.title.slice(0, 60 - leg.suffix.length)}${leg.suffix}`;
+  // One line, trimmed: COROS answers in lines of text and the name is how an entry is found again.
+  return `${workout.title.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 60 - leg.suffix.length).trimEnd()}${leg.suffix}`;
 }
 
 export function garminWorkout(ctx: StepContext): Record<string, unknown> {

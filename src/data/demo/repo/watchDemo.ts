@@ -6,7 +6,7 @@ import { byDateThenTime, inRange, requireMe, type DemoDeps } from './common';
 
 type WatchMethods = Pick<
   Repository,
-  'getWatchDelivery' | 'sendToWatch' | 'setWatchDelivery' | 'startGarminTraining' | 'disconnectGarminTraining'
+  'getWatchDelivery' | 'sendToWatch' | 'setWatchDelivery' | 'startGarminTraining' | 'finishGarminTraining' | 'disconnectGarminTraining'
 >;
 
 /** Demo mode: a connected COROS has already received today's and tomorrow's run and bike; Garmin waits for its approval. */
@@ -43,6 +43,7 @@ export function watchDemo({ store }: DemoDeps): WatchMethods {
     async startGarminTraining() {
       throw new RepositoryError('validation', 'El envío a Garmin todavía no está disponible.');
     },
+    async finishGarminTraining() {},
     async disconnectGarminTraining() {},
   };
 }

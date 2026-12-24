@@ -19,7 +19,7 @@ crea el cliente de Supabase y conecta las piezas.
 | `garmin` | `POST /garmin` con `{ action }` | JWT del usuario (`connect`, `disconnect`, `sync`) · clave secreta en `apikey` (`sync_all`) | `false` (el JWT se verifica en el código) |
 | `apple-revoke` | `POST /apple-revoke` con `{ authorizationCode }` | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `coros` | `POST /coros` con `{ action }` · `GET /coros/callback` (vuelta de COROS tras autorizar) | JWT del usuario (`start`, `sync`, `disconnect`) · clave secreta en `apikey` (`sync_all`) · `state` cifrado (callback) | `false` (el JWT se verifica en el código) |
-| `watch-workouts` | `POST /watch-workouts` con `{ action }` · `GET /watch-workouts/garmin/callback` (vuelta de Garmin tras autorizar) | clave secreta en `apikey` (`run`) · JWT del usuario (`status`, `send`, `set`, `connect`, `disconnect`) · `state` cifrado (callback) | `false` (el JWT se verifica en el código) |
+| `watch-workouts` | `POST /watch-workouts` con `{ action }` · `GET /watch-workouts/garmin/callback` (vuelta de Garmin tras autorizar) | clave secreta en `apikey` (`run`) · JWT del usuario (`status`, `send`, `set`, `connect`, `finish`, `disconnect`) · `state` cifrado (callback) | `false` (el JWT se verifica en el código) |
 
 En v2 (docs/V2.md) el coach con IA está encendido en la app (`EXPO_PUBLIC_AI_COACH=0` lo apaga) y
 **no cuesta nada**: `coach`, `briefing` y `meal` usan **Cloudflare Workers AI** (plan gratuito, 10.000
@@ -309,7 +309,8 @@ Errores: siempre JSON `{ "error": "<código>", "message": "<texto en español>" 
   - `{ action: 'run' }` (solo `apikey` secreta: la llaman los triggers de la base de datos y `pg_cron` `rti-watch-workouts` cada 5 min) →
     `{ ok, failed }`. Envía lo pendiente, un deportista detrás de otro, durante 100 s como mucho.
   - `{ action: 'status' | 'send' | 'set', provider: 'coros_mcp' | 'garmin_training', enabled? }` → `{ provider, state, enabled, sessions, error, retryAt }`.
-  - `{ action: 'connect' | 'disconnect', provider: 'garmin_training' }` → `{ url }` del permiso de Garmin, o el estado ya sin conexión.
+  - `{ action: 'connect', provider: 'garmin_training' }` → `{ url }` del permiso de Garmin. Garmin vuelve a `/garmin/callback`, que solo pasa
+    `code` y `state` a la app; `{ action: 'finish', code, state }` conecta si lo pide quien lo empezó. `{ action: 'disconnect' }` borra el permiso.
 - **ics** — `text/calendar` con `VTIMEZONE` Europe/Madrid, entrenos de −14 a +56 días (los saltados no
   salen) y quedadas confirmadas sin entreno enlazado. UID estable por entreno (`workout-<id>@roadtoironman.app`).
 - **push-dispatch** — reclama las notificaciones sin enviar de las últimas 24 h (`pushed_at`) y las

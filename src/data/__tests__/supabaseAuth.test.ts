@@ -143,7 +143,8 @@ describe('Supabase auth', () => {
     expect(calls.some((c) => c.target === 'rpc:delete_my_account')).toBe(true);
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(appleMock().signInAsync).not.toHaveBeenCalled();
-    expect(invoke).not.toHaveBeenCalled();
+    // Only Garmin is told, while the session still works.
+    expect(invoke.mock.calls).toEqual([['watch-workouts', { body: { action: 'disconnect', provider: 'garmin_training' } }]]);
   });
 
   it('forgets the check-ins and «Hecho» still waiting on the phone for the deleted account', async () => {

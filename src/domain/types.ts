@@ -1434,8 +1434,8 @@ export interface WatchSession {
   date: ISODate;
   sport: Sport;
   title: string;
-  /** sent: the account holds this very version; unsupported: it does not take the sport. */
-  state: 'sent' | 'pending' | 'unsupported';
+  /** sent: the account holds this very version; changed: an earlier one; pending: none yet; unsupported: it does not take the sport. */
+  state: 'sent' | 'changed' | 'pending' | 'unsupported';
   sentAt: ISODateTime | null;
 }
 

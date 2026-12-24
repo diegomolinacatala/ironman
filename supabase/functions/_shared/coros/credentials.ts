@@ -68,6 +68,8 @@ export async function currentBundle(deps: Pick<CorosCredentialDeps, 'credentials
     const stored = await decryptBundle(ciphertext, deps.tokenSecret, c.userId);
     const { bundle, refreshed } = await freshBundle(deps.fetch, stored, deps.now().getTime());
     if (refreshed) {
+      // Disconnected while COROS answered: saving would connect it again.
+      if (!(await deps.credentials.getCredential(c.userId))) throw new CorosApiError(401, 'COROS no está conectado.');
       await deps.credentials.saveCredential(c.userId, { ciphertext: await encryptBundle(bundle, deps.tokenSecret, c.userId), keyExpiresAt: null });
     }
     return bundle;

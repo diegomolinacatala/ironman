@@ -45,7 +45,9 @@ begin
   perform private.request_watch_new_day();
   if not exists (
     select 1 from public.watch_deliveries d
+    join public.integration_credentials c on c.user_id = d.user_id and c.provider = d.provider
     where d.enabled
+      and c.state in ('connected', 'error')
       and (d.claimed_until is null or d.claimed_until <= now())
       and (d.retry_at <= now() or d.requested_at < now() - interval '1 minute')
   ) then

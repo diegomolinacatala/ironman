@@ -39,6 +39,15 @@ async function clearDeviceData(client: SupabaseClient): Promise<void> {
 }
 
 /** Where the sign-in email link lands: roadtoironman://auth/callback (localhost URL on web). */
+/** Garmin has to be told that the app no longer sends workouts. Best effort: the account is deleted in any case. */
+async function endGarminPermission(client: SupabaseClient): Promise<void> {
+  try {
+    await client.functions.invoke('watch-workouts', { body: { action: 'disconnect', provider: 'garmin_training' } });
+  } catch (error) {
+    logger.warn('garmin permission not ended', error);
+  }
+}
+
 export function emailRedirectUrl(): string {
   try {
     return Linking.createURL('auth/callback');
@@ -186,6 +195,7 @@ export function createSupabaseAuth(client: SupabaseClient): AuthApi {
       // First, as it can be cancelled: Apple re-authorization + token revocation.
       await revokeAppleAuthorization(client);
       await unregisterStoredPushToken(client);
+      await endGarminPermission(client);
       await runVoid('deleteAccount', client.rpc('delete_my_account'), 'No se ha podido borrar la cuenta.');
       await clearDeviceData(client);
       const { error } = await client.auth.signOut({ scope: 'local' });

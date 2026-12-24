@@ -28,7 +28,8 @@ export interface WatchStore {
   finish(claim: WatchClaim, outcome: { error: string | null; retryAt: ISODateTime | null }): Promise<void>;
   delivery(userId: UUID, provider: WatchProvider): Promise<{ enabled: boolean; error: string | null; retryAt: ISODateTime | null } | null>;
   setEnabled(userId: UUID, provider: WatchProvider, enabled: boolean): Promise<void>;
-  listLedger(userId: UUID, provider: WatchProvider, from: ISODate, to: ISODate): Promise<LedgerRow[]>;
+  /** Rows of those days, plus the rows of those sessions on any other day. */
+  listLedger(userId: UUID, provider: WatchProvider, from: ISODate, to: ISODate, workoutIds: readonly UUID[]): Promise<LedgerRow[]>;
   saveLedger(userId: UUID, provider: WatchProvider, row: LedgerRow): Promise<LedgerRow>;
   removeLedger(userId: UUID, id: UUID): Promise<void>;
 }
@@ -81,7 +82,7 @@ export async function runClaim(deps: RunDeps, claim: WatchClaim, force = false):
     const failures = await deliver(
       calendar,
       { save: (row) => deps.watch.saveLedger(userId, provider, row), remove: (id) => deps.watch.removeLedger(userId, id) },
-      { ...plan, rows: await deps.watch.listLedger(userId, provider, plan.from, plan.to), now: deps.now().toISOString(), force },
+      { ...plan, rows: await deps.watch.listLedger(userId, provider, plan.from, plan.to, plan.wanted.map((e) => e.workoutId)), now: deps.now().toISOString(), force },
     );
     for (const f of failures) deps.logger.warn('watch workout rejected', { userId, provider, ...errorInfo(f.error) });
     await deps.watch.finish(
@@ -119,7 +120,7 @@ export async function readDelivery(deps: RunDeps, userId: UUID, provider: WatchP
   const base: WatchDelivery = { provider, state: calendar ? state : 'unavailable', enabled: true, sessions: [], error: null, retryAt: null };
   if (!calendar || state !== 'connected') return base;
   const [delivery, plan] = await Promise.all([deps.watch.delivery(userId, provider), readPlan(deps, userId, calendar.payload)]);
-  const rows = await deps.watch.listLedger(userId, provider, plan.from, plan.to);
+  const rows = await deps.watch.listLedger(userId, provider, plan.from, plan.to, []);
   return {
     ...base,
     enabled: delivery?.enabled ?? true,

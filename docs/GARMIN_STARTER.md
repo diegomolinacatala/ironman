@@ -43,11 +43,11 @@ Se pide solo **Training**. Las actividades y la salud ya llegan con la clave per
 > consent page (OAuth 2.0 with PKCE). We never ask for or see Garmin credentials. From then on our server creates and schedules
 > each session. When the plan changes, the same workout is updated in place; when a session is moved or removed, its workout is
 > deleted. Nothing is sent when nothing has changed. The screen shows what has been sent and when, a switch stops the sending, and
-> "Stop sending to Garmin" deletes the user registration and our copy of the tokens.
+> "Stop sending to Garmin" (or deleting the account) deletes the user registration and our copy of the tokens.
 >
 > Data sent to Garmin: workout name, sport, date, steps (warm-up, intervals, recovery, cool-down), durations or distances, and
-> targets in heart rate, pace or power. We send no health data, notes or personal details. We only read back the workouts
-> and schedules that we created.
+> targets in heart rate, pace or power. The name is the title the athlete sees in RoadTo, which they can edit. We do not send health metrics,
+> notes or contact details. We read the schedules of those two days to find and update our own workouts, and nothing else.
 >
 > Expected volume: two or three workouts per athlete per day, plus changes.
 
@@ -85,7 +85,8 @@ Se pide solo **Training**. Las actividades y la salud ya llegan con la clave per
    - si admite natación y fuerza (hoy no se envían).
 4. Si Garmin exige avisos de baja o de cambio de permisos (*deregistration* / *user permission* endpoints) para pasar a producción, añadirlos: no están hechos.
    Hoy, si el deportista quita el permiso en Garmin, lo sabemos en el siguiente envío y la app pide conectar otra vez.
-5. Poner la atribución que piden las [normas de marca](https://developer.garmin.com/brand-guidelines/api-brand-guidelines/).
+5. En la app, cambiar «Tu cuenta de COROS» por «Tu cuenta de COROS o Garmin» en la pantalla de privacidad (`privacyPolicy.ts`), y en `docs/PRIVACY.md` quitar «aún no está activo».
+6. Poner la atribución que piden las [normas de marca](https://developer.garmin.com/brand-guidelines/api-brand-guidelines/).
 
 Límites que cita la prensa para Starter: 100 peticiones por minuto y 200 al día por usuario, hasta 1.000 usuarios
 ([DC Rainmaker](https://www.dcrainmaker.com/2026/10/garmin-connect-api-revamps-connect-developer.html)). Enviar un entreno nuevo son dos.

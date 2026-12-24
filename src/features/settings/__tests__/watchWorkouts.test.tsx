@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { addDays, todayISO } from '@/domain/dates';
 import type { IntegrationStatus, WatchDelivery, WatchSession } from '@/domain/types';
 
-import { deliveryError, garminReturn, sessionLine } from '../watchWorkoutsModel';
+import { deliveryError, deliveryNote, garminConsent, sessionLine } from '../watchWorkoutsModel';
 import { CorosWorkouts, GarminWorkouts } from '../WatchWorkouts';
 
 const mockState: { integrations: IntegrationStatus[]; delivery: WatchDelivery | undefined; failed: boolean } = {
@@ -16,6 +16,7 @@ const mockAction = jest.fn(async (_vars: { enabled?: boolean }) => undefined);
 const mockRefetch = jest.fn(async () => undefined);
 const mockAsked = jest.fn((_provider: string, _enabled: boolean) => undefined);
 const mockOpenAuthSession = jest.fn(async (_url: string, _back: string) => ({ type: 'success', url: 'roadtoironman://settings/integrations?garmin=error' }));
+const mockFinish = jest.fn(async (_consent: unknown) => undefined);
 
 jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: (url: string, back: string) => mockOpenAuthSession(url, back) }));
 jest.mock('@/data/queries', () => ({
@@ -26,6 +27,7 @@ jest.mock('@/data/queries', () => ({
   },
   useWatchDeliveryAction: () => ({ mutateAsync: mockAction, isPending: false, variables: undefined }),
   useStartGarminTraining: () => ({ mutateAsync: async () => 'https://connect.garmin.com/oauth2Confirm', isPending: false }),
+  useFinishGarminTraining: () => ({ mutateAsync: mockFinish, isPending: false }),
   useDisconnectGarminTraining: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
 
@@ -57,7 +59,7 @@ beforeEach(() => {
 });
 
 describe('Entrenos en el reloj', () => {
-  test('what COROS holds and since when, what is on its way and what it does not take', async () => {
+  test('what was sent and since when, what is on its way and what it does not take', async () => {
     mockState.delivery = delivery({
       sessions: [
         session(),
@@ -67,8 +69,9 @@ describe('Entrenos en el reloj', () => {
     });
     await render(<CorosWorkouts />);
     expect(screen.getByText('Umbral 3×8')).toBeTruthy();
-    expect(screen.getByText('Hoy · en COROS desde hace 5 min')).toBeTruthy();
-    expect(screen.getByText('Hoy · COROS no recibe natación')).toBeTruthy();
+    expect(screen.getByText('Hoy · enviado hace 5 min')).toBeTruthy();
+    expect(screen.getByText('Hoy · no se envía a COROS')).toBeTruthy();
+    expect(screen.getByLabelText('Umbral 3×8. Hoy · enviado hace 5 min')).toBeTruthy();
     expect(screen.getByText('Mañana · pendiente de enviar')).toBeTruthy();
     expect(screen.getByText('Pasan al reloj al sincronizarlo con la app COROS.')).toBeTruthy();
   });
@@ -76,7 +79,7 @@ describe('Entrenos en el reloj', () => {
   test('nothing planned, or nothing COROS takes: no promise about the watch', async () => {
     mockState.delivery = delivery({ sessions: [] });
     await render(<CorosWorkouts />);
-    expect(screen.getByText('No hay sesiones para hoy ni mañana.')).toBeTruthy();
+    expect(screen.getByText('No queda nada para hoy ni mañana.')).toBeTruthy();
     await screen.unmount();
     mockState.delivery = delivery({ sessions: [session({ sport: 'swim', state: 'unsupported', sentAt: null })] });
     await render(<CorosWorkouts />);
@@ -91,7 +94,7 @@ describe('Entrenos en el reloj', () => {
     await waitFor(() => expect(mockAction).toHaveBeenCalledWith({}));
   });
 
-  test('the switch turns it off, and off it lists nothing', async () => {
+  test('the switch turns it off; off, it says that what was sent stays as it is', async () => {
     await render(<CorosWorkouts />);
     await fireEvent(screen.getByRole('switch', { name: 'Enviar los de hoy y mañana' }), 'valueChange', false);
     await waitFor(() => expect(mockAction).toHaveBeenCalledWith({ enabled: false }));
@@ -100,13 +103,15 @@ describe('Entrenos en el reloj', () => {
     await render(<CorosWorkouts />);
     expect(screen.queryByText('Umbral 3×8')).toBeNull();
     expect(screen.queryByText('COROS no responde.')).toBeNull();
+    expect(screen.getByText('Lo ya enviado sigue en COROS y no se actualiza.')).toBeTruthy();
   });
 
-  test('without COROS, or with its access expired, there is nothing to show nor to ask', async () => {
+  test('without COROS, or with its access expired, it says what connecting means and asks nothing', async () => {
     for (const integrations of [[], [coros('expired')]]) {
       mockState.integrations = integrations;
       await render(<CorosWorkouts />);
       expect(screen.queryByText('Entrenos en el reloj')).toBeNull();
+      expect(screen.getByText('Al conectar COROS, tus sesiones de carrera y bici de hoy y mañana se envían a tu cuenta.')).toBeTruthy();
       expect(mockAsked).toHaveBeenLastCalledWith('coros_mcp', false);
       await screen.unmount();
     }
@@ -127,18 +132,23 @@ describe('Entrenos en el reloj', () => {
     await render(<GarminWorkouts />);
     await fireEvent.press(screen.getByRole('button', { name: 'Enviar entrenos a Garmin' }));
     await waitFor(() => expect(mockOpenAuthSession).toHaveBeenCalledWith('https://connect.garmin.com/oauth2Confirm', 'roadtoironman://settings/integrations'));
-    expect(await screen.findByText('No se pudo conectar Garmin. Inténtalo de nuevo.')).toBeTruthy();
-    expect(mockRefetch).toHaveBeenCalled();
+    expect(await screen.findByText('No diste permiso en Garmin.')).toBeTruthy();
+    expect(mockFinish).not.toHaveBeenCalled();
+    mockOpenAuthSession.mockResolvedValueOnce({ type: 'success', url: 'roadtoironman://settings/integrations?garmin=authorized&code=c%2F1&state=s%2B1' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Enviar entrenos a Garmin' }));
+    await waitFor(() => expect(mockFinish).toHaveBeenCalledWith({ code: 'c/1', state: 's+1' }));
   });
 });
 
 test('the words: day, brand, time of the next try and the way back from Garmin', () => {
   const at = (h: number, m: number) => new Date(2026, 9, 26, h, m).toISOString();
-  expect(sessionLine(session({ date: '2026-10-27', sentAt: at(15, 0) }), 'Garmin', '2026-10-26', NOW)).toBe('Mañana · en Garmin desde hace 3 h');
+  expect(sessionLine(session({ date: '2026-10-27', sentAt: at(15, 0) }), 'Garmin', '2026-10-26', NOW)).toBe('Mañana · enviado hace 3 h');
   expect(deliveryError({ error: 'COROS no responde.', retryAt: at(18, 5) }, NOW)).toBe('COROS no responde. Lo reintentamos a las 18:05.');
   expect(deliveryError({ error: 'COROS no responde.', retryAt: at(17, 59) }, NOW)).toBe('COROS no responde. Lo reintentamos enseguida.');
   expect(deliveryError({ error: 'COROS no responde.', retryAt: null }, NOW)).toBe('COROS no responde.');
   expect(deliveryError({ error: null, retryAt: at(18, 5) }, NOW)).toBeNull();
-  expect(garminReturn('roadtoironman://settings/integrations?garmin=connected')).toBe('connected');
-  expect(garminReturn('roadtoironman://settings/integrations?coros=connected')).toBeNull();
+  expect(sessionLine(session({ date: '2026-10-26', state: 'changed' }), 'COROS', '2026-10-26', NOW)).toBe('Hoy · cambio pendiente de enviar');
+  expect(deliveryNote(delivery({ enabled: false, sessions: [session({ state: 'pending' })] }))).toBeNull();
+  expect(garminConsent('roadtoironman://settings/integrations?garmin=authorized&code=c')).toBeNull();
+  expect(garminConsent('roadtoironman://settings/integrations?coros=connected')).toBeNull();
 });
