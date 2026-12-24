@@ -60,6 +60,7 @@ test('page: bib pickup, prices and changes have dates that are not the opening',
     assert.deepEqual([page.says, page.opensOn], ['open', null], line);
   }
   assert.equal(read('<p>14 de febrero de 2027.</p><p>Inscripciones abiertas a partir del 5 de enero</p>', '2026-12-24').opensOn, '2027-01-05');
+  assert.equal(read('<p>14 de febrero de 2027.</p><p>El plazo de inscripción será desde el día 5 de enero hasta el 9 de febrero de 2027</p>', '2026-12-24').opensOn, '2027-01-05');
 });
 
 test('page: another race of the organiser, last year or the bib pickup is not the registration link', () => {

@@ -141,6 +141,7 @@ const SOON = new RegExp(String.raw`${ENTRIES}(?: \d{4})?[ :·.-]{1,4}(?:muy pron
 const OPENS_ON = [
   new RegExp(String.raw`(?:abri(?:mos|ran|ra|remos|r)|(?:se )?abren?|apertura|obrim|obriran|obertura|opens?)\b[^.;|]{0,40}?${ENTRIES}[^.;|]{0,60}?\b${DATE}`),
   new RegExp(String.raw`${ENTRIES}[^.;|]{0,30}?\b(?:se )?(?:abri(?:ran|ra|remos)|abren?|apertura|obriran|opens?|(?:abiertas|obertes) (?:a partir del?|desde el))\b[^.;|\d]{0,40}?${DATE}`),
+  new RegExp(String.raw`(?:plazo|periodo|termini) d(?:e |')inscripci\w*[^.;|\d]{0,20}? (?:a partir del?|desde el|des del) (?:dia )?${DATE}`),
 ];
 /** Bib pickup, prices, changes and deadlines have dates of their own in the same sentences. */
 const NOT_OPENING = /recogida|recollida|entrega|cambi|canvi|cesion|devoluc|precio|preu|tarifa|euros?\b|€|hasta|fins|until|cierr|cierre|limite/;
