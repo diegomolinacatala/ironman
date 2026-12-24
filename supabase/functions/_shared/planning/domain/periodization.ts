@@ -114,6 +114,17 @@ export function nextRace(races: readonly Race[], today: ISODate): Race | null {
   return upcoming.find((r) => r.priority === 'A') ?? upcoming[0] ?? null;
 }
 
+const MONTH_NAMES = /^(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)$/i;
+
+/** "Triatlón de Valencia · Media distancia" → "Valencia"; names without «… de» stay whole. */
+export function raceShortName(name: string): string {
+  const base = name.split(' · ')[0]?.trim() || name;
+  const match = /^\S+(?: \S+)? de (.+)$/i.exec(base);
+  // «Olímpico de marzo» is the name the app gives a race without one: a month is not a place.
+  if (match?.[1] && MONTH_NAMES.test(match[1])) return base;
+  return match?.[1] ?? base;
+}
+
 /** Distance family for volume/split/priority tables. */
 export function distanceKindOf(distance: RaceDistance | null, sports: readonly TrainableSport[] = ['swim', 'bike', 'run']): DistanceKind {
   if (distance === 'half' || distance === 'full') return 'tri_long';

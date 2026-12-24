@@ -49,6 +49,7 @@ const AUTHENTICATED_RPCS = [
   'claim_wake_briefing',
   'apply_plan_import',
   'delete_plan_import',
+  'link_watch_face',
 ];
 
 const SERVICE_RPCS = [
@@ -64,6 +65,7 @@ const SERVICE_RPCS = [
   'svc_record_wake_check',
   'svc_send_morning_briefing',
   'svc_skip_morning_briefing',
+  'svc_watch_face',
 ];
 
 describe('schema, privileges and sign-up', () => {

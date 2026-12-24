@@ -28,6 +28,7 @@ export const MIRROR_DIR = join(ROOT, 'supabase', 'functions', '_shared', 'planni
  * `stressSleep`: stress that is costing the athlete sleep (briefing, coach and Claude contexts).
  * `whereabouts`: the city of each day and what can be trained there (forecast, week check of the coach and Claude).
  * `nutritionTargets`: what each day asks for in carbs, protein and kcal (coach and Claude contexts).
+ * `watchFace`: what the RoadTo watch face draws (`watch-face` function and the preview in the app).
  * `restrictions` + `hardness`: which days are hard (agenda and week check of the coach and Claude; hardness needs `intensityRank`).
  */
 const WHOLE = [
@@ -51,6 +52,7 @@ const WHOLE = [
   'stepScale',
   'whereabouts',
   'nutritionTargets',
+  'watchFace',
 ];
 
 /** Declarations of src/domain/dates.ts the mirrored modules use (in source order). */
@@ -70,6 +72,7 @@ const DATE_DECLS = [
   'startOfWeek',
   'weekRange',
   'isoWeekNumber',
+  'formatDuration',
 ];
 
 const header = (source) =>
