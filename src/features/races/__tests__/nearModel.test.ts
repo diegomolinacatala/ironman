@@ -10,7 +10,7 @@ const near = (over: Partial<NearbyRace> = {}, race: Partial<NearbyRace['race']> 
 
 test('row: day with year, distance and how far; the month alone while the day is not published', () => {
   expect(nearSubtitle(near())).toBe('dom 14 feb 2027 · 10 km');
-  expect(nearSubtitle(near({ inCity: false, km: 13 }, { city: 'Benicàssim', dateConfirmed: false }))).toBe('feb 2027 · 10 km · Benicàssim, a 13 km de Castelló de la Plana');
+  expect(nearSubtitle(near({ inCity: false, km: 13 }, { city: 'Benicàssim', dateConfirmed: false }))).toBe('feb 2027 · Benicàssim, a 13 km · 10 km');
 });
 
 test('registration: what the page says, and nothing when it does not say', () => {

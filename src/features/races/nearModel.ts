@@ -20,11 +20,15 @@ export function groupNearby(nearby: readonly NearbyRace[], cities: readonly { na
   ].filter((group) => group.races.length > 0);
 }
 
-/** «dom 14 feb 2027 · 10 km», plus «Benicàssim, 13 km de Castelló» when it is not in one of their cities. */
-export function nearSubtitle({ race, options, inCity, km, city }: NearbyRace): string {
-  const day = formatDayMedium(race.date);
-  const when = race.dateConfirmed ? `${day} ${race.date.slice(0, 4)}` : `${day.split(' ').slice(2).join(' ')} ${race.date.slice(0, 4)}`;
-  return [when, optionsLabel(options), inCity ? null : `${race.city}, a ${km} km de ${city}`].filter(Boolean).join(' · ');
+/** «dom 14 feb 2027», or «feb 2027» while its page has not published the day. */
+export function nearDay({ date, dateConfirmed }: Pick<RaceEvent, 'date' | 'dateConfirmed'>): string {
+  const day = `${formatDayMedium(date)} ${date.slice(0, 4)}`;
+  return dateConfirmed ? day : day.split(' ').slice(2).join(' ');
+}
+
+/** «dom 14 feb 2027 · 10 km», with «Benicàssim, a 13 km» when it is not in one of their cities. */
+export function nearSubtitle({ race, options, inCity, km }: NearbyRace): string {
+  return [nearDay(race), inCity ? null : `${race.city}, a ${km} km`, optionsLabel(options)].filter(Boolean).join(' · ');
 }
 
 const STATE: Readonly<Record<RaceEvent['registration'], string | null>> = { open: 'Abiertas', soon: 'Pronto', closed: 'Cerradas', sold_out: 'Agotadas', unknown: null };

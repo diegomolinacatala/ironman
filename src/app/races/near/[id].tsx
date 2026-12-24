@@ -4,8 +4,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { useNotifications, useRaceEvents, useRaces } from '@/data/queries';
 import { todayISO } from '@/domain/dates';
-import { optionsLabel, raceDayText } from '@/domain/raceFit';
-import { isAdded, noticeQuestion, registrationLabel } from '@/features/races/nearModel';
+import { optionsLabel } from '@/domain/raceFit';
+import { isAdded, nearDay, noticeQuestion, registrationLabel } from '@/features/races/nearModel';
 import { RaceNoticeAnswer } from '@/features/races/RaceNoticeAnswer';
 import { useNearby } from '@/features/races/useNearby';
 import { QuestionCard } from '@/features/weekQuestions/QuestionCard';
@@ -47,17 +47,17 @@ export default function NearbyRaceScreen() {
         <View style={styles.footer}>
           {signUp ? <Button label={open ? 'Inscribirse' : 'Ver web'} size="lg" fullWidth onPress={() => openWeb(open ? signUp : (race.web ?? signUp))} /> : null}
           {near && !isAdded(race, mine) ? (
-            <Button label="Añadir a mis carreras" size="lg" variant="secondary" fullWidth onPress={() => router.push(`/races/edit?near=${encodeURIComponent(race.id)}`)} />
+            <Button label="Añadir" size="lg" variant="secondary" fullWidth onPress={() => router.push(`/races/edit?near=${encodeURIComponent(race.id)}`)} />
           ) : null}
         </View>
       }>
       {notice && question ? (
-        <QuestionCard title={question.text}>
-          <RaceNoticeAnswer notification={notice} />
+        <QuestionCard title={question.answer === null ? question.text : question.answered}>
+          {question.answer === null ? <RaceNoticeAnswer notification={notice} /> : null}
         </QuestionCard>
       ) : null}
       <List>
-        <ListRow title="Fecha" value={raceDayText(race)} />
+        <ListRow title="Fecha" value={race.dateConfirmed ? nearDay(race) : `${nearDay(race)}, por confirmar`} />
         <ListRow title="Lugar" value={near && !near.inCity ? `${race.city}, a ${near.km} km` : race.city} />
         <ListRow title="Distancia" value={optionsLabel(race.options)} />
         <ListRow title="Inscripciones" value={registrationLabel(race) ?? 'Sin confirmar'} />

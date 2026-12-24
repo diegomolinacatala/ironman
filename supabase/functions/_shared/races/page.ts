@@ -24,7 +24,7 @@ const MONTHS = [
 const MONTH_OF = new Map(MONTHS.flatMap((names, i) => names.map((n) => [n, i + 1] as const)));
 const MONTH = [...MONTH_OF.keys()].sort((a, b) => b.length - a.length).join('|');
 /** Day (first of «2-4 abril», «8 y 9 de mayo»), month and optional year; or dd/mm/yyyy. */
-const DATE = String.raw`(?:(\d{1,2})(?:\s*(?:-|y|i|al|&)\s*\d{1,2})?[\s.\-/]*(?:de\s+|d')?(${MONTH})\b\.?(?:[\s,.\-/]*(?:de\s+|del\s+)?(20\d\d))?|(\d{1,2})[/.-](\d{1,2})(?:[/.-](20\d\d|\d\d)\b)?)`;
+const DATE = String.raw`(?:(\d{1,2})(?:\s*(?:-|y|i|al|&)\s*\d{1,2})?(?:st|nd|rd|th)?[\s.\-/]*(?:de\s+|d'|of\s+)?(${MONTH})\b\.?(?:[\s,.\-/]*(?:de\s+|del\s+)?(20\d\d))?|(\d{1,2})[/.-](\d{1,2})(?:[/.-](20\d\d|\d\d)\b)?)`;
 
 export interface PageDate {
   date: ISODate;

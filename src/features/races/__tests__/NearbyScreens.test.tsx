@@ -92,7 +92,7 @@ describe('one race', () => {
     await render(<NearbyRaceScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Inscribirse' }));
     expect(mockOpen).toHaveBeenCalledWith('https://dorsal.es/10k');
-    await fireEvent.press(screen.getByRole('button', { name: 'Añadir a mis carreras' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/races/edit?near=10k');
   });
 

@@ -28,6 +28,10 @@ test('page: date, opening day and link of the next edition', () => {
   assert.equal(open.entry, 'https://www.rockthesport.com/es/evento/10k-castello-2027');
 });
 
+test('page: an English date', () => {
+  assert.equal(read('<h1>10K FACSA</h1><p>DATE: 14TH OF FEBRUARY 2027</p>', '2026-12-24').date, '2027-02-14');
+});
+
 test('page: the opening day itself waits for the page to say it is open', () => {
   const html = '<p>14 de febrero de 2027. Apertura de inscripciones: 15 de septiembre de 2026 a las 12:00</p>';
   assert.equal(read(html, '2026-09-15').says, 'soon');
