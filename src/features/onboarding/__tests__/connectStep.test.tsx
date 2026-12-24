@@ -9,6 +9,9 @@ import { ConnectStep, MAX_WAIT_MS } from '../steps/ConnectStep';
 const PROMPT_MS = 14_000;
 const READING = 'Leyendo tus últimas 4 semanas';
 let mockReadMs = 0;
+let mockSyncing = false;
+let mockIntegrations: { provider: string; state: string }[] = [];
+const mockSave = jest.fn(async (_patch: object) => null);
 const mockWait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -17,7 +20,12 @@ jest.mock(
   () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
 );
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'u1' } }), useRepository: () => ({}) }));
-jest.mock('@/data/queries', () => ({ useTokens: () => ({ data: [] }), useIntegrations: () => ({ data: [] }), useUpdateProfile: () => ({ mutateAsync: async () => null }) }));
+jest.mock('@/data/queries', () => ({
+  useIsSyncingWatch: () => mockSyncing,
+  useTokens: () => ({ data: [] }),
+  useIntegrations: () => ({ data: mockIntegrations }),
+  useUpdateProfile: () => ({ mutateAsync: (patch: object) => mockSave(patch) }),
+}));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({ useTrainingCalendar: () => ({ enabled: false, error: null }) }));
 jest.mock('@/integrations/calendar', () => ({
   getCalendarPermission: async () => 'undetermined',
@@ -43,6 +51,9 @@ jest.mock('@/integrations/healthkit', () => ({
 
 beforeEach(async () => {
   jest.useFakeTimers();
+  mockSyncing = false;
+  mockIntegrations = [];
+  mockSave.mockClear();
   await AsyncStorage.clear();
 });
 afterEach(() => {
@@ -52,15 +63,19 @@ afterEach(() => {
 const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
 const held = () => screen.getByRole('button', { name: 'Continuar' }).props.accessibilityState?.busy === true;
 
-async function connectWatch(): Promise<void> {
+async function show(watchBrand: string | null = null): Promise<void> {
   const nav = { step: { id: 'connect' as const, title: '¿Qué conectamos?' }, index: 3, total: 5, next: jest.fn() };
-  const profile = { watchBrand: null, notificationPrefs: { reminderMinutesBefore: 30 } } as never;
+  const profile = { watchBrand, notificationPrefs: { reminderMinutesBefore: 30 } } as never;
   await render(
     <QueryClientProvider client={new QueryClient()}>
       <ConnectStep nav={nav} profile={profile} morning={null} onMorning={jest.fn()} />
     </QueryClientProvider>,
   );
   await pass(10);
+}
+
+async function connectWatch(watchBrand: string | null = null): Promise<void> {
+  await show(watchBrand);
   await fireEvent.press(screen.getByRole('button', { name: 'Apple Watch' }));
 }
 
@@ -89,4 +104,33 @@ test('a read that takes too long never holds the sign-up, and says it is still r
   await fireEvent(screen.getByRole('switch', { name: 'Avisos' }), 'valueChange', true);
   await pass(1_000);
   expect(held()).toBe(false);
+});
+
+test('Garmin still importing behind its guide holds the plan too', async () => {
+  mockIntegrations = [{ provider: 'garmin_personal', state: 'connected' }];
+  // Its guide was closed before the import ended.
+  mockSyncing = true;
+  await show('garmin');
+  expect(screen.getByText(READING)).toBeTruthy();
+  expect(held()).toBe(true);
+  await pass(MAX_WAIT_MS);
+  expect(held()).toBe(false);
+});
+
+test('with COROS linked, Apple Watch adds Apple Salud and never changes the brand', async () => {
+  mockReadMs = 100;
+  mockIntegrations = [{ provider: 'coros_mcp', state: 'connected' }];
+  await connectWatch('coros');
+  await pass(PROMPT_MS + 1_000);
+  expect(screen.getByRole('button', { name: 'Apple Watch, conectado' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Reloj COROS, conectado' })).toBeTruthy();
+  expect(mockSave).not.toHaveBeenCalled();
+});
+
+test('a brand is not connected just by tapping it, even with Apple Salud on', async () => {
+  mockReadMs = 100;
+  await connectWatch('garmin');
+  await pass(PROMPT_MS + 1_000);
+  expect(screen.getByRole('button', { name: 'Reloj Garmin' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Apple Watch, conectado' })).toBeTruthy();
 });

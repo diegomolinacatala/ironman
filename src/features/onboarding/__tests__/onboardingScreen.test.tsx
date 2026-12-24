@@ -102,6 +102,7 @@ jest.mock('@/data/queries', () => {
     useWorkouts: () => query([]),
     useMetrics: () => query([]),
     useTokens: () => query([]),
+    useIsSyncingWatch: () => false,
     useIntegrations: () => query(mockIntegrations),
     useCoach: () => mutation(mockCoach),
     useApplyPlanChanges: () => mutation(mockApply),
@@ -486,17 +487,21 @@ describe('¿Qué conectamos?', () => {
   test('Garmin and COROS open their guide on their own page, and once linked it says so', async () => {
     const view = await render(<OnboardingScreen />);
     await screen.findByRole('header', { name: '¿Qué conectamos?' });
-    await press('Garmin');
+    await press('Reloj Garmin');
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/settings/integrations'));
     expect(mockUpdateProfile).toHaveBeenLastCalledWith({ watchBrand: 'garmin' });
     // Opened by mistake: the other one, and nothing is connected until its guide ends.
-    await press('COROS');
+    await press('Reloj COROS');
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenLastCalledWith({ watchBrand: 'coros' }));
     expect(screen.queryByText(/conectado$/)).toBeNull();
     mockIntegrations.push({ provider: 'garmin_personal', state: 'connected' });
     await view.rerender(<OnboardingScreen />);
-    await press('COROS');
+    // The other guide, out of curiosity: the watch kept is the one connected.
+    await press('Reloj COROS');
     expect(await screen.findByText('Garmin conectado')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reloj Garmin, conectado' })).toBeTruthy();
+    await press('Continuar');
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenLastCalledWith({ watchBrand: 'garmin' }));
   });
 
   test('the report is only on with the permission: denied, it says where to change it', async () => {

@@ -29,3 +29,10 @@
 - David elige la A, «El coach te lo enseña» (24-12), rama `feat/onboarding-coach`. La PR 29 va antes. La PR 37 toca los mismos archivos: hay que encajarla en la elegida.
 - Probar en un iPhone: permisos de iOS, Apple Salud, vibración y VoiceOver. Solo se ha visto en la web.
 - Enseñar a Diego cómo quedan sus pasos guiados en una pantalla y las notas de App Review.
+
+## Unión con las PR 37 y 38 (24-12)
+
+- La rama lleva dentro la 37 (nombre del coach, ciudades, máximos, Mis carreras, foto) y la 38 (ánimo y mentalización). Orden de subida: 29, 37, 38 y esta. La 37 lleva dos migraciones que van antes.
+- La figura del coach tiene una sola voz: los cinco primeros días habla la guía y después empiezan los ánimos. Descansa abajo a la derecha, encima de las pestañas.
+- Revisión del reloj: tocar otra marca por curiosidad ya no cambia el reloj conectado, y salir de la guía de Garmin a medio importar no deja el primer plan sin ese historial.
+- Sin comprobar en un iPhone: permisos, Apple Salud, y las claves reales de Garmin y COROS.
