@@ -91,6 +91,8 @@ describe('what the coach says to whoever has just arrived', () => {
 
   test('on a full day it speaks on top of the sessions, unless it was pushed aside', async () => {
     await render(<CoachOnTop quiet={false} />);
+    // Without the figure next to it, it says who speaks.
+    expect(screen.getByText('Tu coach')).toBeTruthy();
     expect(screen.getByText(mockStep.lesson.tip)).toBeTruthy();
     await act(async () => setFlag('aside', true));
     expect(screen.queryByTestId('coach-on-top')).toBeNull();

@@ -42,6 +42,9 @@ export function CoachOnTop({ quiet }: { quiet: boolean }) {
   if (!step) return null;
   return (
     <FadeInView key={step.key} onMount testID="coach-on-top" style={[styles.card, { backgroundColor: colors.surface }]}>
+      <Text variant="caption" color="textMuted">
+        Tu coach
+      </Text>
       <CoachSays step={step} />
     </FadeInView>
   );
