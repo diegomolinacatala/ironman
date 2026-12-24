@@ -41,22 +41,24 @@ export interface Point {
 
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 
-function yRange(bounds: BuddyBounds): { min: number; max: number } {
+/** `max` is the scale the place is stored in; `rest`, the lowest it may be: never over the tabs. */
+function yRange(bounds: BuddyBounds): { min: number; max: number; rest: number } {
   const min = bounds.top + BUDDY_MARGIN;
-  return { min, max: Math.max(min, bounds.height - bounds.bottom - TAB_BAR - BUDDY_SIZE - BUDDY_MARGIN) };
+  const max = Math.max(min, bounds.height - bounds.bottom - BUDDY_SIZE - BUDDY_MARGIN);
+  return { min, max, rest: Math.max(min, max - TAB_BAR) };
 }
 
 /** While dragged the figure may leave the screen sideways, but a sliver always stays reachable. */
 export function clampPoint(point: Point, bounds: BuddyBounds): Point {
-  const { min, max } = yRange(bounds);
-  return { x: clamp(point.x, BUDDY_PEEK - BUDDY_SIZE, bounds.width - BUDDY_PEEK), y: clamp(point.y, min, max) };
+  const { min, rest } = yRange(bounds);
+  return { x: clamp(point.x, BUDDY_PEEK - BUDDY_SIZE, bounds.width - BUDDY_PEEK), y: clamp(point.y, min, rest) };
 }
 
 export function placeToPoint(place: BuddyPlace, bounds: BuddyBounds): Point {
-  const { min, max } = yRange(bounds);
+  const { min, max, rest } = yRange(bounds);
   const left = place.tucked ? BUDDY_PEEK - BUDDY_SIZE : BUDDY_MARGIN;
   const right = place.tucked ? bounds.width - BUDDY_PEEK : bounds.width - BUDDY_SIZE - BUDDY_MARGIN;
-  return { x: place.side === 'left' ? left : right, y: min + clamp(place.y, 0, 1) * (max - min) };
+  return { x: place.side === 'left' ? left : right, y: Math.min(min + clamp(place.y, 0, 1) * (max - min), rest) };
 }
 
 /**

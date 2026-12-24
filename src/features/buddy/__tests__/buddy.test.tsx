@@ -55,7 +55,9 @@ describe('where the figure rests', () => {
     const point = placeToPoint(DEFAULT_PLACE, bounds);
     expect(point.x).toBe(400 - BUDDY_SIZE - BUDDY_MARGIN);
     expect(point.y).toBeGreaterThan(400);
-    expect(point.y + BUDDY_SIZE).toBeLessThanOrEqual(800 - 30 - BUDDY_MARGIN);
+    expect(point.y + BUDDY_SIZE).toBe(800 - 30 - 64 - BUDDY_MARGIN);
+    // Whoever had moved it halfway finds it where it was.
+    expect(placeToPoint({ ...DEFAULT_PLACE, y: 0.5 }, bounds).y).toBe((58 + 698) / 2);
   });
 
   test('dropped anywhere it snaps to the nearest side and keeps its height', () => {
