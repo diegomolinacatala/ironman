@@ -61,6 +61,13 @@ export function sessionOf(post: FeedPost, today: ISODate): SessionPost | null {
   };
 }
 
+/** What I did, for the picture I share: after a quedada, my own numbers and track and not the plan's. */
+export function mySessionOf(post: FeedPost, today: ISODate, myId: UUID | null): SessionPost | null {
+  const session = sessionOf(post, today);
+  const mine = post.sessions.find((s) => s.userId === myId);
+  return session && mine ? { ...session, sport: mine.sport, numbers: mine, route: mine.route } : session;
+}
+
 /** What tapping a sticker sends: my face for it when I have one; null when it takes off what I had. */
 export function reactionFor(sticker: Sticker, faces: readonly ReactionPhoto[], mine: { sticker: Sticker; instant: boolean } | undefined): FeedReactionInput | null {
   if (mine && !mine.instant && mine.sticker === sticker) return null;
@@ -86,9 +93,10 @@ export function teamWeek(rows: readonly WeekStanding[], weekStart: ISODate): { d
   return week.reduce((sum, r) => ({ done: sum.done + r.completed, due: sum.due + Math.max(r.completed, r.planned - r.excused) }), { done: 0, due: 0 });
 }
 
-/** The newest post of whoever liked mine that I have not liked yet: what «Devolver» likes. */
+/** The newest session of whoever liked mine, unless I already like it: what «Devolver» likes. */
 export function postToLikeBack(notification: Pick<AppNotification, 'type' | 'data'>, posts: readonly FeedPost[]): FeedPost | null {
   const { fromUserIds } = notification.data;
   if (notification.type !== 'kudos' || !Array.isArray(fromUserIds) || fromUserIds.length !== 1) return null;
-  return posts.find((p) => p.actor.id === fromUserIds[0] && p.type === 'workout_completed' && !p.social.liked) ?? null;
+  const newest = posts.find((p) => p.actor.id === fromUserIds[0] && p.type === 'workout_completed');
+  return newest && !newest.social.liked ? newest : null;
 }

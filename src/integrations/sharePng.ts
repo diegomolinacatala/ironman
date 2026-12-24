@@ -13,5 +13,9 @@ export async function sharePng(base64: string, name: string): Promise<void> {
   }
   const file = new File(Paths.cache, name);
   await file.write(base64.replace(/\s/g, ''), { encoding: 'base64' });
-  await Sharing.shareAsync(file.uri, { mimeType: 'image/png', UTI: 'public.png' });
+  try {
+    await Sharing.shareAsync(file.uri, { mimeType: 'image/png', UTI: 'public.png' });
+  } finally {
+    if (file.exists) file.delete();
+  }
 }

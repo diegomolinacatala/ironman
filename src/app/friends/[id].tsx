@@ -159,7 +159,7 @@ export default function FriendWeekScreen() {
               showActionMenu(friend.profile.displayName, [
                 { label: 'Eliminar amigo', destructive: true, onSelect: () => void confirmRemove() },
                 {
-                  label: muted ? 'Volver a ver en Juntos' : 'Silenciar en Juntos',
+                  label: muted ? 'Dejar de silenciar' : 'Silenciar en Juntos',
                   onSelect: () =>
                     mute.mutate(
                       { friendId: friend.profile.id, muted: !muted },

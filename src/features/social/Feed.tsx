@@ -6,7 +6,7 @@ import { startOfWeek } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import type { ISODate, Sport } from '@/domain/types';
 import { errorMessage } from '@/lib/logger';
-import { Chip, ErrorNotice, Loading, ProgressBar, Text, gutter, space } from '@/ui';
+import { Button, Chip, ErrorNotice, Loading, ProgressBar, Text, gutter, space } from '@/ui';
 
 import { teamWeek } from './postModel';
 
@@ -44,7 +44,7 @@ export function TeamWeek({ today }: { today: ISODate }) {
 }
 
 /** Under the last card: loading, what failed, nothing yet, or the end. */
-export function FeedFooter({ feed, empty }: { feed: ReturnType<typeof useFeedPages>; empty: boolean }) {
+export function FeedFooter({ feed, empty, sport, onAll }: { feed: ReturnType<typeof useFeedPages>; empty: boolean; sport: Sport | null; onAll: () => void }) {
   if (feed.isLoading || feed.isFetchingNextPage) return <Loading label="Cargando actividad" />;
   if (feed.error) {
     return (
@@ -56,9 +56,12 @@ export function FeedFooter({ feed, empty }: { feed: ReturnType<typeof useFeedPag
   }
   if (feed.hasNextPage) return null;
   return (
-    <Text variant="callout" color="textMuted" style={styles.end}>
-      {empty ? 'Aún no hay entrenos' : 'No hay más'}
-    </Text>
+    <View style={styles.end}>
+      <Text variant="callout" color="textMuted">
+        {!empty ? 'No hay más' : sport ? `Nada de ${sportLabel(sport).toLowerCase()}` : 'Aún no hay entrenos'}
+      </Text>
+      {empty && sport ? <Button label="Ver todo" variant="ghost" onPress={onAll} /> : null}
+    </View>
   );
 }
 
@@ -68,5 +71,5 @@ const styles = StyleSheet.create({
   team: { gap: space.sm },
   teamLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm },
   flex: { flexGrow: 1 },
-  end: { textAlign: 'center', paddingVertical: space.lg },
+  end: { alignItems: 'center', paddingVertical: space.lg },
 });

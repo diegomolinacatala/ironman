@@ -25,7 +25,7 @@ import { splitSessions } from '@/features/together/jointModel';
 import { openJointNew } from '@/features/together/navigation';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
-import { ErrorNotice, List, Loading, Screen, Segmented, space, type ScreenProps } from '@/ui';
+import { ErrorNotice, IconButton, List, Loading, Screen, Segmented, space, type ScreenProps } from '@/ui';
 
 type View = 'feed' | 'agenda';
 const VIEWS: { value: View; label: string }[] = [
@@ -44,6 +44,7 @@ export default function TogetherScreen() {
   const friends = useFriends();
   const [view, setView] = useState<View>('feed');
   const [sport, setSport] = useState<Sport | null>(null);
+  const [filtering, setFiltering] = useState(false);
   const feed = useFeedPages(sport);
   const people = usePeople();
   const actions = usePostActions(people, today);
@@ -91,9 +92,9 @@ export default function TogetherScreen() {
       onViewableItemsChanged={onViewable}
       onEndReachedThreshold={1}
       onEndReached={() => {
-        if (feed.hasNextPage && !feed.isFetching && !feed.error) void feed.fetchNextPage();
+        if (feed.hasNextPage && !feed.isFetchingNextPage && !feed.error) void feed.fetchNextPage();
       }}
-      ListFooterComponent={<FeedFooter feed={feed} empty={posts.length === 0} />}
+      ListFooterComponent={<FeedFooter feed={feed} empty={posts.length === 0} sport={sport} onAll={() => setSport(null)} />}
     />
   );
   const feedView = view === 'feed';
@@ -102,7 +103,22 @@ export default function TogetherScreen() {
     <>
       <Screen
         title="Juntos"
-        headerRight={<NotificationsBell />}
+        headerRight={
+          <>
+            {feedView && (posts.length > 0 || filtering) ? (
+              <IconButton
+                icon="filter"
+                accessibilityLabel={filtering ? 'Quitar el filtro' : 'Filtrar por deporte'}
+                variant={filtering ? 'accent' : 'plain'}
+                onPress={() => {
+                  setFiltering(!filtering);
+                  setSport(null);
+                }}
+              />
+            ) : null}
+            <NotificationsBell />
+          </>
+        }
         onRefresh={onRefresh}
         refreshing={friends.isRefetching || (feed.isRefetching && !feed.isFetchingNextPage) || joint.isRefetching}
         renderList={feedView ? renderFeed : undefined}
@@ -136,11 +152,11 @@ export default function TogetherScreen() {
         {feedView ? (
           <>
             {hasFriends ? <LeagueRow today={today} /> : null}
-            {hasFriends ? <TeamWeek today={today} /> : null}
-            <SportFilter value={sport} onChange={setSport} />
+            {filtering ? <SportFilter value={sport} onChange={setSport} /> : null}
           </>
         ) : (
           <>
+            {hasFriends ? <TeamWeek today={today} /> : null}
             {hasFriends ? (
               <UpcomingSection
                 myId={myId}

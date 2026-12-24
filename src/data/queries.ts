@@ -1086,6 +1086,25 @@ function patchPost(client: QueryClient, eventId: UUID, change: (social: FeedSoci
   client.setQueriesData<FeedPost | null>({ queryKey: [...qk.feed, 'post'] }, (post) => post && patch(post));
 }
 
+/** A change to one post: only that post and its comments are asked for again, not every page of the feed. */
+function usePostMutation<TVars, TResult>(eventIdOf: (vars: TVars) => UUID, send: (vars: TVars) => Promise<TResult>) {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: async (_result, vars) => {
+      const eventId = eventIdOf(vars);
+      const post = await repo.getFeedPost({ eventId }).catch(() => null);
+      // Gone, or a page on its way that would bring back the old one.
+      if (!post || client.isFetching({ queryKey: qk.feed }) > 0) return client.invalidateQueries({ queryKey: qk.feed });
+      const swap = (old: FeedPost): FeedPost => (old.id === eventId ? post : old);
+      client.setQueriesData<InfiniteData<FeedPost[]>>({ queryKey: [...qk.feed, 'pages'] }, (data) => data && { ...data, pages: data.pages.map((page) => page.map(swap)) });
+      client.setQueriesData<FeedPost | null>({ queryKey: [...qk.feed, 'post'] }, (old) => old && swap(old));
+      return client.invalidateQueries({ queryKey: [...qk.feed, 'comments', eventId] });
+    },
+  });
+}
+
 /** A like or a reaction: shown at once, sent in order, and settled by what the server answers. */
 function useSocialMutation<TVars>(eventId: UUID, send: (vars: TVars) => Promise<FeedSocial>, guess: (social: FeedSocial, me: FeedPerson, vars: TVars) => FeedSocial) {
   const client = useQueryClient();
@@ -1105,8 +1124,8 @@ function useSocialMutation<TVars>(eventId: UUID, send: (vars: TVars) => Promise<
       // With another tap on its way, its own answer is the one that counts.
       if (client.isMutating({ mutationKey }) > 1) return;
       patchPost(client, eventId, () => social);
-      // A page asked for before the tap would bring back the old state.
-      if (reading) void client.invalidateQueries({ queryKey: qk.feed });
+      // A page read before the server had this one would bring back the old state.
+      if (reading || client.isFetching({ queryKey: qk.feed }) > 0) void client.invalidateQueries({ queryKey: qk.feed });
     },
     onError: () => client.invalidateQueries({ queryKey: qk.feed }),
   });
@@ -1161,12 +1180,12 @@ export function usePublishWorkout() {
 
 export function useSetPostPhoto() {
   const repo = useRepository();
-  return useRepoMutation(({ eventId, image }: { eventId: UUID; image: string | null }) => repo.setPostPhoto(eventId, image), ['feed']);
+  return usePostMutation((v) => v.eventId, ({ eventId, image }: { eventId: UUID; image: string | null }) => repo.setPostPhoto(eventId, image));
 }
 
 export function useMutePost() {
   const repo = useRepository();
-  return useRepoMutation(({ eventId, muted }: { eventId: UUID; muted: boolean }) => repo.setPostMuted(eventId, muted), ['feed']);
+  return usePostMutation((v) => v.eventId, ({ eventId, muted }: { eventId: UUID; muted: boolean }) => repo.setPostMuted(eventId, muted));
 }
 
 export function usePostComments(eventId: UUID | undefined) {
@@ -1180,17 +1199,21 @@ export function usePostComments(eventId: UUID | undefined) {
 
 export function useAddPostComment(eventId: UUID) {
   const repo = useRepository();
-  return useRepoMutation((body: string) => repo.addPostComment(eventId, body), ['feed']);
+  return usePostMutation(() => eventId, (body: string) => repo.addPostComment(eventId, body));
 }
 
-export function useDeletePostComment() {
+export function useDeletePostComment(eventId: UUID) {
   const repo = useRepository();
-  return useRepoMutation((commentId: UUID) => repo.deletePostComment(commentId), ['feed']);
+  return usePostMutation(() => eventId, (commentId: UUID) => repo.deletePostComment(commentId));
 }
 
-export function useLikeComment() {
+export function useLikeComment(eventId: UUID) {
   const repo = useRepository();
-  return useRepoMutation(({ commentId, liked }: { commentId: UUID; liked: boolean }) => repo.setCommentLike(commentId, liked), ['feed']);
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ commentId, liked }: { commentId: UUID; liked: boolean }) => repo.setCommentLike(commentId, liked),
+    onSuccess: () => client.invalidateQueries({ queryKey: [...qk.feed, 'comments', eventId] }),
+  });
 }
 
 /** One photo of the feed. Outside the `feed` root: its bytes never change, so nothing asks for them again. */

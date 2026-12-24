@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import { memo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { sportLabel } from '@/domain/labels';
 import type { FeedPost, FeedPostSession, ISODate } from '@/domain/types';
 import { useChartWidth } from '@/features/progress/useChartWidth';
 import { Avatar, Divider, Icon, IconButton, Metric, Text, fonts, haptics, radius, space, sportIcon, useTheme } from '@/ui';
@@ -80,7 +81,7 @@ function Media({ post, session, live, onPress }: { post: FeedPost; session: Sess
   if (count === 0) return null;
   const box = { width: count > 1 ? Math.round(width * 0.86) : width };
   const items: ReactNode[] = [
-    ...post.photos.map((p) => <FeedPhoto key={p.id} photoId={p.id} label={`Foto de ${p.displayName}`} style={[styles.photo, box]} />),
+    ...post.photos.map((p) => <FeedPhoto key={p.id} photoId={p.id} label={`Foto de ${p.displayName}`} style={[styles.photo, box]} retry />),
     session.route ? (
       <View key="map" style={box}>
         <PostMap polyline={session.route} sport={session.sport} live={live} />
@@ -88,12 +89,8 @@ function Media({ post, session, live, onPress }: { post: FeedPost; session: Sess
     ) : null,
   ];
   const body = (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={onPress ? `Abrir ${session.title}` : undefined}
-      style={styles.media}>
+    // Not one element for VoiceOver: each photo says whose it is, and the summary above already opens the same.
+    <Pressable accessible={false} onPress={onPress} disabled={!onPress} style={styles.media}>
       {items}
     </Pressable>
   );
@@ -117,12 +114,15 @@ export const PostCard = memo(function PostCard({ post, people, today, live, onMe
   const session = sessionOf(post, today);
   const mine = isMyPost(post, myId);
   const news = session ? null : describeFeedItem(post, myId, today, people.myName);
-  const names = post.sessions.length > 1 ? people.namesOf(post.sessions) : people.nameOf({ userId: post.actor.id, displayName: post.actor.displayName });
+  const author = { userId: post.actor.id, displayName: post.actor.displayName };
+  // Whoever posts a quedada may keep that session to themselves: they still go first.
+  const names = people.namesOf(post.sessions.some((s) => s.userId === author.userId) ? post.sessions : [author, ...post.sessions]);
   const href = hrefOf(post, mine);
   const detail = children !== undefined;
   const open = href ? () => router.push(href) : detail ? undefined : () => openPost(post);
   const { lastComment, comments } = post.social;
-  const when = session?.when || relativeTime(post.createdAt);
+  const ago = relativeTime(post.createdAt);
+  const when = session?.when || ago.charAt(0).toUpperCase() + ago.slice(1);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <View style={styles.header}>
@@ -143,7 +143,11 @@ export const PostCard = memo(function PostCard({ post, people, today, live, onMe
             {when}
           </Text>
         </View>
-        {session ? <Icon name={sportIcon(session.sport)} size={22} color={sport(session.sport).base} /> : null}
+        {session ? (
+          <View accessible accessibilityRole="image" accessibilityLabel={sportLabel(session.sport)}>
+            <Icon name={sportIcon(session.sport)} size={22} color={sport(session.sport).base} />
+          </View>
+        ) : null}
         <IconButton icon="more" accessibilityLabel="Opciones de la publicación" onPress={() => onMenu(post)} />
       </View>
       {session ? (
@@ -157,14 +161,14 @@ export const PostCard = memo(function PostCard({ post, people, today, live, onMe
             accessibilityRole={open ? 'button' : undefined}
             style={({ pressed }) => [styles.summary, pressed && styles.pressed]}>
             <Text variant="heading">{session.title}</Text>
-            {post.sessions.length > 1 ? <Together sessions={post.sessions} people={people} /> : <Stats session={session} />}
+            {post.sessions.length > 0 ? <Together sessions={post.sessions} people={people} /> : <Stats session={session} />}
           </Pressable>
           <Media post={post} session={session} live={live} onPress={open} />
         </>
       ) : null}
       {children ?? (
         <View>
-          <SocialBar post={post} myId={myId} onReact={() => onReact(post)} onComment={() => openPost(post)} onShare={session && mine ? () => onShare(post) : undefined} />
+          <SocialBar post={post} people={people} onReact={() => onReact(post)} onComment={() => openPost(post)} onShare={session && mine ? () => onShare(post) : undefined} />
           {lastComment ? (
             <Pressable accessibilityRole="button" onPress={() => openPost(post)} style={({ pressed }) => [styles.comment, pressed && styles.pressed]}>
               <Text variant="callout" numberOfLines={2}>

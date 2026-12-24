@@ -2,11 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { useFeedPost } from '@/data/queries';
 import { PostCard } from '@/features/social/PostCard';
-import { PostConversation } from '@/features/social/PostConversation';
+import { PostConversation, useCommentField } from '@/features/social/PostConversation';
 import { SocialBar } from '@/features/social/SocialBar';
 import { usePeople } from '@/features/social/people';
 import { isMyPost, sessionOf } from '@/features/social/postModel';
 import { usePostActions } from '@/features/social/usePostActions';
+import { FormScreen } from '@/features/workouts/FormScreen';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
 import { EmptyState, ErrorNotice, Loading, Screen } from '@/ui';
@@ -21,6 +22,7 @@ export default function PostScreen() {
   const people = usePeople();
   const actions = usePostActions(people, today, leave);
   const post = query.data;
+  const field = useCommentField(post?.id ?? id);
 
   if (query.isLoading) {
     return (
@@ -39,18 +41,18 @@ export default function PostScreen() {
   if (!post) {
     return (
       <Screen scroll={false}>
-        <EmptyState title="Publicación no disponible" />
+        <EmptyState title={by === 'race' ? 'Esta carrera no está en Juntos' : 'Publicación no disponible'} />
       </Screen>
     );
   }
   const share = sessionOf(post, today) && isMyPost(post, people.myId) ? () => actions.onShare(post) : undefined;
   return (
-    <Screen inSheet onRefresh={() => void query.refetch()} refreshing={query.isRefetching}>
+    <FormScreen inSheet onRefresh={() => void query.refetch()} refreshing={query.isRefetching} footer={field.element}>
       <PostCard post={post} people={people} today={today} live onMenu={actions.onMenu} onReact={actions.onReact} onShare={actions.onShare}>
-        <SocialBar post={{ ...post, social: { ...post.social, reactions: [] } }} myId={people.myId} onReact={() => actions.onReact(post)} onShare={share} />
+        <SocialBar post={post} people={people} hideFaces onReact={() => actions.onReact(post)} onShare={share} />
       </PostCard>
-      <PostConversation post={post} people={people} />
+      <PostConversation post={post} people={people} onReply={field.reply} />
       {actions.element}
-    </Screen>
+    </FormScreen>
   );
 }

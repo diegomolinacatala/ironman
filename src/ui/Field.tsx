@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useEffect, useState, type Ref } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { haptics } from './haptics';
@@ -24,6 +24,7 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label?: string;
   hint?: string;
   error?: string | null;
+  ref?: Ref<TextInputInstance>;
 }
 
 export function TextField({ label, hint, error, multiline, onFocus, onBlur, accessibilityLabel, ...rest }: TextFieldProps) {

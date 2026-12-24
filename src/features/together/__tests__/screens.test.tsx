@@ -178,6 +178,7 @@ describe('Juntos', () => {
 
   test('filtering by sport asks the server for it', async () => {
     await render(<TogetherScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Filtrar por deporte' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Natación' }));
     await waitFor(() => expect(repo.listFeedPage).toHaveBeenLastCalledWith(expect.objectContaining({ sport: 'swim', before: null })));
   });

@@ -90,7 +90,7 @@ export function feedDemo({ store, friendDelayMs }: DemoDeps): FeedMethods {
     listMutedFriends: () => read((db) => db.mutedFriends ?? []),
     setFriendMuted: (friendId, muted) =>
       change((db, me) => {
-        if (!areFriends(db, me, friendId)) throw new RepositoryError('not_found', 'Esa persona ya no está entre tus amigos.');
+        if (muted && !areFriends(db, me, friendId)) throw new RepositoryError('not_found', 'Esa persona ya no está entre tus amigos.');
         return { ...db, mutedFriends: toggled(db.mutedFriends, friendId, muted) };
       }),
     listHiddenSports: () => read((db) => db.hiddenSports ?? []),

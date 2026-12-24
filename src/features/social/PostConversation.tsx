@@ -1,16 +1,16 @@
-/** Who liked a post, the faces that reacted and the comments, with the composer. */
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+/** Who liked a post, the faces that reacted and the comments; and the field to write one, for wherever each screen keeps it. */
+import { useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useAddPostComment, useDeletePostComment, useDeletePostReaction, useLikeComment, usePostComments } from '@/data/queries';
 import { STICKER_LABEL } from '@/domain/stickers';
-import type { FeedPost, FeedReaction, PostComment } from '@/domain/types';
+import type { FeedPost, FeedReaction, PostComment, UUID } from '@/domain/types';
 import { useActionSheet } from '@/features/workouts/actionSheet';
 import { errorMessage, logger } from '@/lib/logger';
 import { Avatar, Button, ErrorNotice, Icon, IconButton, Loading, Section, Sheet, Text, TextField, haptics, radius, space, useSheetTarget, useTheme } from '@/ui';
 
-import { showNotice } from './confirm';
+import { confirmAction, showNotice } from './confirm';
 import { FeedPhoto, ReactionFace } from './FeedPhoto';
 import type { People } from './people';
 import { isMyPost } from './postModel';
@@ -19,19 +19,21 @@ import { useModeration } from './useModeration';
 
 const COMMENT_MAX = 500;
 
-export function PostConversation({ post, people, now = new Date() }: { post: FeedPost; people: People; now?: Date }) {
+export function PostConversation({ post, people, onReply, now = new Date() }: { post: FeedPost; people: People; onReply: (username: string) => void; now?: Date }) {
+  const { colors } = useTheme();
   const { likers, likes, reactions } = post.social;
   return (
     <>
       {likes > 0 ? (
-        <Section title="Me gusta">
-          <Text variant="callout" color="textMuted">
+        <View style={styles.likers} accessible accessibilityLabel={`Me gusta: ${people.namesOf(likers, likes)}`}>
+          <Icon name="heart" size={16} color={colors.textMuted} />
+          <Text variant="callout" color="textMuted" style={styles.flex}>
             {people.namesOf(likers, likes)}
           </Text>
-        </Section>
+        </View>
       ) : null}
       {reactions.length > 0 ? <Faces post={post} people={people} /> : null}
-      <Comments post={post} people={people} now={now} />
+      <Comments post={post} people={people} onReply={onReply} now={now} />
     </>
   );
 }
@@ -59,13 +61,13 @@ function Faces({ post, people }: { post: FeedPost; people: People }) {
           <Pressable
             key={r.userId}
             accessibilityRole="button"
-            accessibilityLabel={`${people.nameOf(r)}: ${STICKER_LABEL[r.sticker]}${r.photoId ? ', con foto' : ''}`}
+            accessibilityLabel={`${people.nameOf(r)}: ${r.instant ? 'foto del momento' : `${STICKER_LABEL[r.sticker]}${r.photoId ? ', con su cara' : ''}`}`}
             onPress={() => {
               haptics.tap();
               sheet.open(r);
             }}
             style={({ pressed }) => [styles.face, pressed && styles.pressed]}>
-            <ReactionFace sticker={r.sticker} photoId={r.photoId} instant={r.instant} size={64} />
+            <ReactionFace sticker={r.sticker} photoId={r.photoId} instant={r.instant} person={{ name: r.displayName, photo: people.photoOf(r.userId) }} size={64} />
             <Text variant="caption" style={styles.faceName}>
               {people.nameOf(r)}
             </Text>
@@ -75,7 +77,7 @@ function Faces({ post, people }: { post: FeedPost; people: People }) {
       <Sheet visible={sheet.visible} onClose={sheet.close} title={shown ? people.nameOf(shown) : ''} overline={shown ? (shown.instant ? 'Foto del momento' : STICKER_LABEL[shown.sticker]) : undefined}>
         {shown ? (
           <View style={styles.viewer}>
-            {shown.photoId ? <FeedPhoto photoId={shown.photoId} label={`Foto de ${shown.displayName}`} style={styles.big} /> : <ReactionFace sticker={shown.sticker} size={120} />}
+            {shown.photoId ? <FeedPhoto photoId={shown.photoId} label={`Foto de ${shown.displayName}`} style={styles.big} retry /> : <ReactionFace sticker={shown.sticker} size={120} />}
             {mine || isMyPost(post, people.myId) ? <Button label="Quitar reacción" variant="danger" loading={remove.isPending} onPress={() => void takeOff(shown)} fullWidth /> : null}
             {!mine && shown.photoId ? (
               <Button
@@ -100,7 +102,7 @@ function Faces({ post, people }: { post: FeedPost; people: People }) {
 
 function CommentRow({ comment, people, now, onReply, onMore }: { comment: PostComment; people: People; now: Date; onReply?: () => void; onMore: () => void }) {
   const { colors } = useTheme();
-  const like = useLikeComment();
+  const like = useLikeComment(comment.eventId);
   const toggle = () => {
     haptics.tap();
     like.mutate(
@@ -144,16 +146,13 @@ function CommentRow({ comment, people, now, onReply, onMore }: { comment: PostCo
   );
 }
 
-function Comments({ post, people, now }: { post: FeedPost; people: People; now: Date }) {
-  const comments = usePostComments(post.id);
-  const add = useAddPostComment(post.id);
-  const remove = useDeletePostComment();
-  const moderation = useModeration();
-  const menu = useActionSheet();
+/** The field to comment on a post, with «Responder». Render `element` once. */
+export function useCommentField(postId: UUID): { reply: (username: string) => void; element: ReactNode } {
+  const add = useAddPostComment(postId);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const field = useRef<TextInputInstance>(null);
   const text = draft.trim();
-  const list = comments.data ?? [];
 
   // A ref, not `add.isPending`: the return key can fire twice before the next render.
   const sending = useRef(false);
@@ -172,25 +171,65 @@ function Comments({ post, people, now }: { post: FeedPost; people: People; now: 
       sending.current = false;
     }
   };
+  return {
+    reply: (username) => {
+      setDraft((d) => (d.includes(`@${username}`) ? d : `@${username} ${d}`));
+      field.current?.focus();
+    },
+    element: (
+      <View style={styles.composer}>
+        {error ? <ErrorNotice message={error} /> : null}
+        <View style={styles.write}>
+          <View style={styles.flex}>
+            <TextField
+              ref={field}
+              value={draft}
+              onChangeText={(value) => {
+                setError(null);
+                setDraft(value);
+              }}
+              maxLength={COMMENT_MAX}
+              placeholder="Comentario"
+              accessibilityLabel="Escribe un comentario"
+              returnKeyType="send"
+              onSubmitEditing={() => void send()}
+            />
+          </View>
+          <IconButton icon="send" accessibilityLabel="Enviar" variant="accent" size={44} onPress={() => void send()} disabled={text.length === 0 || add.isPending} />
+        </View>
+      </View>
+    ),
+  };
+}
+
+function Comments({ post, people, onReply, now }: { post: FeedPost; people: People; onReply: (username: string) => void; now: Date }) {
+  const comments = usePostComments(post.id);
+  const remove = useDeletePostComment(post.id);
+  const moderation = useModeration();
+  const menu = useActionSheet();
+  const list = comments.data ?? [];
+
+  const erase = async (comment: PostComment) => {
+    const ok = await confirmAction({ title: '¿Borrar el comentario?', confirmLabel: 'Borrar', destructive: true });
+    if (!ok) return;
+    try {
+      await remove.mutateAsync(comment.id);
+    } catch (e) {
+      showNotice('No se ha podido borrar', errorMessage(e));
+    }
+  };
   const more = (comment: PostComment) => {
     const target = { userId: comment.userId, displayName: comment.displayName };
     const mine = comment.userId === people.myId;
     menu.open({
       title: mine ? 'Tu comentario' : comment.displayName,
       actions: [
-        ...(comment.canDelete
-          ? [
-              {
-                label: 'Borrar comentario',
-                destructive: true,
-                onPress: () => remove.mutate(comment.id, { onError: (e) => showNotice('No se ha podido borrar', errorMessage(e)) }),
-              },
-            ]
-          : []),
+        ...(comment.canDelete ? [{ label: 'Borrar comentario', destructive: true, onPress: () => void erase(comment) }] : []),
         ...(mine ? [] : moderation.actions(target, 'post_comment', { targetId: comment.id }).map((a) => ({ label: a.label, destructive: a.destructive, onPress: a.onSelect }))),
       ],
     });
   };
+  if (!comments.isLoading && !comments.error && list.length === 0) return null;
 
   return (
     <Section title="Comentarios">
@@ -199,35 +238,10 @@ function Comments({ post, people, now }: { post: FeedPost; people: People; now: 
       {list.length > 0 ? (
         <View style={styles.list}>
           {list.map((c) => (
-            <CommentRow
-              key={c.id}
-              comment={c}
-              people={people}
-              now={now}
-              onReply={c.userId === people.myId ? undefined : () => setDraft((d) => (d.includes(`@${c.username}`) ? d : `@${c.username} ${d}`))}
-              onMore={() => more(c)}
-            />
+            <CommentRow key={c.id} comment={c} people={people} now={now} onReply={c.userId === people.myId ? undefined : () => onReply(c.username)} onMore={() => more(c)} />
           ))}
         </View>
       ) : null}
-      <View style={styles.composer}>
-        <View style={styles.flex}>
-          <TextField
-            value={draft}
-            onChangeText={(value) => {
-              setError(null);
-              setDraft(value);
-            }}
-            maxLength={COMMENT_MAX}
-            placeholder="Comentario"
-            accessibilityLabel="Escribe un comentario"
-            returnKeyType="send"
-            onSubmitEditing={() => void send()}
-          />
-        </View>
-        <IconButton icon="send" accessibilityLabel="Enviar" variant="accent" size={44} onPress={() => void send()} disabled={text.length === 0 || add.isPending} />
-      </View>
-      {error ? <ErrorNotice message={error} /> : null}
       {menu.element}
     </Section>
   );
@@ -243,7 +257,9 @@ const styles = StyleSheet.create({
   comment: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   commentActions: { flexDirection: 'row', gap: space.md, marginLeft: -space.xs },
   small: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 44, paddingHorizontal: space.xs },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  composer: { gap: space.sm },
+  write: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  likers: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
 });

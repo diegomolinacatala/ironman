@@ -160,7 +160,10 @@ export function feedPageFor(
 }
 
 export function feedPostFor(db: DemoDb, me: UUID, ref: FeedPostRef, now: string): FeedPost | null {
-  const event = db.feed.find((e) => {
+  // My session leads to the shared post after a quedada.
+  const joint = 'workoutId' in ref ? db.workouts.find((w) => w.id === ref.workoutId && w.userId === me && w.status === 'completed')?.jointSessionId : undefined;
+  const shared = joint ? db.feed.find((e) => e.type === 'joint_completed' && e.payload.jointSessionId === joint && visibleActors(db, me).has(e.actorId)) : undefined;
+  const event = shared ?? db.feed.find((e) => {
     if ('eventId' in ref) return e.id === ref.eventId;
     if ('raceId' in ref) return e.type === 'race_added' && e.payload.raceId === ref.raceId;
     return e.actorId === me && e.type === 'workout_completed' && e.payload.workoutId === ref.workoutId;
@@ -360,13 +363,17 @@ export function addPostCommentIn(db: DemoDb, me: UUID, eventId: UUID, body: stri
   const next = [...heard]
     .filter((id) => wantsNews(db, id, event, me))
     .reduce(
-      (acc, id) =>
-        notify(acc, id, {
+      (acc, id) => {
+        const mention = named.has(id);
+        // One per post while unread; a mention always gets its own.
+        const unread = mention ? undefined : acc.notifications.find((n) => n.userId === id && n.type === 'joint_comment' && n.data.eventId === eventId && !n.data.mention && !n.readAt);
+        return notify({ ...acc, notifications: acc.notifications.filter((n) => n !== unread) }, id, {
           type: 'joint_comment',
-          title: `${displayName(db, me)} ${named.has(id) ? 'te ha mencionado en un comentario' : `ha comentado ${about(id)}`}`,
+          title: `${displayName(db, me)} ${mention ? 'te ha mencionado en un comentario' : `ha comentado ${about(id)}`}`,
           body: comment.body,
-          data: { url: '/together', eventId, fromUserId: me },
-        }, clock),
+          data: { url: '/together', eventId, commentId: comment.id, fromUserId: me, ...(mention ? { mention: true } : {}) },
+        }, clock);
+      },
       { ...db, postComments: comments } as DemoDb,
     );
   return { db: next, comment: toComment(next, me, comment) };
@@ -375,7 +382,7 @@ export function addPostCommentIn(db: DemoDb, me: UUID, eventId: UUID, body: stri
 export function deletePostCommentIn(db: DemoDb, me: UUID, commentId: UUID): DemoDb {
   const comment = db.postComments?.find((c) => c.id === commentId);
   if (!comment || !toComment(db, me, comment).canDelete) throw new RepositoryError('not_found', 'Ese comentario ya no existe.');
-  return { ...db, postComments: db.postComments?.filter((c) => c !== comment) };
+  return { ...db, postComments: db.postComments?.filter((c) => c !== comment), notifications: db.notifications.filter((n) => n.data.commentId !== commentId) };
 }
 
 export function likeCommentIn(db: DemoDb, me: UUID, commentId: UUID, liked: boolean): DemoDb {

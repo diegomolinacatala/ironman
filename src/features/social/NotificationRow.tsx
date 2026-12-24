@@ -17,7 +17,7 @@ export function NotificationRow({ notification, onPress, action }: NotificationR
   const { colors } = useTheme();
   const unread = notification.readAt === null;
   const when = relativeTime(notification.createdAt);
-  return (
+  const row = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${unread ? 'No leído. ' : ''}${notification.title}. ${notification.body} ${when}`}
@@ -35,7 +35,6 @@ export function NotificationRow({ notification, onPress, action }: NotificationR
             {notification.body}
           </Text>
         ) : null}
-        {action ? <Button label={action.label} variant="secondary" size="sm" onPress={action.onPress} style={styles.action} /> : null}
       </View>
       <View style={styles.meta}>
         <Text variant="caption" color="textMuted">
@@ -45,12 +44,20 @@ export function NotificationRow({ notification, onPress, action }: NotificationR
       </View>
     </Pressable>
   );
+  if (!action) return row;
+  // Beside the row, not inside it: VoiceOver reads a button within a button as one.
+  return (
+    <View>
+      {row}
+      <Button label={action.label} variant="secondary" size="sm" onPress={action.onPress} style={styles.action} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg, minHeight: 52 },
   text: { flex: 1, gap: 2 },
-  action: { alignSelf: 'flex-start', marginTop: space.sm },
+  action: { alignSelf: 'flex-start', marginLeft: space.lg, marginBottom: space.md },
   meta: { alignItems: 'flex-end', gap: space.xs },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

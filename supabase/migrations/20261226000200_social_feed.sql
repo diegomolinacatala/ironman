@@ -9,7 +9,8 @@
 -- 4. What each one decides: feed_mutes (whose posts I do not want), post_mutes (stop telling me about
 --    this post), feed_prefs (sports of mine that are not posted by themselves).
 -- 5. Moderation: reports reach posts, comments and photos; a reported photo is hidden at once, for
---    everybody, until it is reviewed; slurs are refused before they are posted.
+--    everybody, until it is reviewed, and what a report points at is kept with it; slurs are refused
+--    before they are posted.
 -- 6. feed_page(): the feed in pages, with the map, the photos, the likes, the reactions and the last
 --    comment; who trained together shares one post. get_feed_post(): the same for a single post.
 --
@@ -94,6 +95,19 @@ create table if not exists public.feed_prefs (
   hidden_sports text[] not null default '{}'
 );
 
+-- What each one has posted today. Apart from the rows themselves, so that deleting them does not reset a limit.
+create table if not exists public.feed_usage (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  what text not null,
+  day date not null default current_date,
+  used int not null default 1,
+  primary key (user_id, what, day)
+);
+
+-- What was reported, as it was at that moment (the words of a comment; the text and photos of a post).
+alter table public.user_reports add column if not exists evidence jsonb;
+create index if not exists user_reports_target_idx on public.user_reports (target_id);
+
 -- The posts of one quedada (feed_page joins them).
 create index if not exists activity_events_joint_idx on public.activity_events ((payload ->> 'jointSessionId'))
   where payload ? 'jointSessionId';
@@ -102,7 +116,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['activity_likes', 'feed_photos', 'activity_comments', 'activity_comment_likes', 'feed_mutes', 'post_mutes', 'feed_prefs'] loop
+  foreach t in array array['activity_likes', 'feed_photos', 'activity_comments', 'activity_comment_likes', 'feed_mutes', 'post_mutes', 'feed_prefs', 'feed_usage'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant all on public.%I to service_role', t);
@@ -164,20 +178,43 @@ as $$
   where e.id = p_event and e.type = 'joint_completed';
 $$;
 
--- A photo is only for whoever took it and their friends, never once reported or expired. The photo of
--- a session, besides, only for who sees its post.
-create or replace function private.can_see_photo(p_viewer uuid, p_photo public.feed_photos)
+-- Whether the map of a session may come out: one track gives away where everyone in a quedada was, so
+-- all of them have to share everything. True for a session that was not a quedada.
+create or replace function private.joint_shares_route(p_payload jsonb)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select p_photo.id is not null
-    and p_photo.hidden_at is null
-    and (p_photo.kind = 'saved' or p_photo.created_at > now() - interval '30 days')
-    and (p_photo.user_id = p_viewer or private.are_friends(p_photo.user_id, p_viewer))
-    and (p_photo.kind <> 'post' or private.can_see_event(p_viewer, p_photo.event_id));
+  select not exists (
+    select 1
+    from public.joint_session_participants sp
+    join public.profiles p on p.id = sp.user_id
+    where sp.session_id = private.try_uuid(p_payload ->> 'jointSessionId') and sp.status = 'accepted' and p.visibility <> 'full'
+  );
+$$;
+
+-- A photo is only for whoever took it and their friends, never once hidden or expired, nor for who
+-- reported it. The photo of a session, besides, only for who sees its post. By id: a whole row would read its bytes.
+create or replace function private.can_see_photo(p_viewer uuid, p_photo uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.feed_photos ph
+    where ph.id = p_photo
+      and ph.hidden_at is null
+      and (ph.kind = 'saved' or ph.created_at > now() - interval '30 days')
+      and (ph.user_id = p_viewer or private.are_friends(ph.user_id, p_viewer))
+      and (ph.kind <> 'post' or private.can_see_event(p_viewer, ph.event_id))
+      and not exists (
+        select 1 from public.user_reports r where r.reporter_id = p_viewer and r.context = 'photo' and r.target_id = ph.id
+      )
+  );
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -206,7 +243,7 @@ as $$
   ),
   reactions as (
     select k.user_id, k.created_at, k.sticker, p.display_name,
-      case when private.can_see_photo(p_viewer, ph) then ph.id end as photo_id, ph.kind
+      case when private.can_see_photo(p_viewer, ph.id) then ph.id end as photo_id, ph.kind
     from author a
     join public.kudos k on k.event_id = p_event
     join public.profiles p on p.id = k.user_id
@@ -257,8 +294,7 @@ as $$
 $$;
 
 -- One post for one viewer. The route is always the shared one (no 200 m around start and end), also
--- on my own posts: the feed shows me what my friends see. In a shared post the map comes out only when
--- everyone who trained shares everything: one track gives away where all of them were.
+-- on my own posts: the feed shows me what my friends see. After a quedada, only by joint_shares_route.
 create or replace function private.feed_post(p_viewer uuid, p_event public.activity_events)
 returns jsonb
 language sql
@@ -274,7 +310,7 @@ as $$
     'payload', private.feed_payload(p_viewer, e.actor_id, e.type, e.payload, p.visibility)
       || case when w.id is null then '{}'::jsonb else private.live_numbers(w.completed) end,
     'startTime', case when w.id is not null and v.is_full then to_char(w.start_time, 'HH24:MI') end,
-    'route', case when v.is_full then r.shared_polyline end,
+    'route', case when e.actor_id = p_viewer or (v.is_full and private.joint_shares_route(e.payload)) then r.shared_polyline end,
     'sessions', case when e.type = 'joint_completed' then coalesce((
       select jsonb_agg(
         jsonb_build_object(
@@ -288,12 +324,8 @@ as $$
       join public.profiles mp on mp.id = m.actor_id
       join public.workouts mw on mw.id = private.try_uuid(m.payload ->> 'workoutId') and mw.user_id = m.actor_id and mw.status = 'completed'
       left join public.workout_routes mr on mr.workout_id = mw.id
-      cross join (
-        select not exists (
-          select 1 from private.post_people(e.id) x (id) join public.profiles xp on xp.id = x.id where xp.visibility <> 'full'
-        ) as all_full
-      ) g
-      where m.type = 'workout_completed' and m.payload ->> 'jointSessionId' = e.payload ->> 'jointSessionId'
+      cross join (select private.joint_shares_route(e.payload) as all_full) g
+      where m.type = 'workout_completed' and m.payload ? 'jointSessionId' and m.payload ->> 'jointSessionId' = e.payload ->> 'jointSessionId'
         and private.can_see_event(p_viewer, m.id)
     ), '[]'::jsonb) end,
     'photos', coalesce((
@@ -301,7 +333,7 @@ as $$
         'id', ph.id, 'userId', ph.user_id, 'displayName', private.display_name_of(ph.user_id)
       ) order by ph.created_at)
       from public.feed_photos ph
-      where ph.event_id = e.id and private.can_see_photo(p_viewer, ph)
+      where ph.event_id = e.id and private.can_see_photo(p_viewer, ph.id)
     ), '[]'::jsonb),
     'social', private.event_social(p_viewer, e.id)
   )
@@ -346,7 +378,7 @@ as $$
       and (p_sport is null or e.payload ->> 'sport' = p_sport)
       and not (e.type = 'workout_completed' and e.payload ? 'jointSessionId' and exists (
         select 1 from public.activity_events j
-        where j.type = 'joint_completed' and j.payload ->> 'jointSessionId' = e.payload ->> 'jointSessionId'
+        where j.type = 'joint_completed' and j.payload ? 'jointSessionId' and j.payload ->> 'jointSessionId' = e.payload ->> 'jointSessionId'
           and j.actor_id in (select user_id from circle)
       ))
     order by e.created_at desc, e.id desc
@@ -356,7 +388,7 @@ as $$
   from me, page;
 $$;
 
--- One post: by its id, by one of my own sessions, or a race's. Null when there is none the caller may see.
+-- One post: by its id, by one of my own sessions (the shared one after a quedada), or a race's. Null when there is none the caller may see.
 create or replace function public.get_feed_post(
   p_event_id uuid default null, p_workout_id uuid default null, p_race_id uuid default null
 )
@@ -372,9 +404,13 @@ as $$
   join public.activity_events e on e.id = coalesce(p_event_id, (
     select x.id from public.activity_events x
     where (x.actor_id = me.id and x.type = 'workout_completed' and x.payload ->> 'workoutId' = p_workout_id::text)
+      or (x.type = 'joint_completed' and x.payload ? 'jointSessionId' and private.can_see_event(me.id, x.id)
+        and x.payload ->> 'jointSessionId' = (
+          select w.joint_session_id::text from public.workouts w where w.id = p_workout_id and w.user_id = me.id and w.status = 'completed'
+        ))
       or (x.actor_id = (select r.user_id from public.races r where r.id = p_race_id)
         and x.type = 'race_added' and x.payload ->> 'raceId' = p_race_id::text)
-    order by x.created_at desc
+    order by x.type = 'joint_completed' desc, x.created_at desc
     limit 1
   ))
   where private.can_see_event(me.id, e.id);
@@ -415,8 +451,91 @@ create trigger activity_events_photos
   before delete on public.activity_events
   for each row execute function private.on_activity_event_delete();
 
--- Sports I keep out of the feed: their sessions are not posted by themselves.
-create or replace function private.on_activity_event_insert()
+-- A photo with an open report is not deleted by its owner, nor with its post: it is hidden until the
+-- review. Deleting a hidden one (the review itself, the purge) or a whole account does delete it.
+create or replace function private.photo_under_review(p_photo uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.user_reports r
+    where r.reviewed_at is null and (r.target_id = p_photo or r.evidence -> 'photoIds' ? p_photo::text)
+  );
+$$;
+
+create or replace function private.on_feed_photo_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.hidden_at is null and private.photo_under_review(old.id)
+    and exists (select 1 from public.profiles p where p.id = old.user_id) then
+    update public.feed_photos ph set hidden_at = now() where ph.id = old.id;
+    return null;
+  end if;
+  return old;
+end;
+$$;
+
+drop trigger if exists feed_photos_keep_reported on public.feed_photos;
+create trigger feed_photos_keep_reported
+  before delete on public.feed_photos
+  for each row execute function private.on_feed_photo_delete();
+
+-- When a friendship ends, what each one left on the other's posts goes: neither could reach it any more.
+create or replace function private.on_friendship_end()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pair uuid[] := array[old.requester_id, old.addressee_id];
+  v_posts uuid[];
+begin
+  if old.status <> 'accepted' or (tg_op = 'UPDATE' and new.status = 'accepted') then
+    return null;
+  end if;
+  for i in 1..2 loop
+    select array_agg(e.id) into v_posts from public.activity_events e where e.actor_id = v_pair[i];
+    delete from public.activity_likes x where x.user_id = v_pair[3 - i] and x.event_id = any (v_posts);
+    delete from public.kudos x where x.user_id = v_pair[3 - i] and x.event_id = any (v_posts);
+    delete from public.activity_comments x where x.user_id = v_pair[3 - i] and x.event_id = any (v_posts);
+    delete from public.feed_photos x where x.user_id = v_pair[3 - i] and x.event_id = any (v_posts) and x.hidden_at is null;
+  end loop;
+  return null;
+end;
+$$;
+
+drop trigger if exists friendships_end on public.friendships;
+create trigger friendships_end
+  after delete or update of status on public.friendships
+  for each row execute function private.on_friendship_end();
+
+-- Slurs against a group of people, and telling someone to kill themselves (App Store guideline 1.2: a
+-- filter before posting). Everyday swearing between friends is not in the list.
+-- shortcut: a word list, so it misses what is spelled on purpose to dodge it; reports cover the rest.
+create or replace function private.is_offensive(p_text text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(translate(lower(p_text), 'áéíóúàèìòùäëïöü', 'aeiouaeiouaeiou') ~ (
+    '\m(maricon(es|a|as)?|bujarras?|travelos?|sudacas?|negratas?|moros? de mierda|negros? de mierda|gitanos? de mierda'
+    || '|mongolic[oa]s?|mongol[oa]s?|subnormal(es)?|suicidate|matate'
+    || '|n[i1]gg(er|a)s?|fag(got)?s?|trann(y|ies)|retards?|chinks?|spics?|kys|kill yourself)\M'
+  ), false);
+$$;
+
+-- Sports I keep out of the feed: their sessions are not posted by themselves, nor the quedada I
+-- organised. A title that would not pass as a comment is not posted: the session keeps it.
+create or replace function private.on_activity_event_write()
 returns trigger
 language plpgsql
 security definer
@@ -424,10 +543,16 @@ set search_path = ''
 as $$
 begin
   -- Depth 2 = the trigger on workouts is posting; publish_workout() inserts directly and always goes through.
-  if new.type = 'workout_completed' and pg_catalog.pg_trigger_depth() > 1 and exists (
+  if tg_op = 'INSERT' and new.type in ('workout_completed', 'joint_completed') and pg_catalog.pg_trigger_depth() > 1 and exists (
     select 1 from public.feed_prefs f where f.user_id = new.actor_id and new.payload ->> 'sport' = any (f.hidden_sports)
   ) then
     return null;
+  end if;
+  if private.is_offensive(new.payload ->> 'title') then
+    new.payload := new.payload - 'title';
+  end if;
+  if private.is_offensive(new.payload ->> 'name') then
+    new.payload := new.payload - 'name';
   end if;
   return new;
 end;
@@ -435,8 +560,8 @@ $$;
 
 drop trigger if exists activity_events_hidden_sports on public.activity_events;
 create trigger activity_events_hidden_sports
-  before insert on public.activity_events
-  for each row execute function private.on_activity_event_insert();
+  before insert or update of payload on public.activity_events
+  for each row execute function private.on_activity_event_write();
 
 create or replace function public.my_hidden_sports()
 returns jsonb
@@ -548,8 +673,37 @@ begin
 end;
 $$;
 
--- The bytes of a `data:image/jpeg;base64,…` photo, checked to be a JPEG of `p_max` bytes at most.
-create or replace function private.jpeg_bytes(p_image text, p_max int default 45000)
+-- The longest side a JPEG declares in its header; null when it has no valid one.
+create or replace function private.jpeg_side(p_bytes bytea)
+returns int
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_pos int := 2;
+  v_marker int;
+  v_height int;
+  v_width int;
+begin
+  for i in 1..100 loop
+    exit when v_pos + 9 > octet_length(p_bytes) or get_byte(p_bytes, v_pos) <> 255;
+    v_marker := get_byte(p_bytes, v_pos + 1);
+    if v_marker between 192 and 207 and v_marker not in (196, 200, 204) then
+      v_height := get_byte(p_bytes, v_pos + 5) * 256 + get_byte(p_bytes, v_pos + 6);
+      v_width := get_byte(p_bytes, v_pos + 7) * 256 + get_byte(p_bytes, v_pos + 8);
+      return case when least(v_height, v_width) > 0 then greatest(v_height, v_width) end;
+    end if;
+    exit when v_marker in (217, 218);
+    v_pos := v_pos + 2 + get_byte(p_bytes, v_pos + 2) * 256 + get_byte(p_bytes, v_pos + 3);
+  end loop;
+  return null;
+end;
+$$;
+
+-- The bytes of a `data:image/jpeg;base64,…` photo, checked to be a JPEG of `p_max` bytes and `p_side`
+-- pixels at most: a small file can declare a size that would fill a phone's memory.
+create or replace function private.jpeg_bytes(p_image text, p_max int default 45000, p_side int default 400)
 returns bytea
 language plpgsql
 immutable
@@ -565,23 +719,44 @@ begin
       v_bytes := null;
     end;
   end if;
-  if v_bytes is null or octet_length(v_bytes) not between 100 and p_max or substring(v_bytes from 1 for 3) <> '\xffd8ff'::bytea then
+  if v_bytes is null or octet_length(v_bytes) not between 100 and p_max or substring(v_bytes from 1 for 3) <> '\xffd8ff'::bytea
+    or coalesce(private.jpeg_side(v_bytes), p_side + 1) > p_side then
     perform private.raise_error('validation', 'La foto no es válida');
   end if;
   return v_bytes;
 end;
 $$;
 
--- 30 photos a day per person, of any kind.
-create or replace function private.require_photo_quota(p_user uuid)
+-- One more of something today, or 'rate_limited' past p_limit (the count goes back with the failed call).
+create or replace function private.count_today(p_user uuid, p_what text, p_limit int, p_message text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_used int;
+begin
+  insert into public.feed_usage as u (user_id, what) values (p_user, p_what)
+  on conflict (user_id, what, day) do update set used = u.used + 1
+  returning u.used into v_used;
+  if v_used > p_limit then
+    perform private.raise_error('rate_limited', p_message);
+  end if;
+end;
+$$;
+
+-- 30 faces and 10 photos of sessions a day per person, and 20 MB in all.
+create or replace function private.require_photo_quota(p_user uuid, p_what text default 'face')
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
-  if (select count(*) from public.feed_photos ph where ph.user_id = p_user and ph.created_at > now() - interval '1 day') >= 30 then
-    perform private.raise_error('rate_limited', 'Has hecho muchas fotos hoy. Inténtalo mañana.');
+  perform private.count_today(p_user, p_what, case p_what when 'post' then 10 else 30 end, 'Has subido muchas fotos hoy. Inténtalo mañana.');
+  if (select sum(octet_length(ph.image)) from public.feed_photos ph where ph.user_id = p_user) > 20000000 then
+    perform private.raise_error('rate_limited', 'Tienes demasiadas fotos. Quita alguna de tus entrenos.');
   end if;
 end;
 $$;
@@ -792,12 +967,12 @@ begin
     perform private.raise_error('forbidden', 'Solo puedes poner fotos en tus publicaciones');
   end if;
   if p_image is not null then
-    perform private.require_photo_quota(v_me);
+    perform private.require_photo_quota(v_me, 'post');
   end if;
   delete from public.feed_photos ph where ph.event_id = p_event_id and ph.user_id = v_me and ph.hidden_at is null;
   if p_image is not null then
     insert into public.feed_photos (user_id, kind, event_id, image)
-    values (v_me, 'post', p_event_id, private.jpeg_bytes(p_image, 200000));
+    values (v_me, 'post', p_event_id, private.jpeg_bytes(p_image, 200000, 1100));
   end if;
 end;
 $$;
@@ -814,10 +989,10 @@ as $$
   select private.photo_data_url(ph.image)
   from me
   join public.feed_photos ph on ph.id = p_photo_id
-  where private.can_see_photo(me.id, ph);
+  where private.can_see_photo(me.id, ph.id);
 $$;
 
--- All but the saved ones are kept 30 days; a reported one, at most the same.
+-- All but the saved ones are kept 30 days, and a hidden one 30 days more, never before its review.
 create or replace function private.purge_feed_photos()
 returns integer
 language plpgsql
@@ -828,9 +1003,11 @@ declare
   v_count integer;
 begin
   delete from public.feed_photos ph
-  where (ph.kind <> 'saved' and ph.created_at < now() - interval '30 days')
-    or ph.hidden_at < now() - interval '30 days';
+  where ((ph.kind <> 'saved' and ph.hidden_at is null and ph.created_at < now() - interval '30 days')
+      or ph.hidden_at < now() - interval '30 days')
+    and not private.photo_under_review(ph.id);
   get diagnostics v_count = row_count;
+  delete from public.feed_usage u where u.day < current_date - 1;
   return v_count;
 end;
 $$;
@@ -895,23 +1072,27 @@ as $$
   end;
 $$;
 
--- Slurs against a group of people, and telling someone to kill themselves, are refused in any comment
--- (App Store guideline 1.2: a filter before posting). Everyday swearing between friends is not.
--- shortcut: a word list, so it misses what is spelled on purpose to dodge it; reports cover the rest.
+-- Refuses offensive words in the columns named by the trigger, when they are new.
 create or replace function private.reject_offensive()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_column text;
+  v_text text;
 begin
-  if translate(lower(new.body), 'áéíóúàèìòùäëïöü', 'aeiouaeiouaeiou') ~ (
-    '\m(maricon(es|a|as)?|bujarras?|travelos?|sudacas?|negratas?|moros? de mierda|negros? de mierda|gitanos? de mierda'
-    || '|mongolic[oa]s?|mongol[oa]s?|subnormal(es)?|suicidate|matate'
-    || '|n[i1]gg(er|a)s?|fag(got)?s?|trann(y|ies)|retards?|kikes?|chinks?|spics?|kys|kill yourself)\M'
-  ) then
-    perform private.raise_error('validation', 'Ese mensaje no se puede enviar. Cámbialo.');
-  end if;
+  foreach v_column in array tg_argv loop
+    v_text := to_jsonb(new) ->> v_column;
+    if tg_op = 'UPDATE' then
+      continue when v_text is not distinct from to_jsonb(old) ->> v_column;
+    end if;
+    if private.is_offensive(v_text) then
+      perform private.raise_error('validation', case v_column
+        when 'body' then 'Ese mensaje no se puede enviar. Cámbialo.' else 'Ese texto no se puede usar. Cámbialo.' end);
+    end if;
+  end loop;
   return new;
 end;
 $$;
@@ -919,14 +1100,41 @@ $$;
 drop trigger if exists activity_comments_filter on public.activity_comments;
 create trigger activity_comments_filter
   before insert on public.activity_comments
-  for each row execute function private.reject_offensive();
+  for each row execute function private.reject_offensive('body');
 drop trigger if exists joint_session_comments_filter on public.joint_session_comments;
 create trigger joint_session_comments_filter
   before insert on public.joint_session_comments
-  for each row execute function private.reject_offensive();
+  for each row execute function private.reject_offensive('body');
+drop trigger if exists joint_sessions_filter on public.joint_sessions;
+create trigger joint_sessions_filter
+  before insert or update of title, notes on public.joint_sessions
+  for each row execute function private.reject_offensive('title', 'notes');
+drop trigger if exists profiles_name_filter on public.profiles;
+create trigger profiles_name_filter
+  before update of display_name on public.profiles
+  for each row execute function private.reject_offensive('display_name');
 
--- At most 5 comments a minute per person and 300 per post. The author, whoever trained with them,
--- whoever already commented and whoever is named with @ hear about it, as long as they can still see
+-- A deleted comment takes its notifications with it: they carry its words.
+create index if not exists notifications_comment_idx on public.notifications ((data ->> 'commentId')) where data ? 'commentId';
+create or replace function private.on_event_comment_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.notifications n where n.data ? 'commentId' and n.data ->> 'commentId' = old.id::text;
+  return null;
+end;
+$$;
+
+drop trigger if exists activity_comments_forget on public.activity_comments;
+create trigger activity_comments_forget
+  after delete on public.activity_comments
+  for each row execute function private.on_event_comment_delete();
+
+-- At most 5 comments a minute and 100 a day per person, and 300 per post. The author, whoever trained with them,
+-- whoever already commented and up to 5 people named with @ hear about it, as long as they can still see
 -- the post and have not asked to hear no more of it.
 create or replace function public.add_event_comment(p_event_id uuid, p_body text)
 returns jsonb
@@ -939,6 +1147,9 @@ declare
   v_author uuid := private.require_event(v_me, p_event_id);
   v_body text := private.trim_text(coalesce(p_body, ''));
   v_named uuid[];
+  v_title text;
+  v_data jsonb;
+  v_to uuid;
   e public.activity_events%rowtype;
   c public.activity_comments%rowtype;
 begin
@@ -954,34 +1165,54 @@ begin
   if (select count(*) from public.activity_comments x where x.event_id = p_event_id) >= 300 then
     perform private.raise_error('conflict', 'Esta publicación ya tiene demasiados comentarios');
   end if;
+  perform private.count_today(v_me, 'comment', 100, 'Has escrito muchos comentarios hoy. Inténtalo mañana.');
 
   insert into public.activity_comments (event_id, user_id, body) values (p_event_id, v_me, v_body) returning * into c;
 
   select * into e from public.activity_events where id = p_event_id;
   -- A username may end in a dot, and so may a sentence.
-  select array_agg(p.id) into v_named
-  from regexp_matches(lower(v_body), '@([a-z0-9_.]{3,24})', 'g') m
-  join public.profiles p on p.username in (m[1], rtrim(m[1], '.'));
+  select array_agg(x.id) into v_named
+  from (
+    select distinct p.id
+    from regexp_matches(lower(v_body), '@([a-z0-9_.]{3,24})', 'g') m
+    join public.profiles p on p.username in (m[1], rtrim(m[1], '.'))
+    limit 5
+  ) x;
 
   -- Type 'joint_comment' (any comment): installed builds know it and open Juntos; this one opens the post by eventId.
-  insert into public.notifications (user_id, type, title, body, data)
-  select r.id, 'joint_comment',
-    left(private.display_name_of(v_me) || case
-      when r.id = any (v_named) then ' te ha mencionado en un comentario'
-      when r.id = v_author then ' ha comentado ' || private.post_noun(e.type, 'tu')
+  -- While the last one about the post is unread it is rewritten, without another push. A mention always gets its own.
+  v_data := jsonb_build_object('url', '/together', 'eventId', e.id, 'commentId', c.id, 'fromUserId', v_me);
+  for v_to in
+    select r.id
+    from (
+      select x.id from private.post_people(e.id) x (id)
+      union
+      select x.user_id from public.activity_comments x where x.event_id = e.id
+      union
+      select unnest(v_named)
+    ) r
+    where r.id <> v_me and private.wants_news(r.id, e.id, v_me)
+  loop
+    v_title := left(private.display_name_of(v_me) || case
+      when v_to = any (v_named) then ' te ha mencionado en un comentario'
+      when v_to = v_author then ' ha comentado ' || private.post_noun(e.type, 'tu')
       when v_me = v_author then ' ha comentado ' || private.post_noun(e.type, 'su')
       else ' ha comentado ' || private.post_noun(e.type, null, private.display_name_of(v_author))
-    end, 120),
-    v_body,
-    jsonb_build_object('url', '/together', 'eventId', e.id, 'fromUserId', v_me)
-  from (
-    select x.id from private.post_people(e.id) x (id)
-    union
-    select x.user_id from public.activity_comments x where x.event_id = e.id
-    union
-    select unnest(v_named)
-  ) r
-  where r.id <> v_me and private.wants_news(r.id, e.id, v_me);
+    end, 120);
+    if v_to = any (v_named) then
+      perform private.notify(v_to, 'joint_comment', v_title, v_body, v_data || '{"mention": true}'::jsonb);
+      continue;
+    end if;
+    update public.notifications n set title = v_title, body = v_body, data = v_data, created_at = now()
+    where n.id = (
+      select x.id from public.notifications x
+      where x.user_id = v_to and x.type = 'joint_comment' and x.data ->> 'eventId' = e.id::text and not x.data ? 'mention' and x.read_at is null
+      order by x.created_at desc limit 1
+    );
+    if not found then
+      perform private.notify(v_to, 'joint_comment', v_title, v_body, v_data);
+    end if;
+  end loop;
 
   return private.comment_json(v_me, c);
 end;
@@ -1100,6 +1331,7 @@ as $$
 declare
   v_me uuid := private.require_uid();
   v_details text := nullif(btrim(coalesce(p_details, '')), '');
+  v_evidence jsonb;
 begin
   if p_user is null or not exists (select 1 from public.profiles p where p.id = p_user) then
     perform private.raise_error('not_found', 'No encontramos a esa persona');
@@ -1121,22 +1353,41 @@ begin
     perform private.raise_error('rate_limited', 'Has enviado muchas denuncias hoy. Inténtalo mañana.');
   end if;
 
-  -- A reported photo disappears for everyone right away: only someone who can see it can do that.
+  -- What is reported has to be theirs and visible to me, and is kept with the report in case its
+  -- author deletes it before the review.
   if p_context = 'photo' then
-    update public.feed_photos ph set hidden_at = now()
-    where ph.id = p_target and ph.user_id = p_user and private.can_see_photo(v_me, ph);
-    if not found then
+    if not exists (
+      select 1 from public.feed_photos ph where ph.id = p_target and ph.user_id = p_user and private.can_see_photo(v_me, ph.id)
+    ) then
       perform private.raise_error('not_found', 'Esa foto ya no existe');
+    end if;
+    -- It disappears for everyone right away. Only for me when it was already reviewed, or past 5 a
+    -- day: reporting must not serve to silence a friend.
+    if not exists (select 1 from public.user_reports r where r.context = 'photo' and r.target_id = p_target and r.reviewed_at is not null)
+      and (select count(*) from public.user_reports r
+           where r.reporter_id = v_me and r.context = 'photo' and r.created_at > now() - interval '1 day') < 5 then
+      update public.feed_photos ph set hidden_at = now() where ph.id = p_target;
+    end if;
+  elsif p_context = 'post' then
+    select jsonb_build_object('type', e.type, 'payload', e.payload, 'photoIds', coalesce((
+      select jsonb_agg(ph.id) from public.feed_photos ph where ph.event_id = e.id and ph.hidden_at is null
+    ), '[]'::jsonb)) into v_evidence
+    from public.activity_events e
+    where e.id = p_target and e.actor_id = p_user and private.can_see_event(v_me, e.id);
+    if v_evidence is null then
+      perform private.raise_error('not_found', 'Esa publicación ya no está disponible');
+    end if;
+  elsif p_context = 'post_comment' then
+    select jsonb_build_object('body', c.body, 'eventId', c.event_id) into v_evidence
+    from public.activity_comments c
+    where c.id = p_target and c.user_id = p_user and private.can_see_event(v_me, c.event_id);
+    if v_evidence is null then
+      perform private.raise_error('not_found', 'Ese comentario ya no existe');
     end if;
   end if;
 
-  -- The words are kept with the report, in case their author deletes them before the review.
-  if p_context = 'post_comment' and v_details is null then
-    select left(c.body, 500) into v_details from public.activity_comments c where c.id = p_target and c.user_id = p_user;
-  end if;
-
-  insert into public.user_reports (reporter_id, reported_id, reason, context, target_id, details)
-  values (v_me, p_user, p_reason, p_context, p_target, v_details);
+  insert into public.user_reports (reporter_id, reported_id, reason, context, target_id, details, evidence)
+  values (v_me, p_user, p_reason, p_context, p_target, v_details, v_evidence);
 end;
 $$;
 
@@ -1251,15 +1502,23 @@ revoke all on function
   private.can_see_event(uuid, uuid),
   private.require_event(uuid, uuid),
   private.post_people(uuid),
-  private.can_see_photo(uuid, public.feed_photos),
+  private.joint_shares_route(jsonb),
+  private.can_see_photo(uuid, uuid),
+  private.photo_under_review(uuid),
+  private.on_feed_photo_delete(),
+  private.on_friendship_end(),
+  private.is_offensive(text),
+  private.jpeg_side(bytea),
+  private.count_today(uuid, text, int, text),
+  private.on_event_comment_delete(),
   private.event_social(uuid, uuid),
   private.live_numbers(jsonb),
   private.feed_post(uuid, public.activity_events),
   private.on_activity_event_delete(),
-  private.on_activity_event_insert(),
+  private.on_activity_event_write(),
   private.require_reactable(uuid, uuid),
-  private.jpeg_bytes(text, int),
-  private.require_photo_quota(uuid),
+  private.jpeg_bytes(text, int, int),
+  private.require_photo_quota(uuid, text),
   private.on_reaction_photo_dropped(),
   private.photo_data_url(bytea),
   private.purge_feed_photos(),

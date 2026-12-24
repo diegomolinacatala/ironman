@@ -13,7 +13,7 @@ import { Button, ErrorNotice, Loading, radius, space } from '@/ui';
 import { showNotice } from './confirm';
 import { FeedPhoto } from './FeedPhoto';
 import { usePeople } from './people';
-import { PostConversation } from './PostConversation';
+import { PostConversation, useCommentField } from './PostConversation';
 import { isMyPost } from './postModel';
 import { SocialBar } from './SocialBar';
 import { usePostActions } from './usePostActions';
@@ -24,6 +24,7 @@ export function ActivitySocial(ref: { eventId: UUID } | { workoutId: UUID }) {
   const people = usePeople();
   const actions = usePostActions(people, useToday());
   const post = query.data;
+  const field = useCommentField(post?.id ?? '');
 
   if (query.isLoading) return <Loading label="Cargando reacciones" />;
   if (query.error) return <ErrorNotice message={errorMessage(query.error, 'No se han podido cargar las reacciones.')} onRetry={() => void query.refetch()} />;
@@ -46,12 +47,13 @@ export function ActivitySocial(ref: { eventId: UUID } | { workoutId: UUID }) {
     <>
       <View style={styles.top}>
         {post.photos.map((p) => (
-          <FeedPhoto key={p.id} photoId={p.id} label={`Foto de ${p.displayName}`} style={styles.photo} />
+          <FeedPhoto key={p.id} photoId={p.id} label={`Foto de ${p.displayName}`} style={styles.photo} retry />
         ))}
         {mine && !hasMyPhoto ? <Button label="Añadir foto" icon="camera" variant="secondary" onPress={() => actions.onPhoto(post)} fullWidth /> : null}
-        <SocialBar post={{ ...post, social: { ...post.social, reactions: [] } }} myId={people.myId} onReact={() => actions.onReact(post)} onShare={mine ? () => actions.onShare(post) : undefined} onMenu={() => actions.onMenu(post)} />
+        <SocialBar post={post} people={people} hideFaces onReact={() => actions.onReact(post)} onShare={mine ? () => actions.onShare(post) : undefined} onMenu={() => actions.onMenu(post)} />
       </View>
-      <PostConversation post={post} people={people} />
+      <PostConversation post={post} people={people} onReply={field.reply} />
+      {field.element}
       {actions.element}
     </>
   );

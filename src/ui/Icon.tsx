@@ -120,6 +120,7 @@ const ICONS = {
   // Social feed (2026-12-24)
   comment: { ios: 'bubble.left', md: 'chat_bubble' },
   react: { ios: 'face.smiling', md: 'add_reaction' },
+  filter: { ios: 'line.3.horizontal.decrease', md: 'filter_list' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

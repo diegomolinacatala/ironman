@@ -107,27 +107,30 @@ export function usePostActions(people: People, today: ISODate, onGone?: () => vo
         : [
             {
               label: `Silenciar a ${target.displayName}`,
-              onPress: () => void run(() => muteFriend.mutateAsync({ friendId: target.userId, muted: true }), 'No se ha podido silenciar'),
+              onPress: () =>
+                void run(async () => {
+                  await muteFriend.mutateAsync({ friendId: target.userId, muted: true });
+                  showNotice(`No verás los entrenos de ${target.displayName}`, 'Se cambia en su pantalla, en ⋯.');
+                }, 'No se ha podido silenciar'),
             },
             { label: 'Denunciar publicación', onPress: () => moderation.report(target, 'post', post.id) },
-            { label: 'Bloquear', destructive: true, onPress: () => void moderation.block(target, onGone) },
+            { label: `Bloquear a ${target.displayName}`, destructive: true, onPress: () => void moderation.block(target, onGone) },
           ]),
     ];
   };
 
   const onMenu = (post: FeedPost) => {
     const { muted } = post.social;
-    menu.open({
-      title: 'Publicación',
-      actions: [
+    const all: SheetAction[] = [
         ...(isMyPost(post, myId) ? mineActions(post) : []),
         {
           label: muted ? 'Recibir avisos' : 'No recibir avisos',
           onPress: () => void run(() => mutePost.mutateAsync({ eventId: post.id, muted: !muted }), 'No se ha podido guardar'),
         },
         ...othersActions(post),
-      ],
-    });
+    ];
+    // What cannot be undone, last.
+    menu.open({ title: 'Publicación', actions: [...all.filter((a) => !a.destructive), ...all.filter((a) => a.destructive)] });
   };
 
   // The cards are memoised: they get handlers that never change and always call the latest ones.
@@ -143,7 +146,7 @@ export function usePostActions(people: People, today: ISODate, onGone?: () => vo
     element: (
       <>
         <ReactionSheet key={`react-${reacting.key}`} post={reacting.value} myId={myId} visible={reacting.visible} onClose={reacting.close} />
-        <ShareSheet post={sharing.value} today={today} visible={sharing.visible} onClose={sharing.close} />
+        <ShareSheet post={sharing.value} myId={myId} today={today} visible={sharing.visible} onClose={sharing.close} />
         {menu.element}
       </>
     ),

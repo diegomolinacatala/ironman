@@ -3,7 +3,7 @@ import { describe, expect, test } from '@jest/globals';
 import type { FeedPostSession, WeekStanding } from '@/domain/types';
 import { ALEX, feedItem, ME, notification } from '@/features/together/__tests__/fixtures';
 
-import { canRespond, isMyPost, postToLikeBack, reactionFor, sessionOf, sessionStats, teamWeek } from '../postModel';
+import { canRespond, isMyPost, mySessionOf, postToLikeBack, reactionFor, sessionOf, sessionStats, teamWeek } from '../postModel';
 
 const TODAY = '2026-10-26';
 const read = (sport: Parameters<typeof sessionStats>[0], numbers: Parameters<typeof sessionStats>[1]) =>
@@ -25,6 +25,12 @@ describe('the numbers of a card', () => {
     expect(sessionOf(together, TODAY)?.route).toBe('abc');
     expect(sessionOf(feedItem({ type: 'race_added' }), TODAY)).toBeNull();
   });
+});
+
+test('what I share after a quedada is what I did, not the plan nor the track of a friend', () => {
+  const sessions = [{ userId: ALEX, sport: 'run', durationMin: 47, distanceM: 9000, score: null, route: 'suya' }, { userId: ME, sport: 'run', durationMin: 52, distanceM: 10000, score: 90, route: null }] as FeedPostSession[];
+  const post = feedItem({ type: 'joint_completed', payload: { sport: 'run', durationMin: 60 }, sessions });
+  expect(mySessionOf(post, TODAY, ME)).toMatchObject({ numbers: { durationMin: 52, distanceM: 10000 }, route: null });
 });
 
 describe('who does what', () => {
@@ -50,8 +56,9 @@ describe('who does what', () => {
   test('«Devolver» likes the newest session of whoever liked mine', () => {
     const news = notification({ type: 'kudos', data: { fromUserIds: [ALEX] } });
     const liked = feedItem({ id: 'f2', social: { ...feedItem().social, liked: true } });
-    expect(postToLikeBack(news, [liked, feedItem()])?.id).toBe('f1');
-    expect(postToLikeBack(news, [liked])).toBeNull();
+    expect(postToLikeBack(news, [feedItem(), liked])?.id).toBe('f1');
+    // Once liked it is done: never an older one.
+    expect(postToLikeBack(news, [liked, feedItem()])).toBeNull();
     expect(postToLikeBack({ ...news, data: { fromUserIds: [ALEX, 'other'] } }, [feedItem()])).toBeNull();
     expect(postToLikeBack({ ...news, type: 'joint_comment' }, [feedItem()])).toBeNull();
   });
