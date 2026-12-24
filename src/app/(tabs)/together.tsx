@@ -3,7 +3,7 @@
  * nothing older; «Agenda», what we have coming up and my races (§7). Whatever waits for an answer goes first in both.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type { ListViewToken } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -25,7 +25,7 @@ import { splitSessions } from '@/features/together/jointModel';
 import { openJointNew } from '@/features/together/navigation';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
-import { ErrorNotice, List, Loading, Screen, Section, Segmented, space, type ScreenProps } from '@/ui';
+import { ErrorNotice, List, Loading, Screen, Segmented, space, type ScreenProps } from '@/ui';
 
 type View = 'feed' | 'agenda';
 const VIEWS: { value: View; label: string }[] = [
@@ -49,7 +49,8 @@ export default function TogetherScreen() {
   const actions = usePostActions(people, today);
   // The cards on screen: only those load their map.
   const [live, setLive] = useState<ReadonlySet<UUID>>(new Set());
-  const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => setLive(new Set(viewableItems.map((v) => (v.item as FeedPost).id))), []);
+  // In a state, never replaced: the list refuses a new function here.
+  const [onViewable] = useState(() => ({ viewableItems }: { viewableItems: ListViewToken[] }) => setLive(new Set(viewableItems.map((v) => (v.item as FeedPost).id))));
   const notifications = useNotifications();
   const joint = useJointSessions(upcomingJointRange(today));
   const open = useOpenJointSessions(openRange(today));
@@ -130,11 +131,7 @@ export default function TogetherScreen() {
         {!friends.isLoading && !friends.error && !hasFriends ? (
           <NoFriendsState username={profile.data?.username ?? null} onAdd={goAdd} />
         ) : null}
-        {hasFriends ? (
-          <Section title="Amigos">
-            <FriendsRow friends={accepted} onAdd={goAdd} />
-          </Section>
-        ) : null}
+        {hasFriends ? <FriendsRow friends={accepted} onAdd={goAdd} /> : null}
 
         {feedView ? (
           <>

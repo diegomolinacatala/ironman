@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { FeedPost, FeedPostSession, ISODate } from '@/domain/types';
 import { useChartWidth } from '@/features/progress/useChartWidth';
-import { Avatar, Divider, Icon, IconButton, Metric, Text, haptics, radius, space, sportIcon, useTheme } from '@/ui';
+import { Avatar, Divider, Icon, IconButton, Metric, Text, fonts, haptics, radius, space, sportIcon, useTheme } from '@/ui';
 
 import { FeedPhoto } from './FeedPhoto';
 import { describeFeedItem } from './feedText';
@@ -53,7 +53,7 @@ function Stats({ session }: { session: SessionPost }) {
 function Together({ sessions, people }: { sessions: readonly FeedPostSession[]; people: People }) {
   return (
     <View>
-      {sessions.map((s, index) => (
+      {[...sessions].sort((a, b) => Number(b.userId === people.myId) - Number(a.userId === people.myId)).map((s, index) => (
         <View key={s.userId}>
           {index > 0 ? <Divider /> : null}
           <View style={styles.person} accessible>
@@ -128,9 +128,19 @@ export const PostCard = memo(function PostCard({ post, people, today, live, onMe
       <View style={styles.header}>
         <Avatar name={post.actor.displayName} photo={people.photoOf(post.actor.id)} size={40} />
         <View style={styles.flex}>
-          <Text variant="bodyStrong">{news ? `${news.actor} ${news.action}` : names}</Text>
+          {news ? (
+            <Text variant="callout">
+              <Text variant="callout" style={styles.strong}>
+                {news.actor}
+              </Text>{' '}
+              {news.action}
+            </Text>
+          ) : (
+            <Text variant="bodyStrong">{names}</Text>
+          )}
+          {news?.detail ? <Text variant="callout">{news.detail}</Text> : null}
           <Text variant="caption" color="textMuted">
-            {news ? [news.detail, when].filter(Boolean).join(' · ') : when}
+            {when}
           </Text>
         </View>
         {session ? <Icon name={sportIcon(session.sport)} size={22} color={sport(session.sport).base} /> : null}
@@ -181,11 +191,11 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   flex: { flex: 1 },
   summary: { gap: space.sm },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, rowGap: space.sm },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.sm },
   person: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   media: { flexDirection: 'row', gap: space.sm },
   photo: { aspectRatio: 16 / 9, borderRadius: radius.md },
   comment: { minHeight: 44, justifyContent: 'center', gap: 2, paddingBottom: space.sm },
-  strong: { fontWeight: '600' },
+  strong: { fontFamily: fonts.bodySemibold },
   pressed: { opacity: 0.6 },
 });

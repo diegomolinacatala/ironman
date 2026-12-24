@@ -23,8 +23,8 @@ En RoadTo solo ves lo que comparten tus amigos (calendario, quedadas, mensajes, 
 
 Si alguien lo hace:
 
-- **Denúnciale**: en su pantalla (⋯ → *Denunciar*), en su solicitud de amistad o manteniendo pulsado su
-  mensaje en una quedada.
+- **Denúnciale**: en su pantalla (⋯ → *Denunciar*), en su solicitud de amistad, en el ⋯ de su publicación o de su
+  comentario, al abrir su foto o manteniendo pulsado su mensaje en una quedada. Una foto denunciada se oculta al momento.
 - **Bloquéale**: dejaréis de ser amigos y no podrá volver a enviarte solicitudes.
 
 Revisamos cada denuncia **en menos de 24 horas**. Si incumple estas normas borramos el contenido y

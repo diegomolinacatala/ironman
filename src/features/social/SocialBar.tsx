@@ -109,7 +109,7 @@ export function SocialBar({ post, myId, onReact, onComment, onShare, onMenu }: S
 const styles = StyleSheet.create({
   faces: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, minHeight: 44 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginHorizontal: -space.sm },
-  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 44, minHeight: 44, paddingHorizontal: space.sm },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 44, minHeight: 44, paddingHorizontal: space.sm },
   count: { fontFamily: fonts.bodySemibold, fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.6 },
   flex: { flex: 1 },

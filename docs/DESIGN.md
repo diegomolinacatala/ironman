@@ -98,7 +98,7 @@ Every rule here exists because the athlete noticed its absence.
 - Buttons: one or two words, a verb: «Hecho», «Aceptar», «Guardar», «Planificar».
 - Empty state: one line and one button. Error: what failed and «Reintentar».
 - Coach-written text (briefing, verdicts) shows its first sentence; the rest after «Leer más».
-- No exclamation marks, no em dashes, no emoji, no uppercase labels. The one exception is the six feed stickers (`features/social/stickers.ts`): there the emoji is the content, not copy. Likewise gold, silver and bronze exist only on the medals of Monday's podium (`features/social/Podium.tsx`).
+- No exclamation marks, no em dashes, no emoji, no uppercase labels. The one exception is the six feed stickers (`domain/stickers.ts`): there the emoji is the content, not copy. Likewise gold, silver and bronze exist only on the medals of Monday's podium (`features/social/Podium.tsx`).
 - Accessibility labels may say more than the screen does.
 - Legal, health and AI-consent texts keep their meaning in full: shorten their surroundings, not them.
 
@@ -106,7 +106,7 @@ Every rule here exists because the athlete noticed its absence.
 
 | Piece | What |
 | --- | --- |
-| `Screen` | large title, optional `headerRight`, compact bar on scroll, gutter 20, section gap 32 |
+| `Screen` | large title, optional `headerRight`, compact bar on scroll, gutter 20, section gap 32. `renderList` for an endless list |
 | `Section` | `title?`, `action?: {label, onPress}`, children, 12 gap |
 | `List` + `ListRow` | `surface`, radius 16, hairlines. Row: optional bare glyph, title, `value` at the right, chevron. 52 pt min |
 | `Metric` | number + unit + small label, tabular |
@@ -164,12 +164,18 @@ targets. Objective in one sentence, keys as a short list. Done: plan vs done in 
 sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
 
 ### Juntos
-Invites and requests as compact rows with «Aceptar» / «No». Friends as a row of avatars (add = «+»), tap → both
-agendas, with that friend's races on top («La corréis los dos» on the shared ones). «Próximas»: upcoming sessions
-together, «Proponer» as section action. «Mis carreras»: the next one big, up to three more as rows, «Con Nico» on the
-ones a friend also runs; it is the one place for my races (Hoy's countdown, Progreso's race line and Temporada only
-link to them). Nobody else's races here. «Actividad»: the feed, visible,
-latest five, «Ver más».
+Segmented Actividad / Agenda. In both, first what waits for an answer: invites and requests as compact rows with
+«Aceptar» / «No». Then friends as a row of avatars without a title (add = «+»), tap → both agendas, with that friend's races on
+top («La corréis los dos» on the shared ones; tap = its post, to cheer).
+- **Actividad**: one line with the week of everyone together and its bar, sport chips and the feed: newest first, no end until
+  «No hay más». A card: who and when, sport glyph in `base`, title, up to four `Metric`s, the map and the photos (one fills the
+  width, several slide sideways), the faces that reacted, then heart, reaction and comment, and the last comment. Together = one card with
+  one line per person. News (a race, a quedada) = one line of text, no image. No card animates. The heart is `danger` when mine, with its count.
+- **Reaction sheet**: the six stickers in a row (my face on the ones I have a photo for), «Foto ahora» as the one primary, «Tus fotos».
+  A face is round with its sticker on the corner, or a bolt when the photo was taken for that post.
+- **Agenda**: «Próximas», upcoming sessions together, «Proponer» as section action. «Mis carreras»: the next one big, up to three
+  more as rows, «Con Nico» on the ones a friend also runs; it is the one place for my races (Hoy's countdown, Progreso's race
+  line and Temporada only link to them). Nobody else's races here.
 
 ### Progreso
 No folds. Race line (days and predicted time). Then real charts in full width, each with one big number:

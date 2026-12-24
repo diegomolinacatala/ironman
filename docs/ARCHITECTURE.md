@@ -381,6 +381,7 @@ username `u` + 8 hex chars and display_name from email local part / `raw_user_me
 | `list_feed(p_limit int default 30)` | `table(id, actor_id, actor_username, actor_display_name, actor_avatar_url, actor_sports, type, payload, created_at, kudos_count, has_kudoed)` | Own + friends' events. |
 | `toggle_kudos(p_event_id uuid)` | `boolean` (now kudoed?) | Event must be visible. Kept for installed builds: a kudos is the 'clap' sticker (§31). |
 | `react_to_event(p_event_id uuid, p_sticker text default null)` | `text` (sticker left, null = none) | §31. One sticker per person and event; null or the same sticker removes it. |
+| `feed_page`, `get_feed_post`, `like_event`, `set_event_reaction`, `*_event_comment`, `set_post_photo`, `get_feed_photo`… | | §38: the whole social feed of the app. `list_feed`, `toggle_kudos` and `react_to_event` stay only for installed builds. |
 | `set_workout_score(p_workout_id uuid, p_score int)` | `void` | §31. Merges `score` into `completed` of the caller's completed workout. |
 | `get_feed_activity(p_event_id uuid)` | `jsonb` | §31. A completed session of the feed with its numbers; null when not visible. `route` (§32) only for the athlete and for a `full` friend. |
 | `week_standings(p_week_start date, p_weeks int default 1)` | `table(user_id, username, display_name, avatar_url, sports, week_start, planned, completed, excused, excused_days, avg_score)` | §31. Caller + friends who are not 'busy'; counts only. |
@@ -1276,3 +1277,40 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
   when the question is about eating (`food` topic in `coach/topics.ts`). `get_planning_context` always includes `food`. Prompts are unchanged.
 - **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
 - **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.
+
+## 38. Social feed (2026-12-24)
+
+Migrations `20261226000200_social_feed.sql` and `20261226000210_social_feed_platform.sql` (the cron job `rti-photo-purge`, 03:20). Deploy both before the app;
+no function changes. Tests: `supabase/tests/social-feed.test.ts`, `src/data/__tests__/demoFeed.test.ts`, `features/social/__tests__/postModel.test.ts`,
+`features/together/__tests__/screens.test.tsx`. Why each thing is in or out: `docs/research/07-feed-social.md`.
+
+**Server** (tables have no client access: only `security definer` RPCs)
+
+| What | How |
+|---|---|
+| Feed | `feed_page(p_before, p_before_id, p_limit, p_sport)`: my posts and my friends', newest first, keyset pages. `get_feed_post(event \| workout \| race)` for one. Same visibility rules as `list_feed`; people outside my friends lose their name and photo |
+| Quedada | A `joint_completed` post stands for the individual ones, with everyone's numbers in `sessions`. The map only when **every** participant shares `full`, and always `shared_polyline` |
+| Like | `activity_likes`, `like_event(p_event_id, p_liked)`. Apart from the reaction. Not on my own post, except a quedada |
+| Reaction | `kudos` as before (one per person and post) plus `photo_id`. `set_event_reaction` takes a sticker, a saved face or a photo taken now (`instant`) |
+| Photos | `feed_photos`: JPEG bytes in Postgres, `saved` (one per sticker, until replaced or deleted), `instant` and `post` (30 days). Faces ≤ 45 kB, sessions ≤ 200 kB, 30 a day. `get_feed_photo` gives one to the owner and their friends only; the client asks for each once |
+| Comments | `activity_comments` (≤ 500 characters, flat), likes, delete mine or any on my post. `@usuario` tells that person, if they can see the post |
+| Notifications | Type `kudos` / `joint_comment` with `data.eventId`; one per person and post, regrouped without a new push while unread. `url` stays `/together` for installed builds; the app opens `/post/[id]` (`notificationHref`, `urlFromNotificationData`) |
+| Quiet | `feed_mutes` (a friend), `post_mutes` (one post), `feed_prefs.hidden_sports` (sports that are not posted; `publish_workout` posts one by hand) |
+| Moderation (Apple 1.2) | `private.reject_offensive` refuses slurs in comments and quedada messages. `report_user` takes `post`, `post_comment` and `photo`; a reported photo is hidden from everyone at once (`hidden_at`) and kept for the review even if its post goes |
+
+shortcut: photos in the database, not in Storage: free and with the same rules as everything else. Past 200 MB in `feed_photos`, move them to a bucket.
+
+**App**
+
+| Piece | What |
+|---|---|
+| `app/(tabs)/together.tsx` | «Actividad» (feed) and «Agenda» (quedadas, races). `Screen` takes `renderList` to put its title and pull-to-refresh on a `FlatList` |
+| `features/social/PostCard.tsx` | The card. `postModel.ts` decides its numbers, who may respond and what a sticker sends |
+| `PostMap.tsx` | Only cards on screen mount the street map (`onViewableItemsChanged`); the rest keep the bare SVG trace. So no tile is asked for ahead (OpenStreetMap's policy bans it) and few native maps are alive. Below iOS 17 there are no tiles in the feed, only the trace |
+| `ReactionSheet.tsx` | The six stickers (with my face when saved), «Foto ahora», «Tus fotos» |
+| `PostConversation.tsx` | Who liked, faces, comments. In `/post/[id]` (`?by=race` = the id of a race) and `ActivitySocial.tsx` |
+| `ActivitySocial.tsx` | For any activity screen: `eventId` (a post) or `workoutId` (mine; offers «Publicar en Juntos» when it is not in the feed) |
+| `ShareSheet.tsx` | SVG → transparent PNG (`toDataURL`) → share sheet. Always the shared track |
+| `usePostActions.tsx` | Menu of a post, by role: photo, remove, no notifications, mute, report, block |
+
+Likes and reactions show at once and settle with the server's answer (`useSocialMutation`), in order per post.

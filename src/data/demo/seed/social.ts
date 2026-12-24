@@ -257,7 +257,7 @@ export function seedNotifications(
   const me = DEMO_USERS.diego;
   const { pending, confirmed } = refs;
   const steps = [
-    { type: 'kudos' as const, title: 'Álex ha reaccionado a tu entreno', body: '', data: { url: '/together', fromUserId: DEMO_USERS.alex }, createdAt: daysAgoIso(clock, 1, 2), readAt: clock.now },
+    { type: 'kudos' as const, title: 'Álex ha reaccionado a tu entreno', body: '', data: { url: '/together', fromUserId: DEMO_USERS.alex, fromUserIds: [DEMO_USERS.alex] }, createdAt: daysAgoIso(clock, 1, 2), readAt: clock.now },
     { type: 'joint_response' as const, title: `Álex se apunta a «${confirmed.title}»`, body: whenLabel(confirmed, clock.today), data: { url: `/joint/${confirmed.id}`, jointSessionId: confirmed.id, fromUserId: DEMO_USERS.alex, accepted: true }, createdAt: daysAgoIso(clock, 1), readAt: clock.now },
     { type: 'friend_request' as const, title: 'Nueva solicitud de amistad', body: 'Lucía (@lucia) quiere entrenar contigo.', data: { url: '/together', friendshipId: refs.luciaFriendshipId, fromUserId: DEMO_USERS.lucia }, createdAt: daysAgoIso(clock, 0, 5) },
     { type: 'joint_invite' as const, title: 'Álex te invita a entrenar', body: `${pending.title} · ${whenLabel(pending, clock.today)}`, data: { url: `/joint/${pending.id}`, jointSessionId: pending.id, fromUserId: DEMO_USERS.alex }, createdAt: daysAgoIso(clock, 0, 3) },
