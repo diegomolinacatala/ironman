@@ -762,6 +762,8 @@ export interface NotificationPrefs {
    * sleep (domain/stressSleep.ts). Absent = on.
    */
   bedtimeReminder?: boolean;
+  /** Registration of a race near the athlete opens (§41). Absent = on. */
+  raceOpenings?: boolean;
 }
 
 /** «Tu forma de entrenar»: how the intensity of the week is distributed. */
@@ -974,6 +976,8 @@ export interface Profile {
   weekQuestions?: WeekQuestions | null;
   /** Habits asked in the morning journal; null/absent = the defaults (`habitCatalog.DEFAULT_HABITS`). */
   journalHabits?: HabitId[] | null;
+  /** Races near the athlete: more cities and distances (§41). */
+  racePrefs?: RacePrefs | null;
   createdAt: ISODateTime;
 }
 
@@ -1191,6 +1195,8 @@ export const NOTIFICATION_TYPES = [
   'joint_open',
   /** "Tu informe de hoy" sent by the wake-up sweep (wake mode), arrives already read. */
   'morning_briefing',
+  /** Registration of a race near the athlete has just opened (§41). */
+  'race_open',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -1420,4 +1426,76 @@ export interface CreatedToken {
   secret: string;
   /** Ready-to-paste URL (MCP connector URL or ICS feed URL). */
   url: string;
+}
+
+// ---------------------------------------------------------------------------
+// Races near the athlete (docs/ARCHITECTURE.md §41, domain/raceFit.ts)
+// ---------------------------------------------------------------------------
+
+export type MultisportFormat = 'supersprint' | 'sprint' | 'olympic' | 'half' | 'full';
+
+/** One distance of an organised race. */
+export type RaceOption =
+  | { kind: 'run' | 'trail' | 'swim' | 'bike'; km: number }
+  | { kind: 'triathlon' | 'duathlon'; format: MultisportFormat };
+
+/** 'unknown' = the official page does not say it clearly: the app then only links to it. */
+export type RegistrationState = 'unknown' | 'soon' | 'open' | 'closed' | 'sold_out';
+
+/** Distances the athlete can say yes or no to, smallest first within each sport (domain/raceFit.ts). */
+export const RACE_TIERS = [
+  'run_5k',
+  'run_10k',
+  'run_half',
+  'run_marathon',
+  'run_ultra',
+  'trail_short',
+  'trail_mid',
+  'trail_long',
+  'trail_ultra',
+  'swim_short',
+  'swim_mid',
+  'swim_long',
+  'swim_ultra',
+  'bike_short',
+  'bike_mid',
+  'bike_long',
+  'bike_ultra',
+  'tri_sprint',
+  'tri_olympic',
+  'tri_half',
+  'tri_full',
+  'du_sprint',
+  'du_olympic',
+  'du_half',
+] as const;
+export type RaceTier = (typeof RACE_TIERS)[number];
+
+/** An organised race that repeats every year (`race_events`), read from its official page. */
+export interface RaceEvent {
+  id: string;
+  name: string;
+  city: string;
+  province: string;
+  /** Centre of its municipality. */
+  lat: number;
+  lon: number;
+  options: RaceOption[];
+  /** Next edition: the published date, or an estimate from the last one (`dateConfirmed` false). */
+  date: ISODate;
+  dateConfirmed: boolean;
+  registration: RegistrationState;
+  /** Announced opening day (state 'soon'). */
+  opensOn: ISODate | null;
+  web: string;
+  /** Registration page linked from the official one. */
+  entry: string | null;
+}
+
+/** `profiles.race_prefs`; null/absent = everything by itself. */
+export interface RacePrefs {
+  /** More cities, only for races: the ones of «Sitios y tiempo» always count. */
+  cities?: WeatherPlace[];
+  /** The athlete's own answer per distance: it wins over what their training says. */
+  tiers?: Partial<Record<RaceTier, boolean>>;
 }
