@@ -5,7 +5,7 @@ import { PostCard } from '@/features/social/PostCard';
 import { PostConversation, useCommentField } from '@/features/social/PostConversation';
 import { SocialBar } from '@/features/social/SocialBar';
 import { usePeople } from '@/features/social/people';
-import { isMyPost, sessionOf } from '@/features/social/postModel';
+import { canShare } from '@/features/social/postModel';
 import { usePostActions } from '@/features/social/usePostActions';
 import { FormScreen } from '@/features/workouts/FormScreen';
 import { errorMessage } from '@/lib/logger';
@@ -45,7 +45,7 @@ export default function PostScreen() {
       </Screen>
     );
   }
-  const share = sessionOf(post, today) && isMyPost(post, people.myId) ? () => actions.onShare(post) : undefined;
+  const share = canShare(post, people.myId) ? () => actions.onShare(post) : undefined;
   return (
     <FormScreen inSheet onRefresh={() => void query.refetch()} refreshing={query.isRefetching} footer={field.element}>
       <PostCard post={post} people={people} today={today} live onMenu={actions.onMenu} onReact={actions.onReact} onShare={actions.onShare}>

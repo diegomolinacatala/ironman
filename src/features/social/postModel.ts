@@ -68,6 +68,12 @@ export function mySessionOf(post: FeedPost, today: ISODate, myId: UUID | null): 
   return session && mine ? { ...session, sport: mine.sport, numbers: mine, route: mine.route } : session;
 }
 
+/** Only what I did: a session of mine, or a quedada where mine is still in. */
+export function canShare(post: Pick<FeedPost, 'type' | 'actor' | 'sessions'>, myId: UUID | null): boolean {
+  if (myId === null) return false;
+  return post.type === 'joint_completed' ? post.sessions.some((s) => s.userId === myId) : post.type === 'workout_completed' && post.actor.id === myId;
+}
+
 /** What tapping a sticker sends: my face for it when I have one; null when it takes off what I had. */
 export function reactionFor(sticker: Sticker, faces: readonly ReactionPhoto[], mine: { sticker: Sticker; instant: boolean } | undefined): FeedReactionInput | null {
   if (mine && !mine.instant && mine.sticker === sticker) return null;

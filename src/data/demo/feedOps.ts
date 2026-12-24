@@ -83,7 +83,7 @@ export function socialFor(db: DemoDb, me: UUID, event: DemoFeedEvent, now: strin
       };
     }),
     comments: comments.length,
-    lastComment: comments[0] ? { displayName: displayName(db, comments[0].userId), body: comments[0].body } : null,
+    lastComment: comments[0] ? { userId: comments[0].userId, displayName: displayName(db, comments[0].userId), body: comments[0].body } : null,
     muted: db.mutedPosts?.includes(event.id) ?? false,
   };
 }
@@ -365,8 +365,8 @@ export function addPostCommentIn(db: DemoDb, me: UUID, eventId: UUID, body: stri
     .reduce(
       (acc, id) => {
         const mention = named.has(id);
-        // One per post while unread; a mention always gets its own.
-        const unread = mention ? undefined : acc.notifications.find((n) => n.userId === id && n.type === 'joint_comment' && n.data.eventId === eventId && !n.data.mention && !n.readAt);
+        // One per post while unread; a mention only gives way to another by the same person.
+        const unread = acc.notifications.find((n) => n.userId === id && n.type === 'joint_comment' && n.data.eventId === eventId && !n.readAt && Boolean(n.data.mention) === mention && (!mention || n.data.fromUserId === me));
         return notify({ ...acc, notifications: acc.notifications.filter((n) => n !== unread) }, id, {
           type: 'joint_comment',
           title: `${displayName(db, me)} ${mention ? 'te ha mencionado en un comentario' : `ha comentado ${about(id)}`}`,

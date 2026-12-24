@@ -1433,7 +1433,7 @@ export interface FeedSocial {
   likers: FeedPerson[];
   reactions: FeedReaction[];
   comments: number;
-  lastComment: { displayName: string; body: string } | null;
+  lastComment: (FeedPerson & { body: string }) | null;
   /** I asked to hear no more of this post. */
   muted: boolean;
 }

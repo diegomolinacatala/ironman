@@ -170,7 +170,7 @@ top («La corréis los dos» on the shared ones; tap = its post, to cheer).
 - **Actividad**: the feed, newest first, no end until «No hay más». The filter icon of the header opens the sport chips (nothing
   there: «Nada de natación», «Ver todo»). A card: who and when, sport glyph in `base`, title, up to four `Metric`s, the map and the photos (one fills the
   width, several slide sideways), the faces that reacted, then heart, reaction and comment, and the last comment. Together = one card with
-  one line per person. News (a race, a quedada) = one line of text, no image. No card animates. The heart is `danger` when mine, with its count;
+  one line per person. News (a race, a quedada) = who, one line of text and when, no image. No card animates. The heart is `danger` when mine, with its count;
   my reaction takes the place of its icon. On my own post there is no heart to press, only how many.
 - **Reaction sheet**: the six stickers in a row (my face on the ones I have a photo for), «Enviar una foto» as the one primary, «Mis caras».
   A face is round with its sticker on the corner, or a bolt when the photo was taken for that post; without a photo, the profile picture.
@@ -188,7 +188,7 @@ lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nut
 
 ### Tú
 iOS Settings: name, photo and username (tap = choose or remove the photo), then `List`s with every row visible and its value at the right. No folds, no
-subtitles. «Qué se publica en Juntos» is in Perfil y zonas: one switch per sport. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta.
+subtitles. «Qué se publica en Juntos» is in Perfil y zonas: one chip per sport. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta.
 
 ### Coach
 A chat. Messages, composer (camera for a meal, mic), nothing else. Empty: the coach big, waving, «Hola, soy el coach

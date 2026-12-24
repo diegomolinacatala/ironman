@@ -39,13 +39,14 @@ function parseReaction(value: JsonRecord): FeedReaction | null {
 export function parseFeedSocial(value: unknown): FeedSocial {
   const v = isRecord(value) ? value : {};
   const last = isRecord(v.lastComment) ? v.lastComment : null;
+  const lastBy = last && parsePerson(last);
   return {
     likes: asNumber(v.likes) ?? 0,
     liked: v.liked === true,
     likers: each(v.likers, parsePerson),
     reactions: each(v.reactions, parseReaction),
     comments: asNumber(v.comments) ?? 0,
-    lastComment: last ? { displayName: asString(last.displayName) ?? '', body: asString(last.body) ?? '' } : null,
+    lastComment: lastBy ? { ...lastBy, body: asString(last.body) ?? '' } : null,
     muted: v.muted === true,
   };
 }

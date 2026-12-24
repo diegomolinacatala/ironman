@@ -22,7 +22,7 @@ describe('social feed parsers', () => {
           likers: [{ userId: 'u2', displayName: 'Diego' }, 'x'],
           reactions: [{ userId: 'u2', displayName: 'Diego', sticker: 'fire', photoId: 'p3', instant: true }, { userId: 'u3', sticker: 'unknown' }],
           comments: 1,
-          lastComment: { displayName: 'Diego', body: 'Bien' },
+          lastComment: { userId: 'u1', displayName: 'Diego', body: 'Bien' },
           muted: true,
         },
       },
@@ -47,7 +47,7 @@ describe('social feed parsers', () => {
         likers: [{ userId: 'u2', displayName: 'Diego' }],
         reactions: [{ userId: 'u2', displayName: 'Diego', sticker: 'fire', photoId: 'p3', instant: true }],
         comments: 1,
-        lastComment: { displayName: 'Diego', body: 'Bien' },
+        lastComment: { userId: 'u1', displayName: 'Diego', body: 'Bien' },
         muted: true,
       },
     });

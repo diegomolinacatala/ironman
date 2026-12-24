@@ -138,6 +138,7 @@ workflow con *submit* y responde en el Centro de resoluciones:
   Lo denunciado queda copiado en `user_reports.evidence`, aunque después se borre. **Marca primero la denuncia como revisada**
   (`update user_reports set reviewed_at = now() where id = '…'`): hasta entonces una foto no se borra, solo se oculta. Si al
   devolver una foto da error de duplicado, su dueño ya puso otra: borra la denunciada.
+- **No publiques §38 sin** `ActivitySocial` montado y `get_feed_activity` corregido para las quedadas (nota `2026-12-24-feed-social`).
 - **Tras desplegar §38**, comprueba en el *SQL editor* que la limpieza de fotos está programada:
   `select jobname, schedule, active from cron.job where jobname = 'rti-photo-purge'` (una fila, activa). Sin ella no se cumplen
   los 30 días de la política de privacidad.

@@ -11,7 +11,7 @@ import { FeedPhoto } from './FeedPhoto';
 import { describeFeedItem } from './feedText';
 import type { People } from './people';
 import { PostMap } from './PostMap';
-import { isMyPost, sessionOf, sessionStats, type SessionPost } from './postModel';
+import { canShare, isMyPost, sessionOf, sessionStats, type SessionPost } from './postModel';
 import { relativeTime } from './relativeTime';
 import { SocialBar } from './SocialBar';
 
@@ -168,12 +168,12 @@ export const PostCard = memo(function PostCard({ post, people, today, live, onMe
       ) : null}
       {children ?? (
         <View>
-          <SocialBar post={post} people={people} onReact={() => onReact(post)} onComment={() => openPost(post)} onShare={session && mine ? () => onShare(post) : undefined} />
+          <SocialBar post={post} people={people} onReact={() => onReact(post)} onComment={() => openPost(post)} onShare={canShare(post, people.myId) ? () => onShare(post) : undefined} />
           {lastComment ? (
             <Pressable accessibilityRole="button" onPress={() => openPost(post)} style={({ pressed }) => [styles.comment, pressed && styles.pressed]}>
               <Text variant="callout" numberOfLines={2}>
                 <Text variant="callout" style={styles.strong}>
-                  {lastComment.displayName}
+                  {people.nameOf(lastComment)}
                 </Text>{' '}
                 {lastComment.body}
               </Text>

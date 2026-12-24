@@ -179,7 +179,8 @@ as $$
 $$;
 
 -- Whether the map of a session may come out: one track gives away where everyone in a quedada was, so
--- all of them have to share everything. True for a session that was not a quedada.
+-- all of them have to share everything. Whoever declined counts too: they may have said so after going.
+-- True for a session that was not a quedada, false for one whose quedada is gone.
 create or replace function private.joint_shares_route(p_payload jsonb)
 returns boolean
 language sql
@@ -187,11 +188,14 @@ stable
 security definer
 set search_path = ''
 as $$
-  select not exists (
-    select 1
-    from public.joint_session_participants sp
-    join public.profiles p on p.id = sp.user_id
-    where sp.session_id = private.try_uuid(p_payload ->> 'jointSessionId') and sp.status = 'accepted' and p.visibility <> 'full'
+  select p_payload ->> 'jointSessionId' is null or (
+    exists (select 1 from public.joint_sessions s where s.id = private.try_uuid(p_payload ->> 'jointSessionId'))
+    and not exists (
+      select 1
+      from public.joint_session_participants sp
+      join public.profiles p on p.id = sp.user_id
+      where sp.session_id = private.try_uuid(p_payload ->> 'jointSessionId') and sp.status <> 'pending' and p.visibility <> 'full'
+    )
   );
 $$;
 
@@ -251,7 +255,7 @@ as $$
     where not private.is_blocked(k.user_id, p_viewer) and not private.is_blocked(k.user_id, a.id)
   ),
   comments as (
-    select c.id, c.created_at, c.body, p.display_name
+    select c.id, c.user_id, c.created_at, c.body, p.display_name
     from author a
     join public.activity_comments c on c.event_id = p_event
     join public.profiles p on p.id = c.user_id
@@ -273,7 +277,7 @@ as $$
     ), '[]'::jsonb),
     'comments', (select count(*) from comments),
     'lastComment', (
-      select jsonb_build_object('displayName', x.display_name, 'body', x.body)
+      select jsonb_build_object('userId', x.user_id, 'displayName', x.display_name, 'body', x.body)
       from comments x order by x.created_at desc, x.id desc limit 1
     ),
     'muted', exists (select 1 from public.post_mutes m where m.event_id = p_event and m.user_id = p_viewer)
@@ -462,7 +466,7 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.user_reports r
-    where r.reviewed_at is null and (r.target_id = p_photo or r.evidence -> 'photoIds' ? p_photo::text)
+    where r.reviewed_at is null and ((r.context = 'photo' and r.target_id = p_photo) or r.evidence -> 'photoIds' ? p_photo::text)
   );
 $$;
 
@@ -694,7 +698,8 @@ begin
       v_width := get_byte(p_bytes, v_pos + 7) * 256 + get_byte(p_bytes, v_pos + 8);
       return case when least(v_height, v_width) > 0 then greatest(v_height, v_width) end;
     end if;
-    exit when v_marker in (217, 218);
+    -- The image itself, or a marker without a length: not what a camera or our own app writes before the size.
+    exit when v_marker in (1, 255) or v_marker between 208 and 218;
     v_pos := v_pos + 2 + get_byte(p_bytes, v_pos + 2) * 256 + get_byte(p_bytes, v_pos + 3);
   end loop;
   return null;
@@ -945,10 +950,11 @@ as $$
 declare
   v_me uuid := private.require_uid();
 begin
-  delete from public.feed_photos ph where ph.id = p_photo_id and ph.user_id = v_me and ph.hidden_at is null;
-  if not found then
+  if not exists (select 1 from public.feed_photos ph where ph.id = p_photo_id and ph.user_id = v_me and ph.hidden_at is null) then
     perform private.raise_error('not_found', 'Esa foto ya no existe');
   end if;
+  -- With an open report it is hidden instead (on_feed_photo_delete), and then no row counts as deleted.
+  delete from public.feed_photos ph where ph.id = p_photo_id;
 end;
 $$;
 
@@ -1008,6 +1014,8 @@ begin
     and not private.photo_under_review(ph.id);
   get diagnostics v_count = row_count;
   delete from public.feed_usage u where u.day < current_date - 1;
+  -- The copy of what was reported is not needed long after the review.
+  update public.user_reports r set evidence = null where r.evidence is not null and r.reviewed_at < now() - interval '90 days';
   return v_count;
 end;
 $$;
@@ -1111,8 +1119,28 @@ create trigger joint_sessions_filter
   for each row execute function private.reject_offensive('title', 'notes');
 drop trigger if exists profiles_name_filter on public.profiles;
 create trigger profiles_name_filter
-  before update of display_name on public.profiles
-  for each row execute function private.reject_offensive('display_name');
+  before update of display_name, username on public.profiles
+  for each row execute function private.reject_offensive('display_name', 'username');
+
+-- At sign-up the name comes from Apple or the email: an offensive one gives way to the default, without stopping the sign-up.
+create or replace function private.neutral_name()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if private.is_offensive(new.display_name) then
+    new.display_name := 'Atleta';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_neutral_name on public.profiles;
+create trigger profiles_neutral_name
+  before insert on public.profiles
+  for each row execute function private.neutral_name();
 
 -- A deleted comment takes its notifications with it: they carry its words.
 create index if not exists notifications_comment_idx on public.notifications ((data ->> 'commentId')) where data ? 'commentId';
@@ -1149,6 +1177,8 @@ declare
   v_named uuid[];
   v_title text;
   v_data jsonb;
+  v_note jsonb;
+  v_mention boolean;
   v_to uuid;
   e public.activity_events%rowtype;
   c public.activity_comments%rowtype;
@@ -1180,7 +1210,7 @@ begin
   ) x;
 
   -- Type 'joint_comment' (any comment): installed builds know it and open Juntos; this one opens the post by eventId.
-  -- While the last one about the post is unread it is rewritten, without another push. A mention always gets its own.
+  -- While the last one about the post is unread it is rewritten, without another push. A mention only gives way to another by the same person.
   v_data := jsonb_build_object('url', '/together', 'eventId', e.id, 'commentId', c.id, 'fromUserId', v_me);
   for v_to in
     select r.id
@@ -1199,18 +1229,17 @@ begin
       when v_me = v_author then ' ha comentado ' || private.post_noun(e.type, 'su')
       else ' ha comentado ' || private.post_noun(e.type, null, private.display_name_of(v_author))
     end, 120);
-    if v_to = any (v_named) then
-      perform private.notify(v_to, 'joint_comment', v_title, v_body, v_data || '{"mention": true}'::jsonb);
-      continue;
-    end if;
-    update public.notifications n set title = v_title, body = v_body, data = v_data, created_at = now()
+    v_mention := v_to = any (coalesce(v_named, '{}'));
+    v_note := v_data || case when v_mention then '{"mention": true}'::jsonb else '{}'::jsonb end;
+    update public.notifications n set title = v_title, body = v_body, data = v_note, created_at = now()
     where n.id = (
       select x.id from public.notifications x
-      where x.user_id = v_to and x.type = 'joint_comment' and x.data ->> 'eventId' = e.id::text and not x.data ? 'mention' and x.read_at is null
+      where x.user_id = v_to and x.type = 'joint_comment' and x.data ->> 'eventId' = e.id::text and x.read_at is null
+        and x.data ? 'mention' = v_mention and (not v_mention or x.data ->> 'fromUserId' = v_me::text)
       order by x.created_at desc limit 1
     );
     if not found then
-      perform private.notify(v_to, 'joint_comment', v_title, v_body, v_data);
+      perform private.notify(v_to, 'joint_comment', v_title, v_body, v_note);
     end if;
   end loop;
 
@@ -1523,6 +1552,7 @@ revoke all on function
   private.photo_data_url(bytea),
   private.purge_feed_photos(),
   private.reject_offensive(),
+  private.neutral_name(),
   private.wants_news(uuid, uuid, uuid),
   private.comment_json(uuid, public.activity_comments),
   private.post_noun(text, text, text),

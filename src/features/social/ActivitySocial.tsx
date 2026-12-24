@@ -14,7 +14,7 @@ import { showNotice } from './confirm';
 import { FeedPhoto } from './FeedPhoto';
 import { usePeople } from './people';
 import { PostConversation, useCommentField } from './PostConversation';
-import { isMyPost } from './postModel';
+import { canShare, isMyPost } from './postModel';
 import { SocialBar } from './SocialBar';
 import { usePostActions } from './usePostActions';
 
@@ -50,7 +50,7 @@ export function ActivitySocial(ref: { eventId: UUID } | { workoutId: UUID }) {
           <FeedPhoto key={p.id} photoId={p.id} label={`Foto de ${p.displayName}`} style={styles.photo} retry />
         ))}
         {mine && !hasMyPhoto ? <Button label="Añadir foto" icon="camera" variant="secondary" onPress={() => actions.onPhoto(post)} fullWidth /> : null}
-        <SocialBar post={post} people={people} hideFaces onReact={() => actions.onReact(post)} onShare={mine ? () => actions.onShare(post) : undefined} onMenu={() => actions.onMenu(post)} />
+        <SocialBar post={post} people={people} hideFaces onReact={() => actions.onReact(post)} onShare={canShare(post, people.myId) ? () => actions.onShare(post) : undefined} onMenu={() => actions.onMenu(post)} />
       </View>
       <PostConversation post={post} people={people} onReply={field.reply} />
       {field.element}

@@ -1094,9 +1094,10 @@ function usePostMutation<TVars, TResult>(eventIdOf: (vars: TVars) => UUID, send:
     mutationFn: send,
     onSuccess: async (_result, vars) => {
       const eventId = eventIdOf(vars);
-      const post = await repo.getFeedPost({ eventId }).catch(() => null);
-      // Gone, or a page on its way that would bring back the old one.
-      if (!post || client.isFetching({ queryKey: qk.feed }) > 0) return client.invalidateQueries({ queryKey: qk.feed });
+      // Through the cache, so that a like given meanwhile knows of this read and asks again.
+      const post = await client.fetchQuery({ queryKey: [...qk.feed, 'post', { eventId }], queryFn: () => repo.getFeedPost({ eventId }), staleTime: 0 }).catch(() => null);
+      // Gone, or a page or a like on its way that this one would undo.
+      if (!post || client.isFetching({ queryKey: qk.feed }) > 0 || client.isMutating({ mutationKey: [...qk.feed, 'social', eventId] }) > 0) return client.invalidateQueries({ queryKey: qk.feed });
       const swap = (old: FeedPost): FeedPost => (old.id === eventId ? post : old);
       client.setQueriesData<InfiniteData<FeedPost[]>>({ queryKey: [...qk.feed, 'pages'] }, (data) => data && { ...data, pages: data.pages.map((page) => page.map(swap)) });
       client.setQueriesData<FeedPost | null>({ queryKey: [...qk.feed, 'post'] }, (old) => old && swap(old));

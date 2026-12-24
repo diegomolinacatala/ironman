@@ -4,7 +4,7 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import type { ListViewToken } from 'react-native';
+import { StyleSheet, View, type ListViewToken } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useAuth } from '@/data/context';
@@ -27,8 +27,8 @@ import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
 import { ErrorNotice, IconButton, List, Loading, Screen, Segmented, space, type ScreenProps } from '@/ui';
 
-type View = 'feed' | 'agenda';
-const VIEWS: { value: View; label: string }[] = [
+type Tab = 'feed' | 'agenda';
+const VIEWS: { value: Tab; label: string }[] = [
   { value: 'feed', label: 'Actividad' },
   { value: 'agenda', label: 'Agenda' },
 ];
@@ -42,7 +42,7 @@ export default function TogetherScreen() {
   const today = useToday();
   const profile = useProfile();
   const friends = useFriends();
-  const [view, setView] = useState<View>('feed');
+  const [view, setView] = useState<Tab>('feed');
   const [sport, setSport] = useState<Sport | null>(null);
   const [filtering, setFiltering] = useState(false);
   const feed = useFeedPages(sport);
@@ -108,7 +108,7 @@ export default function TogetherScreen() {
             {feedView && (posts.length > 0 || filtering) ? (
               <IconButton
                 icon="filter"
-                accessibilityLabel={filtering ? 'Quitar el filtro' : 'Filtrar por deporte'}
+                accessibilityLabel={filtering ? 'Cerrar el filtro' : 'Filtrar por deporte'}
                 variant={filtering ? 'accent' : 'filled'}
                 onPress={() => {
                   setFiltering(!filtering);
@@ -152,7 +152,8 @@ export default function TogetherScreen() {
         {feedView ? (
           <>
             {hasFriends ? <LeagueRow today={today} /> : null}
-            {filtering ? <SportFilter value={sport} onChange={setSport} /> : null}
+            {/* The list keeps its cards close; the first one still goes a section away from what is above. */}
+            {filtering ? <SportFilter value={sport} onChange={setSport} /> : <View style={styles.beforeFeed} />}
           </>
         ) : (
           <>
@@ -172,3 +173,7 @@ export default function TogetherScreen() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  beforeFeed: { marginTop: -space.md },
+});

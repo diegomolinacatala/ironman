@@ -22,7 +22,7 @@ interface Social {
   likers: { userId: string; displayName: string }[];
   reactions: Reaction[];
   comments: number;
-  lastComment: { displayName: string; body: string } | null;
+  lastComment: { userId: string; displayName: string; body: string } | null;
   muted: boolean;
 }
 
@@ -240,7 +240,9 @@ describe('social feed', () => {
 
   test('only small JPEGs, and not without end', async () => {
     const id = await eventOf(await complete(diego, 'Fotos malas'));
-    const bad = ['hola', 'data:image/png;base64,iVBORw0KGgo=', `data:image/jpeg;base64,${Buffer.from('no es una foto'.padEnd(200, '.')).toString('base64')}`, jpeg('grande', 50_000), jpeg('bomba', 200, 65_500), 'data:image/jpeg;base64,/9j'];
+    // A fill byte read as a segment would jump over the real size to a false one.
+    const padded = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xff, 0xc0, 0, 17, 8, 255, 220, 255, 220]), Buffer.alloc(300)]).toString('base64')}`;
+    const bad = ['hola', 'data:image/png;base64,iVBORw0KGgo=', `data:image/jpeg;base64,${Buffer.from('no es una foto'.padEnd(200, '.')).toString('base64')}`, jpeg('grande', 50_000), jpeg('bomba', 200, 65_500), 'data:image/jpeg;base64,/9j', padded];
     for (const image of bad) {
       await assert.rejects(social(alex, 'public.set_event_reaction($1, null, null, $2)', [id, image]), pgError({ hint: 'validation' }));
       await assert.rejects(t.asUser(alex, `select public.save_reaction_photo('clap', $1)`, [image]), pgError({ hint: 'validation' }));
@@ -251,6 +253,30 @@ describe('social feed', () => {
     await assert.rejects(social(alex, 'public.set_event_reaction($1, null, null, $2)', [id, jpeg('una más')]), pgError({ hint: 'rate_limited' }));
     await t.admin('delete from public.feed_photos');
     await t.admin('delete from public.feed_usage');
+  });
+
+  test('a face reported again after its review still goes when its owner deletes it', async () => {
+    const id = await eventOf(await complete(diego, 'Otra vez'));
+    const [saved] = await t.asUser<{ photo: string }>(alex, `select public.save_reaction_photo('clap', $1) as photo`, [jpeg('cara')]);
+    const photo = saved?.photo ?? '';
+    await social(alex, 'public.set_event_reaction($1, null, $2)', [id, photo]);
+    // A report about something else does not hold it, even with its id.
+    await t.asUser(diego, `select public.report_user($1, 'other', 'profile', $2)`, [alex, photo]);
+    await t.admin(`insert into public.user_reports (reporter_id, reported_id, reason, context, target_id, reviewed_at) values ($1, $2, 'other', 'photo', $3, now())`, [nico, alex, photo]);
+    await t.asUser(diego, `select public.report_user($1, 'other', 'photo', $2)`, [alex, photo]);
+    assert.equal((await t.admin<{ hidden: boolean }>('select hidden_at is not null as hidden from public.feed_photos where id = $1', [photo]))[0]?.hidden, false, 'reviewed: only its reporter stops seeing it');
+    await t.asUser(alex, 'select public.delete_reaction_photo($1)', [photo]);
+    assert.equal((await t.admin<{ hidden: boolean }>('select hidden_at is not null as hidden from public.feed_photos where id = $1', [photo]))[0]?.hidden, true, 'out of sight, kept for the review');
+    await t.admin('delete from public.user_reports');
+    await t.admin('delete from public.feed_photos');
+  });
+
+  test('an offensive name does not come in at sign-up nor later', async () => {
+    const id = '99999999-9999-4999-8999-999999999999';
+    await t.admin(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'x@example.com', '{"full_name": "Maricón"}')`, [id]);
+    assert.equal((await t.admin<{ name: string }>('select display_name as name from public.profiles where id = $1', [id]))[0]?.name, 'Atleta');
+    await assert.rejects(t.admin(`update public.profiles set username = 'subnormal' where id = $1`, [id]), pgError({ hint: 'validation' }));
+    await t.admin('delete from auth.users where id = $1', [id]);
   });
 
   test('a reported photo disappears for everyone at once and waits for its review', async () => {
@@ -290,7 +316,7 @@ describe('social feed', () => {
     assert.deepEqual((await notes(diego)).map((n) => [n.type, n.title, n.body]), [['joint_comment', 'Nico ha comentado tu entreno', 'Ya te digo']]);
     assert.deepEqual((await notes(alex)).map((n) => n.title), ['Diego ha comentado su entreno']);
     const seen = (await post(diego, id))?.social;
-    assert.deepEqual([seen?.comments, seen?.lastComment], [3, { displayName: 'Diego', body: 'Gracias' }]);
+    assert.deepEqual([seen?.comments, seen?.lastComment], [3, { userId: diego, displayName: 'Diego', body: 'Gracias' }]);
 
     await t.asUser(diego, 'select public.like_event_comment($1, true)', [one.id]);
     await t.asUser(diego, 'select public.like_event_comment($1, true)', [one.id]);
@@ -549,6 +575,8 @@ describe('social feed', () => {
     assert.deepEqual((await notes(alex)).map((n) => n.title), ['Nico te ha mencionado en un comentario']);
     assert.deepEqual((await notes(diego)).map((n) => n.title), ['Nico ha comentado tu entreno']);
     assert.deepEqual(await notes(stranger), []);
+    await add(nico, `Otra, @${names[alex]}`);
+    assert.deepEqual((await notes(alex)).map((n) => n.body), [`Otra, @${names[alex]}`], 'mentions by the same person do not pile up');
 
     for (const body of ['Eres un SUBNORMAL', 'Vaya maricón', 'matate ya']) await assert.rejects(add(alex, body), pgError({ hint: 'validation' }));
     for (const body of ['De puta madre, cabrón', 'Me matáis de risa']) assert.ok(await add(alex, body));
@@ -575,6 +603,24 @@ describe('social feed', () => {
     await t.admin(`update public.workouts set status = 'completed', completed = '{"durationMin": 60}' where joint_session_id = $1`, [session?.id]);
     assert.deepEqual(await t.admin(`select 1 from public.activity_events where type = 'joint_completed' and payload ->> 'jointSessionId' = $1`, [session?.id]), []);
     await t.asUser(diego, `select public.set_hidden_sports('{}')`);
+  });
+
+  test('the map of a quedada: everyone shares everything, also who declined after going, and never once it is gone', async () => {
+    const [s] = await t.asUser<{ id: string }>(diego, 'select public.propose_joint_session($1::jsonb, $2::uuid[]) as id', [
+      JSON.stringify({ sport: 'run', date: isoDay(0), startTime: '19:00', durationMin: 60, title: 'Mapa' }),
+      [alex],
+    ]);
+    const shares = async (session: string | null) =>
+      (await t.admin<{ ok: boolean }>(`select private.joint_shares_route(jsonb_build_object('jointSessionId', $1::text)) as ok`, [session]))[0]?.ok;
+    await t.asUser(alex, 'select public.respond_joint_session($1, true)', [s?.id]);
+    assert.equal(await shares(s?.id ?? ''), true);
+    await t.admin(`update public.profiles set visibility = 'busy' where id = $1`, [alex]);
+    assert.equal(await shares(s?.id ?? ''), false);
+    await t.asUser(alex, 'select public.respond_joint_session($1, false)', [s?.id]);
+    assert.equal(await shares(s?.id ?? ''), false);
+    await t.admin(`update public.profiles set visibility = 'full' where id = $1`, [alex]);
+    await t.admin('delete from public.joint_sessions where id = $1', [s?.id]);
+    assert.deepEqual([await shares(s?.id ?? ''), await shares(null)], [false, true]);
   });
 
   test('a race has its post, found by the race', async () => {

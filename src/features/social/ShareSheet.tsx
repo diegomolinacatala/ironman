@@ -18,6 +18,8 @@ const TITLE_MAX = 28;
 /** Only on web: iOS draws the view at its own size, at the density of the screen, whatever size is asked for. */
 const WEB_SCALE = 4;
 const PAD = 16;
+/** Dark in both schemes, like the photo it stands for. */
+const DARK = '#0B0C0E';
 const BACKGROUNDS = [
   { value: 'filled', label: 'Con fondo' },
   { value: 'clear', label: 'Sin fondo' },
@@ -64,7 +66,7 @@ function Picture({ session, onDone }: { session: SessionPost; onDone: () => void
       <Segmented accessibilityLabel="Fondo de la imagen" options={[...BACKGROUNDS]} value={background} onChange={setBackground} />
       <View
         // The dark box stands for the photo the picture goes on: its ink is white.
-        style={[styles.preview, { backgroundColor: background === 'clear' ? theme.colors.inverseBg : undefined }]}
+        style={[styles.preview, { backgroundColor: background === 'clear' ? DARK : undefined }]}
         accessible
         accessibilityRole="image"
         accessibilityLabel={[session.title, ...stats.map((s) => `${s.label} ${s.value} ${s.unit ?? ''}`)].join(', ')}>

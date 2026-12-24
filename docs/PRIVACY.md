@@ -80,7 +80,7 @@ Las **fotos de los entrenos** y las **hechas en el momento** para reaccionar se 
 guardas para reutilizar duran hasta que las cambias o las borras en *Juntos › Reaccionar › Mis caras*: al hacerlo
 desaparecen también de las reacciones donde las usaste. Una foto denunciada se oculta a todos al momento y la conservamos
 hasta revisar la denuncia, aunque se borre la publicación. De una publicación o un comentario
-denunciado guardamos una copia con la denuncia.
+denunciado guardamos una copia con la denuncia, que se borra 90 días después de revisarla.
 
 ## Tus derechos
 

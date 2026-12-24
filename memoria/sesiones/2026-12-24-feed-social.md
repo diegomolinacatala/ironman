@@ -26,6 +26,7 @@
 **Comprobaciones.** Ver el final de esta nota.
 
 **Pendiente.**
+- **Antes de publicar, junto con `actividad-completa`:** montar `ActivitySocial` en `/activity/[id]` (con `eventId`) y en la sesión propia terminada `/workout/[id]` (con `workoutId`), y desplegar una migración posterior a `20261226000200` que ponga en `get_feed_activity` la misma regla del mapa de las quedadas. Sin eso, un amigo puede ver por esa pantalla un recorrido que el feed esconde.
 - Desplegar `20261226000200_social_feed.sql` y `20261226000210_social_feed_platform.sql`, y después la app.
 - En iPhone: cámara frontal, Apple Maps al desplazar el feed, PNG transparente en Instagram y WhatsApp, avisos con dos cuentas, VoiceOver.
 - Que un abogado mire si nos aplican los artículos 16 y 17 de la DSA.
