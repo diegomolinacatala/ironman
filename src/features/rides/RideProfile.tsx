@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { lineBetween, type RideFit, type RidePoint } from '@/domain/rideRoutes';
+import { lineBetween, type RideFit, type RidePoint, type RideSession } from '@/domain/rideRoutes';
 import { formatDistance } from '@/domain/dates';
 import { useChartWidth } from '@/features/progress/useChartWidth';
 import { Stack, Text, useTheme } from '@/ui';
@@ -14,7 +14,7 @@ const HEIGHT = 96;
 const MIN_SPAN_M = 120;
 
 /** Height along the ride: the efforts in the bike's colour, or all of it when there are none. */
-export function RideProfile({ fit, line }: { fit: RideFit; line: readonly RidePoint[] }) {
+export function RideProfile({ fit, line, session }: { fit: RideFit; line: readonly RidePoint[]; session: RideSession }) {
   const { colors, sport } = useTheme();
   const bike = sport('bike').base;
   const { width, onLayout } = useChartWidth();
@@ -36,7 +36,7 @@ export function RideProfile({ fit, line }: { fit: RideFit; line: readonly RidePo
         style={styles.chart}
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`Perfil: de ${low} a ${high} metros de altitud en ${formatDistance(fit.distanceM, 'bike')}, ${fit.climbM} metros de subida${effortsSpoken(fit)}`}>
+        accessibilityLabel={`Perfil: de ${low} a ${high} metros de altitud en ${formatDistance(fit.distanceM, 'bike')}, ${fit.climbM} metros de subida${effortsSpoken(fit, session)}`}>
         {width > 0 ? (
           <Svg width={width} height={HEIGHT}>
             <Path d={areas.all} fill={areas.efforts.length > 0 ? colors.borderStrong : bike} />

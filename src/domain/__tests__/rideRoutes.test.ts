@@ -74,9 +74,24 @@ describe('the session as a ride', () => {
     expect(first.restWatts).toBeGreaterThan(five(step('recovery', 4, 'recovery', 5))[0].restWatts);
   });
 
+  test('the rest between two series is not one of theirs; the bike part of a brick keeps its rests', () => {
+    const set = [step('work', 8, 'threshold', 2), step('recovery', 3, 'recovery', 2)];
+    const two = ride([step('warmup', 20, 'recovery'), ...set, step('recovery', 10, 'recovery'), ...set, step('cooldown', 20, 'recovery')]);
+    expect(sessionOf(two).efforts.map((e) => e.rest)).toEqual([180, 780, 180, 0]);
+    const bike = [step('warmup', 15, 'recovery'), step('work', 8, 'threshold', 4), step('rest', 4, 'recovery', 4)].map((s): WorkoutStep => ({ ...s, leg: 'bike' }));
+    const brick = rideSession({ ...ride(bike), sport: 'brick', steps: [...bike, step('rest', 2, 'recovery'), { ...step('work', 20, 'tempo'), leg: 'run' }] }, ATHLETE);
+    expect([brick?.seconds, brick?.efforts.length]).toEqual([63 * 60, 4]);
+  });
+
+  test('steps without a length say nothing: no blocks of zero minutes', () => {
+    const bare = sessionOf({ ...HOUR, title: 'Tempo', intensity: 'tempo', durationMin: 90, steps: [{ kind: 'warmup' }, { kind: 'work' }] as WorkoutStep[] });
+    expect([bare.seconds, bare.efforts, bare.vague]).toEqual([5400, [], true]);
+  });
+
   test('climbs only when they are asked for', () => {
     const climbs = (title: string, over: Partial<Workout> = {}) => sessionOf({ ...VO2, title, ...over }).climbs;
-    expect(['3x10 en subida', 'Cuestas 6x3', 'Series en puerto', '3x10 en subida sin parar'].map((t) => climbs(t))).toEqual([true, true, true, true]);
+    expect(['3x10 en subida', 'Cuestas 6x3', 'Series en puerto', '3x10 en subida sin parar', 'Subir un puerto 1x30', '3x10 en puerto de montaña'].map((t) => climbs(t))).toEqual(new Array(6).fill(true));
+    expect(climbs('VO2', { steps: VO2.steps?.map((s) => ({ ...s, note: 'Potencia estable en las subidas' })) })).toBe(false);
     expect(['3x10 en llano: evita las subidas', '3x10 llano, sin subidas', 'Hasta el puerto de Sagunto'].map((t) => climbs(t))).toEqual([false, false, false]);
     expect(climbs('VO2', { description: 'Sin cebarte. Suave en las subidas.' })).toBe(false);
   });

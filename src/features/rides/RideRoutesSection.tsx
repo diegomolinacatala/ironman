@@ -15,15 +15,17 @@ import { useRideProposals } from './useRideProposals';
 /** Rides near the athlete for a bike session still ahead: the best one on the map and up to three to choose from. */
 export function RideRoutesSection({ workout }: { workout: Workout }) {
   const { state, rides, from, usual, habit, error, retry } = useRideProposals(workout);
+  const [chosen, choose] = useUsualStart();
   if (state === 'none') return null;
   return (
     <Section title="Rutas">
       {state === 'searching' ? <Loading label="Buscando rutas. Puede tardar un minuto." /> : null}
       {state === 'error' ? <ErrorNotice message={error ?? ''} onRetry={retry ?? undefined} /> : null}
+      {chosen && (state === 'searching' || state === 'error') ? <Choice label="Salir desde el centro" onPress={() => choose(false)} /> : null}
       {state === 'no_place' ? <EmptyState title="Falta tu ciudad." action={<Button label="Añadir" variant="secondary" onPress={() => router.push('/settings/places')} />} /> : null}
       {state === 'ready' && rides.length === 0 ? <Text variant="body">{`Desde ${from} no hay ninguna ruta que dure lo que la sesión.`}</Text> : null}
       {state === 'ready' && rides.length > 0 ? <Rides rides={rides} from={from} workoutId={workout.id} /> : null}
-      {state === 'ready' ? <Start from={from} usual={usual} habit={habit} /> : null}
+      {state === 'ready' ? <Start from={from} usual={usual} habit={habit} choose={choose} /> : null}
     </Section>
   );
 }
@@ -52,20 +54,28 @@ function Rides({ rides, from, workoutId }: { rides: RideFit[]; from: string; wor
 }
 
 /** Where they start and, when the recorded rides say so, the choice between the centre and the usual place. */
-function Start({ from, usual, habit }: { from: string; usual: boolean; habit: boolean }) {
-  const [, choose] = useUsualStart();
+function Start({ from, usual, habit, choose }: { from: string; usual: boolean; habit: boolean; choose: (usual: boolean) => void }) {
   return (
     <Stack gap="xs">
       <Text variant="caption" color="textMuted">
         {usual ? `Desde tu zona habitual en ${from}.` : `Desde el centro de ${from}.`}
       </Text>
-      {habit ? (
-        <View style={styles.choice}>
-          <Button label={usual ? 'Salir desde el centro' : 'Salir desde donde sueles'} size="sm" variant="secondary" onPress={() => choose(!usual)} />
-        </View>
+      {habit ? <Choice label={usual ? 'Salir desde el centro' : 'Salir desde donde sueles'} onPress={() => choose(!usual)} /> : null}
+      {habit && !usual ? (
+        <Text variant="caption" color="textMuted">
+          El servicio de rutas recibe esa zona, redondeada a 1 km y sin tu nombre.
+        </Text>
       ) : null}
       <RideCredit />
     </Stack>
+  );
+}
+
+function Choice({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <View style={styles.choice}>
+      <Button label={label} size="sm" variant="secondary" onPress={onPress} />
+    </View>
   );
 }
 

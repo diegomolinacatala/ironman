@@ -77,6 +77,15 @@ describe('ride routes (20261226000700_ride_routes.sql)', () => {
     assert.deepEqual(await t.asService('select cell from public.route_controls'), [{ cell: '2.00,1.00' }]);
   });
 
+  test('a set renewed after months is not forgotten while it is searched for', async () => {
+    await clear();
+    assert.equal(await claim(50), 'claimed');
+    await t.asService(`update public.route_pools set tracks = '[]', renew_at = current_date - 31, started_at = null`);
+    await t.asService(`delete from public.ai_usage`);
+    assert.equal(await claim(50), 'claimed');
+    assert.equal((await t.asService('select 1 from public.route_pools')).length, 1);
+  });
+
   test('the routing engine has its own turn; squares are kept by name', async () => {
     const reserve = async () => (await t.asService<{ ok: boolean }>(`select public.svc_reserve_provider_call('valhalla', 60000) as ok`))[0]?.ok;
     assert.deepEqual([await reserve(), await reserve()], [true, false]);

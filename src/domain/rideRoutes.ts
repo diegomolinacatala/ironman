@@ -55,7 +55,7 @@ export interface RideSession {
 /** FTP assumed until the athlete has one: typical of each level for a 71 kg rider. */
 const FTP_BY_LEVEL: Readonly<Record<AthleteLevel, number>> = { beginner: 150, intermediate: 200, advanced: 250 };
 const HARD: readonly Intensity[] = ['tempo', 'threshold', 'vo2', 'race'];
-const CLIMB_WORDS = /\b(cuestas?|subidas?|subiendo|puertos|en (?:un |el )?puerto(?! de\b)|repechos?|escaladas?)\b/i;
+const CLIMB_WORDS = /\b(cuestas?|subidas?|subiendo|subir (?:un |el )?puerto|puertos|en (?:un |el )?puerto(?! de (?!monta))|repechos?|escaladas?)\b/i;
 const NOT_THAT = /\b(sin|evita\w*|nada de|no|ni|llano)\b/i;
 /** "3x10 en subida", "cuestas"; not "llano, sin subidas" nor "hasta el puerto de Sagunto". */
 const asksForClimbs = (text: string): boolean =>
@@ -95,7 +95,9 @@ function expand(steps: readonly WorkoutStep[]): WorkoutStep[] {
   for (let i = 0; i < steps.length; ) {
     let end = i + 1;
     const rounds = times(steps[i]);
-    while (rounds > 1 && end < steps.length && (times(steps[end]) === rounds || (isRest(steps[end]) && times(steps[end]) === rounds - 1))) end += 1;
+    // Four rests for five efforts; once the series has its rest, the next one is between two series.
+    const missesRest = () => times(steps[end]) === rounds - 1 && isRest(steps[end]) && !steps.slice(i, end).some(isRest);
+    while (rounds > 1 && end < steps.length && (times(steps[end]) === rounds || missesRest())) end += 1;
     for (let round = 0; round < rounds; round += 1) out.push(...steps.slice(i, end).filter((s) => round < times(s)));
     i = end;
   }
@@ -122,16 +124,19 @@ export function rideSession(workout: SessionInput, athlete: RideAthlete): RideSe
   };
   const all = workout.steps ?? [];
   const brick = workout.sport === 'brick';
-  // A brick that does not say which part is run cannot be told apart; its rests are the change of shoes.
+  // A brick that does not say which part is run cannot be told apart; a rest of neither part is the change of shoes.
   if (brick && !all.some((s) => s.leg === 'run')) return null;
-  const steps = all.filter((s) => s.leg !== 'run' && !(brick && s.kind === 'rest')).map((s): WorkoutStep => (s.kind === 'rest' ? { ...s, kind: 'recovery', intensity: 'recovery' } : s));
+  const steps = all.filter((s) => s.leg !== 'run' && !(brick && s.kind === 'rest' && s.leg !== 'bike')).map((s): WorkoutStep => (s.kind === 'rest' ? { ...s, kind: 'recovery', intensity: 'recovery' } : s));
   const parts: Part[] = expand(steps).map((s) => {
     const watts = wattsOf(s);
     const seconds = s.durationMin !== undefined ? s.durationMin * 60 : (s.distanceM ?? 0) / flatSpeedMs(watts, model);
     return { seconds, watts, hard: HARD.includes(stepIntensity(s, workout.intensity)), work: s.kind === 'work' };
-  });
+  }).filter((p) => p.seconds > 0);
+  if (brick && parts.length === 0) return null;
+  // Steps without minutes or metres say as little as none.
+  const untold = parts.length === 0;
   const easyWatts = wattsOf({ kind: 'work', intensity: 'endurance' });
-  const missing = brick || parts.length === 0 ? 0 : workout.durationMin * 60 - secondsOf(parts);
+  const missing = brick || untold ? 0 : workout.durationMin * 60 - secondsOf(parts);
   if (missing > MISSING_SHARE * workout.durationMin * 60) {
     // "2 h with 4x8": what the steps leave out is easy riding, before and after.
     const easy: Part = { seconds: missing / 2, watts: easyWatts, hard: false, work: false };
@@ -168,8 +173,8 @@ export function rideSession(workout: SessionInput, athlete: RideAthlete): RideSe
   });
   const lead = first < 0 ? parts : parts.slice(0, first);
   const tail = first < 0 ? [] : parts.slice(last + 1);
-  // Not the description: there the coach says things like "easy on the climbs".
-  const text = [workout.title, ...steps.filter((s) => s.kind === 'work').map((s) => s.note ?? '')].join('. ');
+  // Not the description, nor "steady on the climbs" in a note: that is about whatever the road brings.
+  const text = [workout.title, ...steps.filter((s) => s.kind === 'work').map((s) => (s.note ?? '').replace(/\ben las subidas\b/gi, ''))].join('. ');
   return {
     seconds: planned,
     before: first < 0 ? planned : secondsOf(lead),
@@ -177,7 +182,7 @@ export function rideSession(workout: SessionInput, athlete: RideAthlete): RideSe
     easyWatts: mean([...lead, ...tail], easyWatts),
     efforts,
     climbs: efforts.length > 0 && asksForClimbs(text),
-    vague: all.length === 0 && (HARD.includes(workout.intensity) || VAGUE_WORDS.test(`${workout.title} ${workout.description ?? ''}`)),
+    vague: untold && (HARD.includes(workout.intensity) || VAGUE_WORDS.test(`${workout.title} ${workout.description ?? ''}`)),
   };
 }
 

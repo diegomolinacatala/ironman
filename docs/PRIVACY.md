@@ -18,7 +18,7 @@
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Tu alimentación, si la rellenas: peso, dieta, **alergias e intolerancias**, lo que no te gusta, tu menú de la semana y tu lista de la compra | Tú | Calcular cuánto comer según lo que entrenas y proponerte recetas y menús que encajen contigo |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
-| **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido y, solo si lo eliges, proponerte rutas de bici desde la zona de la que sueles salir. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
+| **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido y, ofrecerte salir en bici desde la zona de la que sueles hacerlo; solo la usamos para buscar rutas si lo eliges. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión, proponerte entrenar en un hueco seco o a cubierto y buscar rutas de bici cerca |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
 | Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
@@ -56,7 +56,8 @@
   - Si pulsas *Salir desde donde sueles*, el punto de salida pasa a ser la zona en la que empiezan al menos dos de tus
     últimas salidas grabadas, también redondeada a 1 km aproximadamente. Puedes volver al centro cuando quieras.
   Guardamos las rutas de cada ciudad para todos, sin anotar quién las pidió, y las borramos si nadie las renueva en
-  90 días. Las que salen de tu zona habitual son solo tuyas: nadie más las ve y se borran también con tu cuenta.
+  90 días. Las que salen de tu zona habitual son solo tuyas: nadie más las ve y se borran en ese mismo plazo, aunque vuelvas al
+  centro, o antes si borras tu cuenta.
 - **Mapa del recorrido.** Al abrir una sesión con recorrido o con rutas propuestas, el mapa de esa zona se pide desde tu
   dispositivo. Quien lo sirve recibe tu dirección IP y qué zona del mapa se pide, nunca el recorrido,
   tu nombre ni tu cuenta. La app no usa ni pide tu ubicación:

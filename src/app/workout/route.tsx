@@ -68,7 +68,7 @@ function Ride({ fit, session, name }: { fit: RideFit; session: RideSession; name
       </Column>
       <RideMap fit={fit} line={line} label={`Mapa de la ruta ${name}`} />
       <Section title="Perfil">
-        <RideProfile fit={fit} line={line} />
+        <RideProfile fit={fit} line={line} session={session} />
       </Section>
       {rows.length > 0 ? (
         <Section title={rows.length === 1 ? undefined : session.climbs ? 'Subidas' : 'Series'}>

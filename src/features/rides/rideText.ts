@@ -99,7 +99,7 @@ function effortsReason(fit: RideFit, session: RideSession): string {
 export function rideReason(fit: RideFit, session: RideSession): string {
   const { efforts, repeats } = fit;
   const climbing = onClimb(fit, session);
-  const why = efforts.length === 0 ? steadyReason(fit) : climbing ? climbReason(fit) : session.climbs ? 'ninguna subida es lo bastante larga y empinada.' : effortsReason(fit, session);
+  const why = efforts.length === 0 ? steadyReason(fit) : climbing ? climbReason(fit) : session.climbs ? 'ninguna subida encaja en el tiempo de la sesión.' : effortsReason(fit, session);
   const out = [`${VERDICT[fit.verdict]}: ${why}`];
   const names = (picked: readonly number[]) => joined(picked.map((i) => effortName(session, i).toLowerCase().replace('serie ', '')));
   const down = session.climbs ? [] : efforts.flatMap((e, i) => (e.grade < DOWNHILL ? [i] : []));
@@ -142,8 +142,9 @@ export function rideStops(fit: RideFit): string {
 }
 
 /** Where the efforts are, for who cannot see the profile or the map. */
-export function effortsSpoken({ efforts }: RideFit): string {
+export function effortsSpoken(fit: RideFit, session: RideSession): string {
+  const { efforts } = fit;
   if (efforts.length === 0) return '';
   const range = `van del kilómetro ${oneDecimal(efforts[0].from / 1000)} al ${oneDecimal(efforts[efforts.length - 1].to / 1000)}`;
-  return efforts.length === 1 ? `. El bloque va${range.slice(3)}` : `. Las ${efforts.length} series ${range}`;
+  return efforts.length === 1 ? `. ${effortName(session, 0) === 'Subida' ? 'La subida' : 'El bloque'} va${range.slice(3)}` : `. Las ${efforts.length} ${session.climbs ? 'subidas' : 'series'} ${range}`;
 }

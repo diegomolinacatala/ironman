@@ -107,6 +107,19 @@ describe('routes of a bike session', () => {
     expect(await screen.findByText('Desde el centro de Castellón.', {}, { timeout: 10_000 })).toBeTruthy();
   });
 
+  test('whoever chose their usual start can go back to the centre even when that search fails', async () => {
+    getRideRoutes.mockImplementation(async ({ usual }) => {
+      if (usual) throw new RepositoryError('rate_limited', 'Has buscado muchas rutas hoy. Prueba mañana.');
+      return { ...READY, start: { ...START, habit: true } };
+    });
+    await show(<RideRoutesSection workout={HOUR} />);
+    await fireEvent.press(await screen.findByText('Salir desde donde sueles', {}, { timeout: 10_000 }));
+    expect(await screen.findByText(/Prueba mañana/, {}, { timeout: 10_000 })).toBeTruthy();
+    await fireEvent.press(screen.getByText('Salir desde el centro'));
+    expect(await screen.findByText('Orpesa', {}, { timeout: 10_000 })).toBeTruthy();
+    expect(screen.queryByText(/Prueba mañana/)).toBeNull();
+  });
+
   test('a search that fails half way is an error to try again, not an endless wait; the shorter set is only a bonus', async () => {
     getRideRoutes.mockImplementationOnce(async () => ({ status: 'building', start: START, tracks: [] })).mockImplementation(async () => { throw new RepositoryError('unavailable', 'El servicio de rutas no responde.'); });
     const first = await show(<RideRoutesSection workout={HOUR} />);

@@ -43,7 +43,7 @@ describe('words of a proposed ride', () => {
     expect(rideReason(fit({ ...hills, verdict: 'fair', efforts: [up('stop'), up('stop')] }), session(2, true))).toContain('y con 1 stop cada vez');
     expect(rideReason(fit({ efforts: [up()] }), session(1, true))).toBe("Encaja: 3' de subida al 5,2 %, sin paradas.");
     expect(rideReason(fit({ repeats: { metres: 6200, times: 3, climb: false } }), session(1))).toContain('Repites un tramo de 6,2 km, ida y vuelta, 3 veces.');
-    expect(rideReason(fit({ verdict: 'poor' }), session(1, true))).toBe('No encaja: ninguna subida es lo bastante larga y empinada.');
+    expect(rideReason(fit({ verdict: 'poor' }), session(1, true))).toBe('No encaja: ninguna subida encaja en el tiempo de la sesión.');
   });
 
   test('where each effort falls: the same climb is one row, a block does not repeat what is above', () => {
@@ -53,7 +53,8 @@ describe('words of a proposed ride', () => {
       ['Serie 1', 'km 10,4 a 38,6 · CV-149 · 1 giro', '1h'],
       ['Serie 2', 'km 10,4 a 38,6 · CV-149 · sin paradas', '1h'],
     ]);
-    expect(effortsSpoken(fit({}))).toBe('. El bloque va del kilómetro 10,4 al 38,6');
+    expect(effortsSpoken(fit({}), session(1))).toBe('. El bloque va del kilómetro 10,4 al 38,6');
+    expect(effortsSpoken(fit({ efforts: [up(), up()] }), session(2, true))).toContain('. Las 2 subidas van del');
   });
 
   test('the whole ride, and rides with the same name', () => {

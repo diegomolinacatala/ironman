@@ -44,7 +44,8 @@ revoke all on public.route_pools, public.route_controls from public, anon, authe
 grant all on public.route_pools, public.route_controls to service_role;
 
 -- Sets are renewed after 60 days: 30 more without anyone asking and they go. Searches that never ended
--- go in a day, and only the 800 newest sets stay (about 100 KB each).
+-- go in a day, and only the 800 newest sets (about 100 KB each) and
+-- the 1,000 newest squares stay. A set being searched for is never touched.
 create or replace function private.prune_ride_routes()
 returns void
 language sql
@@ -52,11 +53,13 @@ security definer
 set search_path = ''
 as $$
   delete from public.route_pools
-    where renew_at < current_date - 30
+    where (renew_at < current_date - 30 and coalesce(started_at, '-infinity') < now() - interval '1 day')
       or (tracks is null and coalesce(started_at, failed_at) < now() - interval '1 day');
   delete from public.route_pools
-    where ctid in (select p.ctid from public.route_pools p order by p.renew_at desc nulls first offset 800);
+    where ctid in (select p.ctid from public.route_pools p order by p.started_at is null, p.renew_at desc nulls first offset 800);
   delete from public.route_controls where fetched_on < current_date - 90;
+  delete from public.route_controls
+    where cell in (select c.cell from public.route_controls c order by c.fetched_on desc, c.cell offset 1000);
 $$;
 
 revoke all on function private.prune_ride_routes() from public, anon, authenticated;
