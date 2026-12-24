@@ -53,26 +53,28 @@ function FuelRow({ item }: { item: FuelItem }) {
 
 export interface FuelDetailProps {
   items: readonly FuelItem[];
-  /** Closes what holds it before another screen opens: a sheet would stay on top. */
+  /** Only on a sheet: closes it before another screen opens, or it would stay on top. */
   onLeave?: () => void;
 }
 
 /** What each icon of the card means: when, what, how much and a plate that brings it. */
 export function FuelDetail({ items, onLeave }: FuelDetailProps) {
   const profile = useNutritionProfile();
+  // A sheet is `surface` too: without a card to see, the rows line up with its title.
+  const list = onLeave ? styles.flush : undefined;
   const fillIn = () => {
     onLeave?.();
     router.push('/settings/nutrition');
   };
   return (
     <View style={styles.root}>
-      <List inset={space.lg + ICON + space.md}>
+      <List inset={space.lg + ICON + space.md} style={list}>
         {items.map((item) => (
           <FuelRow key={`${item.phase}-${item.icon}`} item={item} />
         ))}
       </List>
       {profile.data === null ? (
-        <List>
+        <List style={list}>
           <ListRow title="Alergias y dieta" value="Sin rellenar" onPress={fillIn} />
         </List>
       ) : null}
@@ -88,6 +90,7 @@ export function FuelDetail({ items, onLeave }: FuelDetailProps) {
 
 const styles = StyleSheet.create({
   root: { gap: space.lg },
+  flush: { marginHorizontal: -space.lg, borderRadius: 0 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   body: { flex: 1, gap: 2 },
 });

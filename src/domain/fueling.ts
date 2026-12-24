@@ -206,12 +206,12 @@ function pieceFor(sport: Sport, effort: Effort, profile: Eater | null): FuelFood
   return order.find((id) => canEatFood(FUEL_FOODS[id], profile)) ?? null;
 }
 
-/** «Sin soja ni lácteos»: some brands of gels and sports drinks warn of what others do not carry. */
+/** Some brands of gels, guava paste and sports drinks warn of what others do not carry. */
 function brandWithout(profile: Eater | null): string | null {
   const names = (profile?.allergens ?? []).map((a) => allergenLabel(a).toLowerCase());
   const last = names.pop();
   if (!last) return null;
-  return `Sin ${names.length > 0 ? `${names.join(', ')} ni ` : ''}${last}`;
+  return `Elige una marca sin ${names.length > 0 ? `${names.join(', ')} ni ` : ''}${last}`;
 }
 
 const sentences = (parts: readonly (string | null)[]): string => parts.filter(Boolean).join('. ');

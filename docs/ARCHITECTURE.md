@@ -1287,14 +1287,18 @@ No migration, no server, no AI: everything is worked out on the phone from what 
 - **The rules** — `domain/fueling.ts`, with the figures and where each comes from in `docs/research/02-reglas-entrenamiento.md` §12.1.
   `sessionFuel` turns sport, minutes, intensity and start time into `FuelItem[]`: one icon each, with `when`, `what`, `how` and an example plate.
   The count on the icon is the number of minutes in the schedule, so card and detail cannot disagree. An empty list draws nothing.
-- **What a day adds** — `workoutFuel`: heat of the hours of the session (`sessionHeat`, only with a city) or indoors; a previous session that is still
-  on (no meal in the middle of it) and a demanding one within 8 h (refuel sooner). On race day the amounts belong to the race plan (`domain/racePlan.ts`)
-  and the icons only remind what to carry. Once the session is done only the recovery is left, for two hours; missed or skipped, nothing.
+- **What a day adds** — `workoutFuel`: heat of the hours of the session (`sessionHeat`, only with a city) or indoors, where the bottle is a ceiling
+  («Hasta 700 ml»), never a target; the session before (no meal in the middle of it); one that starts within the hour after (a single recovery, after the last)
+  and another that also takes carbs within 8 h (refuel by the hour). On race day the amounts belong to the race plan (`domain/racePlan.ts`) and the icons
+  only remind what to carry; in the short ones, water. Once the session is done only the recovery is left, for two hours; missed or skipped, nothing.
 - **Diet, allergies and tastes** — `FUEL_FOODS` (gel, guava) and the example plates go through `canEatFood`, the same filter as the recipes. If the athlete
   cannot have a gel it is guava, or the other way round; if neither, the carbs go in the bottle. A plate needs one food of every group or it is not shown.
-  Until `useNutritionProfile` answers there are no icons, and if it fails there are amounts but no foods: never one that could carry an allergen.
+  Brands of gels, guava and sports drinks differ in their traces, so their line names what the athlete has to avoid. A profile that was never filled in is not
+  «no allergies»: like one that fails to load, it gives amounts and no foods, plus the row to fill it in or to retry. While it loads there are no icons.
 - **The icons** — `features/workouts/FuelIcon.tsx`: six 24 × 24 paths of one ink. The colour comes from outside (white on the sport, `text` elsewhere). To add one:
   its name in `FuelIconName`, its path in `GLYPHS` and the rule that returns it.
 - **On the card** — `SessionHero` takes `fuel={{ items, onPress }}`. The button is a sibling laid over the strip, not a child: a button inside the card's button
-  does not exist for VoiceOver. `useSessionFuel.tsx` gives the items and the sheet to Hoy, `/workout/[id]` and `/nutrition`.
+  does not exist for VoiceOver. `useSessionFuel.tsx` gives the items to `/workout/[id]`, and with its sheet to Hoy and `/nutrition`.
+- **Whoever else talks about food** — the coach without AI answers with `workoutFuel` and the same profile (`demo/coachReply.ts`). Texts that everybody
+  reads (briefing, session tips, race plan) say «hidratos» and name no food.
 - **The clock** — `lib/useNow.ts` keeps the time in state (new on coming back to the app and every ten minutes). A `new Date()` in render would be frozen by the React Compiler.

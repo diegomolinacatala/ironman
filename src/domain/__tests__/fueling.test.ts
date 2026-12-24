@@ -144,8 +144,8 @@ describe('sessionFuel: what, how much and when', () => {
   test('gels and salts say which brand to look for; water has nothing to check', () => {
     const profile = eater({ allergens: ['soy', 'milk'] });
     const items = sessionFuel(run(150, { intensity: 'tempo' }), { profile });
-    expect(only(items, 'gel')?.how).toMatch(/\. Sin soja ni lácteos$/);
-    expect(only(items, 'electrolytes')?.how).toMatch(/\. Sin soja ni lácteos$/);
+    expect(only(items, 'gel')?.how).toMatch(/\. Elige una marca sin soja ni lácteos$/);
+    expect(only(items, 'electrolytes')?.how).toMatch(/\. Elige una marca sin soja ni lácteos$/);
     expect(only(sessionFuel(run(90), { profile }), 'water')?.how).toBe('Unos 500 ml por hora, según tu sed');
   });
 

@@ -66,8 +66,8 @@ mobility `#7C5A2E`, other `#A33C68`, rest `#5B616B`.
   on inputs. No shadows.
 - **No icon tiles** (glyph inside a rounded square) and no icon before a card title. Glyphs sit bare,
   22 pt, only in list rows of Tú, in buttons and for sports. The exception is what to eat and drink (2026-12-24):
-  the six drawings of `FuelIcon`, one ink, 18 pt on a session and 24 in its detail. They say what to carry, never
-  decorate, and no other glyph sits next to them.
+  the six drawings of `FuelIcon`, one ink, 18 pt on a session (they grow with the text), 22 in a list row and 24 in
+  their detail. They say what to take, never decorate. On a card they keep apart from the star, the status and «…».
 - The `sparkles` icon is banned. The coach is a speech bubble or a mic.
 - A bordered, boxed card inside a card is a bug.
 
@@ -115,11 +115,11 @@ Every rule here exists because the athlete noticed its absence.
 | `Sheet` | the only bottom sheet |
 | `Button` | `primary` ink, `secondary` `surfaceAlt` without border, `ghost` text link |
 | `Segmented` | `surfaceAlt` track, `surface` thumb that slides 200 ms |
-| `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport, time and the star of a key session; at the right what to eat and drink (`FuelStrip`), under them when it does not fit; title in `display`, step graph in white, duration / distance / zone |
+| `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport, time and the star of a key session, or its status once it is over; at the right what to eat and drink (`FuelStrip`), under them when it does not fit; title in `display`, step graph in white, duration / distance / zone |
 | `SessionRow` (`features/workouts`) | sport glyph in `base`, title, «1 h · 2.300 m», at the right the time, or a check when done |
 | `StepGraph` (`features/workouts`) | blocks: width = time, height = intensity. Tones: `onDeep` (white at 35-100 %), `zones`. At most one small figure above the main set (pace or watts), only when the session is about speed: never on Z1-Z2, hills or strength |
-| `FuelStrip` (`features/workouts`) | what to eat and drink before, during and after, in that order with a hairline between them. A number when there is more than one («gel 2»). Nothing on a session that asks for nothing. VoiceOver reads one sentence; a tap opens `FuelDetail` |
-| `FuelDetail` (`features/workouts`) | one row per icon: when, what, how much and a plate this athlete can eat |
+| `FuelStrip` (`features/workouts`) | what to eat and drink before, during and after, in that order with a hairline between them; when only one of the three is left, its word goes first («Después»). A number when there is more than one («gel 2»). Nothing on a session that asks for nothing. VoiceOver reads one sentence; a tap opens `FuelDetail`. On the cards of Hoy and in the rows of `/nutrition` (`ListRow.below`) |
+| `FuelDetail` (`features/workouts`) | a `List` with one row per icon: when, what, how much and a plate this athlete can eat. Without «Tu alimentación» there are amounts, no foods, and the row to fill it in. The label and health notes always close it |
 
 ## 7. Screens
 
