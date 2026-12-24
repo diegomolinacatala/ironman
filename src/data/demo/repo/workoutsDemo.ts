@@ -1,10 +1,11 @@
 import { applyPlanChanges as applyChanges, normalizeCoaching, withCoachingPatch } from '@/domain/changes';
-import type { ApplyResult, CompletedData, DateRange, PlanChange, UUID, Workout, WorkoutDraft, WorkoutPatch } from '@/domain/types';
+import type { ActivityHeart, ApplyResult, CompletedData, DateRange, PlanChange, UUID, Workout, WorkoutDraft, WorkoutPatch } from '@/domain/types';
 
 import { RepositoryError, type Repository } from '../../repository';
 import type { DemoClock, DemoDb } from '../db';
 import { feedForCompletion } from '../events';
 import { demoRouteFor } from '../socialOps';
+import { demoDetailFor } from '../streams';
 import { feedForJointCompletion } from '../togetherOps';
 import { assertWorkoutDraft } from '../validation';
 import { RESET_PATCH, completionPatch, proposalStatusAfterApply, skipPatch } from '../workoutOps';
@@ -15,6 +16,8 @@ type WorkoutMethods = Pick<
   | 'listWorkouts'
   | 'getWorkout'
   | 'getWorkoutRoute'
+  | 'getWorkoutStreams'
+  | 'saveWorkoutHeart'
   | 'createWorkout'
   | 'updateWorkout'
   | 'deleteWorkout'
@@ -130,6 +133,19 @@ export function workoutsDemo({ store }: DemoDeps): WorkoutMethods {
       const me = await requireMe(store);
       const w = (await store.read()).workouts.find((x) => x.id === id && x.userId === me);
       return w ? demoRouteFor(w, true) : null;
+    },
+    async getWorkoutStreams(id: UUID) {
+      const me = await requireMe(store);
+      const db = await store.read();
+      const w = db.workouts.find((x) => x.id === id && x.userId === me && x.status === 'completed');
+      return w ? demoDetailFor(db, w, true) : null;
+    },
+    async saveWorkoutHeart(id: UUID, stepS: number, heart: ActivityHeart) {
+      const me = await requireMe(store);
+      await store.update((db) => {
+        if (!db.workouts.some((w) => w.id === id && w.userId === me && w.completed?.source === 'healthkit')) throw notFound(NOT_FOUND);
+        return { db: { ...db, heartSeries: { ...db.heartSeries, [id]: { stepS, heart } } }, result: undefined };
+      });
     },
     async createWorkout(draft: WorkoutDraft) {
       assertWorkoutDraft(draft, false);

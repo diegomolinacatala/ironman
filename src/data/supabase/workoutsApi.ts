@@ -1,4 +1,6 @@
 import type {
+  ActivityDetail,
+  ActivityHeart,
   ApplyResult,
   CompletedData,
   DateRange,
@@ -21,6 +23,7 @@ import {
 } from '../demo/workoutOps';
 import { run, runOne, runVoid, type SupabaseCtx } from './base';
 import { rowToWorkout, workoutDraftToInsert, workoutPatchToUpdate } from './mappers';
+import { parseActivityDetail } from './mappersStreams';
 import { asArray, asNumber, asString, isRecord } from './narrow';
 import type { WorkoutRow } from './rows';
 
@@ -29,6 +32,8 @@ type WorkoutMethods = Pick<
   | 'listWorkouts'
   | 'getWorkout'
   | 'getWorkoutRoute'
+  | 'getWorkoutStreams'
+  | 'saveWorkoutHeart'
   | 'createWorkout'
   | 'updateWorkout'
   | 'deleteWorkout'
@@ -81,6 +86,14 @@ export function workoutsApi(ctx: SupabaseCtx): WorkoutMethods {
   async function getWorkoutRoute(id: UUID): Promise<string | null> {
     const row = await run<{ polyline: string } | null>('getWorkoutRoute', client.from('workout_routes').select('polyline').eq('workout_id', id).maybeSingle());
     return row?.polyline ?? null;
+  }
+
+  async function getWorkoutStreams(id: UUID): Promise<ActivityDetail | null> {
+    return parseActivityDetail(await run<unknown>('getWorkoutStreams', client.rpc('get_workout_streams', { p_workout_id: id })));
+  }
+
+  async function saveWorkoutHeart(id: UUID, stepS: number, heart: ActivityHeart): Promise<void> {
+    await runVoid('saveWorkoutHeart', client.rpc('save_workout_heart', { p_workout_id: id, p_step_s: stepS, p_heart: heart }));
   }
 
   async function createWorkout(draft: WorkoutDraft): Promise<Workout> {
@@ -144,6 +157,8 @@ export function workoutsApi(ctx: SupabaseCtx): WorkoutMethods {
     listWorkouts,
     getWorkout,
     getWorkoutRoute,
+    getWorkoutStreams,
+    saveWorkoutHeart,
     createWorkout,
     updateWorkout,
     deleteWorkout,

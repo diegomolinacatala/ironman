@@ -19,6 +19,7 @@ import {
 
 import { asNumber, asString, isRecord, oneOf, oneOfOr, pick, timeFromDb } from './narrow';
 import { rowToPublicProfile } from './mappers';
+import { parseActivityDetail } from './mappersStreams';
 import { parseCompleted } from './parsers';
 import type { FeedRpcRow, WeekStandingRpcRow, FriendRpcRow, FriendWeekRpcRow, IntegrationRpcRow, TokenRpcRow } from './rows';
 
@@ -96,6 +97,7 @@ export function parseFeedActivity(value: unknown): FeedActivity | null {
   const sport = oneOf(value.sport, SPORTS);
   const date = asString(value.date);
   if (!eventId || !actorId || !sport || !date) return null;
+  const detail = parseActivityDetail(value);
   return {
     eventId,
     actorId,
@@ -107,6 +109,7 @@ export function parseFeedActivity(value: unknown): FeedActivity | null {
     intensity: oneOf(value.intensity, INTENSITIES),
     plannedMin: asNumber(value.plannedMin),
     completed: parseCompleted(value.completed) ?? {},
+    ...(detail ? { detail } : {}),
     route: asString(value.route),
   };
 }

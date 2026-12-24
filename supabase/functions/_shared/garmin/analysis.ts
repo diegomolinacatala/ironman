@@ -47,7 +47,9 @@ export function analysisCandidates(workouts: readonly Workout[], source: WatchSo
   return workouts
     .filter((w) => {
       const c = w.completed;
-      if (w.status !== 'completed' || w.sport === 'rest' || !c || c.source !== source || !c.externalId || c.streamsAt) return false;
+      if (w.status !== 'completed' || w.sport === 'rest' || !c?.externalId || c.streamsAt) return false;
+      // A COROS id says so itself: apps before §37 dropped the source when the athlete edited the session.
+      if (c.source !== source && !(source === 'coros' && c.externalId.startsWith('coros:'))) return false;
       return (c.durationMin ?? w.durationMin) >= MIN_DURATION_MIN;
     })
     .sort((a, b) => (b.date + (b.startTime ?? '')).localeCompare(a.date + (a.startTime ?? '')))

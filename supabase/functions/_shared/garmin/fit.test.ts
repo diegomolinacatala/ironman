@@ -243,6 +243,7 @@ test('analysisCandidates: sessions of that watch, of any sport, whose series are
     garminDone('before', { date: '2026-10-22', completed: { source: 'garmin', externalId: 'a-before', durationMin: 60, analyzedAt: '2026-10-22T10:00:00Z' } }),
     garminDone('hk', { date: '2026-10-24', completed: { source: 'healthkit', externalId: 'HK', durationMin: 60 } }),
     garminDone('coros', { date: '2026-10-24', completed: { source: 'coros', externalId: 'coros:1', durationMin: 60 } }),
+    garminDone('edited', { date: '2026-10-21', completed: { externalId: 'coros:2', durationMin: 60, rpe: 6 } }),
     workout({ id: 'planned', date: '2026-10-24', sport: 'run', durationMin: 60 }),
   ];
   assert.deepEqual(
@@ -254,7 +255,7 @@ test('analysisCandidates: sessions of that watch, of any sport, whose series are
       ['old', 'a-old', 'run'],
     ],
   );
-  assert.deepEqual(analysisCandidates(list, 'coros').map((c) => c.activityId), ['coros:1']);
+  assert.deepEqual(analysisCandidates(list, 'coros').map((c) => c.activityId), ['coros:1', 'coros:2'], 'also the one an older app saved without its source');
   assert.equal(analysisCandidates(Array.from({ length: 9 }, (_, i) => garminDone(`w${i}`)), 'garmin').length, 4, 'a few per sync');
 });
 

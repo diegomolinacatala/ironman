@@ -10,6 +10,7 @@ import type { FeedActivity, FeedItem, Friend, ISODate, Profile, PublicProfile, S
 import { RepositoryError } from '../repository';
 import { profileOf, type DemoClock, type DemoDb, type DemoFriendship } from './db';
 import { displayName, notify } from './events';
+import { demoDetailFor } from './streams';
 
 export function toPublicProfile(p: Profile): PublicProfile {
   return { id: p.id, username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl, sports: p.sports };
@@ -221,7 +222,10 @@ export function feedActivityFor(db: DemoDb, me: UUID, eventId: UUID): FeedActivi
   const full = actor.id === me || actor.visibility === 'full';
   const { notes: _notes, source: _source, externalId: _externalId, completedAt: _completedAt, analyzedAt: _analyzedAt, streamsAt: _streamsAt, ...numbers } = w.completed ?? {};
   const score = demoScore(db, w);
-  const all = { ...numbers, ...(score !== null ? { score } : {}) };
+  const { avgHr, maxHr, decouplingPct, hrDriftBpm, ...rest } = numbers;
+  const heart = actor.id === me || actor.shareHeartRate !== false ? Object.fromEntries(Object.entries({ avgHr, maxHr, decouplingPct, hrDriftBpm }).filter(([, v]) => v !== undefined)) : {};
+  const all = { ...rest, ...heart, ...(score !== null ? { score } : {}) };
+  const detail = full ? demoDetailFor(db, w, actor.id === me) : null;
   return {
     eventId,
     actorId: actor.id,
@@ -233,6 +237,7 @@ export function feedActivityFor(db: DemoDb, me: UUID, eventId: UUID): FeedActivi
     intensity: full ? w.intensity : null,
     plannedMin: full && !isUnplanned(w) ? w.durationMin : null,
     route: full ? demoRouteFor(w, actor.id === me) : null,
+    ...(detail ? { detail: { ...detail, sameRoute: [] } } : {}),
     completed: full ? all : { ...(all.durationMin !== undefined ? { durationMin: all.durationMin } : {}), ...(all.distanceM !== undefined ? { distanceM: all.distanceM } : {}), ...(all.score !== undefined ? { score: all.score } : {}) },
   };
 }

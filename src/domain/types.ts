@@ -1150,6 +1150,8 @@ export interface FeedActivity {
   /** Planned minutes; null for an activity logged without a planned session. */
   plannedMin: number | null;
   completed: CompletedData;
+  /** The session along its time (§37); absent for a 'summary' friend or without the watch's file. */
+  detail?: ActivityDetail;
   /**
    * GPS track as an encoded polyline (`domain/route.ts`): whole for my own session, without the
    * start and the end for a 'full' friend, null otherwise (summary, indoors, no GPS).

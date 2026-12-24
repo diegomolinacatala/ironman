@@ -69,7 +69,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 const THRESHOLD_KEYS = ['ftpW', 'runThresholdPaceSecPerKm', 'swimCssSecPer100m', 'maxHr', 'lthr', 'restingHr'] as const;
 const STEP_KINDS: readonly WorkoutStepKind[] = ['warmup', 'work', 'recovery', 'cooldown', 'rest'];
 const STEP_LEGS = ['bike', 'run'] as const;
-const COMPLETED_SOURCES = ['manual', 'healthkit', 'garmin', 'claude'] as const;
+const COMPLETED_SOURCES = ['manual', 'healthkit', 'garmin', 'coros', 'claude'] as const;
 
 /** Text limits of the v4 schema (`workouts.coaching`, step cues). */
 export const COACHING_LIMITS = { objective: 200, key: 160, keys: 4, success: 200, planB: 200, cue: 200 } as const;

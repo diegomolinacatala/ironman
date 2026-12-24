@@ -40,6 +40,9 @@ export interface ProfileRow {
   week_questions?: unknown;
   /** Morning journal habits (null = defaults); absent before the journal migration. */
   journal_habits?: string[] | null;
+  /** `20261226000100_workout_streams.sql`: heart rate shown to friends, and the file of each COROS session. */
+  share_heart_rate?: boolean;
+  coros_files?: boolean;
   created_at: string;
   updated_at?: string;
 }
