@@ -20,7 +20,7 @@
 
 | Sesión | Castellón | Madrid (Sol) |
 | --- | --- | --- |
-| 2 h con 1 h seguida | Orpesa por la N-340, 54 km: 1 cruce en la hora | Boadilla, 39 km: 11 rotondas en la hora |
+| 2 h con 1 h seguida | Orpesa por la N-340, 54 km: 1 cruce en la hora | Boadilla, 42 km: sin paradas, pero 14 rotondas en la hora |
 | Series cortas | Caminos al nordeste, sin paradas | Ninguna encaja, y se dice |
 | Cuestas | Coll de la Garrofera, 6 subidas sin cortes | Ninguna encaja, y se dice |
 

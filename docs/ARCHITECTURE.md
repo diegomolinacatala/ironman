@@ -1299,7 +1299,7 @@ does not show). Tests: `supabase/functions/_shared/routes/routes.test.ts`, `supa
   one-way road, nor on a national road except at a roundabout.
 - **Fitting** — speed from watts and slope (`bikeSpeed.ts`), corrected by the athlete's last outdoor rides (0.8-1.25). The ride lasts what the plan
   says (±12 %). Efforts look for the stretch with fewest cuts between the warm-up and the cool-down; hill efforts repeat a climb. Rests
-  under a minute and a half join their efforts.
+  of up to a minute join their efforts.
 - **Verdict** — «Encaja»: no stop inside an effort, few slow points, none downhill. «Con pegas»: some. «No encaja» is only shown,
   saying so, when there is nothing better; then the app also looks at rides 10 km shorter.
 - **App** — `RideRoutesSection` in the planned part of `/workout/[id]` (up to three) and `/workout/route` (map, profile, each effort, GPX).

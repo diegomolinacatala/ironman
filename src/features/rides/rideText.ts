@@ -9,7 +9,7 @@ const NAMES: Readonly<Record<RideEventKind, readonly [string, string]>> = {
   signal: ['semáforo', 'semáforos'],
   stop: ['stop', 'stops'],
   rail: ['paso a nivel', 'pasos a nivel'],
-  yield: ['ceda el paso', 'cedas el paso'],
+  yield: ['ceda el paso', 'ceda el paso'],
   crossing: ['cruce', 'cruces'],
   uturn: ['media vuelta', 'medias vueltas'],
   roundabout: ['rotonda', 'rotondas'],
