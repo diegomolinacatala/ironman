@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { useTokens, useUpdateProfile } from '@/data/queries';
@@ -16,6 +16,7 @@ import { Chip, ErrorNotice, List, ListRow, Section, space } from '@/ui';
 
 import { defaultReadCalendarIds } from '../calendarModel';
 import { StepLayout, type StepNav } from '../StepLayout';
+import { useIsSlow } from '../useIsSlow';
 
 type Item = 'watch' | 'calendar' | 'alerts';
 
@@ -36,25 +37,21 @@ export function ConnectStep({ nav, profile }: { nav: StepNav; profile: Profile }
   const updateProfile = useUpdateProfile();
   const claude = claudeConnectionView(useTokens().data);
   const [busy, setBusy] = useState<readonly Item[]>([]);
-  const [late, setLate] = useState(false);
   const [watchOff, setWatchOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The web demo has nothing to connect: its switches just move.
   const [demoOn, setDemoOn] = useState<Item[]>([]);
 
   // The plan reads what the watch and the calendar say, so «Continuar» waits for them: only once iOS has the permission
-  // (its sheet covers everything meanwhile), and never for long.
-  const reading = (busy.includes('watch') && health.enabled) || (busy.includes('calendar') && calendar.permission === 'granted');
-  useEffect(() => {
-    if (!reading) return undefined;
-    const timer = setTimeout(() => setLate(true), MAX_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [reading]);
-  const hold = reading && !late;
+  // (its sheet covers everything meanwhile), and never for long. Each one has its own time.
+  const readingWatch = busy.includes('watch') && health.enabled;
+  const readingCalendar = busy.includes('calendar') && calendar.permission === 'granted';
+  const slowWatch = useIsSlow(readingWatch, MAX_WAIT_MS);
+  const slowCalendar = useIsSlow(readingCalendar, MAX_WAIT_MS);
+  const hold = (readingWatch && !slowWatch) || (readingCalendar && !slowCalendar);
 
   const run = async (item: Item, task: () => Promise<unknown>) => {
     setBusy((prev) => [...prev, item]);
-    setLate(false);
     setError(null);
     try {
       await task();

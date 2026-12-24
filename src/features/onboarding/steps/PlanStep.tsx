@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useWorkouts } from '@/data/queries';
@@ -8,6 +8,7 @@ import { errorMessage, logger } from '@/lib/logger';
 import { ErrorNotice, List, Loading, Section, Text, haptics, space } from '@/ui';
 
 import { StepLayout, type StepAction, type StepNav } from '../StepLayout';
+import { useIsSlow } from '../useIsSlow';
 import { usePlanGeneration, type PlanGeneration } from '../usePlanGeneration';
 
 /** Sessions shown while the plan is made: this week and the next, as they are saved. */
@@ -31,7 +32,7 @@ export function PlanStep({ nav, plannedWeeks, onWeekPlanned, prepare, onFinish }
   const plan = usePlanGeneration(today, { plannedWeeks, onWeekPlanned, prepare });
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
-  const isSlow = useIsSlow(plan.phase === 'working');
+  const isSlow = useIsSlow(plan.phase === 'working', SLOW_PLAN_MS);
 
   const finish = async () => {
     setFinishing(true);
@@ -87,20 +88,6 @@ function PlannedWeek({ today, phase, summary }: { today: string; phase: PlanGene
       ) : null}
     </>
   );
-}
-
-/** True once `active` has lasted SLOW_PLAN_MS; starts over with every new wait. */
-function useIsSlow(active: boolean): boolean {
-  const [isSlow, setIsSlow] = useState(false);
-  useEffect(() => {
-    if (!active) return undefined;
-    const timer = setTimeout(() => setIsSlow(true), SLOW_PLAN_MS);
-    return () => {
-      clearTimeout(timer);
-      setIsSlow(false);
-    };
-  }, [active]);
-  return isSlow;
 }
 
 function secondaryFor(phase: PlanGeneration['phase'], isSlow: boolean, finishing: boolean, finish: () => Promise<void>): StepAction | null {
