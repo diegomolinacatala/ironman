@@ -4,10 +4,10 @@
  * spacing between calls to a provider and the daily limit per athlete. No Deno globals.
  */
 import type { RideTrack, UUID } from '../types.ts';
-import type { FetchLike } from '../weather/ports.ts';
+import type { FetchLike, ProviderThrottle } from '../weather/ports.ts';
 import { WEATHER_USER_AGENT } from '../weather/ports.ts';
 
-export type { FetchLike };
+export type { FetchLike, ProviderThrottle };
 
 /** Both providers ask apps to identify themselves; Valhalla (FOSSGIS) through its own header too. */
 export const ROUTES_HEADERS: Readonly<Record<string, string>> = { 'User-Agent': WEATHER_USER_AGENT, 'X-Client-Id': 'roadto' };
@@ -36,13 +36,13 @@ export interface PoolKey {
 }
 
 export interface PoolStore {
-  /** The routes of `key` when they are ready (null: nobody has looked for them, or it is under way). */
-  get(key: PoolKey): Promise<{ tracks: RideTrack[]; builtAt: string } | null>;
-  /** True for the only caller that has to build them now. */
+  /** What is known of `key`: null = nobody has looked, `tracks` null = the search is under way or has just `failed`. */
+  get(key: PoolKey): Promise<{ tracks: RideTrack[] | null; builtAt: string | null; failed: boolean } | null>;
+  /** True for the only caller that has to look for them now. */
   claim(key: PoolKey): Promise<boolean>;
   finish(key: PoolKey, tracks: RideTrack[]): Promise<void>;
-  /** The build failed: the next request may try again. */
-  release(key: PoolKey): Promise<void>;
+  /** The search failed: it can be repeated after a minute. */
+  fail(key: PoolKey): Promise<void>;
 }
 
 /**
@@ -66,10 +66,6 @@ export interface ControlStore {
   put(cells: ReadonlyMap<string, Control[]>): Promise<void>;
 }
 
-export interface RoutesThrottle {
-  /** True when a call to `provider` may go now (and reserves it); false when the last one is too recent. */
-  reserve(provider: 'valhalla' | 'overpass', minIntervalMs: number): Promise<boolean>;
-}
 
 export interface BuildLimit {
   /** False when the athlete has already made the server look for too many routes today. */

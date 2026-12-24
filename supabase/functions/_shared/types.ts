@@ -791,6 +791,8 @@ export interface RideTrack {
   events: RideEvent[];
   roads: RideRoad[];
   places: RidePlace[];
+  /** Where the rider may turn round: metres on the way out and on the way back at the same point of the road. */
+  turns: [number, number][];
 }
 
 /** Metres between two values of `RideTrack.elevation`. */

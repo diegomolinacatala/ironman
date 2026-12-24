@@ -28,7 +28,7 @@ const OUT = 1.25;
 const CLOSE = 0.1;
 const FAR = 0.25;
 /** No new route is started after this long: the edge runtime stops the function at 150 s. */
-const DEADLINE_MS = 95_000;
+const DEADLINE_MS = 80_000;
 const MIN_PASS_KM = 3;
 const PASS_APART_M = 2_000;
 
@@ -161,7 +161,9 @@ export async function buildPool(deps: BuildDeps, key: PoolKey): Promise<RideTrac
   map.catch(() => undefined);
   const rides = key.hilly ? await climbs(deps, key, await map, until) : [];
   if (rides.length < POOL_SIZE) rides.push(...(await around(deps, key, POOL_SIZE - rides.length, until)));
-  const controls = [...(await map), ...(await controlsIn(deps.overpass, boxAround(rides)).catch(() => { throw new RoutesError('overpass unavailable'); }))];
+  await map;
+  // A road may leave the area foreseen: whatever it crosses is known too before saying it is clean.
+  const controls = rides.length > 0 ? await controlsIn(deps.overpass, boxAround(rides)) : [];
   const tracks: RideTrack[] = [];
   for (const ride of rides) {
     try {
@@ -172,5 +174,6 @@ export async function buildPool(deps: BuildDeps, key: PoolKey): Promise<RideTrac
       deps.logger.warn('route not analysed', errorInfo(error));
     }
   }
+  if (rides.length > 0 && tracks.length === 0) throw new RoutesError('no route analysed');
   return tracks;
 }

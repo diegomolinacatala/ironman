@@ -8,7 +8,7 @@
 import type { LatLng } from '../garmin/route.ts';
 import type { Logger } from '../log.ts';
 import { ROUTES_HEADERS, RoutesError } from './ports.ts';
-import type { FetchLike, RoutesThrottle } from './ports.ts';
+import type { FetchLike, ProviderThrottle } from './ports.ts';
 import { decodeShape, withHeights } from './track.ts';
 import type { RoadPoint, TraceEdge } from './track.ts';
 
@@ -21,7 +21,7 @@ const HEIGHT_STEP_M = 30;
 
 export interface ValhallaDeps {
   fetch: FetchLike;
-  throttle: RoutesThrottle;
+  throttle: ProviderThrottle;
   logger: Logger;
   baseUrl?: string;
   sleep?: (ms: number) => Promise<void>;

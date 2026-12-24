@@ -319,11 +319,11 @@ function ledger(list: readonly Stretch[], pace: RidePace): Ledger {
     return out;
   };
   const length = (s: Stretch) => Math.abs(s.b - s.a);
-  const speeds = new Map<string, number>();
+  const speeds = new Map<number, number>();
   const byWatts = new Map<number, number[]>();
   const speedOf = (watts: number, grade: number): number => {
     const slope = Math.round(grade * 250) / 250;
-    const key = `${watts}|${slope}`;
+    const key = Math.round(watts * 10) * 1000 + slope * 250;
     const known = speeds.get(key);
     if (known !== undefined) return known;
     const v = Math.min(DOWNHILL_MS, speedMs(watts, pace.model, slope) * pace.factor);
@@ -334,7 +334,7 @@ function ledger(list: readonly Stretch[], pace: RidePace): Ledger {
     size: list.length,
     metres: totals(length),
     trouble: totals((s) => s.events.reduce((sum, e) => sum + WEIGHT[e.kind], 0)),
-    bad: totals((s) => length(s) * ((s.urban ? 1 : 0) + (s.national ? 0.5 : 0) + (s.unpaved ? 2 : 0) + (s.grade < DESCENT ? 1 : 0))),
+    bad: totals((s) => length(s) * ((s.urban ? 1 : 0) + (s.national ? 0.5 : 0) + (s.unpaved ? 2 : 0) + (s.grade < DESCENT ? 2 : 0))),
     seconds(watts) {
       const known = byWatts.get(watts);
       if (known) return known;
@@ -510,52 +510,16 @@ function finish(track: RideTrack, legs: [number, number][], list: readonly Stret
   };
 }
 
-const SAME_PLACE_M = 15;
-/** Two places on the route: the rider turns round at `out` and is already on the way back at `back`. */
-interface Turn {
-  out: number;
-  back: number;
-}
-
-/** Where a ride there and back passes twice by the same point of a road open both ways. */
-export function turnsOf(track: RideTrack): Turn[] {
-  const step = 10;
-  const at = pointsEvery(track, step);
-  const cell = (p: LatLng, dy = 0, dx = 0) => `${Math.floor(p.lat * 5000) + dy},${Math.floor(p.lng * 5000) + dx}`;
-  const cells = new Map<string, number[]>();
-  at.forEach((p, i) => cells.set(cell(p), [...(cells.get(cell(p)) ?? []), i]));
-  const free = (m: number) => {
-    const road = track.roads.findLast((r) => r.m <= m);
-    return road !== undefined && !road.oneWay;
-  };
-  const out: Turn[] = [];
-  for (let i = 0; i < at.length; i += RIDE_GRID_M / step) {
-    let best = -1;
-    let away = SAME_PLACE_M;
-    for (const dy of [-1, 0, 1]) {
-      for (const dx of [-1, 0, 1]) {
-        for (const j of cells.get(cell(at[i], dy, dx)) ?? []) {
-          if (j <= i + 30) continue;
-          const d = metresBetween(at[i], at[j]);
-          if (d < away) {
-            away = d;
-            best = j;
-          }
-        }
-      }
-    }
-    if (best > 0 && free(i * step) && free(best * step)) out.push({ out: i * step, back: best * step });
-  }
-  return out;
-}
+type Turn = RideTrack['turns'][number];
 
 /** The turn that leaves out about `excess` easy seconds without touching `keep` (metres of the route); null when none is close. */
-function turnFor(turns: readonly Turn[], book: Ledger, easy: readonly number[], excess: number, keep: readonly [number, number] | null): Turn | null {
+function turnFor(track: RideTrack, book: Ledger, easy: readonly number[], excess: number, keep: readonly [number, number] | null): Turn | null {
   let best: Turn | null = null;
   let off = Math.max(120, excess * 0.25);
-  for (const turn of turns) {
-    if (keep && turn.out < keep[1] && turn.back > keep[0]) continue;
-    const cut = easy[indexAt(book.metres, turn.back)] - easy[indexAt(book.metres, turn.out)];
+  for (const turn of track.turns) {
+    const [out, back] = turn;
+    if (keep && out < keep[1] && back > keep[0]) continue;
+    const cut = easy[indexAt(book.metres, back)] - easy[indexAt(book.metres, out)];
     if (Math.abs(cut - excess) >= off) continue;
     off = Math.abs(cut - excess);
     best = turn;
@@ -564,17 +528,17 @@ function turnFor(turns: readonly Turn[], book: Ledger, easy: readonly number[], 
 }
 
 /** The route as it is, or turning round earlier when it would take too long. */
-function fitAsItComes(track: RideTrack, session: RideSession, pace: RidePace, turns: readonly Turn[]): RideFit | null {
+function fitAsItComes(track: RideTrack, session: RideSession, pace: RidePace): RideFit | null {
   let legs: [number, number][] = [[0, track.distanceM]];
   let { list } = stretches(track, legs);
   let book = ledger(list, pace);
   const easy = book.seconds(session.easyWatts);
   const excess = easy[book.size] - easySeconds(session, pace);
-  const turn = excess > 0.02 * session.seconds ? turnFor(turns, book, easy, excess, null) : null;
+  const turn = excess > 0.02 * session.seconds ? turnFor(track, book, easy, excess, null) : null;
   if (turn) {
     legs = [
-      [0, turn.out],
-      [turn.back, track.distanceM],
+      [0, turn[0]],
+      [turn[1], track.distanceM],
     ];
     list = stretches(track, legs).list;
     book = ledger(list, pace);
@@ -635,7 +599,7 @@ const CLIMBS_TRIED = 4;
  * Every effort up the same climb, riding back down to recover: from its foot, up as far as each effort
  * lasts. Only on roads open both ways. A climb the route goes down is climbed from the other side.
  */
-function fitOnClimb(track: RideTrack, session: RideSession, pace: RidePace, turns: readonly Turn[]): RideFit[] {
+function fitOnClimb(track: RideTrack, session: RideSession, pace: RidePace): RideFit[] {
   const whole = ledger(stretches(track, [[0, track.distanceM]]).list, pace);
   const wholeEasy = whole.seconds(session.easyWatts);
   const ways = ([1, -1] as const).map((dir) => {
@@ -673,7 +637,7 @@ function fitOnClimb(track: RideTrack, session: RideSession, pace: RidePace, turn
     const keep: [number, number] = [Math.min(...ends), Math.max(...ends)];
     const plain = climbLegs(track, climb, null);
     const excess = climbSeconds(track, plain, session, pace) - session.seconds;
-    const turn = excess > 0.02 * session.seconds ? turnFor(turns, whole, wholeEasy, excess, keep) : null;
+    const turn = excess > 0.02 * session.seconds ? turnFor(track, whole, wholeEasy, excess, keep) : null;
     const { legs, first } = turn ? climbLegs(track, climb, turn) : plain;
     const { list, starts } = stretches(track, legs);
     const book = ledger(list, pace);
@@ -698,7 +662,7 @@ interface Climb {
 function climbLegs(track: RideTrack, climb: Climb, turn: Turn | null): { legs: [number, number][]; first: number } {
   const legs: [number, number][] = [];
   const go = (from: number, to: number) => {
-    if (turn && turn.out >= from && turn.back <= to) legs.push([from, turn.out], [turn.back, to]);
+    if (turn && turn[0] >= from && turn[1] <= to) legs.push([from, turn[0]], [turn[1], to]);
     else legs.push([from, to]);
   };
   go(0, climb.foot);
@@ -741,18 +705,19 @@ function overlap(a: RideTrack, b: RideTrack): number {
 const PROPOSALS = 3;
 const SAME_RIDE = 0.7;
 
-/** The best rides for the session, best first and different from each other; empty when none lasts what it should. */
-export function rankRides(tracks: readonly RideTrack[], session: RideSession, pace: RidePace): RideFit[] {
-  const fits = tracks.flatMap((track) => {
-    const turns = turnsOf(track);
-    const climbing = session.climbs ? fitOnClimb(track, session, pace, turns) : [];
-    if (climbing.length > 0) return climbing;
-    const plain = fitAsItComes(track, session, pace, turns);
-    return [...(plain ? [plain] : []), ...(session.efforts.length > 0 ? fitShuttling(track, session, pace) : [])];
-  });
+/** Every way of doing the session on one route; empty when it cannot last what it should. */
+export function fitRide(track: RideTrack, session: RideSession, pace: RidePace): RideFit[] {
+  const climbing = session.climbs ? fitOnClimb(track, session, pace) : [];
+  if (climbing.length > 0) return climbing;
+  const plain = fitAsItComes(track, session, pace);
+  return [...(plain ? [plain] : []), ...(session.efforts.length > 0 ? fitShuttling(track, session, pace) : [])];
+}
+
+/** The best rides for the session, best first and different from each other. */
+export function bestRides(fits: readonly RideFit[]): RideFit[] {
   const order: readonly RideVerdict[] = ['good', 'fair', 'poor'];
   const out: RideFit[] = [];
-  for (const fit of fits.sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict) || a.score - b.score)) {
+  for (const fit of [...fits].sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict) || a.score - b.score)) {
     if (out.length >= PROPOSALS) break;
     if (out.every((o) => o.track.id !== fit.track.id && overlap(o.track, fit.track) < SAME_RIDE)) out.push(fit);
   }
@@ -787,11 +752,6 @@ function between({ points, along }: { points: LatLng[]; along: number[] }, m: nu
   const span = along[i] - along[i - 1];
   const t = span > 0 ? Math.max(0, Math.min(1, (m - along[i - 1]) / span)) : 0;
   return { lat: points[i - 1].lat + (points[i].lat - points[i - 1].lat) * t, lng: points[i - 1].lng + (points[i].lng - points[i - 1].lng) * t };
-}
-
-function pointsEvery(track: RideTrack, step: number): LatLng[] {
-  const line = measured(track);
-  return Array.from({ length: Math.floor(track.distanceM / step) + 1 }, (_, i) => between(line, i * step));
 }
 
 /** Every point of the ride in the order it is ridden, repeated stretches included. */

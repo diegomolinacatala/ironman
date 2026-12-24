@@ -44,8 +44,8 @@ const URBAN_DENSITY = 8;
 const SMOOTH_M = 120;
 const CLIMB_NOISE_M = 5;
 
-/** Google's algorithm with Valhalla's 6 decimals. */
-export function decodeShape(encoded: string): LatLng[] {
+/** Google's algorithm: 6 decimals in Valhalla, 5 (`unit` 1e5) in the tracks of the watch. */
+export function decodeShape(encoded: string, unit = 1e6): LatLng[] {
   const out: LatLng[] = [];
   let i = 0;
   let lat = 0;
@@ -65,7 +65,7 @@ export function decodeShape(encoded: string): LatLng[] {
   while (i < encoded.length) {
     lat += next();
     lng += next();
-    out.push({ lat: lat / 1e6, lng: lng / 1e6 });
+    out.push({ lat: lat / unit, lng: lng / unit });
   }
   return out;
 }
@@ -350,6 +350,45 @@ function placesOf(controls: readonly Control[], points: readonly LatLng[], along
   return out.sort((a, b) => a.m - b.m);
 }
 
+const TURN_STEP_M = 10;
+const SAME_PLACE_M = 15;
+
+/** Where a ride there and back passes twice by the same point of a road open both ways, every `RIDE_GRID_M`. */
+export function turnsOf(points: readonly LatLng[], along: readonly number[], roads: readonly RideRoad[]): [number, number][] {
+  const at: LatLng[] = [];
+  let i = 1;
+  for (let m = 0; m <= along[along.length - 1]; m += TURN_STEP_M) {
+    while (i < points.length - 1 && along[i] < m) i += 1;
+    const t = (m - along[i - 1]) / (along[i] - along[i - 1] || 1);
+    at.push({ lat: points[i - 1].lat + (points[i].lat - points[i - 1].lat) * t, lng: points[i - 1].lng + (points[i].lng - points[i - 1].lng) * t });
+  }
+  const cell = (p: LatLng, dy: number, dx: number) => `${Math.floor(p.lat * 5000) + dy},${Math.floor(p.lng * 5000) + dx}`;
+  const cells = new Map<string, number[]>();
+  at.forEach((p, k) => {
+    const list = cells.get(cell(p, 0, 0));
+    if (list) list.push(k);
+    else cells.set(cell(p, 0, 0), [k]);
+  });
+  const bothWays = (m: number) => roads.findLast((r) => r.m <= m)?.oneWay === false;
+  const out: [number, number][] = [];
+  for (let k = 0; k < at.length; k += RIDE_GRID_M / TURN_STEP_M) {
+    let best = -1;
+    let away = SAME_PLACE_M;
+    for (const dy of [-1, 0, 1]) {
+      for (const dx of [-1, 0, 1]) {
+        for (const j of cells.get(cell(at[k], dy, dx)) ?? []) {
+          const d = j > k + 30 ? distanceM(at[k], at[j]) : Number.POSITIVE_INFINITY;
+          if (d >= away) continue;
+          away = d;
+          best = j;
+        }
+      }
+    }
+    if (best > 0 && bothWays(k * TURN_STEP_M) && bothWays(best * TURN_STEP_M)) out.push([k * TURN_STEP_M, best * TURN_STEP_M]);
+  }
+  return out;
+}
+
 /** Longest stretch without asphalt a road bike can be asked to ride, metres. */
 const MAX_UNPAVED_M = 1_000;
 
@@ -369,13 +408,15 @@ export function buildTrack(id: string, route: readonly RoadPoint[], trace: { sha
   if (edges.some((e) => FORBIDDEN_USES.includes(e.use ?? '') || e.road_class === 'motorway')) return null;
   const unpaved = edges.filter((e) => e.unpaved).reduce((sum, e) => sum + along[e.end_shape_index] - along[e.begin_shape_index], 0);
   if (unpaved > MAX_UNPAVED_M) return null;
+  const roads = roadsOf(edges, along);
   return {
     id,
     polyline: encodePolyline(points),
     distanceM: Math.round(total),
     elevation: heightGrid(route),
     events: eventsOf(edges, points, along, controls),
-    roads: roadsOf(edges, along),
+    roads,
     places: placesOf(controls, points, along),
+    turns: turnsOf(points, along, roads),
   };
 }

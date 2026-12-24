@@ -13,7 +13,7 @@ import type { Control, ControlStore, FetchLike } from './ports.ts';
 /** Public servers that accept apps without a key, in the order they are tried. */
 export const OVERPASS_URLS: readonly string[] = ['https://ovp.dresel.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 export const CELL_DEG = 0.25;
-const TIMEOUT_MS = 75_000;
+const TIMEOUT_MS = 45_000;
 
 /** South, west, north, east. */
 export interface Box {
@@ -57,7 +57,7 @@ export function overpassQuery(box: Box): string {
     '[place=town]',
     '[place=village]',
   ];
-  return `[out:json][timeout:60][bbox:${box.south},${box.west},${box.north},${box.east}];(${nodes.map((n) => `node${n};`).join('')});out qt;`;
+  return `[out:json][timeout:40][bbox:${box.south},${box.west},${box.north},${box.east}];(${nodes.map((n) => `node${n};`).join('')});out qt;`;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
