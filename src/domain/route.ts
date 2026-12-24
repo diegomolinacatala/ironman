@@ -47,6 +47,8 @@ export interface RouteDrawing {
   d: string;
   start: { x: number; y: number };
   end: { x: number; y: number };
+  /** Where any other point falls inside the box. */
+  project: (p: LatLng) => { x: number; y: number };
   /** Web Mercator tiles («slippy map» z/x/y) that cover the box, each `tileSize` wide and tall. */
   tiles: MapTile[];
   tileSize: number;
@@ -79,7 +81,8 @@ export function routeDrawing(points: readonly LatLng[], width: number, height: n
   const originX = ((minX + maxX) / 2) * scale - width / 2;
   const originY = ((minY + maxY) / 2) * scale - height / 2;
   const round = (v: number) => Math.round(v * 10) / 10;
-  const all = world.map((p) => ({ x: round(p.x * scale - originX), y: round(p.y * scale - originY) }));
+  const place = (p: { x: number; y: number }) => ({ x: round(p.x * scale - originX), y: round(p.y * scale - originY) });
+  const all = world.map(place);
   const n = 2 ** z;
   const tiles: MapTile[] = [];
   for (let ty = Math.max(0, Math.floor(originY / tileSize)); ty <= Math.min(n - 1, Math.floor((originY + height) / tileSize)); ty += 1) {
@@ -87,7 +90,46 @@ export function routeDrawing(points: readonly LatLng[], width: number, height: n
       tiles.push({ z, x: ((tx % n) + n) % n, y: ty, left: round(tx * tileSize - originX), top: round(ty * tileSize - originY) });
     }
   }
-  return { d: all.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' '), start: all[0], end: all[all.length - 1], tiles, tileSize: round(tileSize) };
+  return { d: pathOf(all), start: all[0], end: all[all.length - 1], project: (p) => place(mercator(p)), tiles, tileSize: round(tileSize) };
+}
+
+/** SVG path through some points of the box. */
+export function pathOf(points: readonly { x: number; y: number }[]): string {
+  return points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+}
+
+/** A track with the metres covered at each of its points. */
+export interface RouteTrack {
+  points: LatLng[];
+  metres: number[];
+}
+
+const DEG_M = 111_320;
+
+export function routeTrack(polyline: string): RouteTrack {
+  const points = decodePolyline(polyline);
+  const metres = [0];
+  for (let i = 1; i < points.length; i += 1) {
+    const [a, b] = [points[i - 1], points[i]];
+    const east = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180);
+    metres.push(metres[i - 1] + Math.hypot(b.lat - a.lat, east) * DEG_M);
+  }
+  return { points, metres };
+}
+
+/** The point `m` metres into the track, between two of its points; clamped to its ends. */
+export function trackAt({ points, metres }: RouteTrack, m: number): LatLng {
+  const next = metres.findIndex((covered) => covered >= m);
+  if (next <= 0) return next === 0 ? points[0] : points[points.length - 1];
+  const [a, b] = [points[next - 1], points[next]];
+  const t = (m - metres[next - 1]) / (metres[next] - metres[next - 1]);
+  return { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t };
+}
+
+/** The piece of the track between two distances, with both ends exact. */
+export function trackBetween(track: RouteTrack, from: number, to: number): LatLng[] {
+  const inside = track.points.filter((_, i) => track.metres[i] > from && track.metres[i] < to);
+  return [trackAt(track, from), ...inside, trackAt(track, to)];
 }
 
 /**

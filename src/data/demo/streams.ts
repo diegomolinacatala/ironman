@@ -183,6 +183,8 @@ export function demoDetailFor(db: DemoDb, w: Workout, mine: boolean): ActivityDe
   const metres = w.completed?.distanceM ?? 0;
   const longer = before.flatMap((x) => x.completed?.distanceM ?? []);
   const heart = shared ? series.heart : null;
+  // Without the stops when the series is at hand, as in the charts.
+  const secondsOf = (x: Workout) => (x.id === w.id ? streams : others.find((o) => o.workout.id === x.id)?.streams)?.totals.movingS ?? (x.completed?.durationMin ?? 0) * 60;
   return {
     streams: {
       ...streams,
@@ -204,7 +206,7 @@ export function demoDetailFor(db: DemoDb, w: Workout, mine: boolean): ActivityDe
     heart: heart && !mine ? { ...heart, zones: withoutBounds(heart.zones) } : heart,
     sameRoute: mine && w.sport !== 'swim' && metres > 0 && !health
       ? [w, ...before.filter((x) => Math.abs((x.completed?.distanceM ?? 0) / metres - 1) <= 0.05)]
-          .map((x) => ({ workoutId: x.id, date: x.date, seconds: (x.completed?.durationMin ?? 0) * 60, distanceM: x.completed?.distanceM ?? 0 }))
+          .map((x) => ({ workoutId: x.id, date: x.date, seconds: secondsOf(x), distanceM: x.completed?.distanceM ?? 0 }))
           .sort((a, b) => b.date.localeCompare(a.date))
       : [],
   };

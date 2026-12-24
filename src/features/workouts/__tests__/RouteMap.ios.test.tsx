@@ -38,6 +38,22 @@ describe('RouteMap on iOS', () => {
     expect(props.properties.isMyLocationEnabled).toBe(false);
   });
 
+  test('coloured, the line is its pieces over a white one; the stretch and the finger go on top and the camera stays', async () => {
+    onIos('18.2');
+    const points = [{ lat: 38.5, lng: -120.2 }, { lat: 40.7, lng: -120.95 }];
+    await render(<RouteMap polyline={POLYLINE} sport="run" lines={[{ id: 'piece-0', points, color: '#123456' }]} stretch={points} cursor={points[1]} satellite />);
+    const props = mockMap.mock.calls[0]?.[0] as {
+      polylines: { id: string; color: string; width: number }[];
+      circles: { center: unknown }[];
+      properties: { mapType: string };
+      cameraPosition: unknown;
+    };
+    expect(props.polylines.map((l) => l.color)).toEqual(['#FFFFFF', '#123456', '#FFFFFF', '#0B0C0E']);
+    expect(new Set(props.polylines.map((l) => l.id)).size).toBe(4);
+    expect(props.circles.at(-1)?.center).toEqual({ latitude: 40.7, longitude: -120.95 });
+    expect(props.properties.mapType).toBe('HYBRID');
+  });
+
   test('no track draws nothing; an iPhone older than iOS 17 gets the still map', async () => {
     onIos('18.2');
     await render(<RouteMap polyline={null} sport="run" />);

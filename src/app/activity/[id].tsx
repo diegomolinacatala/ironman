@@ -1,22 +1,24 @@
 import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useRef } from 'react';
+import type Animated from 'react-native-reanimated';
 
 import { useFeedActivity } from '@/data/queries';
 import { formatDayLabel, formatTime } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
+import { ActivityBody } from '@/features/activity/ActivityBody';
 import { activityStats, planLine } from '@/features/social/activityModel';
-import { RouteMap } from '@/features/workouts/RouteMap';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
-import { EmptyState, ErrorNotice, Loading, Metric, Screen, Text, space } from '@/ui';
+import { EmptyState, ErrorNotice, Loading, Screen, Text } from '@/ui';
 
 /**
- * /activity/[id]: a friend's completed session, opened from the feed, with every number they
- * share (all of them with full visibility; duration, distance and nota with a summary).
+ * /activity/[id]: a friend's completed session, opened from the feed, with everything they share
+ * (all of it with full visibility, the heart rate apart; duration, distance and nota with a summary).
  */
 export default function ActivityScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const today = useToday();
+  const scrollRef = useRef<Animated.ScrollView>(null);
   const query = useFeedActivity(id);
   const activity = query.data;
 
@@ -43,9 +45,9 @@ export default function ActivityScreen() {
   }
   const time = formatTime(activity.startTime);
   const plan = planLine(activity);
-  const stats = activityStats(activity);
   return (
     <Screen
+      scrollRef={scrollRef}
       title={activity.title ?? sportLabel(activity.sport)}
       overline={[activity.displayName, formatDayLabel(activity.date, today), time || null].filter(Boolean).join(' · ')}>
       {plan ? (
@@ -53,19 +55,15 @@ export default function ActivityScreen() {
           {plan}
         </Text>
       ) : null}
-      <RouteMap polyline={activity.route} sport={activity.sport} />
-      <View style={styles.grid}>
-        {stats.map((s) => (
-          <View key={s.label} style={styles.cell}>
-            <Metric value={s.value} unit={s.unit} label={s.label} size="small" />
-          </View>
-        ))}
-      </View>
+      <ActivityBody
+        sport={activity.sport}
+        completed={activity.completed}
+        detail={activity.detail}
+        polyline={activity.route}
+        figures={activityStats(activity)}
+        scrollRef={scrollRef}
+      />
+      {/* What friends say about it (stickers, photos, comments) goes here, last. */}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg },
-  cell: { width: '50%' },
-});

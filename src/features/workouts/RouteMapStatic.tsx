@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { decodePolyline, routeDrawing } from '@/domain/route';
+import { decodePolyline, pathOf, routeDrawing, type LatLng } from '@/domain/route';
 import type { Sport } from '@/domain/types';
 import { useChartWidth } from '@/features/progress/useChartWidth';
 import { Text, radius, useTheme } from '@/ui';
@@ -12,10 +12,29 @@ const ASPECT = 16 / 9;
 const TILE_URL = 'https://tile.openstreetmap.org';
 const TILE_HEADERS = { 'User-Agent': 'RoadTo/1.0 (+https://diegomolinacatala.github.io/ironman/)' };
 
+/** Edge of the line: it reads over any map, light or dark. */
+export const ROUTE_EDGE = '#FFFFFF';
+/** The place or the stretch being read, always over that edge. */
+export const ROUTE_INK = '#0B0C0E';
+
+export interface RouteLine {
+  id: string;
+  points: readonly LatLng[];
+  color: string;
+}
+
 export interface RouteMapProps {
   /** Encoded polyline (`workout_routes`); nothing is drawn without one. */
   polyline: string | null | undefined;
   sport: Sport;
+  /** The route in coloured pieces instead of the sport's colour. */
+  lines?: readonly RouteLine[] | null;
+  /** The stretch being read on the charts. */
+  stretch?: readonly LatLng[] | null;
+  /** The point being read on the charts. */
+  cursor?: LatLng | null;
+  /** Aerial photo with relief instead of the street map (Apple Maps only). */
+  satellite?: boolean;
 }
 
 /**
@@ -24,7 +43,7 @@ export interface RouteMapProps {
  * feed card, with no map library: what web and an iPhone older than iOS 17 show (`RouteMap`). Without connection the
  * trace stays on a plain background.
  */
-export function RouteMapStatic({ polyline, sport }: RouteMapProps) {
+export function RouteMapStatic({ polyline, sport, lines, stretch, cursor }: RouteMapProps) {
   const theme = useTheme();
   const { width, onLayout } = useChartWidth();
   const points = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
@@ -32,6 +51,8 @@ export function RouteMapStatic({ polyline, sport }: RouteMapProps) {
   const drawing = useMemo(() => (width > 0 ? routeDrawing(points, width, height, 24) : null), [points, width, height]);
   if (points.length < 2) return null;
   const color = theme.sport(sport).deep;
+  const at = cursor ? drawing?.project(cursor) : null;
+  const pathThrough = (some: readonly LatLng[]) => (drawing ? pathOf(some.map(drawing.project)) : '');
   return (
     <View
       onLayout={onLayout}
@@ -49,10 +70,21 @@ export function RouteMapStatic({ polyline, sport }: RouteMapProps) {
             />
           ))}
           <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-            <Path d={drawing.d} stroke="#FFFFFF" strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Path d={drawing.d} stroke={color} strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Circle cx={drawing.start.x} cy={drawing.start.y} r={5} fill="#FFFFFF" stroke={color} strokeWidth={2.5} />
-            <Circle cx={drawing.end.x} cy={drawing.end.y} r={5.5} fill={color} stroke="#FFFFFF" strokeWidth={1.5} />
+            <Path d={drawing.d} stroke={ROUTE_EDGE} strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            {lines ? (
+              lines.map((l) => <Path key={l.id} d={pathThrough(l.points)} stroke={l.color} strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />)
+            ) : (
+              <Path d={drawing.d} stroke={color} strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            )}
+            <Circle cx={drawing.start.x} cy={drawing.start.y} r={5} fill={ROUTE_EDGE} stroke={color} strokeWidth={2.5} />
+            <Circle cx={drawing.end.x} cy={drawing.end.y} r={5.5} fill={color} stroke={ROUTE_EDGE} strokeWidth={1.5} />
+            {stretch ? (
+              <>
+                <Path d={pathThrough(stretch)} stroke={ROUTE_EDGE} strokeWidth={8} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                <Path d={pathThrough(stretch)} stroke={ROUTE_INK} strokeWidth={5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+              </>
+            ) : null}
+            {at ? <Circle testID="route-cursor" cx={at.x} cy={at.y} r={7} fill={ROUTE_INK} stroke={ROUTE_EDGE} strokeWidth={3} /> : null}
           </Svg>
           <View style={styles.credit}>
             <Text variant="caption" style={styles.creditText}>

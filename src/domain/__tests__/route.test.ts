@@ -1,4 +1,4 @@
-import { decodePolyline, routeCamera, routeDrawing } from '../route';
+import { decodePolyline, routeCamera, routeDrawing, routeTrack, trackAt, trackBetween } from '../route';
 
 describe('route', () => {
   it("decodes Google's documented example", () => {
@@ -35,6 +35,23 @@ describe('route', () => {
     expect(Math.max(...tiles.map((t) => t.left)) + tileSize).toBeGreaterThanOrEqual(320);
     expect(Math.max(...tiles.map((t) => t.top)) + tileSize).toBeGreaterThanOrEqual(180);
     expect(tiles.length).toBeLessThanOrEqual(12);
+  });
+
+  it('finds the point at any metre of the track, and the piece between two of them', () => {
+    // 111,3 km per degree of latitude; the second leg goes from 40.7 to 43.252 and west.
+    const track = routeTrack('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+    expect(track.metres[0]).toBe(0);
+    expect(track.metres[1] / 1000).toBeCloseTo(253, 0);
+    expect(trackAt(track, 0)).toEqual(track.points[0]);
+    expect(trackAt(track, 1e9)).toEqual(track.points[2]);
+    const half = trackAt(track, track.metres[1] / 2);
+    expect([half.lat, half.lng]).toEqual([expect.closeTo(39.6, 5), expect.closeTo(-120.575, 5)]);
+    const piece = trackBetween(track, track.metres[1] / 2, track.metres[1] + 1);
+    expect(piece).toHaveLength(3);
+    expect([piece[0], piece[1]]).toEqual([half, track.points[1]]);
+    // The box and the track agree on where a point falls.
+    const drawing = routeDrawing(track.points, 300, 200, 10);
+    expect(drawing?.project(track.points[2])).toEqual(drawing?.end);
   });
 
   it('draws nothing without two points; a straight or tiny track stops at the deepest zoom', () => {
