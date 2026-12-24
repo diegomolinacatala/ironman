@@ -1,6 +1,6 @@
 # Política de privacidad de RoadTo
 
-**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 23 de diciembre de 2026
+**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 24 de diciembre de 2026
 
 ## Qué datos tratamos y para qué
 
@@ -20,6 +20,7 @@
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
 | **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
+| **Ciudades para tus carreras** (las de *Sitios* y las que añadas, nunca la ubicación del iPhone) y las distancias de las que quieres avisos | Tú | Enseñarte las carreras de tus ciudades y de cerca, y avisarte cuando se abren las inscripciones |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
 | Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
 | Token de notificaciones | Tu iPhone | Enviarte avisos |
@@ -47,6 +48,10 @@
   - **Nominatim (OpenStreetMap)** recibe el texto que escribes al buscar tu ciudad. Guardamos las
     búsquedas (sin saber quién las hizo) 30 días para no repetirlas.
   Puedes quitar tu ciudad cuando quieras en *Tú › Entrenamiento › Tu ciudad para el tiempo*.
+- **Carreras cerca de ti.** Nuestro servidor lee cada día la web pública de cada carrera, igual para todos: esas
+  webs no reciben nada tuyo. Qué carreras te encajan se calcula con tus deportes, tu nivel, tus sesiones más largas
+  de las últimas 12 semanas y tus carreras, sin salir de RoadTo. Si pulsas «Inscribirse» o «Ver web» se abre la web del
+  organizador, que tiene su propia política. Los avisos se quitan en *Tú › Notificaciones* o con «No» en el propio aviso.
 - **Mapa del recorrido.** Al abrir una sesión con recorrido, el mapa de esa zona se pide desde tu
   dispositivo. Quien lo sirve recibe tu dirección IP y qué zona del mapa se pide, nunca el recorrido,
   tu nombre ni tu cuenta. La app no usa ni pide tu ubicación:

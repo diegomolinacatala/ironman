@@ -84,7 +84,7 @@ const USES: PrivacySectionContent = {
     {
       icon: 'location',
       title: 'Mapas y tiempo',
-      text: 'El recorrido de tus entrenos con Garmin y la ciudad que elijas para el tiempo. Nunca pedimos la ubicación del iPhone.',
+      text: 'El recorrido de tus entrenos con Garmin y las ciudades que elijas para el tiempo y las carreras. Nunca pedimos la ubicación del iPhone.',
     },
     { icon: 'bell', title: 'Notificaciones', text: 'El token de notificaciones de tu iPhone, para enviarte avisos.' },
   ],
