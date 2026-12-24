@@ -97,7 +97,7 @@ function RootNavigator() {
         <Stack.Screen name="settings/voice" options={{ ...header, title: 'Voz' }} />
         <Stack.Screen name="settings/coach-look" options={{ ...header, title: 'Aspecto' }} />
         <Stack.Screen name="settings/weather" options={{ ...header, title: 'Sitios y tiempo' }} />
-        <Stack.Screen name="settings/races" options={{ ...header, title: 'Carreras cerca' }} />
+        <Stack.Screen name="settings/races" options={{ ...header, title: 'Ciudades y distancias' }} />
         <Stack.Screen name="settings/places" options={{ ...header, title: 'Sitios y tiempo' }} />
         <Stack.Screen name="settings/journal" options={{ ...header, title: 'Hábitos' }} />
         <Stack.Screen name="settings/integrations" options={{ ...header, title: 'Reloj' }} />

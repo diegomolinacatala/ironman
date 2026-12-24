@@ -16,6 +16,15 @@ const openWeb = (url: string) => {
   WebBrowser.openBrowserAsync(url).catch((error: unknown) => logger.warn('race page open failed', error));
 };
 
+/** A value that wraps instead of being cut: this is the only place that shows it whole. */
+function Fact({ text }: { text: string }) {
+  return (
+    <Text variant="body" color="textMuted" style={styles.fact}>
+      {text}
+    </Text>
+  );
+}
+
 /** One race: when, where, distances, registration and the way to sign up. Opened from the list and from its notice. */
 export default function NearbyRaceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -53,14 +62,14 @@ export default function NearbyRaceScreen() {
       }>
       {notice && question ? (
         <QuestionCard title={question.answer === null ? question.text : question.answered}>
-          {question.answer === null ? <RaceNoticeAnswer notification={notice} /> : null}
+          {question.answer === null ? <RaceNoticeAnswer notification={notice} quiet /> : null}
         </QuestionCard>
       ) : null}
       <List>
-        <ListRow title="Fecha" value={race.dateConfirmed ? nearDay(race) : `${nearDay(race)}, por confirmar`} />
-        <ListRow title="Lugar" value={near && !near.inCity ? `${race.city}, a ${near.km} km` : race.city} />
-        <ListRow title="Distancia" value={optionsLabel(race.options)} />
-        <ListRow title="Inscripciones" value={registrationLabel(race) ?? 'Sin confirmar'} />
+        <ListRow title="Fecha" right={<Fact text={race.dateConfirmed ? nearDay(race) : `${nearDay(race)}, por confirmar`} />} />
+        <ListRow title="Lugar" right={<Fact text={near && !near.inCity ? `${race.city}, a ${near.km} km` : race.city} />} />
+        <ListRow title="Distancia" right={<Fact text={optionsLabel(race.options)} />} />
+        <ListRow title="Inscripciones" right={<Fact text={registrationLabel(race) ?? 'Sin confirmar'} />} />
       </List>
       {isAdded(race, mine) ? (
         <Text variant="callout" color="textMuted">
@@ -71,4 +80,7 @@ export default function NearbyRaceScreen() {
   );
 }
 
-const styles = StyleSheet.create({ footer: { gap: space.sm } });
+const styles = StyleSheet.create({
+  footer: { gap: space.sm },
+  fact: { flexShrink: 1, maxWidth: '65%', textAlign: 'right' },
+});

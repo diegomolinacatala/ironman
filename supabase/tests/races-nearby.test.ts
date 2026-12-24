@@ -73,6 +73,16 @@ describe('races near the athlete', () => {
     assert.deepEqual([rows[0]?.name, rows[0]?.registration, rows[0]?.entry], ['10K FACSA', 'open', 'https://p.com/10k-2099']);
     assert.deepEqual((await t.asService<{ id: string }>('select id from public.svc_recent_race_openings()')).map((r) => r.id), ['10k-facsa-castello']);
     await assert.rejects(sync([]), pgError('RT'), 'an empty list never hides everything');
+    const facts = async () => (await t.asService('select date::text, entry, registration, seen from public.race_events where id = $1', ['10k-facsa-castello']))[0];
+    const corrected = race({ nextDate: '2099-03-07' });
+    await sync([corrected]);
+    assert.deepEqual(await facts(), { date: '2099-03-07', entry: 'https://p.com/10k-2099', registration: 'open', seen: true }, 'a day corrected by hand wins');
+    await t.asService('select public.svc_save_race_check($1, $2::jsonb, 23, true)', ['10k-facsa-castello', JSON.stringify(state)]);
+    await sync([corrected]);
+    assert.equal((await facts())?.date, '2099-02-14', 'and then the page again');
+    await sync([race({ web: null, entry: 'https://p.com/x', nextDate: '2099-03-07' })]);
+    assert.deepEqual(await facts(), { date: '2099-03-07', entry: 'https://p.com/x', registration: 'unknown', seen: false }, 'without a page nothing says it is open');
+    await sync([race()]);
   });
 
   test('audience: near, awake and with notices on, with the longest sessions of 12 weeks', async () => {
@@ -89,9 +99,13 @@ describe('races near the athlete', () => {
     const setPrefs = (prefs: unknown) => t.admin('update public.profiles set notification_prefs = $1::jsonb where id = $2', [JSON.stringify(prefs), near]);
     await setPrefs({ raceOpenings: false });
     assert.equal((await audience()).length, 0);
-    await setPrefs({});
+    await setPrefs({ social: true });
+    assert.equal((await audience()).length, 0, 'a form that saves without the key does not undo the «No»');
+    await setPrefs({ raceOpenings: true });
     await t.admin('update public.profiles set race_prefs = $1::jsonb where id = $2', [JSON.stringify({ cities: [CASTELLO] }), far]);
     assert.equal((await audience()).length, 2, 'a secondary city counts');
+    await t.asUser(far, `update public.profiles set race_prefs = '{"cities": [{"name": "a", "lat": 1e400, "lon": 0}]}' where id = $1`, [far]);
+    assert.equal((await audience()).length, 1, 'an odd profile does not stop the rest');
     await t.admin('update public.profiles set race_prefs = null where id = $1', [far]);
     await t.admin("update public.profiles set timezone = (case when extract(hour from now() at time zone 'UTC') between 9 and 20 then 'Etc/GMT-12' else 'UTC' end) where id = $1", [near]);
     assert.equal((await audience()).length, 0, 'not at night');
@@ -123,6 +137,9 @@ describe('races near the athlete', () => {
     const [p] = await t.asUser<{ race_prefs: unknown }>(near, 'select race_prefs from public.profiles where id = $1', [near]);
     assert.deepEqual(p?.race_prefs, { cities: [CASTELLO], tiers: { run_ultra: false, run_marathon: true } });
     assert.deepEqual((await audience(2029))[0]?.asked, ['run_marathon']);
+    await t.admin(`update public.profiles set notification_prefs = '{"raceOpenings": false}' where id = $1`, [near]);
+    await t.asUser(near, 'select public.answer_race_notice($1, true)', [(await lastNotice(near)).id]);
+    assert.equal((await audience(2029)).length, 1, 'yes to a distance turns the notices on');
   });
 
   test('at most three race notices a day', async () => {

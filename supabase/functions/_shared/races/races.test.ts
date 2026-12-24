@@ -51,6 +51,17 @@ test('page: Valencian, structured data, sold out, and the last edition is not th
   assert.equal(read('<p>Recogida de dorsales el 13 de febrero de 2027</p>', '2026-10-01').date, null);
 });
 
+test('page: bib pickup, prices and changes have dates that are not the opening', () => {
+  for (const line of [
+    'Recogida de dorsales a partir del viernes 12 de febrero', 'La recogida de dorsales se abre el 12 de febrero', 'Inscripciones 18 € a partir del 1 de enero',
+    'No se admiten cambios de inscripción a partir del 1 de febrero de 2027', 'Se abren las inscripciones, hasta el 1 de febrero de 2027', 'La feria del dorsal abre el 12 de febrero',
+  ]) {
+    const page = read(`<p>14 de febrero de 2027. ¡Inscripciones abiertas!</p><p>${line}</p>`, '2026-12-24');
+    assert.deepEqual([page.says, page.opensOn], ['open', null], line);
+  }
+  assert.equal(read('<p>14 de febrero de 2027.</p><p>Inscripciones abiertas a partir del 5 de enero</p>', '2026-12-24').opensOn, '2027-01-05');
+});
+
 test('page: another race of the organiser, last year or the bib pickup is not the registration link', () => {
   const link = (html: string, race = FACSA) => read(html, '2026-10-01', race).entry;
   assert.equal(link('<a href="https://www.rockthesport.com/es/evento/10k-castello-2026">Inscripciones</a>'), null);
@@ -64,11 +75,11 @@ test('page: another race of the organiser, last year or the bib pickup is not th
 
 test('page: a hostile page does not hang the reader', () => {
   const started = performance.now();
-  for (const html of ['<script'.repeat(200_000), '<a href="x">inscripcion '.repeat(50_000), 'inscripciones abren '.repeat(60_000), '<'.repeat(1_400_000), '1 de '.repeat(250_000)]) read(html, '2026-10-01');
+  for (const html of ['<script'.repeat(200_000), '<a href="x">inscripcion '.repeat(50_000), 'inscripciones abren '.repeat(60_000), '<'.repeat(1_400_000), '1 de '.repeat(250_000), 'inscripci'.repeat(160_000), 'dorsal'.repeat(200_000)]) read(html, '2026-10-01');
   assert.ok(performance.now() - started < 15_000);
 });
 
-const row = (over: Partial<RaceRow> = {}): RaceRow => ({ id: '10k-facsa-castello', web: 'https://www.10kcastellon.es/', usualDate: '2026-02-22', date: null, registration: 'unknown', opensOn: null, entry: null, lastEntry: null, seen: true, openedAt: null, failures: 0, ...over });
+const row = (over: Partial<RaceRow> = {}): RaceRow => ({ id: '10k-facsa-castello', web: 'https://www.10kcastellon.es/', usualDate: '2026-02-22', date: null, registration: 'unknown', opensOn: null, entry: null, lastEntry: null, seen: true, openedAt: null, saidOpen: false, failures: 0, ...over });
 const NOW = '2026-09-16T09:17:00.000Z';
 const openPage = { date: '2027-02-14', says: 'open', opensOn: null, entry: null } as const;
 
@@ -91,6 +102,19 @@ test('state: old words need something of this edition; its registration link is 
   const link = { date: null, says: 'unknown', opensOn: null, entry: 'https://p.com/evento/10k-castello-2027' } as const;
   assert.equal(nextState(row(), link, '2026-06-02', NOW).registration, 'open');
   assert.equal(nextState(row({ lastEntry: link.entry }), link, '2026-06-02', NOW).registration, 'unknown', 'the link it already had');
+});
+
+test('state: last year\'s «abiertas» plus a save the date is not an opening', () => {
+  const first = nextState(row({ seen: false }), { ...openPage, date: null }, '2026-03-01', NOW);
+  assert.deepEqual([first.registration, first.saidOpen], ['unknown', true]);
+  const dated = nextState({ ...row(), ...first }, openPage, '2026-04-01', NOW);
+  assert.deepEqual([dated.date, dated.registration, dated.openedAt], ['2027-02-14', 'unknown', null]);
+  const pause = nextState({ ...row(), ...dated }, { ...openPage, says: 'unknown' }, '2026-06-01', NOW);
+  assert.equal(nextState({ ...row(), ...pause }, openPage, '2026-09-16', NOW).openedAt, NOW, 'said again after not saying it');
+});
+
+test('state: once open, a date read later does not close it', () => {
+  assert.equal(nextState(row({ registration: 'open', date: '2027-02-14' }), { ...openPage, says: 'soon', opensOn: '2027-01-01' }, '2026-12-24', NOW).registration, 'open');
 });
 
 test('state: the day after the race it looks for the next edition', () => {

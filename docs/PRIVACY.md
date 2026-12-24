@@ -51,7 +51,10 @@
 - **Carreras cerca de ti.** Nuestro servidor lee cada día la web pública de cada carrera, igual para todos: esas
   webs no reciben nada tuyo. Qué carreras te encajan se calcula con tus deportes, tu nivel, tus sesiones más largas
   de las últimas 12 semanas y tus carreras, sin salir de RoadTo. Si pulsas «Inscribirse» o «Ver web» se abre la web del
-  organizador, que tiene su propia política. Los avisos se quitan en *Tú › Notificaciones* o con «No» en el propio aviso.
+  organizador, que tiene su propia política. Guardamos de qué
+  carreras te hemos avisado, para no repetirlo, y se borra con tu cuenta. Los avisos se quitan en
+  *Tú › Notificaciones* o con «No» en el propio aviso; si el aviso pregunta por una distancia (por ejemplo, los
+  maratones), el «No» quita los de esa distancia.
 - **Mapa del recorrido.** Al abrir una sesión con recorrido, el mapa de esa zona se pide desde tu
   dispositivo. Quien lo sirve recibe tu dirección IP y qué zona del mapa se pide, nunca el recorrido,
   tu nombre ni tu cuenta. La app no usa ni pide tu ubicación:

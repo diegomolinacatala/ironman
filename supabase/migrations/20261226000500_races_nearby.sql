@@ -39,6 +39,8 @@ create table if not exists public.race_events (
   last_entry text,
   seen boolean not null default false,
   opened_at timestamptz,
+  said_open boolean not null default false,
+  listed jsonb,
   checked_at timestamptz,
   next_check_at timestamptz not null default now(),
   failures integer not null default 0,
@@ -114,7 +116,9 @@ as $$
     ) cities
     where case
       when jsonb_typeof(c -> 'lat') = 'number' and jsonb_typeof(c -> 'lon') = 'number'
-        then private.km_between((c ->> 'lat')::double precision, (c ->> 'lon')::double precision, $4, $5) <= $6
+        -- A JSON number can be too big for a double: one odd profile must not stop the notices of the rest.
+        then case when abs((c ->> 'lat')::numeric) <= 90 and abs((c ->> 'lon')::numeric) <= 180
+          then private.km_between((c ->> 'lat')::double precision, (c ->> 'lon')::double precision, $4, $5) <= $6 else false end
       else false
     end
   );
@@ -137,11 +141,11 @@ begin
   if jsonb_typeof(p_races) is distinct from 'array' or jsonb_array_length(p_races) = 0 then
     perform private.raise_error('validation', 'Lista de carreras vacía');
   end if;
-  insert into public.race_events as e (id, name, city, province, lat, lon, options, web, usual_date, date, opens_on, entry)
+  insert into public.race_events as e (id, name, city, province, lat, lon, options, web, usual_date, date, opens_on, entry, listed)
   select r.id, r.name, r.city, r.province, r.lat, r.lon, r.options, r.web,
          coalesce(r."lastDate", r."nextDate" - 364),
          case when r."nextDate" >= current_date then r."nextDate" end,
-         r.opens, r.entry
+         r.opens, r.entry, jsonb_build_object('date', r."nextDate", 'opens', r.opens, 'entry', r.entry)
   from jsonb_to_recordset(p_races) as r(
     id text, name text, city text, province text, lat double precision, lon double precision,
     options jsonb, web text, "lastDate" date, "nextDate" date, opens date, entry text
@@ -150,10 +154,18 @@ begin
   on conflict (id) do update set
     name = excluded.name, city = excluded.city, province = excluded.province, lat = excluded.lat, lon = excluded.lon,
     options = excluded.options, web = excluded.web, active = true,
-    -- Without a page to read, the catalogue is the only source.
-    date = case when excluded.web is null then excluded.date else coalesce(e.date, excluded.date) end,
-    entry = case when excluded.web is null then excluded.entry else e.entry end,
-    opens_on = coalesce(e.opens_on, case when excluded.opens_on > current_date - 60 then excluded.opens_on end)
+    -- Without a page to read, the catalogue is the only source. With one, the page wins until
+    -- somebody corrects that fact in the catalogue.
+    date = case when excluded.web is null or (excluded.date is not null and e.listed -> 'date' is distinct from excluded.listed -> 'date') then excluded.date
+      else coalesce(e.date, excluded.date) end,
+    entry = case when excluded.web is null or (excluded.entry is not null and e.listed -> 'entry' is distinct from excluded.listed -> 'entry') then excluded.entry
+      else e.entry end,
+    opens_on = case when excluded.opens_on is not null and e.listed -> 'opens' is distinct from excluded.listed -> 'opens' then excluded.opens_on
+      else coalesce(e.opens_on, case when excluded.opens_on > current_date - 60 then excluded.opens_on end) end,
+    listed = excluded.listed,
+    -- Another page (or none): what the old one said no longer counts, and the first look announces nothing.
+    registration = case when e.web is distinct from excluded.web then 'unknown' else e.registration end,
+    seen = e.seen and e.web is not distinct from excluded.web
   ;
   get diagnostics v_count = row_count;
   update public.race_events e set active = false
@@ -197,9 +209,11 @@ as $$
       last_entry = p_state ->> 'lastEntry',
       seen = (p_state ->> 'seen')::boolean,
       opened_at = (p_state ->> 'openedAt')::timestamptz,
+      said_open = coalesce((p_state ->> 'saidOpen')::boolean, false),
       checked_at = case when p_read then now() else e.checked_at end,
       failures = case when p_read then 0 else e.failures + 1 end,
-      next_check_at = now() + make_interval(hours => least(greatest(p_hours, 1), 168))
+      -- A little early, so that the hourly job never finds it seconds before its time.
+      next_check_at = now() + make_interval(hours => least(greatest(p_hours, 1), 168)) - interval '10 minutes'
   where e.id = p_id;
 $$;
 
@@ -316,7 +330,10 @@ begin
   else
     update public.profiles p
     set race_prefs = coalesce(p.race_prefs, '{}'::jsonb)
-      || jsonb_build_object('tiers', coalesce(p.race_prefs -> 'tiers', '{}'::jsonb) || jsonb_build_object(v_question, p_yes))
+      || jsonb_build_object('tiers', coalesce(p.race_prefs -> 'tiers', '{}'::jsonb) || jsonb_build_object(v_question, p_yes)),
+      -- Yes to notices of a distance is also yes to the notices, if they were off.
+      notification_prefs = case when p_yes and p.notification_prefs -> 'raceOpenings' = 'false'::jsonb
+        then p.notification_prefs || '{"raceOpenings": true}'::jsonb else p.notification_prefs end
     where p.id = v_me;
   end if;
   update public.notifications n
@@ -325,11 +342,30 @@ begin
 end;
 $$;
 
+-- The settings forms (and the app versions that do not know this key) save notification_prefs
+-- whole: without the key, the «No» given in a notice stays.
+create or replace function private.keep_race_openings()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.notification_prefs ? 'raceOpenings' and not new.notification_prefs ? 'raceOpenings' then
+    new.notification_prefs := new.notification_prefs || jsonb_build_object('raceOpenings', old.notification_prefs -> 'raceOpenings');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_keep_race_openings on public.profiles;
+create trigger profiles_keep_race_openings before update of notification_prefs on public.profiles
+  for each row execute function private.keep_race_openings();
+
 -- ---------------------------------------------------------------------------
 -- 5. Privileges
 -- ---------------------------------------------------------------------------
 revoke all on function private.km_between(double precision, double precision, double precision, double precision) from public, anon, authenticated;
 revoke all on function private.has_city_near(jsonb, jsonb, jsonb, double precision, double precision, double precision) from public, anon, authenticated;
+revoke all on function private.keep_race_openings() from public, anon, authenticated;
 revoke all on function public.svc_sync_races(jsonb) from public, anon, authenticated;
 revoke all on function public.svc_claim_race_checks(integer) from public, anon, authenticated;
 revoke all on function public.svc_save_race_check(text, jsonb, integer, boolean) from public, anon, authenticated;

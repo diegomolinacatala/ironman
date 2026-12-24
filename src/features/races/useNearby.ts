@@ -39,7 +39,8 @@ export function useNearby(today: ISODate): Nearby {
       prefs: profile.racePrefs,
     };
     const nearby = athlete ? nearbyRaces(list ?? NONE, cities, athlete, today) : NONE;
-    return { cities, athlete, nearby, ask: tierToAsk(nearby) };
+    // With the notices off there is nothing to ask.
+    return { cities, athlete, nearby, ask: profile?.notificationPrefs.raceOpenings === false ? null : tierToAsk(nearby) };
   }, [profile, list, races, sessions, today]);
   return { ...found, isLoading: !profile || events.isLoading || own.isLoading || workouts.isLoading, error: events.error, refetch: () => void events.refetch() };
 }

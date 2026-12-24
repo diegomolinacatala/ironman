@@ -1,10 +1,12 @@
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { todayISO } from '@/domain/dates';
 import { askReason, tierPlural } from '@/domain/raceFit';
-import { groupNearby, nearSubtitle, registrationLabel } from '@/features/races/nearModel';
+import { answeredText, groupNearby, nearSubtitle, registrationLabel } from '@/features/races/nearModel';
 import { useNearby } from '@/features/races/useNearby';
+import { RaceCredit } from '@/features/races/RaceCredit';
 import { useProfileSave } from '@/features/settings/useProfileSave';
 import { AnswerChips, QuestionCard } from '@/features/weekQuestions/QuestionCard';
 import { useProfile } from '@/data/queries';
@@ -20,9 +22,13 @@ export default function NearbyRacesScreen() {
   const { save, saving, error: saveError } = useProfileSave();
   const [view, setView] = useState<'fit' | 'all'>('fit');
   const shown = view === 'fit' ? nearby.filter((n) => n.fit === 'fit') : nearby;
-  const answer = (yes: boolean) => {
+  const [answered, setAnswered] = useState<string | null>(null);
+  const answer = async (yes: boolean) => {
     if (!ask) return;
-    void save({ racePrefs: { ...profile?.racePrefs, tiers: { ...profile?.racePrefs?.tiers, [ask]: yes } } });
+    const saved = await save({ racePrefs: { ...profile?.racePrefs, tiers: { ...profile?.racePrefs?.tiers, [ask]: yes } } });
+    if (!saved) return;
+    setAnswered(answeredText(yes, ask));
+    AccessibilityInfo.announceForAccessibility(answeredText(yes, ask));
   };
 
   return (
@@ -35,11 +41,16 @@ export default function NearbyRacesScreen() {
       ) : null}
       {!isLoading && !error && cities.length > 0 ? (
         <>
+          {answered ? (
+            <Text variant="callout" color="textMuted">
+              {answered}
+            </Text>
+          ) : null}
           {ask && athlete ? (
             <QuestionCard title={`¿Quieres avisos de ${tierPlural(ask)}?`} detail={askReason(ask, athlete.longest)}>
               <AnswerChips>
-                <Button label="Sí" size="sm" disabled={saving} onPress={() => answer(true)} />
-                <Button label="No" size="sm" variant="secondary" disabled={saving} onPress={() => answer(false)} />
+                <Button label="Sí" size="sm" disabled={saving} onPress={() => void answer(true)} />
+                <Button label="No" size="sm" variant="secondary" disabled={saving} onPress={() => void answer(false)} />
               </AnswerChips>
             </QuestionCard>
           ) : null}
@@ -63,15 +74,14 @@ export default function NearbyRacesScreen() {
                     title={n.race.name}
                     subtitle={nearSubtitle(n)}
                     value={registrationLabel(n.race) ?? undefined}
+                    accessibilityLabel={[n.race.name, nearSubtitle(n), registrationLabel(n.race) && `Inscripciones: ${registrationLabel(n.race)}`].filter(Boolean).join('. ')}
                     onPress={() => router.push(`/races/near/${encodeURIComponent(n.race.id)}`)}
                   />
                 ))}
               </List>
             </Section>
           ))}
-          <Text variant="caption" color="textMuted">
-            Datos: web oficial de cada carrera y Ayuntamiento de Madrid.
-          </Text>
+          <RaceCredit />
         </>
       ) : null}
     </Screen>

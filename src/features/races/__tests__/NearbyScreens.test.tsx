@@ -9,6 +9,7 @@ import type { Profile, RaceEvent } from '@/domain/types';
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
 const mockUpdate = jest.fn(async (_patch: Record<string, unknown>) => ({}));
+const mockSearch = jest.fn(async (_query: string): Promise<unknown[]> => []);
 const mockOpen = jest.fn(async (_url: string) => ({ type: 'opened' }));
 let mockParams: Record<string, string> = {};
 let mockProfile: Partial<Profile>;
@@ -44,7 +45,7 @@ jest.mock('@/data/queries', () => ({
   useNotifications: () => ({ data: [] }),
   useRaceEvents: () => ({ data: mockEvents, isLoading: false, error: null, refetch: jest.fn() }),
   useUpdateProfile: () => ({ mutateAsync: mockUpdate, isPending: false }),
-  useSearchWeatherPlaces: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
+  useSearchWeatherPlaces: () => ({ mutateAsync: mockSearch, isPending: false, error: null }),
   useAnswerRaceNotice: () => ({ mutate: jest.fn(), isPending: false, error: null }),
 }));
 
@@ -65,6 +66,7 @@ describe('Cerca de ti', () => {
     expect(screen.queryByText('10K Madrid')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'No' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ racePrefs: { cities: [CASTELLO], tiers: { run_marathon: false } } }));
+    expect(screen.getByText('Sin avisos de maratones')).toBeTruthy();
   });
 
   test('after a yes it is one more; a no hides it and is not asked again', async () => {
@@ -75,6 +77,12 @@ describe('Cerca de ti', () => {
     mockProfile = { ...mockProfile, racePrefs: { cities: [CASTELLO], tiers: { run_marathon: false } } };
     await view.rerender(<NearbyRacesScreen />);
     expect(screen.queryByText('Marató bp')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sí' })).toBeNull();
+  });
+
+  test('with the notices off it does not offer them', async () => {
+    mockProfile.notificationPrefs = { ...DEFAULT_NOTIFICATION_PREFS, raceOpenings: false };
+    await render(<NearbyRacesScreen />);
     expect(screen.queryByRole('button', { name: 'Sí' })).toBeNull();
   });
 
@@ -106,9 +114,21 @@ describe('one race', () => {
 
 test('settings: a distance chosen by hand, a city removed and the notices off are saved together', async () => {
   await render(<RaceSettingsScreen />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Maratón' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Carrera, Maratón' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Quitar Castelló de la Plana' }));
   await fireEvent(screen.getByRole('switch', { name: /Avisos de inscripciones/ }), 'valueChange', false);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
   await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ racePrefs: { cities: [], tiers: { run_marathon: true } }, notificationPrefs: { ...DEFAULT_NOTIFICATION_PREFS, raceOpenings: false } }));
+});
+
+test('settings: «Guardar» waits for the city being written, and stays when there are several', async () => {
+  const VIGO = { name: 'Vigo', lat: 42.23, lon: -8.72 };
+  mockSearch.mockResolvedValueOnce([{ ...VIGO, detail: 'Pontevedra' }, { name: 'Vigo', lat: 43.3, lon: -5.9, detail: 'Asturias' }]);
+  await render(<RaceSettingsScreen />);
+  await fireEvent.changeText(screen.getByLabelText('Otra ciudad'), 'Vigo');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+  expect(mockUpdate).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Vigo, Pontevedra' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ racePrefs: { cities: [CASTELLO, VIGO], tiers: {} } }));
 });

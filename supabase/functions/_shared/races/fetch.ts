@@ -5,6 +5,8 @@
 import { WEATHER_USER_AGENT as USER_AGENT } from '../weather/ports.ts';
 
 const TIMEOUT_MS = 8_000;
+/** With all its redirects and their robots.txt: one slow site never eats the whole sweep. */
+const PAGE_MS = 20_000;
 const MAX_BYTES = 1_500_000;
 const MAX_REDIRECTS = 4;
 
@@ -49,11 +51,11 @@ async function readText(res: Response): Promise<string> {
 }
 
 /** GET with every hop checked; null when it does not answer with a readable page. */
-async function get(fetcher: Fetch, from: URL, allowed: (url: URL) => Promise<boolean>): Promise<{ status: number; text: string; url: string } | null> {
+async function get(fetcher: Fetch, from: URL, allowed: (url: URL) => Promise<boolean>, total: AbortSignal): Promise<{ status: number; text: string; url: string } | null> {
   let url = from;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!(await allowed(url))) return null;
-    const res = await fetcher(url.href, { redirect: 'manual', headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/json,text/plain', 'Accept-Language': 'es' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await fetcher(url.href, { redirect: 'manual', headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/json,text/plain', 'Accept-Language': 'es' }, signal: AbortSignal.any([total, AbortSignal.timeout(TIMEOUT_MS)]) });
     const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
     if (!location) return { status: res.status, text: res.ok ? await readText(res) : (await res.body?.cancel().catch(() => undefined), ''), url: url.href };
     await res.body?.cancel().catch(() => undefined);
@@ -107,10 +109,10 @@ export interface Page {
 /** One reader per sweep: each robots.txt is asked for once. */
 export function createPageReader(fetcher: Fetch): (address: string) => Promise<Page | null> {
   const robots = new Map<string, Promise<string | null>>();
-  const rulesOf = (url: URL): Promise<string | null> => {
+  const rulesOf = (url: URL, total: AbortSignal): Promise<string | null> => {
     const known = robots.get(url.origin);
     if (known) return known;
-    const asked = get(fetcher, new URL('/robots.txt', url), () => Promise.resolve(true))
+    const asked = get(fetcher, new URL('/robots.txt', url), () => Promise.resolve(true), total)
       // No robots.txt (4xx) = no rules; a server in trouble (5xx) is left alone.
       .then((res) => (res === null || res.status >= 500 ? null : res.text), () => null);
     robots.set(url.origin, asked);
@@ -119,10 +121,11 @@ export function createPageReader(fetcher: Fetch): (address: string) => Promise<P
   return async (address) => {
     const url = safeUrl(address);
     if (!url) return null;
+    const total = AbortSignal.timeout(PAGE_MS);
     const res = await get(fetcher, url, async (u) => {
-      const rules = await rulesOf(u);
+      const rules = await rulesOf(u, total);
       return rules !== null && robotsAllow(rules, u.pathname + u.search);
-    });
+    }, total);
     return res && res.status === 200 && res.text ? { html: res.text, url: res.url } : null;
   };
 }

@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useSearchWeatherPlaces } from '@/data/queries';
 import { todayISO } from '@/domain/dates';
 import { familiesFor, kmBetween, CITY_KM, MAX_RACE_CITIES, raceCities, tierFit, TIER_RULES, type RaceAthlete, type RaceFamily } from '@/domain/raceFit';
-import type { Profile, RaceTier, WeatherPlace, WeatherPlaceOption } from '@/domain/types';
+import type { Profile, RacePrefs, RaceTier, WeatherPlace, WeatherPlaceOption } from '@/domain/types';
 import { useNearby } from '@/features/races/useNearby';
 import { KeyboardAvoider } from '@/features/settings/KeyboardAvoider';
 import { ProfileGate } from '@/features/settings/ProfileGate';
@@ -29,33 +29,49 @@ const MAX_OPTIONS = 4;
 function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAthlete }) {
   const own = raceCities(profile.places, null, profile.weatherPlace);
   const [cities, setCities] = useState<WeatherPlace[]>(profile.racePrefs?.cities ?? []);
-  const [tiers, setTiers] = useState(profile.racePrefs?.tiers ?? {});
-  const [notices, setNotices] = useState(profile.notificationPrefs.raceOpenings !== false);
+  // Only what is changed here is saved: a «Sí» or «No» given meanwhile in a notice stays.
+  const [changed, setChanged] = useState<RacePrefs['tiers']>({});
+  const [notices, setNotices] = useState<boolean | null>(null);
+  const tiers = { ...profile.racePrefs?.tiers, ...changed };
   const [name, setName] = useState('');
   const [options, setOptions] = useState<WeatherPlaceOption[] | null>(null);
   const search = useSearchWeatherPlaces();
+  // Leaving the field and pressing «Guardar» ask for the same search.
+  const pending = useRef<Promise<WeatherPlaceOption[]> | null>(null);
   const { save, saving, error } = useProfileSave();
   const today = todayISO();
   const wants = (tier: RaceTier) => tierFit(tier, NO_HURRY_WEEKS, { ...athlete, prefs: { tiers } }, today) === 'fit';
 
-  const add = ({ name: city, lat, lon }: WeatherPlaceOption) => {
-    const next = { name: city.slice(0, 60), lat, lon };
-    if (![...own, ...cities].some((c) => c.lat !== undefined && c.lon !== undefined && kmBetween(c, next) <= CITY_KM)) setCities((list) => [...list, next]);
+  const add = ({ name: city, lat, lon }: WeatherPlaceOption): WeatherPlace[] => {
+    const place = { name: city.slice(0, 60), lat, lon };
+    const next = [...own, ...cities].some((c) => kmBetween(c, place) <= CITY_KM) ? cities : [...cities, place];
+    setCities(next);
     setName('');
     setOptions(null);
+    return next;
   };
-  const find = async () => {
+  /** The cities once the written one is found; null = it is still to be chosen, or was not found. */
+  const find = async (): Promise<WeatherPlace[] | null> => {
     const query = name.trim();
-    if (query.length < QUERY_MIN || search.isPending) return;
+    if (query.length < QUERY_MIN) return cities;
+    // Searched already (leaving the field) and waiting for a choice.
+    if (options) return null;
     try {
-      const found = await search.mutateAsync(query);
-      if (found.length === 1 && found[0]) add(found[0]);
-      else setOptions(found);
+      pending.current ??= search.mutateAsync(query);
+      const found = await pending.current;
+      if (found.length === 1 && found[0]) return add(found[0]);
+      setOptions(found);
     } catch (err) {
       logger.info('city search failed', err);
+    } finally {
+      pending.current = null;
     }
+    return null;
   };
-  const onSave = () => save({ racePrefs: { cities, tiers }, notificationPrefs: { ...profile.notificationPrefs, raceOpenings: notices } }, { goBack: true });
+  const onSave = async () => {
+    const all = await find();
+    if (all) await save({ racePrefs: { cities: all, tiers }, ...(notices === null ? {} : { notificationPrefs: { ...profile.notificationPrefs, raceOpenings: notices } }) }, { goBack: true });
+  };
 
   return (
     <KeyboardAvoider>
@@ -64,11 +80,11 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
         footer={
           <View style={styles.footer}>
             {error ? <ErrorNotice message={error} /> : null}
-            <Button label="Guardar" size="lg" fullWidth loading={saving} onPress={() => void onSave()} />
+            <Button label="Guardar" size="lg" fullWidth loading={saving || search.isPending} onPress={() => void onSave()} />
           </View>
         }>
         <List>
-          <SwitchRow title="Avisos de inscripciones" value={notices} onChange={setNotices} />
+          <SwitchRow title="Avisos de inscripciones" value={notices ?? profile.notificationPrefs.raceOpenings !== false} onChange={setNotices} />
         </List>
         <Section title="Ciudades">
           {own.length + cities.length > 0 ? (
@@ -87,7 +103,7 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
           ) : null}
           {cities.length < MAX_RACE_CITIES ? (
             <TextField
-              label="Otra ciudad"
+              label={own.length + cities.length > 0 ? 'Otra ciudad' : 'Ciudad'}
               value={name}
               onChangeText={(text) => {
                 setName(text);
@@ -109,6 +125,9 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
               ))}
             </View>
           ) : null}
+          <Text variant="caption" color="textMuted">
+            Búsqueda de ciudades: © colaboradores de OpenStreetMap.
+          </Text>
         </Section>
         <Section title="Distancias">
           {familiesFor(profile.sports).map((family) => (
@@ -118,7 +137,7 @@ function RaceSettings({ profile, athlete }: { profile: Profile; athlete: RaceAth
               </Text>
               <View style={styles.chips}>
                 {TIER_RULES.filter((r) => r.family === family).map((r) => (
-                  <Chip key={r.tier} label={r.label} selected={wants(r.tier)} onPress={() => setTiers((t) => ({ ...t, [r.tier]: !wants(r.tier) }))} />
+                  <Chip key={r.tier} label={r.label} accessibilityLabel={`${FAMILY_LABEL[family]}, ${r.label}`} selected={wants(r.tier)} onPress={() => setChanged((t) => ({ ...t, [r.tier]: !wants(r.tier) }))} />
                 ))}
               </View>
             </View>

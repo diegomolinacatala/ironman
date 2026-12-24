@@ -49,7 +49,7 @@ export function racesNearDemo({ store }: DemoDeps): Pick<Repository, 'listRaceEv
             profiles: db.profiles.map((p) => {
               if (p.id !== me) return p;
               if (question === 'openings') return { ...p, notificationPrefs: { ...p.notificationPrefs, raceOpenings: yes } };
-              return { ...p, racePrefs: { ...p.racePrefs, tiers: { ...p.racePrefs?.tiers, [question as RaceTier]: yes } } };
+              return { ...p, notificationPrefs: { ...p.notificationPrefs, raceOpenings: yes || p.notificationPrefs.raceOpenings }, racePrefs: { ...p.racePrefs, tiers: { ...p.racePrefs?.tiers, [question as RaceTier]: yes } } };
             }),
           },
           result: undefined,

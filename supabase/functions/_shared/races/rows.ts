@@ -34,6 +34,7 @@ export function toStoredRace(raw: unknown): StoredRace | null {
     lastEntry: text(r.last_entry),
     seen: r.seen === true,
     openedAt: text(r.opened_at),
+    saidOpen: r.said_open === true,
     failures: Number(r.failures) || 0,
   };
 }

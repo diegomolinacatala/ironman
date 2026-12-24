@@ -1280,7 +1280,7 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
 ## 41. Races near the athlete (2026-12-24)
 
 Migrations `20261226000500_races_nearby.sql` and `20261226000501_races_nearby_platform.sql`, then `push-dispatch` and the new `races`
-function, then the app. Tests: `supabase/tests/races-nearby.test.ts`, `_shared/races/races.test.ts`, `domain/__tests__/raceFit.test.ts`,
+function, then the app, and last the cron (below). Tests: `supabase/tests/races-nearby.test.ts`, `_shared/races/races.test.ts`, `domain/__tests__/raceFit.test.ts`,
 `features/races/__tests__/{nearModel,NearbyScreens}.test.ts(x)`, `data/__tests__/racesNear.test.ts`.
 
 ```
@@ -1296,7 +1296,7 @@ site/carreras.json ─► race_events ◄─ races (cron, each page once a day) 
   the server picks up the list by itself, no deploy.
 - **Reading** — `_shared/races/`: `fetch.ts` (public https names only, robots.txt on every hop, size and time limits), `page.ts` (date of the
   next edition, `open | soon | closed | sold_out | unknown`, opening day and link; when in doubt it says nothing), `state.ts` (an
-  opening counts only when it is seen: known before as not open, and now open), `sweep.ts`. A page that fails keeps what was known.
+  opening counts only when it is seen: known before as not open, and now open with words or a link that were not there), `sweep.ts`. A page that fails keeps what was known.
 - **What fits** — `domain/raceFit.ts` (mirrored; the list and the notices use the same). Each distance is `fit`, `late` (no weeks enough), `bigger` or
   `no`, from the longest session of 12 weeks, the level and the athlete's own races. A `bigger` one is never recommended: it is **asked
   about once** («¿Quieres avisos de maratones?»). An answer in `profiles.race_prefs.tiers` always wins. In a city = 3 km, near = 60 km; cities are
@@ -1304,7 +1304,8 @@ site/carreras.json ─► race_events ◄─ races (cron, each page once a day) 
 - **Notice** — type `race_open`, once per race, edition and athlete (`race_notices`). `data.question` is `openings` («¿Quieres seguir
   recibiendo estos avisos?») until they said yes, or the tier being asked about. The answer comes from the buttons of the notification (category
   `race_open`), from Avisos or from the race, and goes through `answer_race_notice`: it is stored in the notice, in
-  `notification_prefs.raceOpenings` or in `race_prefs.tiers`. A `notifications_type_check` redefined later must keep `race_open`.
+  `notification_prefs.raceOpenings` or in `race_prefs.tiers`. A trigger keeps `raceOpenings` when a form saves the preferences without it. A `notifications_type_check` redefined later must keep `race_open`.
 - **Screens** — `/races/near` (Para ti / Todas, by city and then close), `/races/near/[id]` (sign up, add to my races), `/settings/races` (cities,
   distances, notices).
-- **Cron** — `private.schedule_race_jobs()` (own scheduler), job `rti-races`, minute 17 of every hour.
+- **Cron** — job `rti-races`, minute 17 of every hour. **It is not scheduled by the migration**: older app versions would get a question they
+  cannot answer. Last step, once the version with these screens is out: `select private.schedule_race_jobs();`. Until then the list is empty.

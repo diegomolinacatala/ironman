@@ -81,7 +81,8 @@ function dropBlocks(html: string, open: string, close: string): string {
 
 export function pageText(html: string): string {
   const body = ['script', 'style', 'noscript', 'svg', 'template'].reduce((h, tag) => dropBlocks(h, `<${tag}`, `</${tag}>`), dropBlocks(html, '<!--', '-->'));
-  return plain(tagless(body));
+  // A word of thousands of letters would make the patterns below quadratic; no real one is this long.
+  return plain(tagless(body)).replace(/\w{40,}/g, ' ');
 }
 
 /** Start dates of the schema.org events of the page. */
@@ -139,8 +140,12 @@ const SOLD_OUT = /(?:dorsales|inscripciones|plazas|entradas) (?:ya )?(?:estan )?
 const SOON = new RegExp(String.raw`${ENTRIES}(?: \d{4})?[ :·.-]{1,4}(?:muy pronto|pronto|proximamente|properament|coming soon)|(?:muy pronto|proximamente|properament|coming soon)[ :·.-]{1,4}(?:apertura de |abriremos |se abren |obertura d')?(?:las |les )?inscripci`);
 const OPENS_ON = [
   new RegExp(String.raw`(?:abri(?:mos|ran|ra|remos|r)|(?:se )?abren?|apertura|obrim|obriran|obertura|opens?)\b[^.;|]{0,40}?${ENTRIES}[^.;|]{0,60}?\b${DATE}`),
-  new RegExp(String.raw`${ENTRIES}[^.;|]{0,30}?\b(?:se )?(?:abri(?:ran|ra|remos)|abren?|apertura|obriran|opens?|(?:abiertas? )?(?:a partir del?|desde el))\b[^.;|\d]{0,40}?${DATE}`),
+  new RegExp(String.raw`${ENTRIES}[^.;|]{0,30}?\b(?:se )?(?:abri(?:ran|ra|remos)|abren?|apertura|obriran|opens?|(?:abiertas|obertes) (?:a partir del?|desde el))\b[^.;|\d]{0,40}?${DATE}`),
 ];
+/** Bib pickup, prices, changes and deadlines have dates of their own in the same sentences. */
+const NOT_OPENING = /recogida|recollida|entrega|cambi|canvi|cesion|devoluc|precio|preu|tarifa|euros?\b|€|hasta|fins|until|cierr|cierre|limite/;
+/** Closer to the race than this, an «opening» is something else that opens (the fair, the bib pickup). */
+const OPENING_MIN_DAYS = 10;
 /** «del 16/09/2026 al 31/10/2026» in the price table: a registration period with its two ends. */
 const PERIOD = new RegExp(String.raw`\bdel? (?:dia )?${DATE} (?:al?|hasta el?) (?:dia )?${DATE}`, 'g');
 /** Registrations open at most this long before the race: an older announcement is of another edition. */
@@ -149,10 +154,14 @@ const OPENING_MAX_DAYS = 364;
 /** `sure`: the day of the race is published. If not, an opening without year may be last year's. */
 function openingDay(text: string, race: ISODate, sure: boolean): ISODate | null {
   for (const pattern of OPENS_ON) {
-    const match = text.match(pattern);
     const first = addDays(race, -OPENING_MAX_DAYS);
-    const found = match && toDate(match, 1, first);
-    if (found && (found.dated || sure) && found.date >= first && found.date < race) return found.date;
+    const last = addDays(race, -OPENING_MIN_DAYS);
+    for (const match of text.matchAll(new RegExp(pattern, 'g'))) {
+      const sentence = text.slice(Math.max(0, match.index - 60), match.index).split(/[.;|]/).pop() + match[0];
+      if (NOT_OPENING.test(sentence)) continue;
+      const found = toDate(match, 1, first);
+      if (found && (found.dated || sure) && found.date >= first && found.date <= last) return found.date;
+    }
   }
   return null;
 }
