@@ -3,7 +3,7 @@
  * and what each one brings. Pure: allergens, diet and macros all come from the
  * ingredients, so a recipe cannot claim something its ingredients deny.
  */
-import { FOODS, type FoodId } from './foods';
+import { FOODS, FUEL_FOODS, type FoodId } from './foods';
 import type { Food, FoodOrigin, Recipe } from './recipeTypes';
 import type { Allergen, Diet, FuelLevel, MenuSlot, NutritionLog, NutritionProfile } from './types';
 
@@ -74,25 +74,26 @@ function namesFood(typed: string, food: Food): boolean {
   });
 }
 
-type Restrictions = Pick<NutritionProfile, 'diet' | 'allergens' | 'dislikes'>;
+export type Restrictions = Pick<NutritionProfile, 'diet' | 'allergens' | 'dislikes'>;
 
-export function canEat(recipe: Recipe<FoodId>, profile: Restrictions): boolean {
-  const excluded = DIET_EXCLUDES[profile.diet];
+/** Diet, allergies and tastes against one food: the same filter for a recipe and for what is eaten on the move. */
+export function canEatFood(food: Food, profile: Restrictions): boolean {
   // Labels tell them apart, people do not: whoever marks «Frutos secos» may well mean peanuts too.
   const avoid = profile.allergens.includes('nuts') ? [...profile.allergens, 'peanuts'] : profile.allergens;
-  return recipe.ingredients.every(({ food: id }) => {
-    const food = foodOf(id);
-    return (
-      !excluded.includes(food.origin) &&
-      !food.allergens.some((a) => avoid.includes(a)) &&
-      !profile.dislikes.some((typed) => namesFood(typed, food))
-    );
-  });
+  return (
+    !DIET_EXCLUDES[profile.diet].includes(food.origin) &&
+    !food.allergens.some((a) => avoid.includes(a)) &&
+    !profile.dislikes.some((typed) => namesFood(typed, food))
+  );
+}
+
+export function canEat(recipe: Recipe<FoodId>, profile: Restrictions): boolean {
+  return recipe.ingredients.every(({ food }) => canEatFood(foodOf(food), profile));
 }
 
 /** Dislikes that match no food of the catalogue: the screen says so instead of pretending to filter them. */
 export function unknownDislikes(dislikes: readonly string[]): string[] {
-  const foods: Food[] = Object.values(FOODS);
+  const foods: Food[] = [...Object.values(FOODS), ...Object.values(FUEL_FOODS)];
   return dislikes.filter((typed) => !foods.some((food) => namesFood(typed, food)));
 }
 

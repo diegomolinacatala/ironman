@@ -169,3 +169,16 @@ export const FOODS = {
 } as const satisfies Record<string, Food>;
 
 export type FoodId = keyof typeof FOODS;
+
+/**
+ * Carried and eaten on the move (domain/fueling.ts), 25 g of carbs a piece. Apart from FOODS because no recipe uses
+ * them; same rule: `allergens` is safety data.
+ */
+export const FUEL_FOODS = {
+  // Ordinary gels declare none of the 14; the screen still sends whoever has an allergy to the label.
+  gel: { name: 'Gel energético', section: 'pantry', origin: 'plant', allergens: [], per100: [250, 62.5, 0, 0], unit: { one: 'gel', many: 'geles', grams: 40 } },
+  // Fruit paste, preserved like dried fruit. «Bocadillo de guayaba» in Colombia; in Spain a bocadillo is a sandwich.
+  guava: { name: 'Dulce de guayaba', section: 'pantry', origin: 'plant', allergens: ['sulphites'], per100: [290, 71.5, 0.3, 0], unit: { one: 'dulce de guayaba', many: 'dulces de guayaba', grams: 35 }, aliases: ['bocadillo de guayaba', 'guayabita'] },
+} as const satisfies Record<string, Food>;
+
+export type FuelFoodId = keyof typeof FUEL_FOODS;

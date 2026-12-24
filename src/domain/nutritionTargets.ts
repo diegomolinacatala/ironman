@@ -148,10 +148,15 @@ function perKg(weight: number, [min, max]: readonly [number, number]): Range {
   return { min: to5(weight * min), max: to5(weight * max) };
 }
 
-/** Null without a usable weight: no target is better than one made up. */
-export function dayTarget(weightKg: number | null | undefined, level: FuelLevel): DayTarget | null {
+/** The weight the g/kg rules count with. Null without a usable one: no target is better than one made up. */
+export function referenceKg(weightKg: number | null | undefined): number | null {
   if (weightKg == null || !(weightKg >= WEIGHT_MIN_KG && weightKg <= WEIGHT_MAX_KG)) return null;
-  const weight = Math.min(Math.max(weightKg, REFERENCE_WEIGHT_MIN_KG), REFERENCE_WEIGHT_MAX_KG);
+  return Math.min(Math.max(weightKg, REFERENCE_WEIGHT_MIN_KG), REFERENCE_WEIGHT_MAX_KG);
+}
+
+export function dayTarget(weightKg: number | null | undefined, level: FuelLevel): DayTarget | null {
+  const weight = referenceKg(weightKg);
+  if (weight === null) return null;
   const carbsG = perKg(weight, CARBS_PER_KG[level]);
   const proteinG = perKg(weight, PROTEIN_PER_KG);
   const fat = perKg(weight, FAT_PER_KG);

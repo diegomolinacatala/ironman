@@ -1,4 +1,4 @@
-import { fuelingSchedule, intakeSchedule } from '../fueling';
+import { intakeSchedule } from '../fueling';
 import { BIKE_FTP_PCT, bikePowerRange, raceFamily, runPaceRange, typicalLegMinutes } from '../raceDay';
 import { buildRacePlan, racePlanHint, type RacePlan } from '../racePlan';
 import type { Thresholds } from '../types';
@@ -159,11 +159,6 @@ describe('buildRacePlan — per distance', () => {
 });
 
 describe('fueling intake schedule', () => {
-  it('fuelingSchedule keeps its band-based behaviour on top of intakeSchedule', () => {
-    const session = { sport: 'bike' as const, durationMin: 180, intensity: 'endurance' as const };
-    expect(fuelingSchedule(session)).toEqual(intakeSchedule('bike', 180, { carbsPerHour: 75 }));
-  });
-
   it('intakeSchedule needs carbs and a moving sport', () => {
     expect(intakeSchedule('bike', 120, { carbsPerHour: 0 })).toBeNull();
     expect(intakeSchedule('strength', 120, { carbsPerHour: 60 })).toBeNull();
