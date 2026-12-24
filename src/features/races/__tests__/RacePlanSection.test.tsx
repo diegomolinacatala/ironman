@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import RacesScreen from '@/app/races/index';
 import { addDays, todayISO } from '@/domain/dates';
+import { GLOSSARY } from '@/domain/glossary';
 import type { Race, Thresholds, Workout } from '@/domain/types';
 
 import { RACE_PLAN_HIGHLIGHT_DAYS, nextARace, racePlanView, ridePoints } from '../racePlanModel';
@@ -141,6 +142,16 @@ describe('Carreras', () => {
     expect(screen.getByRole('button', { name: /^Nutrición\. .*70 g\/h/ })).toBeTruthy();
     // The other race is a plain row.
     expect(screen.getByRole('button', { name: /^Carrera b/ })).toBeTruthy();
+  });
+
+  test('the «i» of Previsión explains it without opening the race, and the card still opens it', async () => {
+    mockRaces = [race('a', 60)];
+    await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: `Información sobre ${GLOSSARY.prediction.title}` }));
+    expect(await screen.findByText(GLOSSARY.prediction.text)).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: /^Carrera a\. Faltan 60 días\. .*Previsión/, hidden: true }));
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
   });
 
   test('a leg row opens its sensations and steps', async () => {

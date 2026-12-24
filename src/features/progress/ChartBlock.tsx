@@ -25,7 +25,7 @@ export interface ChartBlockProps {
 export function ChartBlock({ title, info, value, unit, caption, accessibilityLabel, onPress, children }: ChartBlockProps) {
   const { colors } = useTheme();
   return (
-    <InfoCorner term={info} top={space.lg + 3} right={space.lg + CHEVRON + space.md}>
+    <InfoCorner term={info} top={space.lg - 1} right={space.lg + CHEVRON + space.md}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}

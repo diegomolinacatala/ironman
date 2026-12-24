@@ -103,7 +103,7 @@ export function weekWhy(week: SeasonWeek): string {
   return week.plan?.note?.trim() || week.why;
 }
 
-/** What the «i» of a week explains: its own word when it is a technical one, else the phases of the season. */
+/** What the «i» of a week explains: Descarga and Afinamiento have their own text, the rest share the one on weeks and phases. */
 export function weekTerm({ kind, phase }: Pick<SeasonWeek, 'kind' | 'phase'>): TermId {
   // The easy week after a race and «Pico» share a kind with Descarga and Afinamiento, not the meaning.
   if (kind === 'recovery' && phase !== 'recovery') return 'recoveryWeek';

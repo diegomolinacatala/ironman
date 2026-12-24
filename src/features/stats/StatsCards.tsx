@@ -293,12 +293,11 @@ export function TotalsCard({ stats }: { stats: PeriodStats }) {
       label: 'kcal',
     });
   const planShare = stats.plan.due > 0 ? stats.plan.done / stats.plan.due : null;
-  const spoken = `${items.map((i) => `${i.value} ${i.label}`).join(', ')}.${planShare != null ? ` Plan cumplido: ${stats.plan.done} de ${stats.plan.due} sesiones.` : ''}`;
   if (items.length === 0 && planShare == null) return null;
   return (
-    <StatCard title="En números" info={stats.loadTotal > 0 ? 'load' : undefined} accessibilityLabel={spoken}>
+    <StatCard title="En números">
       {planShare != null ? (
-        <View style={styles.ringRow}>
+        <View style={styles.ringRow} accessible accessibilityLabel={`Plan cumplido: ${stats.plan.done} de ${stats.plan.due} sesiones`}>
           <ProgressRing value={planShare} size={64} stroke={7} color={colors.success}>
             <Text variant="caption">{percent(planShare)}</Text>
           </ProgressRing>
@@ -311,7 +310,7 @@ export function TotalsCard({ stats }: { stats: PeriodStats }) {
       <View style={styles.totals}>
         {items.map((i) => (
           <View key={i.key} style={styles.total}>
-            <Metric value={i.value} label={i.label} size="small" />
+            <Metric value={i.value} label={i.label} size="small" info={i.key === 'load' ? 'load' : undefined} />
           </View>
         ))}
       </View>

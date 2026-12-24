@@ -60,7 +60,7 @@ export const GLOSSARY = {
   },
   fitness: {
     title: 'Forma física',
-    text: 'Es la media de tu carga de las últimas seis semanas, en la que pesan más los días recientes. Sube cuando entrenas con constancia y baja cuando paras. Sirve para ver si llegas a la carrera con más base que antes; no dice lo rápido que eres.',
+    text: 'Es la media de tu carga, lo que te exigen los entrenos, en las últimas seis semanas; pesan más los días recientes. Sube cuando entrenas con constancia y baja cuando paras. Sirve para ver si llegas a la carrera con más base que antes; no dice lo rápido que eres.',
   },
   fatigue: {
     title: 'Fatiga',
@@ -72,7 +72,7 @@ export const GLOSSARY = {
   },
   intensitySplit: {
     title: 'Reparto de intensidad',
-    text: 'Es cómo se reparte tu tiempo entre las zonas, de recuperación, lo más suave, a VO2, lo más duro, según lo que pedía cada sesión. En resistencia lo habitual es que la mayor parte sea suave: así sumas horas y llegas con fuerzas a lo duro.',
+    text: 'Es cómo se reparte tu tiempo entre las zonas, de recuperación, lo más suave, a VO2, lo más duro, según lo que pedía cada sesión; el ritmo de carrera cuenta en la zona de tu prueba. En resistencia lo habitual es que la mayor parte sea suave: así sumas horas y llegas con fuerzas a lo duro.',
   },
   easyRuns: {
     title: 'Rodajes suaves',
@@ -107,8 +107,8 @@ export const GLOSSARY = {
 
   // Plan
   phases: {
-    title: 'Fases de la temporada',
-    text: 'Son las etapas hasta la carrera: en la base sumas resistencia sin prisa, en la construcción entrenas cada vez más parecido a la prueba, y en el pico y el afinamiento bajas las horas para llegar con las piernas frescas. Así la carga sube poco a poco y cada semana tiene un fin.',
+    title: 'Semanas y fases',
+    text: 'En las semanas de carga sumas horas poco a poco y, tras dos o tres, una de descarga deja que el cuerpo las asimile. Las fases marcan en qué te centras: base, en la resistencia; construcción, en lo que pide la prueba; pico y afinamiento, en llegar con las piernas frescas. Así cada semana tiene un fin.',
   },
   recoveryWeek: {
     title: 'Descarga',
