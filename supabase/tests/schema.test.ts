@@ -38,6 +38,8 @@ const AUTHENTICATED_RPCS = [
   'week_standings',
   'set_workout_score',
   'get_feed_activity',
+  'get_workout_streams',
+  'save_workout_heart',
   'register_push_token',
   'unregister_push_token',
   'mark_notifications_read',

@@ -1,32 +1,111 @@
 /**
- * After each Garmin sync: downloads the activity file of the newest analysable
- * sessions (bike and run, ≥ 20 min, from Garmin, not analysed yet) and stores
- * the per-second metrics in `completed` (streamMetrics.ts): normalized power,
- * IF, power curve, aerobic decoupling and heart-rate drift. The GPS track of
- * the same file goes to `workout_routes` (route.ts), apart from `completed`.
+ * After each sync with a watch (Garmin and COROS): downloads the activity file of the newest
+ * sessions that have not been read yet and stores what the summary does not bring:
+ * - in `completed`, the metrics of streamMetrics.ts (normalized power, IF, power curve, aerobic
+ *   decoupling and heart-rate drift; bike and run from 20 min);
+ * - in `workout_routes`, the GPS track (route.ts);
+ * - in `workout_streams`, the session along its time: heart rate, pace, power, cadence, altitude,
+ *   zones, splits, laps and best efforts (planning/domain/activityStreams.ts), for every sport.
  *
- * At most MAX_PER_SYNC files per sync (each is one more Garmin call and a few
- * hundred KB), newest first: the scheduled sync works through the backlog.
- * `analyzedAt` is written also when the file had nothing to measure or does
- * not exist (404), so each activity is downloaded once; a timeout or a Garmin
- * error leaves it for the next sync. Never throws: the sync result stands.
+ * At most MAX_PER_SYNC files per sync (each is one more call and a few hundred KB), newest first:
+ * the scheduled sync works through the backlog. `streamsAt` is written also when the file had
+ * nothing to measure or does not exist, so each activity is downloaded once; a timeout or an error
+ * of the watch's cloud leaves it for the next sync. Never throws: the sync result stands.
  */
 import { errorInfo } from '../log.ts';
 import type { Logger } from '../log.ts';
-import type { CompletedData, UUID, Workout } from '../types.ts';
+import { buildActivityStreams } from '../planning/domain/activityStreams.ts';
+import type { ActivitySeries, PlanningStore } from '../planning/store.ts';
+import type { CompletedData, ISODate, Sport, Thresholds, UUID, Workout } from '../types.ts';
 import { GarminApiError } from './api.ts';
 import type { GarminApi, GarminToken } from './api.ts';
 import { FitError, fitFromDownload } from './fit.ts';
 import { routeFromSamples } from './route.ts';
 import type { ActivityRoute } from './route.ts';
 import { computeStreamMetrics } from './streamMetrics.ts';
-import type { AnalysedSport, StreamMetrics } from './streamMetrics.ts';
+import type { StreamMetrics } from './streamMetrics.ts';
 
 export const MAX_PER_SYNC = 4;
-const MIN_DURATION_MIN = 20;
+/** How far back the sessions without series are looked for, days. */
+export const BACKLOG_DAYS = 120;
+const MIN_DURATION_MIN = 5;
+/** Below this the metrics of streamMetrics.ts mean nothing. */
+const MIN_METRICS_MIN = 20;
 
-export interface AnalysisStore {
-  saveActivityAnalysis(userId: UUID, workoutId: UUID, externalId: string, analysis: Partial<CompletedData>, route?: ActivityRoute | null): Promise<boolean>;
+export type WatchSource = 'garmin' | 'coros';
+export type AnalysisStore = Pick<PlanningStore, 'saveActivityAnalysis'>;
+
+export interface AnalysisCandidate {
+  workoutId: UUID;
+  activityId: string;
+  sport: Sport;
+  date: ISODate;
+}
+
+/** Pure: the sessions of that watch whose file is still to be read, newest first. */
+export function analysisCandidates(workouts: readonly Workout[], source: WatchSource, limit: number = MAX_PER_SYNC): AnalysisCandidate[] {
+  return workouts
+    .filter((w) => {
+      const c = w.completed;
+      if (w.status !== 'completed' || w.sport === 'rest' || !c || c.source !== source || !c.externalId || c.streamsAt) return false;
+      return (c.durationMin ?? w.durationMin) >= MIN_DURATION_MIN;
+    })
+    .sort((a, b) => (b.date + (b.startTime ?? '')).localeCompare(a.date + (a.startTime ?? '')))
+    .slice(0, limit)
+    .map((w) => ({ workoutId: w.id, activityId: w.completed?.externalId ?? '', sport: w.sport, date: w.date }));
+}
+
+/** The fields to merge: only what the summary (or an earlier reading, with the FTP of its day) did not give. */
+export function analysisPatch(metrics: StreamMetrics, completed: CompletedData | null | undefined, nowIso: string): Partial<CompletedData> {
+  const missing = Object.entries(metrics).filter(([key]) => completed?.[key as keyof StreamMetrics] == null);
+  return { ...Object.fromEntries(missing), analyzedAt: completed?.analyzedAt ?? nowIso, streamsAt: nowIso };
+}
+
+export interface AnalysisInput {
+  userId: UUID;
+  source: WatchSource;
+  workouts: readonly Workout[];
+  thresholds?: Thresholds | null;
+  nowIso: string;
+  limit?: number;
+  /** The file of an activity; null when the watch's cloud has none. */
+  download: (activity: AnalysisCandidate) => Promise<Uint8Array | null>;
+  /** True when asking for more files would fail the same way (key expired, quota spent). */
+  isFinal: (error: unknown) => boolean;
+}
+
+export async function analyzeActivities(deps: { store: AnalysisStore; logger: Logger }, input: AnalysisInput): Promise<number> {
+  let analysed = 0;
+  for (const c of analysisCandidates(input.workouts, input.source, input.limit)) {
+    const workout = input.workouts.find((w) => w.id === c.workoutId);
+    let metrics: StreamMetrics = {};
+    let route: ActivityRoute | null = null;
+    let series: ActivitySeries | null = null;
+    try {
+      const bytes = await input.download(c);
+      if (bytes) {
+        const file = await fitFromDownload(bytes);
+        const minutes = workout?.completed?.durationMin ?? workout?.durationMin ?? 0;
+        if ((c.sport === 'bike' || c.sport === 'run') && minutes >= MIN_METRICS_MIN) {
+          metrics = computeStreamMetrics({ sport: c.sport, samples: file.samples, ftpW: input.thresholds?.ftpW });
+        }
+        route = routeFromSamples(file.samples);
+        series = buildActivityStreams({ sport: c.sport, file, thresholds: input.thresholds });
+      }
+    } catch (error) {
+      if (!(error instanceof FitError)) {
+        deps.logger.warn('activity file failed', { source: input.source, activity: c.activityId, ...errorInfo(error) });
+        if (input.isFinal(error)) break;
+        continue;
+      }
+    }
+    try {
+      if (await deps.store.saveActivityAnalysis(input.userId, c.workoutId, c.activityId, analysisPatch(metrics, workout?.completed, input.nowIso), route, series)) analysed += 1;
+    } catch (error) {
+      deps.logger.warn('activity analysis not saved', { workout: c.workoutId, ...errorInfo(error) });
+    }
+  }
+  return analysed;
 }
 
 export interface AnalysisDeps {
@@ -35,64 +114,21 @@ export interface AnalysisDeps {
   logger: Logger;
 }
 
-export interface AnalysisCandidate {
-  workoutId: UUID;
-  activityId: string;
-  sport: AnalysedSport;
-}
-
-/** Pure: the sessions whose Garmin file is worth reading, newest first. */
-export function analysisCandidates(workouts: readonly Workout[], limit: number = MAX_PER_SYNC): AnalysisCandidate[] {
-  return workouts
-    .filter((w) => {
-      const c = w.completed;
-      if (w.status !== 'completed' || !c || c.source !== 'garmin' || !c.externalId || c.analyzedAt) return false;
-      if (w.sport !== 'bike' && w.sport !== 'run') return false;
-      return (c.durationMin ?? w.durationMin) >= MIN_DURATION_MIN;
-    })
-    .sort((a, b) => (b.date + (b.startTime ?? '')).localeCompare(a.date + (a.startTime ?? '')))
-    .slice(0, limit)
-    .map((w) => ({ workoutId: w.id, activityId: w.completed?.externalId ?? '', sport: w.sport as AnalysedSport }));
-}
-
-/**
- * The fields to merge: the computed ones, without overwriting the 1 and 20-minute
- * bests Garmin's summary already gave (same numbers, Garmin's own rounding).
- */
-export function analysisPatch(metrics: StreamMetrics, completed: CompletedData | null | undefined, analyzedAt: string): Partial<CompletedData> {
-  const patch: Partial<CompletedData> = { ...metrics, analyzedAt };
-  if (completed?.bestPower1MinW != null) delete patch.bestPower1MinW;
-  if (completed?.bestPower20MinW != null) delete patch.bestPower20MinW;
-  return patch;
-}
-
-export async function analyzeGarminActivities(
+export function analyzeGarminActivities(
   deps: AnalysisDeps,
-  input: { userId: UUID; token: GarminToken; workouts: readonly Workout[]; ftpW?: number; nowIso: string },
+  input: Omit<AnalysisInput, 'source' | 'download' | 'isFinal'> & { token: GarminToken },
 ): Promise<number> {
-  let analysed = 0;
-  for (const c of analysisCandidates(input.workouts)) {
-    let metrics: StreamMetrics = {};
-    let route: ActivityRoute | null = null;
-    try {
-      const bytes = await deps.api.getBytes(`/download-service/files/activity/${encodeURIComponent(c.activityId)}`, input.token);
-      const samples = await fitFromDownload(bytes);
-      metrics = computeStreamMetrics({ sport: c.sport, samples, ftpW: input.ftpW });
-      route = routeFromSamples(samples);
-    } catch (error) {
-      const gone = error instanceof GarminApiError && error.status === 404;
-      if (!gone && !(error instanceof FitError)) {
-        deps.logger.warn('garmin activity file failed', { activity: c.activityId, ...errorInfo(error) });
-        if (error instanceof GarminApiError && (error.status === 401 || error.status === 429)) break;
-        continue;
+  return analyzeActivities(deps, {
+    ...input,
+    source: 'garmin',
+    download: async ({ activityId }) => {
+      try {
+        return await deps.api.getBytes(`/download-service/files/activity/${encodeURIComponent(activityId)}`, input.token);
+      } catch (error) {
+        if (error instanceof GarminApiError && error.status === 404) return null;
+        throw error;
       }
-    }
-    const completed = input.workouts.find((w) => w.id === c.workoutId)?.completed;
-    try {
-      if (await deps.store.saveActivityAnalysis(input.userId, c.workoutId, c.activityId, analysisPatch(metrics, completed, input.nowIso), route)) analysed += 1;
-    } catch (error) {
-      deps.logger.warn('garmin analysis not saved', { workout: c.workoutId, ...errorInfo(error) });
-    }
-  }
-  return analysed;
+    },
+    isFinal: (error) => error instanceof GarminApiError && (error.status === 401 || error.status === 429),
+  });
 }

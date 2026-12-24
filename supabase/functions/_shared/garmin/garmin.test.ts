@@ -492,6 +492,22 @@ test('the first sync after connecting covers 28 days; later syncs 14', async () 
   assert.equal(sleepRange(), '2026-09-27', 'a credential that never synced also gets 28 days');
 });
 
+test('the scheduled sync of everybody reads one file per athlete; their own, a few', async () => {
+  const seen: { url: string; init: RequestInit }[] = [];
+  const { store } = credentialStore();
+  const state = emptyState();
+  const deps = garminDeps(state, store, createGarminApi(fakeFetch(okGarmin, seen), 'https://garmin.test'));
+  await handleGarminHttp(post({ action: 'connect', apiKey: KEY }), deps);
+  for (const w of state.workouts) if (w.completed) delete w.completed.streamsAt;
+  assert.ok(state.workouts.filter((w) => w.completed?.source === 'garmin').length > 1);
+  const files = (): number => seen.filter((s) => s.url.includes('/download-service/')).length;
+  seen.length = 0;
+  await handleGarminHttp(new Request('https://proj.supabase.co/functions/v1/garmin', { method: 'POST', headers: { apikey: deps.secretKeys[0] }, body: JSON.stringify({ action: 'sync_all' }) }), deps);
+  assert.equal(files(), 1);
+  await handleGarminHttp(post({ action: 'sync' }), deps);
+  assert.ok(files() > 2);
+});
+
 test('analyze: false (the coach refresh) imports activities without downloading activity files', async () => {
   const files = (seen: { url: string }[]): number => seen.filter((s) => s.url.includes('/download-service/')).length;
   const full: { url: string; init: RequestInit }[] = [];

@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+
+import { createFriends, createTestDb } from './harness.ts';
+import type { TestDb } from './harness.ts';
+
+type Json = Record<string, unknown>;
+
+const STREAMS = { stepS: 10, speedMps: [3, null, 3.1], totals: { elapsedS: 30 }, splits: [], laps: [], powerCurve: [], speedZones: { seconds: [30, 0, 0, 0, 0], bounds: [3.2, 3.5, 3.8, 4] } };
+const HEART = { bpm: [140, null, 150], avg: 145, min: 140, max: 150, splits: [], laps: [], zones: { seconds: [0, 30, 0, 0, 0], bounds: [130, 150, 160, 170] } };
+
+describe('a session along its time', () => {
+  let t: TestDb;
+  let diego: string;
+  let alex: string;
+  let stranger: string;
+
+  /** A finished session of alex with its series, as the watch sync leaves it. */
+  const session = async (date: string, seconds: number, completed: Json = {}) => {
+    const [w] = await t.asUser<{ id: string }>(alex, `insert into public.workouts (date, sport, title, duration_min, intensity) values ($1, 'run', 'Rodaje', 50, 'endurance') returning id`, [date]);
+    const id = w?.id ?? '';
+    const data = { source: 'garmin', externalId: `a-${date}`, durationMin: 50, avgHr: 145, maxHr: 150, decouplingPct: 3, hrDriftBpm: 4, tss: 60, ...completed };
+    await t.asUser(alex, `update public.workouts set status = 'completed', completed = $2::jsonb where id = $1`, [id, JSON.stringify(data)]);
+    await t.admin(`insert into public.workout_streams (workout_id, user_id, source, streams, bests, heart) values ($1, $2, 'garmin', $3::jsonb, $4::jsonb, $5::jsonb)`, [
+      id, alex, JSON.stringify(STREAMS), JSON.stringify([{ distanceM: 1000, seconds }]), JSON.stringify(HEART),
+    ]);
+    return id;
+  };
+  const own = async (user: string, id: string) => (await t.asUser<{ a: Json | null }>(user, 'select public.get_workout_streams($1) as a', [id]))[0]?.a ?? null;
+  const eventOf = async (id: string) => (await t.admin<{ id: string }>(`select id from public.activity_events where payload ->> 'workoutId' = $1`, [id]))[0]?.id ?? '';
+  const seen = async (user: string, id: string) => (await t.asUser<{ a: Json | null }>(user, 'select public.get_feed_activity($1) as a', [await eventOf(id)]))[0]?.a ?? null;
+  const share = (visibility: string) => t.admin('update public.profiles set visibility = $2 where id = $1', [alex, visibility]);
+
+  before(async () => {
+    t = await createTestDb();
+    ({ a: diego, b: alex } = await createFriends(t, { email: 'diego@example.com', fullName: 'Diego' }, { email: 'alex@example.com', fullName: 'Alex' }));
+    stranger = await t.createUser({ email: 'stranger@example.com', fullName: 'Extra' });
+  });
+
+  after(async () => {
+    await t.close();
+  });
+
+  test('the athlete gets everything; a full friend, all but where the zones start; nobody else, nothing', async () => {
+    const id = await session('2026-06-01', 250);
+    assert.deepEqual(await own(alex, id), { streams: { ...STREAMS, bests: [{ distanceM: 1000, seconds: 250, rank: 1, of: 1 }] }, heart: HEART });
+    assert.equal(await own(diego, id), null, 'the own function only opens own sessions');
+
+    const friend = await seen(diego, id);
+    assert.deepEqual((friend?.streams as Json).speedMps, [3, null, 3.1], 'the holes of the series stay');
+    assert.deepEqual((friend?.streams as Json).speedZones, { seconds: [30, 0, 0, 0, 0] });
+    assert.deepEqual(friend?.heart, { ...HEART, zones: { seconds: [0, 30, 0, 0, 0] } });
+    assert.equal(await seen(stranger, id), null);
+
+    await share('summary');
+    const summary = await seen(diego, id);
+    assert.deepEqual([summary?.streams, summary?.heart, summary?.completed], [undefined, undefined, { durationMin: 50 }]);
+    await share('busy');
+    assert.equal(await seen(diego, id), null);
+    await share('full');
+
+    for (const user of [alex, diego]) await assert.rejects(t.asUser(user, 'select * from public.workout_streams'), /permission denied/);
+  });
+
+  test('without sharing the heart rate a friend sees none of it, in the series or in the numbers', async () => {
+    const id = await session('2026-06-02', 260);
+    await t.asUser(alex, 'update public.profiles set share_heart_rate = false where id = $1', [alex]);
+    const friend = await seen(diego, id);
+    assert.equal(friend?.heart, undefined);
+    assert.deepEqual(friend?.completed, { durationMin: 50, tss: 60 });
+    assert.ok(friend?.streams, 'the rest stays');
+    assert.ok(!/bpm|avgHr|maxHr|decoupling|hrDrift/.test(JSON.stringify(friend)));
+    assert.deepEqual((await seen(alex, id))?.heart, HEART, 'the athlete still sees it');
+    await t.asUser(alex, 'update public.profiles set share_heart_rate = true where id = $1', [alex]);
+    assert.ok((await seen(diego, id))?.heart);
+  });
+
+  test('best efforts are ranked among the sessions up to that day', async () => {
+    const id = await session('2026-07-10', 240);
+    await session('2026-07-01', 230);
+    await session('2026-07-20', 200);
+    const bests = ((await own(alex, id))?.streams as Json).bests;
+    // 1 and 2 June (250, 260) and 1 July (230) count; 20 July does not.
+    assert.deepEqual(bests, [{ distanceM: 1000, seconds: 240, rank: 2, of: 4 }]);
+  });
+
+  test('a session that is no longer that activity shows no series', async () => {
+    const id = await session('2026-06-03', 270);
+    await t.asUser(alex, `update public.workouts set completed = '{"durationMin":50}'::jsonb where id = $1`, [id]);
+    assert.equal(await own(alex, id), null);
+    assert.equal((await seen(diego, id))?.heart, undefined);
+    await t.asUser(alex, 'delete from public.workouts where id = $1', [id]);
+    assert.deepEqual(await t.admin('select 1 from public.workout_streams where workout_id = $1', [id]), []);
+  });
+
+  test('Apple Salud: only for own sessions that came from it, only valid numbers, never over a watch file', async () => {
+    const watch = await session('2026-06-04', 280);
+    const [w] = await t.asUser<{ id: string }>(alex, `insert into public.workouts (date, sport, title, duration_min, intensity) values ('2026-06-05', 'strength', 'Fuerza', 40, 'endurance') returning id`);
+    const id = w?.id ?? '';
+    const save = (user: string, workout: string, heart: unknown, step = 10) => t.asUser<{ ok: boolean }>(user, 'select public.save_workout_heart($1, $2, $3::jsonb) as ok', [workout, step, JSON.stringify(heart)]);
+    await assert.rejects(save(alex, id, HEART), /no encontrado/, 'not finished');
+    await t.asUser(alex, `update public.workouts set status = 'completed', completed = '{"source":"healthkit","externalId":"HK","durationMin":40}'::jsonb where id = $1`, [id]);
+    await assert.rejects(save(diego, id, HEART), /no encontrado/);
+    await assert.rejects(save(alex, watch, HEART), /no encontrado/);
+    for (const bad of [null, {}, { ...HEART, bpm: [140] }, { ...HEART, bpm: [140, 'x'] }, { ...HEART, bpm: [140, 900] }, { ...HEART, max: '150' }, { ...HEART, bpm: Array(401).fill(140) }]) {
+      await assert.rejects(save(alex, id, bad), /no válido/, JSON.stringify(bad)?.slice(0, 60));
+    }
+    assert.equal((await save(alex, id, { ...HEART, extra: 'x', zones: { seconds: [1, 2], bounds: [] } }))[0]?.ok, true);
+    const { zones: _zones, ...clean } = HEART;
+    assert.deepEqual((await own(alex, id))?.heart, clean, 'only the known fields, and no broken zones');
+    await t.admin(`update public.workout_streams set source = 'garmin' where workout_id = $1`, [id]);
+    assert.equal((await save(alex, id, HEART))[0]?.ok, false, 'the file of a watch stays');
+  });
+});

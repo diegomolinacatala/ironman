@@ -29,6 +29,7 @@ export const MIRROR_DIR = join(ROOT, 'supabase', 'functions', '_shared', 'planni
  * `whereabouts`: the city of each day and what can be trained there (forecast, week check of the coach and Claude).
  * `nutritionTargets`: what each day asks for in carbs, protein and kcal (coach and Claude contexts).
  * `restrictions` + `hardness`: which days are hard (agenda and week check of the coach and Claude; hardness needs `intensityRank`).
+ * `activityStreams`: series, zones, splits, laps and best efforts of a finished session (Garmin and COROS files).
  */
 const WHOLE = [
   'constants',
@@ -51,6 +52,7 @@ const WHOLE = [
   'stepScale',
   'whereabouts',
   'nutritionTargets',
+  'activityStreams',
 ];
 
 /** Declarations of src/domain/dates.ts the mirrored modules use (in source order). */
@@ -118,10 +120,15 @@ const TYPES_MODULE = `${header('the domain types used by the mirrored modules')}
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  ActivityHeart,
+  ActivitySegment,
+  ActivityStreams,
+  ActivityTotals,
   AppPurpose,
   Allergen,
   AthleteContext,
   AthleteLevel,
+  BestEffort,
   BodyArea,
   CompletedData,
   ContextHabits,
@@ -145,12 +152,14 @@ export type {
   IntensityModel,
   ISODate,
   NumberRange,
+  PowerBest,
   PrefSport,
   Race,
   RaceDistance,
   RacePrep,
   Sport,
   StepTarget,
+  StreamSeries,
   Thresholds,
   TrainableSport,
   TrainingPrefs,
@@ -166,6 +175,7 @@ export type {
   WorkoutStatus,
   WorkoutStep,
   WorkoutStepKind,
+  ZoneTime,
 } from '../../types.ts';
 
 import type { ISODate } from '../../types.ts';

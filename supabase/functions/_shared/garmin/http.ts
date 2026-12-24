@@ -73,7 +73,8 @@ async function syncAll(deps: GarminHttpDeps & { keySecret: string }): Promise<Re
       summary.skipped += 1;
       continue;
     }
-    const outcome = await syncWithCredential({ ...deps, keySecret: deps.keySecret }, c);
+    // One file per athlete: every athlete shares the 2 s of CPU of this call, and reading a file takes ~0.1 s.
+    const outcome = await syncWithCredential({ ...deps, keySecret: deps.keySecret }, c, { maxFiles: 1 });
     if (outcome.ok) summary.ok += 1;
     else if (outcome.code === 'expired') summary.expired += 1;
     else summary.failed += 1;

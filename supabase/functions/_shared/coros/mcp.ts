@@ -4,7 +4,8 @@
  * stateless (no Mcp-Session-Id) and answers JSON-RPC over plain `application/json`, so a
  * `tools/call` is a single POST. SSE answers are still accepted in case that changes.
  *
- * The tools return prose reports (parsed in parse.ts), never fed to a language model here.
+ * The tools return prose reports (parsed in parse.ts), never fed to a language model here;
+ * `downloadActivityFitFiles` returns the file of an activity.
  */
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
@@ -23,6 +24,8 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 export interface CorosMcp {
   /** Calls one tool and returns its text (a JSON-encoded string literal is unwrapped). */
   callTool(name: string, args: Record<string, unknown>): Promise<string>;
+  /** Calls a tool that returns a file; null when the answer brings none. */
+  callFile(name: string, args: Record<string, unknown>): Promise<Uint8Array | null>;
 }
 
 interface RpcResponse {
@@ -73,10 +76,37 @@ export function toolText(message: unknown, tool: string): string {
   return text;
 }
 
+/** How a ZIP and a FIT file (".FIT" from the ninth byte) start in base64. */
+const FILE_START = /^(?:UEsDB|[A-Za-z0-9+/]{11}uRklU)/;
+
+/**
+ * The first file inside a tool answer. COROS does not document its shape (an MCP embedded resource
+ * would carry it in `resource.blob`), so any base64 string that starts like a ZIP or a FIT is taken.
+ */
+export function fileIn(value: unknown): Uint8Array | null {
+  if (typeof value === 'string') {
+    const text = unwrapText(value).trim().replace(/^data:[^,]*,/, '');
+    if (FILE_START.test(text)) return Uint8Array.from(atob(text.replace(/\s/g, '')), (c) => c.charCodeAt(0));
+    if (!/^[[{]/.test(text)) return null;
+    try {
+      return fileIn(JSON.parse(text));
+    } catch {
+      return null;
+    }
+  }
+  if (!value || typeof value !== 'object') return null;
+  for (const child of Object.values(value)) {
+    const file = fileIn(child);
+    if (file) return file;
+  }
+  return null;
+}
+
 export function createCorosMcp(opts: { resource: string; accessToken: string; fetch: FetchLike; timeoutMs?: number }): CorosMcp {
   let nextId = 1;
-  return {
-    async callTool(name, args) {
+  const client = {
+    /** One `tools/call`: the JSON-RPC message, not checked yet. */
+    async call(name: string, args: Record<string, unknown>): Promise<unknown> {
       const id = nextId++;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
@@ -108,7 +138,15 @@ export function createCorosMcp(opts: { resource: string; accessToken: string; fe
       } catch {
         throw new CorosApiError(502, `Respuesta de COROS no válida en ${name}.`);
       }
-      return toolText(message, name);
+      return message;
+    },
+  };
+  return {
+    callTool: async (name, args) => toolText(await client.call(name, args), name),
+    async callFile(name, args) {
+      const message = await client.call(name, args);
+      toolText(message, name); // Same errors as any other tool.
+      return fileIn((message as RpcResponse).result);
     },
   };
 }

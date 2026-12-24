@@ -273,6 +273,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
   const externalId = asString(value.externalId);
   const completedAt = asString(value.completedAt);
   const analyzedAt = asString(value.analyzedAt);
+  const streamsAt = asString(value.streamsAt);
   const feel = score5(value.feel);
   return {
     ...numbers,
@@ -282,6 +283,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
     ...(externalId ? { externalId } : {}),
     ...(completedAt ? { completedAt } : {}),
     ...(analyzedAt ? { analyzedAt } : {}),
+    ...(streamsAt ? { streamsAt } : {}),
   };
 }
 

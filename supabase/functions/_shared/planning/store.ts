@@ -4,6 +4,8 @@
  * query filters by the resolved user id). Tests use in-memory fakes.
  */
 import type {
+  ActivityHeart,
+  ActivityStreams,
   BusyBlock,
   DailyCheckin,
   DailyMetrics,
@@ -208,6 +210,12 @@ export class StoreRejectedError extends Error {
   }
 }
 
+/** A session along its time, as `workout_streams` keeps it: the heart rate apart from the rest. */
+export interface ActivitySeries {
+  streams: ActivityStreams;
+  heart: ActivityHeart | null;
+}
+
 /** A proposal to store: pending (the user reviews it, notified) or already applied (apply_now, not notified). */
 export type ProposalInsert = ProposalDraft & { status?: 'pending' | 'applied' };
 
@@ -231,7 +239,7 @@ export interface PlanningWriter {
    * Merges the metrics computed from the activity file (garmin/analysis.ts) into
    * `completed`, only while it is still linked to that activity
    * (`completed.externalId`); false otherwise. `route`, the GPS track of the same
-   * file, goes to `workout_routes` (never into `completed`).
+   * file, goes to `workout_routes` and `series` to `workout_streams` (never into `completed`).
    */
   saveActivityAnalysis(
     userId: UUID,
@@ -239,6 +247,7 @@ export interface PlanningWriter {
     externalId: string,
     analysis: Partial<CompletedData>,
     route?: { polyline: string; shared: string | null } | null,
+    series?: ActivitySeries | null,
   ): Promise<boolean>;
   /** Finds a workout already linked to an external activity (external_id or completed.externalId). */
   findByExternalId(userId: UUID, externalId: string, rawId: string): Promise<Workout | null>;

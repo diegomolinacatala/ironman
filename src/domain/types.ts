@@ -148,6 +148,8 @@ export interface CompletedData {
   hrDriftBpm?: number;
   /** When the activity file was analysed (also when it had nothing to measure). */
   analyzedAt?: ISODateTime;
+  /** When its series were built (`workout_streams`); older sessions are read again until they have it. */
+  streamsAt?: ISODateTime;
   notes?: string;
   /**
    * Who wrote the data. A session marked done by hand ('manual', no `externalId`) is completed
@@ -953,6 +955,10 @@ export interface Profile {
   thresholds: Thresholds;
   availability: Availability;
   visibility: CalendarVisibility;
+  /** Friends with «todo» also see the heart rate of my sessions; absent = yes (the column's default). */
+  shareHeartRate?: boolean;
+  /** I agreed to bring the file of each COROS session (heart rate, pace, altitude and route); absent = no. */
+  corosFiles?: boolean;
   notificationPrefs: NotificationPrefs;
   timezone: string;
   /** Free text the coach should always know (diet, preferences, history). */
@@ -1420,4 +1426,100 @@ export interface CreatedToken {
   secret: string;
   /** Ready-to-paste URL (MCP connector URL or ICS feed URL). */
   url: string;
+}
+
+// ---------------------------------------------------------------------------
+// A completed session along its time (`workout_streams`, docs/ARCHITECTURE.md §37)
+// ---------------------------------------------------------------------------
+
+/** One value per point (every `ActivityStreams.stepS` seconds of activity); null where the watch recorded none. */
+export type StreamSeries = (number | null)[];
+
+/** Seconds in Z1 … Z5. `bounds` (where Z2 … Z5 start, in the unit of the series) only reaches the athlete. */
+export interface ZoneTime {
+  seconds: number[];
+  bounds?: number[];
+}
+
+/** A stretch of the session: a split of fixed distance or a lap of the watch. */
+export interface ActivitySegment {
+  seconds: number;
+  distanceM: number | null;
+  /** Height won minus height lost, m. */
+  elevationM?: number;
+  /** Speed on the flat for the same effort, m/s (runs with altitude). */
+  flatMps?: number;
+  powerW?: number;
+  cadence?: number;
+}
+
+/** Fastest time over a distance inside the session. */
+export interface BestEffort {
+  distanceM: number;
+  seconds: number;
+  /** Position among the athlete's sessions up to that day (1 = fastest) and how many of them reach the distance. */
+  rank?: number;
+  of?: number;
+}
+
+/** Best average power over a duration. */
+export interface PowerBest {
+  seconds: number;
+  watts: number;
+}
+
+export interface ActivityTotals {
+  /** First to last reading, pauses included, s. */
+  elapsedS: number;
+  movingS?: number;
+  ascentM?: number;
+  descentM?: number;
+  minAltitudeM?: number;
+  maxAltitudeM?: number;
+  maxSpeedMps?: number;
+  flatMps?: number;
+  avgCadence?: number;
+  maxCadence?: number;
+  avgPowerW?: number;
+  maxPowerW?: number;
+  workKj?: number;
+  avgTempC?: number;
+  /** Pool swims: length of the pool, m, strokes per length and strokes + seconds per length. */
+  poolLengthM?: number;
+  strokesPerLength?: number;
+  swolf?: number;
+}
+
+/** Everything but the heart rate. Speeds in m/s, cadence in steps (run), turns (bike) or strokes (swim) per minute. */
+export interface ActivityStreams {
+  stepS: number;
+  /** Metres covered at each point. */
+  distanceM?: number[];
+  speedMps?: StreamSeries;
+  powerW?: StreamSeries;
+  cadence?: StreamSeries;
+  altitudeM?: StreamSeries;
+  tempC?: StreamSeries;
+  totals: ActivityTotals;
+  /** Every 1 km (run), 5 km (bike) or 100 m (swim); the last one is what was left. */
+  splits: ActivitySegment[];
+  laps: ActivitySegment[];
+  bests: BestEffort[];
+  powerCurve: PowerBest[];
+  speedZones?: ZoneTime;
+  powerZones?: ZoneTime;
+  /** Seconds in each 25 W band, from 0 W. */
+  powerBins?: number[];
+}
+
+/** Everything that comes from the heart rate, apart so that it can be left out whole (`Profile.shareHeartRate`). */
+export interface ActivityHeart {
+  bpm: StreamSeries;
+  avg: number;
+  min: number;
+  max: number;
+  zones?: ZoneTime;
+  /** Mean of each split and of each lap, in the order of `ActivityStreams`. */
+  splits: StreamSeries;
+  laps: StreamSeries;
 }

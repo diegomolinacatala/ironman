@@ -98,7 +98,8 @@ async function syncAll(deps: ReadyDeps): Promise<Response> {
       summary.skipped += 1;
       continue;
     }
-    const outcome = await syncWithCredential(deps, c);
+    // One file per athlete: every athlete shares the 2 s of CPU of this call.
+    const outcome = await syncWithCredential(deps, c, { maxFiles: 1 });
     if (outcome.ok) summary.ok += 1;
     else if (outcome.code === 'expired') summary.expired += 1;
     else summary.failed += 1;

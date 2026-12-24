@@ -219,7 +219,7 @@ export function feedActivityFor(db: DemoDb, me: UUID, eventId: UUID): FeedActivi
   const w = db.workouts.find((x) => x.id === event?.payload.workoutId && x.status === 'completed');
   if (!event || !actor || !w || !visibleActors(db, me).has(actor.id)) return null;
   const full = actor.id === me || actor.visibility === 'full';
-  const { notes: _notes, source: _source, externalId: _externalId, completedAt: _completedAt, analyzedAt: _analyzedAt, ...numbers } = w.completed ?? {};
+  const { notes: _notes, source: _source, externalId: _externalId, completedAt: _completedAt, analyzedAt: _analyzedAt, streamsAt: _streamsAt, ...numbers } = w.completed ?? {};
   const score = demoScore(db, w);
   const all = { ...numbers, ...(score !== null ? { score } : {}) };
   return {
