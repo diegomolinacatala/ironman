@@ -55,7 +55,7 @@ async function get(fetcher: Fetch, from: URL, allowed: (url: URL) => Promise<boo
   let url = from;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!(await allowed(url))) return null;
-    const res = await fetcher(url.href, { redirect: 'manual', headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/json,text/plain', 'Accept-Language': 'es' }, signal: AbortSignal.any([total, AbortSignal.timeout(TIMEOUT_MS)]) });
+    const res = await fetcher(url.href, { redirect: 'manual', headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,text/plain;q=0.5', 'Accept-Language': 'es' }, signal: AbortSignal.any([total, AbortSignal.timeout(TIMEOUT_MS)]) });
     const location = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
     if (!location) return { status: res.status, text: res.ok ? await readText(res) : (await res.body?.cancel().catch(() => undefined), ''), url: url.href };
     await res.body?.cancel().catch(() => undefined);

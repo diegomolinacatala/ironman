@@ -55,6 +55,7 @@ test('page: bib pickup, prices and changes have dates that are not the opening',
   for (const line of [
     'Recogida de dorsales a partir del viernes 12 de febrero', 'La recogida de dorsales se abre el 12 de febrero', 'Inscripciones 18 € a partir del 1 de enero',
     'No se admiten cambios de inscripción a partir del 1 de febrero de 2027', 'Se abren las inscripciones, hasta el 1 de febrero de 2027', 'La feria del dorsal abre el 12 de febrero',
+    'Inscripciones abiertas</p><p>A partir del 1 de enero de 2027: 18 €', 'Segundo tramo de inscripciones abre el 10 de enero',
   ]) {
     const page = read(`<p>14 de febrero de 2027. ¡Inscripciones abiertas!</p><p>${line}</p>`, '2026-12-24');
     assert.deepEqual([page.says, page.opensOn], ['open', null], line);

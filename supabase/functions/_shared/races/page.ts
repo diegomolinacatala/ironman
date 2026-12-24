@@ -151,7 +151,9 @@ const OPENS_ON = [
   new RegExp(String.raw`(?:plazo|periodo|termini) d(?:e |')inscripci\w*[^.;|\d]{0,20}? (?:a partir del?|desde el|des del) (?:dia )?${DATE}`),
 ];
 /** Bib pickup, prices, changes and deadlines have dates of their own in the same sentences. */
-const NOT_OPENING = /recogida|recollida|entrega|cambi|canvi|cesion|devoluc|precio|preu|tarifa|euros?\b|€|hasta|fins|until|cierr|cierre|limite/;
+const NOT_OPENING = /recogida|recollida|entrega|cambi|canvi|cesion|devoluc|precio|preu|tarifa|euros?\b|€|hasta|fins|until|cierr|cierre|limite|segund|tercer|ultim/;
+/** «A partir del 1 de enero: 18 €» under a heading: a price step. */
+const PRICE_NEXT = /^[: ]{0,3}\d+(?:[.,]\d+)? ?(?:€|euros?)/;
 const PICKUP = /recogida|recollida|entrega/;
 /** Closer to the race than this, an «opening» is something else that opens (the fair, the bib pickup). */
 const OPENING_MIN_DAYS = 10;
@@ -167,7 +169,7 @@ function openingDay(text: string, race: ISODate, sure: boolean): ISODate | null 
     const last = addDays(race, -OPENING_MIN_DAYS);
     for (const match of text.matchAll(new RegExp(pattern, 'g'))) {
       const sentence = text.slice(Math.max(0, match.index - 60), match.index).split(/[.;|]/).pop() + match[0];
-      if ((pattern === OPEN_FROM ? PICKUP : NOT_OPENING).test(sentence)) continue;
+      if ((pattern === OPEN_FROM ? PICKUP : NOT_OPENING).test(sentence) || PRICE_NEXT.test(text.slice(match.index + match[0].length, match.index + match[0].length + 20))) continue;
       const found = toDate(match, 1, first);
       if (found && (found.dated || sure) && found.date >= first && found.date <= last) return found.date;
     }
