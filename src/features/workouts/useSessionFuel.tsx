@@ -16,7 +16,8 @@ export function useSessionFuel(sessions: readonly Workout[]): (workout: Workout)
   const now = useNow();
   return (workout) =>
     // While they load, nothing: a gel must not turn into guava before the athlete's eyes.
-    profile.isPending || races.isPending
+    // Nor on race day without the races: training amounts are not for it.
+    profile.isPending || races.isPending || (workout.intensity === 'race' && !races.data)
       ? []
       : // Never told is not «no allergies», and neither is a failed load: amounts, no foods.
         workoutFuel(workout, { profile: profile.data ?? null, hours, races: races.data ?? [], sessions }, now);
@@ -35,12 +36,13 @@ export function useFuelSheet(sessions: readonly Workout[]): FuelSheet {
   const sheet = useSheetTarget<Workout>();
   // As it is now: it may have been moved or done with the sheet open.
   const workout = sessions.find((w) => w.id === sheet.value?.id) ?? sheet.value;
+  const items = workout ? of(workout) : [];
   return {
     of,
     open: sheet.open,
     element: workout ? (
-      <Sheet visible={sheet.visible} onClose={sheet.close} overline={workout.title} title="Nutrición">
-        <FuelDetail items={of(workout)} onLeave={sheet.close} />
+      <Sheet visible={sheet.visible && items.length > 0} onClose={sheet.close} overline={workout.title} title="Nutrición">
+        <FuelDetail items={items} onLeave={sheet.close} />
       </Sheet>
     ) : null,
   };

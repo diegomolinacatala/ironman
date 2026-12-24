@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   inner: { padding: PADDING, gap: space.lg },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   topMain: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.lg, rowGap: space.md },
-  sport: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  sport: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   shrink: { flexShrink: 1 },
   white: { color: WHITE },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },

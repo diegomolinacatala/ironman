@@ -146,6 +146,10 @@ describe('sessionFuel: what, how much and when', () => {
     const items = sessionFuel(run(150, { intensity: 'tempo' }), { profile });
     expect(only(items, 'gel')?.how).toMatch(/\. Elige una marca sin soja ni lácteos$/);
     expect(only(items, 'electrolytes')?.how).toMatch(/\. Elige una marca sin soja ni lácteos$/);
+    expect(only(sessionFuel(run(150), { profile: eater({ allergens: ['nuts'] }), heat: 'outside' }), 'electrolytes')).toMatchObject({
+      what: 'Hasta 1,7 l de bebida isotónica',
+      how: expect.stringMatching(/sin frutos secos ni cacahuetes$/),
+    });
     expect(only(sessionFuel(run(90), { profile }), 'water')?.how).toBe('Unos 500 ml por hora, según tu sed');
   });
 
@@ -253,6 +257,11 @@ describe('workoutFuel: a workout of the calendar', () => {
     expect(icons(firstWith({ startTime: '11:15' }))).toBe('meal gel');
     expect(icons(firstWith({ startTime: '11:15', sport: 'strength', durationMin: 40 }))).toBe('meal gel');
     expect(icons(firstWith({ startTime: '12:00' }))).toBe('meal gel recovery');
+    // Done, and the next one let go: the recovery comes back.
+    const over = { ...first, status: 'completed' as const, completed: { durationMin: 60, completedAt: '2026-10-25T11:05:00' } };
+    const next = second({ startTime: '11:15', durationMin: 40, sport: 'strength' });
+    const at = (time: string) => icons(workoutFuel(over, day({ sessions: [over, next] }), new Date(`2026-10-25T${time}:00`)));
+    expect([at('11:10'), at('12:10')]).toEqual(['', 'recovery']);
     // A short jog has no recovery of its own: the first one keeps it.
     expect(icons(firstWith({ startTime: '11:15', intensity: 'recovery', durationMin: 20 }))).toBe('meal gel recovery');
   });
@@ -272,7 +281,7 @@ describe('workoutFuel: a workout of the calendar', () => {
     const raceDay = session({ sport: 'brick', intensity: 'race', durationMin: 330, startTime: '08:00' });
     const half = workoutFuel(raceDay, day({ races: [race('half')] }), NOW);
     expect(icons(half)).toBe('meal gel electrolytes recovery');
-    expect(only(half, 'gel')?.how).toMatch(/Carreras › Día de carrera/);
+    expect(only(half, 'gel')?.how).toMatch(/Carreras, en «Día de carrera»/);
     expect(only(workoutFuel(raceDay, day({ races: [race('olympic', 'B')] }), NOW), 'gel')?.how).toMatch(/ya has probado/);
     const sprint = workoutFuel(raceDay, day({ races: [race('sprint')] }), NOW);
     expect(icons(sprint)).toBe('meal water recovery');
@@ -284,7 +293,7 @@ describe('workoutFuel: a workout of the calendar', () => {
     expect(only(noGels, 'guava')?.what).toBe('Tus dulces de guayaba');
     const neither = workoutFuel(raceDay, day({ races: [race('half')], profile: eater({ dislikes: ['geles', 'guayaba'] }) }), NOW);
     expect(icons(neither)).toBe('meal electrolytes recovery');
-    expect(only(neither, 'electrolytes')?.how).toMatch(/Carreras › Día de carrera/);
+    expect(only(neither, 'electrolytes')?.how).toMatch(/Carreras, en «Día de carrera»/);
     // Unknown distance: the usual rules.
     expect(icons(workoutFuel({ ...raceDay, durationMin: 120 }, day({ races: [race('other')] }), NOW))).toBe('meal gel×3 electrolytes recovery');
     // Another session of the race day is not the race.

@@ -62,8 +62,8 @@ mobility `#7C5A2E`, other `#A33C68`, rest `#5B616B`.
 - `overline` (uppercase) is retired: never use it. Section titles are `heading`, sentence case.
 - Gutter 20. Between sections 32. Between a section title and its content 12. Inside a card 16-20.
 - Radius: 24 hero, 16 cards and lists, 12 buttons and inputs, pill for chips. Continuous corners.
-- **No borders on cards.** `surface` on `bg` is enough separation. Hairlines only between list rows and
-  on inputs. No shadows.
+- **No borders on cards.** `surface` on `bg` is enough separation. Hairlines only between list rows,
+  on inputs and between the moments of `FuelStrip`. No shadows.
 - **No icon tiles** (glyph inside a rounded square) and no icon before a card title. Glyphs sit bare,
   22 pt, only in list rows of Tú, in buttons and for sports. The exception is what to eat and drink (2026-12-24):
   the six drawings of `FuelIcon`, one ink, 18 pt on a session (they grow with the text), 22 in a list row and 24 in

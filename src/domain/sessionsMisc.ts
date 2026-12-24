@@ -99,7 +99,7 @@ const brick: SessionRecipe = {
         'Al bajarte, zancada corta y cadencia alta los primeros minutos hasta encontrar tu ritmo.',
         `En bici, ${pace ? 'a ritmo de carrera' : 'en Z2'}${paren(bikeMain.nums)}, sin pasarte: aún queda correr.`,
         `A pie, ${runPace ? 'a ritmo de carrera' : 'cómodo en Z2'}${paren(runNums)}.`,
-        'Transición rápida: deja zapatillas, gorra y gel preparados antes de salir.',
+        'Transición rápida: deja zapatillas, gorra y lo que vayas a tomar preparados antes de salir.',
       ],
       runPace
         ? `Corres a ritmo de carrera${paren(runNums)} desde el primer kilómetro, sin que el pulso se dispare.`
@@ -239,7 +239,7 @@ const race: SessionRecipe = {
       [
         'Sal conservador: los primeros minutos, más suave de lo que te pide el cuerpo.',
         ...(pacing ? [pacing] : []),
-        'Nada nuevo hoy: material, desayuno y geles ya probados en los entrenos.',
+        'Nada nuevo hoy: material, comida y bebida ya probados en los entrenos.',
         'Come y bebe desde el principio, según tu plan.',
       ],
       'Ritmo parejo de principio a fin, sin pájara, y cruzas la meta sabiendo que lo has dado todo con cabeza.',

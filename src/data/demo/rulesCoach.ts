@@ -344,7 +344,7 @@ async function nutritionFor(repo: RulesCoachRepo, message: string): Promise<Nutr
   try {
     return await repo.getNutritionProfile();
   } catch (error) {
-    logger.warn('rules coach could not read the nutrition profile', error);
+    logger.warn('rules coach could not read the nutrition profile', error instanceof RepositoryError ? error.code : 'unknown');
     return null;
   }
 }

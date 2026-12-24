@@ -1,6 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
+import { FUELING_DISCLAIMER } from '@/domain/constants';
 import { fuelingScheduleText, type FuelingSchedule } from '@/domain/fueling';
+import { LABEL_NOTE } from '@/features/food/foodModel';
 import { Text, fonts, space } from '@/ui';
 
 import type { PlanDetail } from './racePlanRows';
@@ -45,7 +47,7 @@ export function RacePlanDetail({ detail }: { detail: PlanDetail }) {
         <Block label="Antes">{fuel.before}</Block>
         {triathlon ? <Block label="En la bici">{schedule(fuel.bike)}</Block> : null}
         <Block label={triathlon ? 'Corriendo' : 'Durante la carrera'}>{schedule(fuel.run)}</Block>
-        {fuel.notes.map((note) => (
+        {[...fuel.notes, `${LABEL_NOTE} ${FUELING_DISCLAIMER}`].map((note) => (
           <Text key={note} variant="caption" color="textMuted">
             {note}
           </Text>

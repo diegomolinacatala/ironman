@@ -222,7 +222,7 @@ const long: SessionRecipe = {
     if (!spec.racePace || d < 90) {
       return {
         title: 'Bici larga Z2',
-        description: `${formatDuration(d)} de fondo en Z2 con cadencia fluida, comiendo y bebiendo desde la primera hora.`,
+        description: `${formatDuration(d)} de fondo en Z2 con cadencia fluida${d >= 90 ? ', comiendo y bebiendo desde la primera hora' : ''}.`,
         steps: steadySteps(d, 'endurance', { ...enduranceCopy, work: { note: 'Cadencia 85–95 rpm', cue: 'Cadencia fluida y posición cómoda: cambia de postura antes de que moleste.' } }, 15, 10),
       };
     }
@@ -236,13 +236,13 @@ const long: SessionRecipe = {
         step({ kind: 'work', durationMin: Math.max(0, easy), intensity: 'endurance' }, { note: 'Cadencia 85–95 rpm', cue: 'Z2 paciente: guarda piernas para los bloques.' }),
         step(
           { kind: 'work', durationMin: LONG_BLOCK_MIN, intensity: 'race', repeat: reps },
-          { cue: 'Firme pero sostenible, en posición de carrera; come y bebe como el día de la carrera.', target: raceTarget('bike', ctx) },
+          { cue: 'Firme pero sostenible, en posición de carrera; toma lo que vayas a tomar ese día.', target: raceTarget('bike', ctx) },
         ),
         step({ kind: 'cooldown', durationMin: 10, intensity: 'recovery' }, { cue: COOL_CUE }),
       ],
     };
   },
-  coach: ({ body, main, planB }) => {
+  coach: ({ d, body, main, planB }) => {
     const block = body.steps.find((s) => s.intensity === 'race');
     if (!block) {
       return coachingOf(
@@ -250,7 +250,7 @@ const long: SessionRecipe = {
         [
           'Paciencia: la primera hora debe parecerte demasiado fácil.',
           `Z2 todo el rato${paren(main.nums)}, sin cebarte en las subidas.`,
-          'Come y bebe desde la primera hora, sin esperar a tener hambre.',
+          d >= 90 ? 'Come y bebe desde la primera hora, sin esperar a tener hambre.' : 'Lleva agua y bebe a sorbos.',
         ],
         `Acabas la salida entera en Z2${paren(firstNum(main.nums))} sin pájara y con piernas para correr un rato después.`,
         planB,
@@ -261,7 +261,7 @@ const long: SessionRecipe = {
       [
         'Z2 paciente hasta los bloques: guarda piernas para la segunda mitad.',
         `Bloques a ritmo de carrera${paren(main.nums)}, constantes y sin cebarte en el primero.`,
-        'Come y bebe lo mismo y al mismo ritmo que en carrera.',
+        'Prueba la comida y la bebida que llevarás en carrera.',
       ],
       `${theBlocks(block.repeat ?? 1)} al mismo ritmo${paren(main.nums)}, el último tan sólido como el primero, y sin problemas de estómago.`,
       planB,

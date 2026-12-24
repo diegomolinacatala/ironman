@@ -94,7 +94,7 @@ function nutritionLine(ctx: CoachContext, profile: NutritionProfile | null): str
   if (!w) return 'Prioriza comida real, hidratos alrededor de los entrenos y proteína repartida en el día.';
   const day = { profile, hours: [], races: ctx.races, sessions: [...ctx.weekWorkouts, ...ctx.upcoming] };
   const items = workoutFuel(w, day, parseISODate(ctx.today)).map((i) => `${i.when}: ${i.what}.`);
-  return `Para «${w.title}»: ${items.length > 0 ? items.join(' ') : 'nada especial, come y bebe como siempre.'} (Orientación general, no es consejo médico. Si tienes alergias, mira la etiqueta.)`;
+  return `Para «${w.title}»: ${items.length > 0 ? items.join(' ') : 'nada especial, come y bebe como siempre.'} (Orientación general, no es consejo médico. Bebe según tu sed. Si tienes alergias, mira la etiqueta.)`;
 }
 
 // ---------------------------------------------------------------------------

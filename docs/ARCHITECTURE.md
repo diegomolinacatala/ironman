@@ -1300,5 +1300,5 @@ No migration, no server, no AI: everything is worked out on the phone from what 
 - **On the card** — `SessionHero` takes `fuel={{ items, onPress }}`. The button is a sibling laid over the strip, not a child: a button inside the card's button
   does not exist for VoiceOver. `useSessionFuel.tsx` gives the items to `/workout/[id]`, and with its sheet to Hoy and `/nutrition`.
 - **Whoever else talks about food** — the coach without AI answers with `workoutFuel` and the same profile (`demo/coachReply.ts`). Texts that everybody
-  reads (briefing, session tips, race plan) say «hidratos» and name no food.
+  reads (briefing, session tips) say «hidratos» and name no food; only the race plan still suggests a gel before the start.
 - **The clock** — `lib/useNow.ts` keeps the time in state (new on coming back to the app and every ten minutes). A `new Date()` in render would be frozen by the React Compiler.

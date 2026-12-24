@@ -37,6 +37,7 @@ export function FuelIcon({ name, size = 24, color }: FuelIconProps) {
 }
 
 const STRIP_ICON = 18;
+const LINE = 14;
 /** The icons say as much as the text beside them, so they grow with it, up to where `Text` stops. */
 const MAX_SCALE = 1.4;
 
@@ -51,7 +52,8 @@ export interface FuelStripProps {
  */
 export function FuelStrip({ items, color }: FuelStripProps) {
   const { fontScale } = useWindowDimensions();
-  const size = STRIP_ICON * Math.min(Math.max(fontScale, 1), MAX_SCALE);
+  const scale = Math.min(Math.max(fontScale, 1), MAX_SCALE);
+  const size = STRIP_ICON * scale;
   const [first] = items;
   const alone = first && items.every((i) => i.phase === first.phase) ? PHASE_LABEL[first.phase] : null;
   return (
@@ -63,7 +65,7 @@ export function FuelStrip({ items, color }: FuelStripProps) {
       ) : null}
       {items.map((item, index) => (
         <Fragment key={`${item.phase}-${item.icon}`}>
-          {index > 0 && items[index - 1]?.phase !== item.phase ? <View style={[styles.line, { backgroundColor: color }]} /> : null}
+          {index > 0 && items[index - 1]?.phase !== item.phase ? <View style={[styles.line, { height: LINE * scale, backgroundColor: color }]} /> : null}
           <View style={styles.item}>
             <FuelIcon name={item.icon} size={size} color={color} />
             {item.count > 1 ? (
@@ -80,7 +82,7 @@ export function FuelStrip({ items, color }: FuelStripProps) {
 
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  line: { width: 1, height: 14, opacity: 0.6 },
+  line: { width: 1, opacity: 0.6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
   count: { fontFamily: fonts.numeric, fontVariant: ['tabular-nums'] },
 });

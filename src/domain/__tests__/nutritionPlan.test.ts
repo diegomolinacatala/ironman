@@ -88,7 +88,7 @@ describe('what the athlete can eat', () => {
     expect(left('cerdo').map((f) => f.name)).not.toContain('Jamón serrano');
     expect(left('queso').map((f) => f.name)).not.toContain('Requesón');
     expect(left('soja').map((f) => f.name)).not.toContain('Tofu firme');
-    expect(left('Gluten').filter((f) => f.allergens.includes('gluten'))).toEqual([]);
+    expect([...left('Gluten'), ...left('sin gluten')].filter((f) => f.allergens.includes('gluten'))).toEqual([]);
     expect(left('gluten').map((f) => f.name)).toContain('Pasta de lentejas rojas sin gluten');
   });
 

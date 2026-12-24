@@ -11,8 +11,8 @@
 - **Sesión** (`/workout/[id]`): «Nutrición» ya no está plegada y usa los mismos iconos. En `/nutrition`, «Antes, durante y después» (antes «Combustible») enseña la misma tira en cada sesión del día.
 - **Dieta, alergias y gustos**: quien no puede tomar gel ve guayaba, o al revés; si ninguno, los hidratos van en la bebida. Sin rellenar «Tu alimentación», o sin poder leerla, salen cantidades y ningún alimento, con una fila para rellenarla.
 - La estrella de sesión clave y el estado («Hecho», «Saltado») pasan a estar junto a la hora, para que no parezcan un icono más de comida.
-- **Fuera de la tarjeta**, para que nada la contradiga: el informe de la mañana, los consejos de las sesiones y el plan de carrera ya no nombran comidas que no todos pueden tomar, y el coach sin IA responde con la dieta y las alergias.
-- **Alérgenos** (`domain/foods.ts`): tortitas de arroz, pan de barra y pipas de calabaza llevan los que avisan sus envases. Cambia también las recetas: quien evita la leche, el sésamo, la soja o los frutos secos ve menos. Escribir «gluten» en «No me gusta» quita ahora lo que lo lleva, no lo que dice «sin gluten».
+- **Fuera de la tarjeta**, para que nada la contradiga: el informe de la mañana, los consejos de las sesiones y el plan de carrera ya no nombran comidas que no todos pueden tomar, y el coach sin IA responde con la dieta y las alergias. El plan de carrera ya no pasa de 700 ml por hora, el mismo tope que la tarjeta, y lleva el aviso de salud y el de etiquetas.
+- **Alérgenos** (`domain/foods.ts`): tortitas de arroz, panes y pipas de calabaza llevan los que avisan sus envases. Cambia también las recetas: quien evita la leche, el huevo, la mostaza, el sésamo, la soja o los frutos secos ve menos (siguen quedando al menos 4 desayunos y 9 comidas con una sola alergia). Escribir «gluten» en «No me gusta» quita ahora lo que lo lleva, no lo que dice «sin gluten».
 
 **Decisiones y por qué.**
 - Número y no iconos repetidos: tres guayabas dibujadas no caben con el deporte y la hora a 375 pt.

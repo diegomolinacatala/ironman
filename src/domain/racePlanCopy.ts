@@ -64,7 +64,7 @@ export function fuelNotes(input: { family: RaceFamily; beginner: boolean; highCa
   if (input.family === 'sprint' || input.family === 'run_5k' || input.family === 'run_10k') {
     notes.push('Con agua basta; si hace calor, un bidón de bebida isotónica.');
   } else {
-    notes.push('Si hace calor, bebe hacia la parte alta del rango y añade sal.');
+    notes.push('Si hace calor, bebe algo más según tu sed, sin pasar de 700 ml por hora, y añade sal.');
   }
   return notes;
 }

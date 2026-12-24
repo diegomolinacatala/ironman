@@ -287,7 +287,7 @@ const long: SessionRecipe = {
       [
         'Z2 paciente hasta el final: el bloque a ritmo de carrera es lo importante.',
         `Últimos ${RACE_FINISH_MIN}' a ritmo de carrera${paren(main.nums)}.`,
-        'Toma un gel o bebida con hidratos antes del bloque final, como harás en carrera.',
+        d >= 90 ? 'Toma hidratos antes del bloque final, los mismos que en carrera.' : 'Bebe antes de salir y, si hace calor, lleva agua.',
       ],
       `Los últimos ${RACE_FINISH_MIN}' a ritmo de carrera${paren(main.nums)} sin perder la técnica, sabiendo que podías seguir.`,
       planB,

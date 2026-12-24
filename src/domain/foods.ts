@@ -67,11 +67,11 @@ export const FOODS = {
   quinoa: { name: 'Quinoa', section: 'pantry', origin: 'plant', allergens: [], per100: [368, 57, 14, 6] },
   // Gluten-free by nature but usually milled with wheat: the name asks for the certified one.
   buckwheatFlour: { name: 'Harina de trigo sarraceno sin gluten', section: 'pantry', origin: 'plant', allergens: [], per100: [345, 68, 11.5, 2.6], aliases: ['alforfón'] },
-  // Packaged breads and doughs often carry soy; loaves, sliced or not, also milk and sesame.
-  bread: { name: 'Pan de barra', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame'], per100: [265, 53, 8.7, 1.3], aliases: ['baguette'] },
-  wholeBread: { name: 'Pan integral', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame'], per100: [240, 41, 9.5, 2.5], unit: { one: 'rebanada de pan integral', many: 'rebanadas de pan integral', grams: 40 } },
-  ryeBread: { name: 'Pan de centeno', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame'], per100: [235, 43, 7.5, 1.5], unit: { one: 'rebanada de pan de centeno', many: 'rebanadas de pan de centeno', grams: 45 } },
-  pita: { name: 'Pan de pita', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy'], per100: [262, 50, 9.5, 1.6], unit: { one: 'pan de pita', many: 'panes de pita', grams: 60 } },
+  // Packaged breads and doughs often carry soy. The rest is what at least one in four labels sold in Spain warn of (Open Food Facts, 2026-12-24).
+  bread: { name: 'Pan de barra', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame', 'nuts', 'eggs', 'mustard'], per100: [265, 53, 8.7, 1.3], aliases: ['baguette'] },
+  wholeBread: { name: 'Pan integral', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame', 'mustard'], per100: [240, 41, 9.5, 2.5], unit: { one: 'rebanada de pan integral', many: 'rebanadas de pan integral', grams: 40 } },
+  ryeBread: { name: 'Pan de centeno', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame', 'nuts'], per100: [235, 43, 7.5, 1.5], unit: { one: 'rebanada de pan de centeno', many: 'rebanadas de pan de centeno', grams: 45 } },
+  pita: { name: 'Pan de pita', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame'], per100: [262, 50, 9.5, 1.6], unit: { one: 'pan de pita', many: 'panes de pita', grams: 60 } },
   wheatTortilla: { name: 'Tortillas de trigo', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy'], per100: [300, 48, 8.5, 7], unit: { one: 'tortilla de trigo', many: 'tortillas de trigo', grams: 60 } },
   // Many «tortillas de maíz» carry wheat flour: the name asks for the pure ones.
   cornTortilla: { name: 'Tortillas 100 % de maíz sin gluten', section: 'bakery', origin: 'plant', allergens: [], per100: [218, 41, 5.7, 2.9], unit: { one: 'tortilla de maíz', many: 'tortillas de maíz', grams: 25 } },

@@ -66,7 +66,8 @@ const GROUPS: Readonly<Record<string, (food: Food) => boolean>> = {
 
 /** Does what the athlete wrote name this food? Every word they wrote must be in its name or an alias. */
 function namesFood(typed: string, food: Food): boolean {
-  const wanted = words(typed);
+  // «Sin gluten» means the same as «gluten»: what they do not want is in the rest.
+  const wanted = words(typed).filter((w) => w !== 'sin');
   if (wanted.length === 0) return false;
   const group = wanted.length === 1 ? Object.keys(GROUPS).find((g) => words(g)[0] === wanted[0]) : undefined;
   if (group) return GROUPS[group]?.(food) ?? false;

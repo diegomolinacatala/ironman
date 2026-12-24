@@ -897,7 +897,7 @@ Revisada el 24-12-2026, al pasar de textos a iconos. Es lo que hace `src/domain/
 | Icono | Suave | Dura | Cuánto | De dónde sale |
 |---|---|---|---|---|
 | Comida antes | desde 75' | desde 45' | 1 g/kg de hidratos 90' antes. Desde 150', 2 g/kg 2 h antes | 1-4 g/kg entre 1 y 4 h antes de más de 60', con poca grasa y fibra [C] (1). Desde qué minuto se avisa y con cuánta antelación [H] |
-| Algo ligero antes | igual | igual | 25 g 30' antes | Si la comida cayera antes de las 06:30 o dentro de otra sesión [H] |
+| Algo ligero antes | igual | igual | 25 g 30' antes, o al acabar la sesión anterior si es más tarde | Si la comida cayera antes de las 06:30 o dentro de otra sesión [H] |
 | Gel o guayaba | desde 90', uno cada 45' | desde 60', uno cada 30' | 25 g cada uno. Ninguno en los últimos 15' | 30-60 g/h entre 1 y 2,5 h, hasta 90 g/h en más [C] (1); menos si el esfuerzo es suave, y sirven igual gel, bebida o sólido con poca grasa y fibra [C] (2). El intervalo [H] |
 | Agua | desde 90' | desde 90' | unos 500 ml/h, según la sed | 0,4-0,8 l/h [C] (1). Desde qué minuto [H] |
 | Electrolitos | desde 120' | desde 120' | lo mismo, con 300-600 mg/h de sodio. Desde 150', bebida isotónica: 30 g/h de hidratos más | Sodio en más de 2 h o si se suda mucho [C] (1) (3); la cifra [H], ver §12.3 |
@@ -918,7 +918,7 @@ Con calor son 10 g/h más desde 150', porque se bebe más. Un solo azúcar se ap
 - **Fuerza** (desde 30'): solo la recuperación, y de ella solo se da la cifra de proteína: apenas vacía los hidratos. **Movilidad y descanso**: nada. **Nadar**: en el agua no se come, así que las tomas van como en una sesión suave aunque sean series.
 - **Gel o guayaba**: gel si se corre, se nada o se va fuerte; guayaba en bici suave, donde se puede masticar [H]. 35 g de dulce de guayaba llevan los 25 g de hidratos de un gel (etiquetas: 61 a 75 g por 100 g). Si uno no se puede comer sale el otro; si ninguno, los hidratos van en la bebida.
 - **Sesiones pegadas**: si la siguiente empieza antes de una hora y también pide recuperación, solo la última la lleva. Si la anterior acaba cuando empieza esta, no hay comida antes [H].
-- **Etiquetas**: hay marcas de gel, dulce de guayaba y bebida isotónica que avisan de gluten, soja, leche, huevo, frutos secos, pescado o apio, y otras de nada ([ejemplo](https://world.openfoodfacts.org/product/3583788295303)). Por eso el detalle dice qué evitar al elegir marca. También avisan las [tortitas de arroz](https://world.openfoodfacts.org/product/8423207000062), el [pan de barra](https://world.openfoodfacts.org/product/8414807551528) y las [pipas de calabaza](https://world.openfoodfacts.org/product/8480000341884).
+- **Etiquetas**: hay marcas de gel, dulce de guayaba y bebida isotónica que avisan de gluten, soja, leche, huevo, frutos secos, pescado o apio, y otras de nada ([ejemplo](https://world.openfoodfacts.org/product/3583788295303)). Por eso el detalle dice qué evitar al elegir marca. También avisan las [tortitas de arroz](https://world.openfoodfacts.org/product/8423207000062), el [pan de barra](https://world.openfoodfacts.org/product/8414807551528) y las [pipas de calabaza](https://world.openfoodfacts.org/product/8480000341884); los panes, en el comentario de `src/domain/foods.ts`.
 - **Día de carrera**: los iconos solo recuerdan qué llevar. Las cantidades son las del plan de carrera (`src/domain/racePlan.ts`), y nada nuevo ese día [C]. En esprint, 5 km y 10 km, agua.
 - **36-48 h antes de un 70.3 o IM**: carga de hidratos, 10-12 g/kg/día [C] (`src/domain/nutritionTargets.ts`).
 

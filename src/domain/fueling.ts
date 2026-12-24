@@ -3,7 +3,7 @@
  * (rules and sources in docs/research/02 §12.1, contract in docs/ARCHITECTURE.md §44), and the
  * intake schedule of a race. General guidance for healthy adults, not medical or dietetic advice.
  */
-import { todayISO } from './dates';
+import { parseISODate, todayISO } from './dates';
 import { FUEL_FOODS, type FoodId, type FuelFoodId } from './foods';
 import { allergenLabel } from './labels';
 import { referenceKg } from './nutritionTargets';
@@ -208,7 +208,10 @@ function pieceFor(sport: Sport, effort: Effort, profile: Eater | null): FuelFood
 
 /** Some brands of gels, guava paste and sports drinks warn of what others do not carry. */
 function brandWithout(profile: Eater | null): string | null {
-  const names = (profile?.allergens ?? []).map((a) => allergenLabel(a).toLowerCase());
+  const allergens = profile?.allergens ?? [];
+  // Peanuts go with nuts, as in `canEatFood`.
+  const avoid = allergens.includes('nuts') ? [...new Set([...allergens, 'peanuts' as const])] : allergens;
+  const names = avoid.map((a) => allergenLabel(a).toLowerCase());
   const last = names.pop();
   if (!last) return null;
   return `Elige una marca sin ${names.length > 0 ? `${names.join(', ')} ni ` : ''}${last}`;
@@ -241,10 +244,10 @@ function pieces(w: FuelingInput, id: FuelFoodId, minutes: readonly number[], hea
   };
 }
 
-/** To the nearest 50 ml, or 0.1 l from a litre up. */
-function litres(ml: number): string {
-  const rounded = Math.round(ml / 50) * 50;
-  return rounded < 1000 ? `${rounded} ml` : `${String(Math.round(ml / 100) / 10).replace('.', ',')} l`;
+/** In steps of 50 ml, or 0.1 l from a litre up; a ceiling rounds down. */
+function litres(ml: number, round: (n: number) => number): string {
+  const rounded = round(ml / 50) * 50;
+  return rounded < 1000 ? `${rounded} ml` : `${String(round(ml / 100) / 10).replace('.', ',')} l`;
 }
 
 /** `isotonic`: the bottle also carries carbs. */
@@ -253,7 +256,7 @@ function drink(w: FuelingInput, heat: FuelHeat | null, isotonic: boolean, profil
   const salty = isotonic || w.durationMin >= FROM.electrolytes[climate];
   if (!salty && w.durationMin < FROM.water[climate]) return null;
   const perHour = ML_PER_HOUR[climate];
-  const total = `${heat ? 'Hasta ' : ''}${litres((perHour * w.durationMin) / 60)}`;
+  const total = `${heat ? 'Hasta ' : ''}${litres((perHour * w.durationMin) / 60, heat ? Math.floor : Math.round)}`;
   const [name, what, carries] = isotonic
     ? ['bebida isotónica', `${total} de bebida isotónica`, `, con ${roundTo5(perHour * ISOTONIC_G_PER_ML)} g de hidratos y ${SODIUM}`]
     : salty
@@ -327,7 +330,7 @@ function raceFuel(race: Race, profile: Eater | null): FuelItem[] | null {
     ];
   }
   const kg = referenceKg(profile?.weightKg);
-  const tried = race.priority === 'A' ? 'Nada nuevo ese día. Los minutos, en Carreras › Día de carrera' : 'Nada nuevo ese día: las marcas y cantidades que ya has probado';
+  const tried = race.priority === 'A' ? 'Nada nuevo ese día. Los minutos, en Carreras, en «Día de carrera»' : 'Nada nuevo ese día: las marcas y cantidades que ya has probado';
   const piece = pieceFor('run', 'hard', profile);
   const many = piece && FUEL_FOODS[piece].unit.many;
   return [
@@ -372,12 +375,12 @@ export function workoutFuel(w: Workout, day: FuelDay, now: Date = new Date()): F
   if (!ahead && !justDone(w, now)) return [];
   const durationMin = Math.min(w.completed?.durationMin ?? w.durationMin, MAX_SESSION_MIN);
   const race = w.intensity === 'race' ? day.races.find((r) => r.date === w.date) : undefined;
-  const items = (race && raceFuel(race, day.profile)) ?? sessionFuel({ ...w, durationMin }, { profile: day.profile, heat: sessionHeat(w, day.hours), ...neighbours(w, day.sessions) });
+  const items = (race && raceFuel(race, day.profile)) ?? sessionFuel({ ...w, durationMin }, { profile: day.profile, heat: sessionHeat(w, day.hours), ...neighbours(w, day.sessions, now) });
   return ahead ? items : items.filter((i) => i.phase === 'after');
 }
 
 /** What the other sessions of the day change: the one that ends before this one and the ones that come after. */
-function neighbours(w: Workout, sessions: readonly Workout[]): Pick<FuelContext, 'busyUntil' | 'recoverLater' | 'again'> {
+function neighbours(w: Workout, sessions: readonly Workout[], now: Date): Pick<FuelContext, 'busyUntil' | 'recoverLater' | 'again'> {
   const start = timeToMin(w.startTime);
   if (start === null) return {};
   const end = start + w.durationMin;
@@ -387,7 +390,10 @@ function neighbours(w: Workout, sessions: readonly Workout[]): Pick<FuelContext,
     .filter((o) => o.start >= 0)
     .sort((a, b) => a.start - b.start);
   const before = others.filter((o) => o.start < start).map((o) => o.start + o.session.durationMin);
-  const after = others.filter((o) => o.start >= end);
+  // Once this one is done, a later one whose time has gone by was not done: it no longer takes the recovery with it.
+  const missed = (o: (typeof others)[number]) =>
+    w.status === 'completed' && o.session.status === 'planned' && parseISODate(w.date).setHours(0, o.start + o.session.durationMin) < now.getTime();
+  const after = others.filter((o) => o.start >= end && !missed(o));
   const [next] = after;
   const again = after.find((o) => o.start - end < REFUEL_GAP_MIN && pieceMinutes(o.session).length > 0);
   return {
