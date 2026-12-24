@@ -242,7 +242,8 @@ describe('social feed', () => {
     const id = await eventOf(await complete(diego, 'Fotos malas'));
     // A fill byte read as a segment would jump over the real size to a false one.
     const padded = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xff, 0xc0, 0, 17, 8, 255, 220, 255, 220]), Buffer.alloc(300)]).toString('base64')}`;
-    const bad = ['hola', 'data:image/png;base64,iVBORw0KGgo=', `data:image/jpeg;base64,${Buffer.from('no es una foto'.padEnd(200, '.')).toString('base64')}`, jpeg('grande', 50_000), jpeg('bomba', 200, 65_500), 'data:image/jpeg;base64,/9j', padded];
+    const stuffed = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0x00, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, 1, 0, 1, 0]), Buffer.alloc(300)]).toString('base64')}`;
+    const bad = ['hola', 'data:image/png;base64,iVBORw0KGgo=', `data:image/jpeg;base64,${Buffer.from('no es una foto'.padEnd(200, '.')).toString('base64')}`, jpeg('grande', 50_000), jpeg('bomba', 200, 65_500), 'data:image/jpeg;base64,/9j', padded, stuffed];
     for (const image of bad) {
       await assert.rejects(social(alex, 'public.set_event_reaction($1, null, null, $2)', [id, image]), pgError({ hint: 'validation' }));
       await assert.rejects(t.asUser(alex, `select public.save_reaction_photo('clap', $1)`, [image]), pgError({ hint: 'validation' }));
@@ -512,6 +513,10 @@ describe('social feed', () => {
     const second = await add('Dos');
     assert.deepEqual((await notes(diego)).map((n) => n.body), ['Dos'], 'one while unread');
     for (const comment of [first, second]) await t.asUser(alex, 'select public.delete_event_comment($1)', [comment]);
+    assert.deepEqual(await notes(diego), []);
+    // Nor does it send another push for ever.
+    await t.admin(`update public.feed_usage set used = 20 where what like 'notify %'`);
+    await add('Otra vez');
     assert.deepEqual(await notes(diego), []);
     await t.admin(`update public.feed_usage set used = 100 where what = 'comment'`);
     await assert.rejects(add('Tres'), pgError({ hint: 'rate_limited' }));

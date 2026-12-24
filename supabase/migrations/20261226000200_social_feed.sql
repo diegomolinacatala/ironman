@@ -699,7 +699,7 @@ begin
       return case when least(v_height, v_width) > 0 then greatest(v_height, v_width) end;
     end if;
     -- The image itself, or a marker without a length: not what a camera or our own app writes before the size.
-    exit when v_marker in (1, 255) or v_marker between 208 and 218;
+    exit when v_marker < 192 or v_marker = 255 or v_marker between 208 and 218;
     v_pos := v_pos + 2 + get_byte(p_bytes, v_pos + 2) * 256 + get_byte(p_bytes, v_pos + 3);
   end loop;
   return null;
@@ -1179,6 +1179,7 @@ declare
   v_data jsonb;
   v_note jsonb;
   v_mention boolean;
+  v_told int;
   v_to uuid;
   e public.activity_events%rowtype;
   c public.activity_comments%rowtype;
@@ -1239,7 +1240,13 @@ begin
       order by x.created_at desc limit 1
     );
     if not found then
-      perform private.notify(v_to, 'joint_comment', v_title, v_body, v_note);
+      -- Commenting and deleting again and again must not fill anyone's phone.
+      insert into public.feed_usage as u (user_id, what) values (v_me, 'notify ' || v_to)
+      on conflict (user_id, what, day) do update set used = u.used + 1
+      returning u.used into v_told;
+      if v_told <= 20 then
+        perform private.notify(v_to, 'joint_comment', v_title, v_body, v_note);
+      end if;
     end if;
   end loop;
 

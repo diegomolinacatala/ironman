@@ -1094,6 +1094,8 @@ function usePostMutation<TVars, TResult>(eventIdOf: (vars: TVars) => UUID, send:
     mutationFn: send,
     onSuccess: async (_result, vars) => {
       const eventId = eventIdOf(vars);
+      // A read already on its way may be older than this change.
+      await client.cancelQueries({ queryKey: [...qk.feed, 'post', { eventId }] });
       // Through the cache, so that a like given meanwhile knows of this read and asks again.
       const post = await client.fetchQuery({ queryKey: [...qk.feed, 'post', { eventId }], queryFn: () => repo.getFeedPost({ eventId }), staleTime: 0 }).catch(() => null);
       // Gone, or a page or a like on its way that this one would undo.
