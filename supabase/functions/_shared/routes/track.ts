@@ -353,6 +353,8 @@ function placesOf(controls: readonly Control[], points: readonly LatLng[], along
 const TURN_STEP_M = 10;
 const SAME_PLACE_M = 15;
 
+/** Degrees between the way there and the way back. */
+const OPPOSITE = 150;
 /** Between the way into a roundabout and the way out of it by the same arm. */
 const ROUNDABOUT_M = 45;
 
@@ -375,9 +377,16 @@ export function turnsOf(points: readonly LatLng[], along: readonly number[], roa
     if (list) list.push(k);
     else cells.set(cell(p, 0, 0), [k]);
   });
-  const canTurn = (m: number) => {
-    const road = roads.findLast((r) => r.m <= m);
-    return road !== undefined && !road.oneWay && road.kind !== 'national';
+  const roadAt = (m: number) => roads.findLast((r) => r.m <= m);
+  const headingAt = (k: number) => {
+    const [a, b] = [at[Math.max(0, k - 1)], at[Math.min(at.length - 1, k + 1)]];
+    return (Math.atan2((b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI;
+  };
+  // The same road the other way: not a bridge over it, nor the path beside it.
+  const canTurn = (j: number, k: number) => {
+    const [a, b] = [roadAt(j * TURN_STEP_M), roadAt(k * TURN_STEP_M)];
+    if (!a || !b || a.kind !== b.kind || a.name !== b.name || a.oneWay || a.kind === 'national') return false;
+    return Math.abs(bend(headingAt(j), headingAt(k))) > OPPOSITE;
   };
   const out: [number, number][] = [];
   for (let k = 0; k < at.length; k += RIDE_GRID_M / TURN_STEP_M) {
@@ -393,7 +402,7 @@ export function turnsOf(points: readonly LatLng[], along: readonly number[], roa
         }
       }
     }
-    if (best > 0 && canTurn(k * TURN_STEP_M) && canTurn(best * TURN_STEP_M)) out.push([k * TURN_STEP_M, best * TURN_STEP_M]);
+    if (best > 0 && canTurn(k, best)) out.push([k * TURN_STEP_M, best * TURN_STEP_M]);
   }
   for (const { m, kind } of events) {
     if (kind !== 'roundabout') continue;
@@ -432,6 +441,8 @@ export function buildTrack(id: string, route: readonly RoadPoint[], trace: { sha
   if (unpaved > MAX_UNPAVED_M) return null;
   const roads = roadsOf(edges, along);
   const events = eventsOf(edges, points, along, controls);
+  // Nobody is sent to turn round in the traffic of a national road, not even by the engine.
+  if (events.some((e) => e.kind === 'uturn' && roads.findLast((r) => r.m < e.m)?.kind === 'national')) return null;
   return {
     id,
     polyline: encodePolyline(points),

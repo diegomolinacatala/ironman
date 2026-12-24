@@ -12,7 +12,7 @@ import type { RideTrack } from '../types.ts';
 import { controlsIn } from './overpass.ts';
 import type { Box, OverpassDeps } from './overpass.ts';
 import { RoutesError } from './ports.ts';
-import type { Control, PoolKey } from './ports.ts';
+import type { Control, Pool, PoolKey } from './ports.ts';
 import { buildTrack, climbM, distances, encodeShape, heightGrid, withoutSpurs } from './track.ts';
 import type { RoadPoint } from './track.ts';
 import { fetchRound, fetchTrace } from './valhalla.ts';
@@ -27,8 +27,13 @@ const OUT = 1.25;
 /** Accepted distance from the kilometres asked for; beyond the first, the loop is tried again. */
 const CLOSE = 0.1;
 const FAR = 0.25;
-/** No new route is started after this long: the edge runtime stops the function at 150 s. */
-const DEADLINE_MS = 80_000;
+/**
+ * The edge runtime stops the function at 150 s. The map gets half of it, no new route is asked for after
+ * `SEARCH_MS` and none is analysed after `TOTAL_MS` (a call may still take 20 s).
+ */
+const MAP_MS = 70_000;
+const SEARCH_MS = 95_000;
+const TOTAL_MS = 125_000;
 const MIN_PASS_KM = 3;
 const PASS_APART_M = 2_000;
 
@@ -153,27 +158,35 @@ function reachOf(key: PoolKey): Box {
   return { south: away(start, m, 180).lat, north: away(start, m, 0).lat, west: away(start, m, 270).lng, east: away(start, m, 90).lng };
 }
 
-/** Throws RoutesError when a provider fails: an incomplete set is never kept. */
-export async function buildPool(deps: BuildDeps, key: PoolKey): Promise<RideTrack[]> {
-  const until = deps.now() + DEADLINE_MS;
+/** Throws RoutesError when a provider fails or there was time for nothing; a set cut short is not `complete`. */
+export async function buildPool(deps: BuildDeps, key: PoolKey): Promise<Pool> {
+  const began = deps.now();
+  const until = began + SEARCH_MS;
   // The passes decide where to go, so the map comes first; otherwise both are asked for at once.
-  const map = controlsIn(deps.overpass, reachOf(key));
+  const map = controlsIn(deps.overpass, reachOf(key), MAP_MS);
   map.catch(() => undefined);
   const rides = key.hilly ? await climbs(deps, key, await map, until) : [];
   if (rides.length < POOL_SIZE) rides.push(...(await around(deps, key, POOL_SIZE - rides.length, until)));
-  await map;
+  let complete = deps.now() <= until;
+  // Not one light or village as far as a ride goes: the server has no data, and every road would look clean.
+  if ((await map).length === 0) throw new RoutesError('empty map');
   // A road may leave the area foreseen: whatever it crosses is known too before saying it is clean.
-  const controls = rides.length > 0 ? await controlsIn(deps.overpass, boxAround(rides)) : [];
+  const controls = rides.length > 0 ? await controlsIn(deps.overpass, boxAround(rides), Math.max(1_000, began + TOTAL_MS - deps.now())) : [];
   const tracks: RideTrack[] = [];
   for (const ride of rides) {
+    if (deps.now() > began + TOTAL_MS) {
+      complete = false;
+      break;
+    }
     try {
       const trace = await fetchTrace(deps.valhalla, encodeShape(ride.points), key.hilly);
       const track = trace && buildTrack(ride.id, ride.points, trace, controls);
       if (track) tracks.push(track);
     } catch (error) {
+      complete = false;
       deps.logger.warn('route not analysed', errorInfo(error));
     }
   }
-  if (rides.length > 0 && tracks.length === 0) throw new RoutesError('no route analysed');
-  return tracks;
+  if (tracks.length === 0 && (rides.length > 0 || !complete)) throw new RoutesError('no route analysed');
+  return { tracks, complete };
 }

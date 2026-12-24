@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { encodePolyline } from '../garmin/route.ts';
 import type { LatLng } from '../garmin/route.ts';
-import { silentLogger } from '../log.ts';
+import { maskString, silentLogger } from '../log.ts';
 import type { RideTrack } from '../types.ts';
 import { away, buildPool, passesFor } from './build.ts';
 import { handleRoutesHttp, parseRoutesRequest } from './http.ts';
@@ -59,7 +59,12 @@ test('a track knows its lights, stops, roundabouts, bigger roads, towns and wher
   assert.ok(track.turns.some(([x, y]) => Math.abs(x + y - 8000) < 40 && Math.abs(x - 3000) < 1));
   assert.ok(!track.turns.some(([x]) => x > 2000 && x < 2100), 'never on a one-way piece');
   const national = buildTrack('n', route, { shape: encodeShape(route), edges: edges.map((e) => ({ ...e, road_class: 'primary' })) }, controls);
-  assert.deepEqual(national?.turns.map(([x]) => x), [2000], 'on a national road only at the roundabout');
+  assert.equal(national, null, 'the engine turns round on a national road');
+  const home = edges.map((e, i) => ({ ...e, road_class: i === 3 || i === 4 ? 'secondary' : 'primary' }));
+  const mixed = buildTrack('m', route, { shape: encodeShape(route), edges: home }, controls);
+  assert.ok(mixed?.turns.some(([x]) => x === 2000) && !mixed.turns.some(([x]) => x < 2000), 'on a national road only at the roundabout');
+  const beside = buildTrack('b', route, { shape: encodeShape(route), edges: edges.map((e, i) => (i === 4 ? { ...e, names: ['CV-2'] } : e)) }, controls);
+  assert.deepEqual(beside?.turns.map(([x]) => x), [2000], 'the way back is another road');
 });
 
 test('a route that cannot be proposed is dropped', () => {
@@ -94,23 +99,27 @@ test('Overpass: a cut answer is refused, each square is asked for once', async (
   };
   const box = { south: 39.9, west: -0.1, north: 40.1, east: 0.1 };
   const deps = { store, fetch, logger: silentLogger, urls: ['down', 'up'] };
-  assert.equal((await controlsIn(deps, box)).length, 1);
-  assert.equal((await controlsIn(deps, box)).length, 1);
+  assert.equal((await controlsIn(deps, box, 1000)).length, 1);
+  assert.equal((await controlsIn(deps, box, 1000)).length, 1);
   assert.deepEqual([calls, urls], [4, ['down', 'up', 'down', 'up']], 'one question per row, the second server answers and nothing is asked again');
   let pauses = 0;
   const busy: FetchLike = async () => (pauses === 0 ? new Response('', { status: 429 }) : Response.json({ elements: [] }));
   const empty: ControlStore = { get: async () => new Map(), put: async () => undefined };
-  assert.deepEqual(await controlsIn({ store: empty, fetch: busy, logger: silentLogger, urls: ['up'], sleep: async () => { pauses += 1; } }, box), []);
+  assert.deepEqual(await controlsIn({ store: empty, fetch: busy, logger: silentLogger, urls: ['up'], sleep: async () => { pauses += 1; } }, box, 1000), []);
   assert.equal(pauses, 1, 'waits when it is told to');
-  await assert.rejects(controlsIn({ ...deps, store: { get: async () => new Map(), put: async () => undefined }, urls: ['down'] }, box), RoutesError);
+  await assert.rejects(controlsIn({ ...deps, store: { get: async () => new Map(), put: async () => undefined }, urls: ['down'] }, box, 1000), RoutesError);
+  await controlsIn({ ...deps, fetch: async () => Response.json({ elements: [] }), urls: ['up'] }, { south: 50.1, west: 0.1, north: 50.2, east: 0.2 }, 1000);
+  assert.ok(!saved.has('50.00,0.00'), 'a row without anything is not kept');
 });
+
+const VILLAGE = { elements: [{ lat: 40.01, lon: 0.01, tags: { place: 'village', name: 'Borriol' } }] };
 
 /** Engine that answers every route with a straight there and back of the length asked for, and records what it was sent. */
 function fakeEngine(sent: { url: string; body: string; headers: Record<string, string> }[]): FetchLike {
   return async (url, init) => {
     const body = String(init?.body);
     sent.push({ url, body, headers: init?.headers as Record<string, string> });
-    if (url === 'overpass') return Response.json({ elements: [] });
+    if (url === 'overpass') return Response.json(VILLAGE);
     const asked = JSON.parse(body) as { locations?: { lat: number; lon: number }[]; encoded_polyline?: string };
     if (url.endsWith('/route')) {
       const [home, far] = asked.locations ?? [];
@@ -131,52 +140,80 @@ test('a search goes one call at a time, identifies itself and skips the sea', as
   let waits = 0;
   const throttle = { reserve: async () => { const ok = free; free = !free; return ok; } };
   const store: ControlStore = { get: async () => new Map(), put: async () => undefined };
-  const key: PoolKey = { lat: 40, lon: 0, km: 40, hilly: false };
-  const tracks = await buildPool(
+  const key: PoolKey = { owner: null, lat: 40, lon: 0, km: 40, hilly: false };
+  const { tracks, complete } = await buildPool(
     { valhalla: { fetch, throttle, logger: silentLogger, baseUrl: 'engine', sleep: async () => { waits += 1; } }, overpass: { store, fetch, logger: silentLogger, urls: ['overpass'] }, now: () => 0, logger: silentLogger },
     key,
   );
+  assert.equal(complete, true);
   assert.ok(tracks.length >= 5 && tracks.every((t) => t.id.startsWith('out-')), 'the loops collapse on a straight road');
   assert.ok(waits > 5);
   assert.ok(sent.every((s) => s.headers['User-Agent'].startsWith('RoadTo') && s.headers['X-Client-Id'] === 'roadto'));
   assert.ok(sent.filter((s) => s.url === 'engine/route').every((s) => JSON.parse(s.body).costing === 'bicycle'));
-  const down: FetchLike = async (url) => (url === 'overpass' ? Response.json({ elements: [] }) : new Response('', { status: 503 }));
+  const down: FetchLike = async (url) => (url === 'overpass' ? Response.json(VILLAGE) : new Response('', { status: 503 }));
   await assert.rejects(
     buildPool({ valhalla: { fetch: down, throttle: { reserve: async () => true }, logger: silentLogger }, overpass: { store, fetch: down, logger: silentLogger, urls: ['overpass'] }, now: () => 0, logger: silentLogger }, key),
     RoutesError,
   );
 });
 
+test('a search cut short says so; one with nothing at all is an error, not «no routes here»', async () => {
+  const store: ControlStore = { get: async () => new Map(), put: async () => undefined };
+  const key: PoolKey = { owner: null, lat: 40, lon: 0, km: 40, hilly: false };
+  let clock = 0;
+  let broken = 0;
+  /** Each call to the engine takes `ms`; `lost` analyses fail. */
+  const run = (ms: number, lost = 0, map: object = VILLAGE) => {
+    clock = 0;
+    broken = lost;
+    const engine = fakeEngine([]);
+    const fetch: FetchLike = async (url, init) => {
+      if (url === 'overpass') return Response.json(map);
+      clock += ms;
+      if (url.endsWith('/trace_attributes') && broken > 0) { broken -= 1; return new Response('', { status: 503 }); }
+      return engine(url, init);
+    };
+    return buildPool({ valhalla: { fetch, throttle: { reserve: async () => true }, logger: silentLogger, baseUrl: 'engine' }, overpass: { store, fetch, logger: silentLogger, urls: ['overpass'] }, now: () => clock, logger: silentLogger }, key);
+  };
+  assert.equal((await run(100)).complete, true);
+  assert.equal((await run(100, 1)).complete, false, 'a road that could not be analysed');
+  const slow = await run(12_000);
+  assert.ok(!slow.complete && slow.tracks.length > 0 && clock < 150_000);
+  await assert.rejects(run(140_000), RoutesError);
+  await assert.rejects(run(100, 0, { elements: [] }), RoutesError, 'a server without data would make every road clean');
+});
+
 test('passes: within reach, the highest first, never two of the same road', () => {
   const pass = (km: number, ele: number, name: string): Control => ({ lat: away(HOME, km * 1000, 0).lat, lon: 0, kind: 'pass', name, ele });
-  const list = passesFor({ lat: 40, lon: 0, km: 40, hilly: true }, [pass(8, 300, 'bajo'), pass(12, 700, 'alto'), pass(12.5, 650, 'al lado'), pass(60, 2000, 'lejos'), pass(1, 90, 'casa')]);
+  const list = passesFor({ owner: null, lat: 40, lon: 0, km: 40, hilly: true }, [pass(8, 300, 'bajo'), pass(12, 700, 'alto'), pass(12.5, 650, 'al lado'), pass(60, 2000, 'lejos'), pass(1, 90, 'casa')]);
   assert.deepEqual(list.map((p) => p.name), ['alto', 'bajo']);
 });
 
-test('the ride starts where the athlete usually does, about 1 km precise, or in the city', () => {
+test('the ride starts in the city or, if the athlete chooses so, about where they usually do', () => {
   const city = { name: 'Castellón', lat: 39.9864, lon: -0.0376 };
-  const near = { lat: 39.9712, lng: -0.0561 };
-  assert.deepEqual(rideStart(city, []), { name: 'Castellón', lat: 39.99, lon: -0.04, usual: false });
-  assert.deepEqual(rideStart(city, [near]), { name: 'Castellón', lat: 39.99, lon: -0.04, usual: false }, 'one ride is not a habit');
-  assert.deepEqual(rideStart(city, [near, { lat: 41, lng: 2 }, { lat: 39.9715, lng: -0.0563 }]), { name: 'Castellón', lat: 39.97, lon: -0.06, usual: true });
+  const near = { lat: 40.0444, lng: -0.1111 };
+  const rides = [near, { lat: 41, lng: 2 }, { lat: 40.0447, lng: -0.1113 }];
+  const centre = { name: 'Castellón', lat: 39.99, lon: -0.04, usual: false };
+  assert.deepEqual(rideStart(city, [], true), { ...centre, habit: false });
+  assert.deepEqual(rideStart(city, [near], true), { ...centre, habit: false }, 'one ride is not a habit');
+  assert.deepEqual(rideStart(city, rides, false), { ...centre, habit: true }, 'not without asking');
+  assert.deepEqual(rideStart(city, rides, true), { name: 'Castellón', lat: 40.04, lon: -0.11, usual: true, habit: true });
   assert.ok(distances([firstPoint(encodePolyline([near, HOME, near]))!, near])[1] < 2);
 });
 
 const USER = '11111111-1111-4111-8111-111111111111';
-const START: RideStart = { lat: 39.99, lon: -0.04, name: 'Castellón', usual: false };
+const START: RideStart = { lat: 39.99, lon: -0.04, name: 'Castellón', usual: false, habit: true };
 const TRACK = { id: 'out-0' } as RideTrack;
 
-function http(over: Partial<RoutesHttpDeps> = {}, pool: Awaited<ReturnType<PoolStore['get']>> = null, claim = true) {
+function http(over: Partial<RoutesHttpDeps> = {}, pool: Awaited<ReturnType<PoolStore['get']>> = null, turn: Awaited<ReturnType<PoolStore['claim']>> = 'claimed') {
   const log: string[] = [];
   const tasks: Promise<unknown>[] = [];
   const deps: RoutesHttpDeps = {
     authenticate: async () => USER,
     starts: { getStart: async () => START },
-    pools: { get: async () => pool, claim: async () => claim, finish: async (_k, t) => void log.push(`finish ${t.length}`), fail: async () => void log.push('fail') },
-    limit: { take: async () => true },
-    build: async (key) => { log.push(`build ${key.km}`); return [TRACK]; },
+    pools: { get: async () => pool, claim: async (_u, k) => { log.push(`claim ${k.owner ?? 'city'}`); return turn; }, finish: async (_k, p) => void log.push(`finish ${p.tracks.length}`), fail: async () => void log.push('fail') },
+    build: async (key) => { log.push(`build ${key.km}`); return { tracks: [TRACK], complete: true }; },
     background: (task) => void tasks.push(task),
-    now: () => new Date('2026-12-26T10:00:00Z'),
     logger: silentLogger,
     ...over,
   };
@@ -188,32 +225,40 @@ const ASK = { date: '2026-12-27', km: 52, hilly: false };
 test('POST /routes: searches once in the background, then answers what is kept', async () => {
   const first = http();
   const res = await first.post(ASK);
-  assert.deepEqual([res.status, await res.json()], [200, { status: 'building', start: { name: 'Castellón', usual: false }, tracks: [] }]);
+  assert.deepEqual([res.status, await res.json()], [200, { status: 'building', start: { name: 'Castellón', usual: false, habit: true }, tracks: [] }]);
   await Promise.all(first.tasks);
-  assert.deepEqual(first.log, ['build 50', 'finish 1']);
+  assert.deepEqual(first.log, ['claim city', 'build 50', 'finish 1']);
 
-  const kept = http({}, { tracks: [TRACK], builtAt: '2026-12-01T00:00:00Z', failed: false });
+  const kept = http({}, { tracks: [TRACK], fresh: true, failed: false });
   assert.equal((await (await kept.post(ASK)).json()).status, 'ready');
   assert.deepEqual(kept.log, []);
-  const old = http({}, { tracks: [TRACK], builtAt: '2026-06-01T00:00:00Z', failed: false });
+  const old = http({}, { tracks: [TRACK], fresh: false, failed: false });
   assert.equal((await (await old.post(ASK)).json()).status, 'ready', 'the old ones serve while they are renewed');
   await Promise.all(old.tasks);
-  assert.deepEqual(old.log, ['build 50', 'finish 1']);
-  assert.equal((await (await http({}, { tracks: null, builtAt: null, failed: false }, false).post(ASK)).json()).status, 'building', 'someone else is on it');
+  assert.deepEqual(old.log, ['claim city', 'build 50', 'finish 1']);
+  const theirs = http({ starts: { getStart: async (_u, _d, usual) => ({ ...START, usual }) } });
+  await theirs.post({ ...ASK, usual: true });
+  assert.equal(theirs.log[0], `claim ${USER}`, 'around a usual start the rides are only theirs');
+  assert.equal((await (await http({}, { tracks: null, fresh: false, failed: false }, 'taken').post(ASK)).json()).status, 'building', 'someone else is on it');
 });
 
 test('POST /routes: errors', async () => {
   assert.equal((await http({ authenticate: async () => null }).post(ASK)).status, 401);
   for (const bad of [{ ...ASK, km: 5 }, { ...ASK, km: '50' }, { ...ASK, date: 'hoy' }, { ...ASK, hilly: 1 }, null]) assert.equal((await http().post(bad)).status, 400);
   assert.equal(parseRoutesRequest({ ...ASK, km: 15 })?.km, 20);
-  assert.equal((await (await http({ starts: { getStart: async () => null } }).post(ASK)).json()).status, 'no_place');
+  for (const nowhere of [null, { ...START, lat: 89.9 }]) assert.equal((await (await http({ starts: { getStart: async () => nowhere } }).post(ASK)).json()).status, 'no_place');
   const failing = http({ build: async () => { throw new RoutesError('down'); } });
   await failing.post(ASK);
   await Promise.all(failing.tasks);
-  assert.deepEqual(failing.log, ['fail']);
-  const failed = await http({}, { tracks: null, builtAt: null, failed: true }, false).post(ASK);
+  assert.deepEqual(failing.log, ['claim city', 'fail']);
+  const failed = await http({}, { tracks: null, fresh: false, failed: true }, 'taken').post(ASK);
   assert.deepEqual([failed.status, (await failed.json()).error], [503, 'routes_unavailable']);
-  const limited = http({ limit: { take: async () => false } });
+  const limited = http({}, null, 'limited');
   assert.equal((await limited.post(ASK)).status, 429);
-  assert.deepEqual([limited.log, limited.tasks.length], [['fail'], 0]);
+  assert.deepEqual([limited.log, limited.tasks.length], [['claim city'], 0], 'the place is not touched');
+  assert.equal((await (await http({}, null, 'busy').post(ASK)).json()).status, 'building', 'waits for its turn');
+});
+
+test('logs never quote the query of a URL', () => {
+  assert.equal(maskString('error sending request for url (https://x.co/rest/v1/route_pools?lat=eq.39.97&owner=eq.1): dns'), 'error sending request for url (https://x.co/rest/v1/route_pools[redacted]): dns');
 });

@@ -1,5 +1,5 @@
 /** Supabase implementations of the bike routes ports (`_shared/routes/ports.ts`). */
-import type { BuildLimit, Control, ControlStore, PoolKey, PoolStore, StartStore } from '../routes/ports.ts';
+import type { Control, ControlStore, PoolKey, PoolStore, StartStore } from '../routes/ports.ts';
 import { firstPoint, rideStart } from '../routes/start.ts';
 import type { LatLng } from '../garmin/route.ts';
 import type { RideTrack } from '../types.ts';
@@ -9,14 +9,20 @@ import { createPlaceStore } from './weather-store.ts';
 
 const RECENT_RIDES = 12;
 /** Searches an athlete can start in 24 hours; reading the ones already made is free. */
-const SEARCHES_PER_DAY = 15;
+const SEARCHES_PER_DAY = 8;
+const KEEP_DAYS = 60;
+/** New traffic lights appear: the map is asked for again. */
+const CONTROL_DAYS = 90;
+const DAY_MS = 86_400_000;
+/** Days from now, without the hour. */
+const dayIn = (days: number): string => new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export function createStartStore(db: Db): StartStore {
   const places = createPlaceStore(db);
   return {
-    async getStart(userId, date) {
+    async getStart(userId, date, usual) {
       const place = await places.getPlace(userId);
       if (!place) return null;
       const rows = rowsOf(
@@ -34,55 +40,49 @@ export function createStartStore(db: Db): StartStore {
         const point = isObj(route) && typeof route.polyline === 'string' ? firstPoint(route.polyline) : null;
         return point ? [point] : [];
       });
-      return rideStart(place.cityOn?.(date) ?? place, starts);
+      return rideStart(place.cityOn?.(date) ?? place, starts, usual);
     },
   };
 }
 
 export function createPoolStore(db: Db): PoolStore {
-  const at = (key: PoolKey) => ({ lat: key.lat, lon: key.lon, km: key.km, hilly: key.hilly });
+  const at = ({ owner, ...key }: PoolKey) => ({ ...key, ...(owner ? { owner } : {}) });
+  const update = async (key: PoolKey, values: Record<string, unknown>) => {
+    const query = db.from('route_pools').update({ ...values, started_at: null }).match(at(key));
+    unwrap(await (key.owner ? query : query.is('owner', null)), 'route pool update');
+  };
   return {
     async get(key) {
-      const row: unknown = unwrap(await db.from('route_pools').select('tracks,built_at,failed_at').match(at(key)).maybeSingle(), 'route pool');
+      const query = db.from('route_pools').select('tracks,renew_at,failed_at').match(at(key));
+      const row: unknown = unwrap(await (key.owner ? query : query.is('owner', null)).maybeSingle(), 'route pool');
       if (!isObj(row)) return null;
       return {
         tracks: Array.isArray(row.tracks) ? (row.tracks as RideTrack[]) : null,
-        builtAt: typeof row.built_at === 'string' ? row.built_at : null,
+        fresh: typeof row.renew_at === 'string' && row.renew_at > dayIn(0),
         failed: typeof row.failed_at === 'string',
       };
     },
-    async claim(key) {
-      const data = unwrap(await db.rpc('svc_claim_route_pool', { p_lat: key.lat, p_lon: key.lon, p_km: key.km, p_hilly: key.hilly }), 'svc_claim_route_pool');
-      return data === true;
+    async claim(userId, key) {
+      const data = unwrap(
+        await db.rpc('svc_claim_route_search', { p_user: userId, p_own: key.owner !== null, p_lat: key.lat, p_lon: key.lon, p_km: key.km, p_hilly: key.hilly, p_limit: SEARCHES_PER_DAY }),
+        'svc_claim_route_search',
+      );
+      return data === 'claimed' || data === 'taken' || data === 'limited' ? data : 'busy';
     },
-    async finish(key, tracks) {
-      unwrap(await db.from('route_pools').update({ tracks, built_at: new Date().toISOString(), failed_at: null }).match(at(key)), 'route pool update');
-    },
-    async fail(key) {
-      unwrap(await db.from('route_pools').update({ failed_at: new Date().toISOString() }).match(at(key)), 'route pool failed');
-    },
+    finish: (key, { tracks, complete }) => update(key, { tracks, renew_at: dayIn(complete && tracks.length > 0 ? KEEP_DAYS : 1), failed_at: null }),
+    fail: (key) => update(key, { failed_at: new Date().toISOString() }),
   };
 }
 
 export function createControlStore(db: Db): ControlStore {
   return {
     async get(cells) {
-      const rows = rowsOf(await db.from('route_controls').select('cell,nodes').in('cell', [...cells]), 'route controls');
+      const rows = rowsOf(await db.from('route_controls').select('cell,nodes').in('cell', [...cells]).gt('fetched_on', dayIn(-CONTROL_DAYS)), 'route controls');
       return new Map(rows.filter(isObj).map((r) => [String(r.cell), Array.isArray(r.nodes) ? (r.nodes as Control[]) : []]));
     },
     async put(cells) {
-      const fetched_at = new Date().toISOString();
-      unwrap(await db.from('route_controls').upsert([...cells].map(([cell, nodes]) => ({ cell, nodes, fetched_at })), { onConflict: 'cell' }), 'route controls upsert');
-    },
-  };
-}
-
-/** The daily counter of the AI functions (`svc_reserve_ai_call`), with its own name. */
-export function createBuildLimit(db: Db): BuildLimit {
-  return {
-    async take(userId) {
-      const data = unwrap(await db.rpc('svc_reserve_ai_call', { p_user: userId, p_function: 'ride_routes', p_limit: SEARCHES_PER_DAY }), 'svc_reserve_ai_call');
-      return data !== null;
+      const fetched_on = dayIn(0);
+      unwrap(await db.from('route_controls').upsert([...cells].map(([cell, nodes]) => ({ cell, nodes, fetched_on })), { onConflict: 'cell' }), 'route controls upsert');
     },
   };
 }

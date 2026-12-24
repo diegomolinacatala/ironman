@@ -1483,6 +1483,8 @@ export interface RideRoutesRequest {
   km: number;
   /** The session asks for climbs. */
   hilly: boolean;
+  /** Start near where the athlete's recorded rides set off (their choice), not from the centre of the city. */
+  usual?: boolean;
 }
 
 export interface RideRoutes {
@@ -1491,7 +1493,10 @@ export interface RideRoutes {
    * athlete has no city for that day.
    */
   status: 'ready' | 'building' | 'no_place';
-  /** Where they start: the city, or near where the athlete usually sets off (`usual`). */
-  start: { name: string; usual: boolean } | null;
+  /**
+   * Where they start: the centre of the city, or near where the athlete usually sets off (`usual`).
+   * `habit`: their rides do set off from one place, so they can choose it.
+   */
+  start: { name: string; usual: boolean; habit: boolean } | null;
   tracks: RideTrack[];
 }

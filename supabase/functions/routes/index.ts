@@ -1,13 +1,13 @@
 /**
- * Bike routes around the athlete's start: POST { date, km, hilly } → RideRoutes
+ * Bike routes around the athlete's start: POST { date, km, hilly, usual } → RideRoutes
  * (docs/ARCHITECTURE.md §43). verify_jwt = false in config.toml; the JWT is verified in code
  * (userIdFromJwt), like `weather`. VALHALLA_URL and OVERPASS_URLS (comma separated) switch the
  * providers without an app update.
  */
 import { bearerToken } from '../_shared/http.ts';
 import { userIdFromJwt } from '../_shared/platform/db.ts';
-import { createBuildLimit, createControlStore, createPoolStore, createStartStore } from '../_shared/platform/routes-store.ts';
-import { edgeContext, misconfigured, runInBackground, systemNow } from '../_shared/platform/runtime.ts';
+import { createControlStore, createPoolStore, createStartStore } from '../_shared/platform/routes-store.ts';
+import { edgeContext, misconfigured, runInBackground } from '../_shared/platform/runtime.ts';
 import { createProviderThrottle } from '../_shared/platform/weather-store.ts';
 import { buildPool } from '../_shared/routes/build.ts';
 import { handleRoutesHttp } from '../_shared/routes/http.ts';
@@ -25,7 +25,6 @@ Deno.serve((req: Request) => {
     authenticate: (r) => userIdFromJwt(db, bearerToken(r)),
     starts: createStartStore(db),
     pools: createPoolStore(db),
-    limit: createBuildLimit(db),
     build: (key) =>
       buildPool(
         {
@@ -37,7 +36,6 @@ Deno.serve((req: Request) => {
         key,
       ),
     background: (task) => runInBackground(task, logger),
-    now: systemNow,
     logger,
   });
 });

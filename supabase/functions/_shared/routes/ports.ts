@@ -1,7 +1,7 @@
 /**
  * Ports of the bike routes service (docs/ARCHITECTURE.md §43): where the athlete starts, the shared
- * caches (`route_pools`, `route_controls`: approximate start and area, never who asked), the global
- * spacing between calls to a provider and the daily limit per athlete. No Deno globals.
+ * caches (`route_pools`: a city's rides are everyone's, the ones around an athlete's usual start only
+ * theirs; `route_controls`: the map), and the global spacing between calls to a provider. No Deno globals.
  */
 import type { RideTrack, UUID } from '../types.ts';
 import type { FetchLike, ProviderThrottle } from '../weather/ports.ts';
@@ -18,29 +18,40 @@ export interface RideStart {
   lon: number;
   /** City of the day. */
   name: string;
-  /** Near where the athlete's own rides usually set off, not the centre of the city. */
+  /** Near where the athlete's own rides usually set off, because they chose so; else the centre of the city. */
   usual: boolean;
+  /** Their rides do set off from one place near the city, so they may choose it. */
+  habit: boolean;
 }
 
 export interface StartStore {
-  /** null: no city for that day. */
-  getStart(userId: UUID, date: string): Promise<RideStart | null>;
+  /** null: no city for that day. `usual`: from where they usually set off, when it is known. */
+  getStart(userId: UUID, date: string, usual: boolean): Promise<RideStart | null>;
 }
 
 /** One set of routes: same start, same distance, same kind. */
 export interface PoolKey {
+  /** The athlete whose usual start it is: nobody else is ever told these rides exist. null = around a city. */
+  owner: UUID | null;
   lat: number;
   lon: number;
   km: number;
   hilly: boolean;
 }
 
+export interface Pool {
+  tracks: RideTrack[];
+  /** False when there was no time to look everywhere or a road could not be analysed. */
+  complete: boolean;
+}
+
 export interface PoolStore {
-  /** What is known of `key`: null = nobody has looked, `tracks` null = the search is under way or has just `failed`. */
-  get(key: PoolKey): Promise<{ tracks: RideTrack[] | null; builtAt: string | null; failed: boolean } | null>;
-  /** True for the only caller that has to look for them now. */
-  claim(key: PoolKey): Promise<boolean>;
-  finish(key: PoolKey, tracks: RideTrack[]): Promise<void>;
+  /** What is known of `key`: null = nobody has looked, `tracks` null = the search is under way or has `failed`. */
+  get(key: PoolKey): Promise<{ tracks: RideTrack[] | null; fresh: boolean; failed: boolean } | null>;
+  /** 'claimed' for the only caller that has to look for them now (svc_claim_route_search has the rest). */
+  claim(userId: UUID, key: PoolKey): Promise<'claimed' | 'taken' | 'busy' | 'limited'>;
+  /** Kept for 60 days, or looked for again tomorrow when the search was not `complete`. */
+  finish(key: PoolKey, pool: Pool): Promise<void>;
   /** The search failed: it can be repeated after a minute. */
   fail(key: PoolKey): Promise<void>;
 }
@@ -64,12 +75,6 @@ export interface Control {
 export interface ControlStore {
   get(cells: readonly string[]): Promise<Map<string, Control[]>>;
   put(cells: ReadonlyMap<string, Control[]>): Promise<void>;
-}
-
-
-export interface BuildLimit {
-  /** False when the athlete has already made the server look for too many routes today. */
-  take(userId: UUID): Promise<boolean>;
 }
 
 /** A provider refused, failed or is overloaded. */

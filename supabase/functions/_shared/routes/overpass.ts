@@ -3,7 +3,7 @@
  * OpenStreetMap through Overpass (ODbL: the app shows "© OpenStreetMap"). The routing engine drops
  * most traffic lights of Spain (they are mapped on the pedestrian crossing), so they come from here.
  * Asked by rows of squares of `CELL_DEG` degrees (a whole city region at once times out) and kept for
- * months in `route_controls`: the public servers are run by volunteers (docs/ARCHITECTURE.md §43) and
+ * three months in `route_controls`: the public servers are run by volunteers (docs/ARCHITECTURE.md §43) and
  * must not be asked twice.
  */
 import type { Logger } from '../log.ts';
@@ -15,8 +15,6 @@ import type { Control, ControlStore, FetchLike } from './ports.ts';
 export const OVERPASS_URLS: readonly string[] = ['https://ovp.dresel.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 export const CELL_DEG = 0.25;
 const TIMEOUT_MS = 45_000;
-/** For all the rows together: what was read before running out stays saved for the next try. */
-const TOTAL_MS = 100_000;
 /** The servers ask for a pause (429) after a few questions in a row. */
 const PAUSE_MS = 11_000;
 
@@ -125,16 +123,21 @@ async function ask(deps: OverpassDeps, box: Box, limit: AbortSignal): Promise<Co
 
 const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-/** Every control inside the squares that touch `box`; only the squares never seen are asked for. */
-export async function controlsIn(deps: OverpassDeps, box: Box): Promise<Control[]> {
+/**
+ * Every control inside the squares that touch `box`; only the squares not kept are asked for, in `ms` at
+ * most (what was read before running out stays saved for the next try).
+ */
+export async function controlsIn(deps: OverpassDeps, box: Box, ms: number): Promise<Control[]> {
   const cells = cellsOf(box);
   const known = await deps.store.get(cells);
-  const limit = AbortSignal.timeout(TOTAL_MS);
+  const limit = AbortSignal.timeout(ms);
   const rows = Map.groupBy(cells.filter((c) => !known.has(c)), (c) => c.split(',')[0]);
   for (const row of rows.values()) {
     const fresh = new Map<string, Control[]>(row.map((c) => [c, []]));
-    for (const control of await ask(deps, boxOf(row), limit)) fresh.get(cellOf(control.lat, control.lon))?.push(control);
-    await deps.store.put(fresh);
+    const found = await ask(deps, boxOf(row), limit);
+    for (const control of found) fresh.get(cellOf(control.lat, control.lon))?.push(control);
+    // A whole row without a single light or village is the open sea or a server without data: not kept.
+    if (found.length > 0) await deps.store.put(fresh);
     for (const [cell, list] of fresh) known.set(cell, list);
   }
   return cells.flatMap((c) => known.get(c) ?? []);
