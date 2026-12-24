@@ -99,7 +99,7 @@ function effortsReason(fit: RideFit, session: RideSession): string {
 export function rideReason(fit: RideFit, session: RideSession): string {
   const { efforts, repeats } = fit;
   const climbing = onClimb(fit, session);
-  const why = efforts.length === 0 ? steadyReason(fit) : climbing ? climbReason(fit) : session.climbs ? 'ninguna subida encaja en el tiempo de la sesión.' : effortsReason(fit, session);
+  const why = efforts.length === 0 ? steadyReason(fit) : climbing ? climbReason(fit) : session.climbs ? 'no hay ninguna subida adecuada que quepa en el tiempo de la sesión.' : effortsReason(fit, session);
   const out = [`${VERDICT[fit.verdict]}: ${why}`];
   const names = (picked: readonly number[]) => joined(picked.map((i) => effortName(session, i).toLowerCase().replace('serie ', '')));
   const down = session.climbs ? [] : efforts.flatMap((e, i) => (e.grade < DOWNHILL ? [i] : []));

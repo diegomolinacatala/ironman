@@ -78,6 +78,8 @@ describe('the session as a ride', () => {
     const set = [step('work', 8, 'threshold', 2), step('recovery', 3, 'recovery', 2)];
     const two = ride([step('warmup', 20, 'recovery'), ...set, step('recovery', 10, 'recovery'), ...set, step('cooldown', 20, 'recovery')]);
     expect(sessionOf(two).efforts.map((e) => e.rest)).toEqual([180, 780, 180, 0]);
+    const pairs = [step('work', 3, 'vo2', 3), step('recovery', 1, 'recovery', 3), step('work', 3, 'vo2', 3), step('recovery', 5, 'recovery', 2)];
+    expect(sessionOf(ride([step('warmup', 20, 'recovery'), ...pairs, step('cooldown', 20, 'recovery')])).efforts.map((e) => [e.seconds, e.rest])).toEqual([[420, 300], [420, 300], [420, 0]]);
     const bike = [step('warmup', 15, 'recovery'), step('work', 8, 'threshold', 4), step('rest', 4, 'recovery', 4)].map((s): WorkoutStep => ({ ...s, leg: 'bike' }));
     const brick = rideSession({ ...ride(bike), sport: 'brick', steps: [...bike, step('rest', 2, 'recovery'), { ...step('work', 20, 'tempo'), leg: 'run' }] }, ATHLETE);
     expect([brick?.seconds, brick?.efforts.length]).toEqual([63 * 60, 4]);

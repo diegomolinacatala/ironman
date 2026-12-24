@@ -60,12 +60,12 @@ function Start({ from, usual, habit, choose }: { from: string; usual: boolean; h
       <Text variant="caption" color="textMuted">
         {usual ? `Desde tu zona habitual en ${from}.` : `Desde el centro de ${from}.`}
       </Text>
-      {habit ? <Choice label={usual ? 'Salir desde el centro' : 'Salir desde donde sueles'} onPress={() => choose(!usual)} /> : null}
       {habit && !usual ? (
         <Text variant="caption" color="textMuted">
-          El servicio de rutas recibe esa zona, redondeada a 1 km y sin tu nombre.
+          Si sales desde donde sueles, el servicio de rutas recibe esa zona, redondeada a 1 km y sin tu nombre.
         </Text>
       ) : null}
+      {habit ? <Choice label={usual ? 'Salir desde el centro' : 'Salir desde donde sueles'} onPress={() => choose(!usual)} /> : null}
       <RideCredit />
     </Stack>
   );

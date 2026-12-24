@@ -1283,7 +1283,7 @@ Migration `20261226000700_ride_routes.sql` (deploy before the function `routes`,
 does not show). Tests: `supabase/functions/_shared/routes/routes.test.ts`, `supabase/tests/ride-routes.test.ts`,
 `domain/__tests__/rideRoutes.test.ts` (real rides), `features/rides/__tests__`, `data/__tests__/rideRoutes.test.ts`.
 
-- **Split** — the server finds rides around a place (once per place, for everyone who starts there); the phone fits the session on them
+- **Split** — the server finds rides around a place (once per place); the phone fits the session on them
   (`domain/rideRoutes.ts`), so changing the session, the FTP or the day needs no new search.
 - **Start** — the centre of the city of the day (`profiles.places`). When at least two of the last twelve recorded rides set off from
   the same place less than 25 km from it (`start.habit`), the section offers «Salir desde donde sueles»: off by default, per account on the

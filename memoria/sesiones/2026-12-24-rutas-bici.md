@@ -25,7 +25,7 @@
 | Series cortas | Caminos al nordeste, sin paradas | Ninguna encaja, y se dice |
 | Cuestas | Coll de la Garrofera, 6 subidas sin cortes | Ninguna encaja, y se dice |
 
-**Revisiones independientes.** Tres (lógica, privacidad, interfaz). Primera ronda: ninguna aprobó. Lo más serio, ya corregido: la caché común permitía deducir la zona de casa de otro; una búsqueda que fallaba a medias dejaba la app esperando para siempre; «2 h con 4x8» se calculaba como 44 minutos; «evita las subidas» se entendía como cuestas; búsquedas cortadas por tiempo se guardaban como completas.
+**Revisiones independientes.** Tres (lógica, privacidad, interfaz). Primera ronda: ninguna aprobó. Lo más serio, ya corregido: la caché común permitía deducir la zona de casa de otro; una búsqueda que fallaba a medias dejaba la app esperando para siempre; «2 h con 4x8» se calculaba como 44 minutos; «evita las subidas» se entendía como cuestas; búsquedas cortadas por tiempo se guardaban como completas. Segunda ronda: tras elegir la zona habitual no se podía volver al centro si la búsqueda fallaba, y dos lecturas malas de los descansos. En la tercera aprobaron las tres.
 
 **Aprendido.**
 - Overpass responde 429 si se le pregunta mucho seguido: se pide por filas y se guarda cada una.

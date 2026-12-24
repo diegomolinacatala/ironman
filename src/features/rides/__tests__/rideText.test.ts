@@ -43,7 +43,7 @@ describe('words of a proposed ride', () => {
     expect(rideReason(fit({ ...hills, verdict: 'fair', efforts: [up('stop'), up('stop')] }), session(2, true))).toContain('y con 1 stop cada vez');
     expect(rideReason(fit({ efforts: [up()] }), session(1, true))).toBe("Encaja: 3' de subida al 5,2 %, sin paradas.");
     expect(rideReason(fit({ repeats: { metres: 6200, times: 3, climb: false } }), session(1))).toContain('Repites un tramo de 6,2 km, ida y vuelta, 3 veces.');
-    expect(rideReason(fit({ verdict: 'poor' }), session(1, true))).toBe('No encaja: ninguna subida encaja en el tiempo de la sesión.');
+    expect(rideReason(fit({ verdict: 'poor' }), session(1, true))).toBe('No encaja: no hay ninguna subida adecuada que quepa en el tiempo de la sesión.');
   });
 
   test('where each effort falls: the same climb is one row, a block does not repeat what is above', () => {

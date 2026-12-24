@@ -95,8 +95,8 @@ function expand(steps: readonly WorkoutStep[]): WorkoutStep[] {
   for (let i = 0; i < steps.length; ) {
     let end = i + 1;
     const rounds = times(steps[i]);
-    // Four rests for five efforts; once the series has its rest, the next one is between two series.
-    const missesRest = () => times(steps[end]) === rounds - 1 && isRest(steps[end]) && !steps.slice(i, end).some(isRest);
+    // Four rests for five efforts. With two efforts a rest on its own is also "one fewer": theirs only if they have none.
+    const missesRest = () => times(steps[end]) === rounds - 1 && isRest(steps[end]) && (rounds > 2 || !steps.slice(i, end).some(isRest));
     while (rounds > 1 && end < steps.length && (times(steps[end]) === rounds || missesRest())) end += 1;
     for (let round = 0; round < rounds; round += 1) out.push(...steps.slice(i, end).filter((s) => round < times(s)));
     i = end;
