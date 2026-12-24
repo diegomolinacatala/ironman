@@ -4,11 +4,11 @@ import type { ActivityStreams, StreamSeries } from '@/domain/types';
 import type { RouteLine } from '@/features/workouts/RouteMapStatic';
 import { formatDecimal } from '@/features/progress/format';
 
-import { meanIn, type Focus, type Reading, type SeriesKey, type SeriesModel } from './streamModel';
+import { formatClock, meanIn, type Focus, type Reading, type SeriesKey, type SeriesModel } from './streamModel';
 
 /** A way of colouring the line; `null` is the plain route. */
 export interface MapStyle {
-  key: SeriesKey | 'slope';
+  key: SeriesKey | 'slope' | 'time';
   title: string;
   values: StreamSeries;
   read: (value: number) => Reading;
@@ -46,6 +46,8 @@ export function mapStyles(models: readonly SeriesModel[], streams: ActivityStrea
     // Not below what the chart shows: a stop has no pace to colour.
     ...models.filter((m) => m.key !== 'cadence').map(({ key, title, values, domain, read }) => ({ key, title, values: values.map((v) => (v === null ? null : Math.max(v, domain[0]))), read })),
     ...(slope ? [{ key: 'slope' as const, title: 'Pendiente', values: slope, read: (v: number) => ({ value: formatDecimal(v).replace('-', '−'), unit: '%' }) }] : []),
+    // Which way a road ridden twice was going.
+    { key: 'time', title: 'Tiempo', values: (streams.distanceM ?? []).map((_, i) => i * streams.stepS), read: (v) => ({ value: formatClock(v), unit: '' }) },
   ];
 }
 

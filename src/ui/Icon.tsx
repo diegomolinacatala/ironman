@@ -99,6 +99,7 @@ const ICONS = {
   calendarPlus: { ios: 'calendar.badge.plus', md: 'event' },
   calendarCheck: { ios: 'calendar.badge.checkmark', md: 'event_available' },
   plug: { ios: 'powerplug.fill', md: 'power' },
+  expand: { ios: 'arrow.up.left.and.arrow.down.right', md: 'open_in_full' },
   externalLink: { ios: 'arrow.up.right.square', md: 'open_in_new' },
   clipboard: { ios: 'doc.on.clipboard.fill', md: 'content_paste' },
   target: { ios: 'scope', md: 'my_location' },

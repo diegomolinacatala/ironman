@@ -253,7 +253,7 @@ export function seriesModels(detail: ActivityDetail, sport: Sport, completed: Co
       filled: true,
       figures: [
         ...figure('media', totals.avgPowerW, 'W'),
-        ...figure('normalizada', completed.normalizedPowerW, 'W'),
+        ...figure('ponderada', completed.normalizedPowerW, 'W'),
         ...figure('intensidad', completed.intensityFactor === undefined ? undefined : completed.intensityFactor * 100, '%'),
         ...figure('máxima', totals.maxPowerW, 'W'),
         ...figure('trabajo', totals.workKj, 'kJ'),

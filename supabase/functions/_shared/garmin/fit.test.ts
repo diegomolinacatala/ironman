@@ -177,6 +177,19 @@ test('laps, pool lengths and the climb of the session', () => {
   assert.deepEqual([file.poolLengthM, file.ascentM, file.descentM], [25, 35, 30]);
 });
 
+test('sets of strength: the rests are left out, and an exercise the watch only guesses has no name', () => {
+  // [start, ms, reps, weight × 16, active, first category, second category]
+  const set = (start: number, ms: number, reps: number | undefined, weight: number | undefined, active: 0 | 1, first: number | undefined, second?: number): Message => ({
+    global: 225,
+    fields: [[254, 4, U32, T0], [0, 4, U32, ms], [3, 2, U16, reps], [4, 2, U16, weight], [5, 1, U8, active], [6, 4, U32, start], [7, 4, U16, (first ?? 0xffff) + (second ?? 0xffff) * 0x10000]],
+  });
+  const { sets } = decodeFit(encodeMessages([set(T0, 40_000, 12, undefined, 1, 0, 24), set(T0 + 40, 60_000, undefined, undefined, 0, undefined), set(T0 + 100, 45_500, 10, 1000, 1, 28)]));
+  assert.deepEqual(sets, [
+    { startT: T0, seconds: 40, reps: 12 },
+    { startT: T0 + 100, seconds: 45.5, exercise: 28, reps: 10, weightKg: 62.5 },
+  ]);
+});
+
 // ---------------------------------------------------------------------------
 // Metrics (camino-703 formulas)
 // ---------------------------------------------------------------------------

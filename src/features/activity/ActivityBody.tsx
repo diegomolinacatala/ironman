@@ -15,7 +15,7 @@ import { PowerBands } from './PowerBands';
 import { powerBands, powerCurveModel, type PowerCurveModel } from './powerModel';
 import { SeriesCard } from './SeriesCard';
 import { axisTicks, focusPlace, hasDistance, pointCount, positions, seriesModels, zonesOf, type Axis, type Focus } from './streamModel';
-import { bestsTable, highlight, lapsTable, powerTable, routeTable, splitsTable, type TableRow } from './tableModel';
+import { bestsTable, climbsTable, highlight, lapsTable, powerTable, routeTable, setsTable, splitsTable, type TableRow } from './tableModel';
 import { ZoneRows } from './ZoneRows';
 
 const AXES: { value: Axis; label: string }[] = [
@@ -69,6 +69,8 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
         ? {
             splits: splitsTable(detail, sport),
             laps: lapsTable(detail, sport),
+            climbs: climbsTable(detail.streams, sport),
+            sets: setsTable(detail.streams),
             bests: bestsTable(detail.streams, sport),
             power: powerTable(detail.streams, own?.weightKg),
             curve: powerCurveModel(detail.streams),
@@ -156,19 +158,29 @@ export function ActivityBody({ sport, completed, detail, polyline, figures, own,
       ) : null}
       {tables && tables.laps.rows.length > 0 ? (
         <Section title="Vueltas">
-          <DataTable table={tables.laps} selectedKey={rowKey} onPress={readRow} />
+          <DataTable table={tables.laps} color={color} selectedKey={rowKey} onPress={readRow} />
+        </Section>
+      ) : null}
+      {tables && tables.sets.rows.length > 0 ? (
+        <Section title="Series">
+          <DataTable table={tables.sets} selectedKey={rowKey} onPress={readRow} />
+        </Section>
+      ) : null}
+      {tables && tables.climbs.rows.length > 0 ? (
+        <Section title="Subidas">
+          <DataTable table={tables.climbs} selectedKey={rowKey} onPress={readRow} />
         </Section>
       ) : null}
       {tables && tables.bests.rows.length > 0 ? (
         <Section title="Mejores marcas">
-          <DataTable table={tables.bests} />
+          <DataTable table={tables.bests} selectedKey={rowKey} onPress={readRow} />
         </Section>
       ) : null}
       {tables?.curve ? (
         <View style={styles.cards}>
           <PowerCurveCard {...tables.curve} color={color} />
           <Disclosure variant="plain" title="Por duración">
-            <DataTable table={tables.power} />
+            <DataTable table={tables.power} selectedKey={rowKey} onPress={readRow} />
           </Disclosure>
           {tables.bands.length > 1 ? (
             <Disclosure variant="plain" title="Reparto de vatios">

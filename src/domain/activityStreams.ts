@@ -10,15 +10,18 @@
  * the server builds them from the FIT file, the app from Apple Salud and for the demo.
  */
 import type {
+  ActivityClimb,
   ActivityHeart,
   ActivitySegment,
   ActivityStreams,
   ActivityTotals,
   BestEffort,
   Intensity,
+  PointRange,
   PowerBest,
   Sport,
   StreamSeries,
+  StrengthSet,
   Thresholds,
   ZoneTime,
 } from './types';
@@ -40,6 +43,8 @@ export interface ActivitySample {
   /** GPS position in degrees; absent indoors or without a fix. */
   lat?: number;
   lng?: number;
+  /** Pool: inside a length the watch counted twice. */
+  miscounted?: boolean;
 }
 
 export interface LapMark {
@@ -56,6 +61,11 @@ export interface PoolLength {
   strokes?: number;
 }
 
+export interface SetMark extends Pick<StrengthSet, 'exercise' | 'reps' | 'weightKg'> {
+  startT: number;
+  seconds: number;
+}
+
 /** What a file (FIT, Apple Salud) says about one session. */
 export interface ActivityFile {
   samples: readonly ActivitySample[];
@@ -63,6 +73,8 @@ export interface ActivityFile {
   /** Swum lengths of a pool session, without the rests at the wall. */
   lengths?: readonly PoolLength[];
   poolLengthM?: number;
+  /** Sets of a strength session, without the rests. */
+  sets?: readonly SetMark[];
   ascentM?: number;
   descentM?: number;
 }
@@ -88,7 +100,7 @@ export const BEST_DISTANCES: Partial<Record<Sport, readonly number[]>> = {
   bike: [5000, 10_000, 20_000, 30_000, 40_000, 50_000, 80_000, 90_000, 100_000, 160_000, 180_000],
   swim: [100, 200, 400, 750, 1000, 1500, 1900, 3800],
 };
-const CURVE_SECONDS = [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 5400, 7200] as const;
+const CURVE_SECONDS = [5, 15, 30, 60, 120, 180, 300, 480, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200] as const;
 
 export const POWER_BIN_W = 25;
 const MAX_POWER_BINS = 40;
@@ -145,16 +157,27 @@ export function resample(samples: readonly ActivitySample[], maxGapS: number = M
   return out;
 }
 
+/**
+ * The watch sometimes takes half a length for a whole one: no athlete swims one in so much less than their
+ * usual time. The distance stays as the watch gives it, but there is no best effort in there.
+ */
+function miscounted(lengths: readonly PoolLength[]): (l: PoolLength) => boolean {
+  const times = lengths.map((l) => l.seconds).sort((a, b) => a - b);
+  const usual = times[Math.floor(times.length / 2)] ?? 0;
+  return (l) => l.seconds < usual * 0.6;
+}
+
 /** In a pool there is no GPS: the distance advances evenly along each length swum and stops at the wall. */
 function withPoolDistance({ samples, lengths = [], poolLengthM }: ActivityFile): readonly ActivitySample[] {
   if (!poolLengthM || lengths.length === 0 || samples.length === 0) return samples;
   const swum = lengths.filter((l) => l.seconds > 0).sort((a, b) => a.startT - b.startT);
+  const twice = miscounted(swum);
   let i = 0;
-  const at = (t: number): Pick<ActivitySample, 'distanceM' | 'speedMps'> => {
+  const at = (t: number): Pick<ActivitySample, 'distanceM' | 'speedMps' | 'miscounted'> => {
     while (i < swum.length && t >= swum[i].startT + swum[i].seconds) i += 1;
     const l = swum[i];
     const inside = l !== undefined && t >= l.startT;
-    return { distanceM: (i + (inside ? (t - l.startT) / l.seconds : 0)) * poolLengthM, speedMps: inside ? poolLengthM / l.seconds : 0 };
+    return { distanceM: (i + (inside ? (t - l.startT) / l.seconds : 0)) * poolLengthM, speedMps: inside ? poolLengthM / l.seconds : 0, ...(inside && twice(l) ? { miscounted: true } : {}) };
   };
   const sorted = [...samples].sort((a, b) => a.t - b.t);
   const last = swum[swum.length - 1];
@@ -181,18 +204,26 @@ function coveredMetres(secs: readonly ActivitySecond[]): number[] | null {
 }
 
 const ALTITUDE_WINDOW_S = 5;
+const JUMP_M = 10;
 
-/** Altitude with the holes filled and the flutter of the barometer smoothed; null without altitude. */
-function smoothAltitude(secs: readonly ActivitySecond[]): number[] | null {
+/** Where the athlete goes on after a pause at another height (a lift, or the barometer drifting): nobody climbed that. */
+function altitudeJumps(secs: readonly ActivitySecond[]): number[] {
+  return secs.flatMap((s, i) => (i > 0 && s.elapsed - secs[i - 1].elapsed > 1 && Math.abs((s.altitudeM ?? 0) - (secs[i - 1].altitudeM ?? s.altitudeM ?? 0)) >= JUMP_M ? [i] : []));
+}
+
+/** Altitude with the holes filled and the flutter of the barometer smoothed, but for the jumps; null without altitude. */
+function smoothAltitude(secs: readonly ActivitySecond[], jumps: readonly number[]): number[] | null {
   const first = secs.find((s) => s.altitudeM !== undefined)?.altitudeM;
   if (first === undefined) return null;
   let last = first;
   const filled = secs.map((s) => (last = s.altitudeM ?? last));
   const prefix = [0];
   for (const a of filled) prefix.push(prefix[prefix.length - 1] + a);
+  let piece = 0;
   return filled.map((_, i) => {
-    const from = Math.max(0, i - ALTITUDE_WINDOW_S);
-    const to = Math.min(filled.length, i + ALTITUDE_WINDOW_S + 1);
+    if (i >= (jumps[piece] ?? Infinity)) piece += 1;
+    const from = Math.max(jumps[piece - 1] ?? 0, i - ALTITUDE_WINDOW_S);
+    const to = Math.min(jumps[piece] ?? filled.length, i + ALTITUDE_WINDOW_S + 1);
     return (prefix[to] - prefix[from]) / (to - from);
   });
 }
@@ -211,6 +242,39 @@ function climb(altitude: readonly number[]): { up: number; down: number } {
     ref = a;
   }
   return { up, down };
+}
+
+/** A session with less than this is not compared by its climb. */
+export const MIN_ASCENT_M = 100;
+const CLIMB_MIN_GAIN_M = 35;
+const CLIMB_MIN_M = 500;
+const CLIMB_MIN_SLOPE = 0.03;
+/** Less than this is not climbing. */
+const FALSE_FLAT = 0.02;
+/** How far the profile, tilted by FALSE_FLAT, may fall inside a climb: a dip of 15 m or 750 m of flat. */
+const CLIMB_FALL_M = 15;
+
+/** The climbs as seconds [from, to]: on the profile tilted by FALSE_FLAT, from each valley to the top after it. */
+function climbStretches(metres: readonly number[], altitude: readonly number[], jumps: readonly number[]): PointRange[] {
+  const out: PointRange[] = [];
+  const height = altitude.map((a, i) => a - FALSE_FLAT * metres[i]);
+  let low = 0;
+  let top = 0;
+  const close = () => {
+    const run = metres[top] - metres[low];
+    const gain = altitude[top] - altitude[low];
+    if (gain >= CLIMB_MIN_GAIN_M && run >= CLIMB_MIN_M && gain / run >= CLIMB_MIN_SLOPE) out.push({ from: low, to: top });
+  };
+  for (let i = 1; i < height.length; i += 1) {
+    if (height[i] > height[top] && !jumps.includes(i)) top = i;
+    else if (jumps.includes(i) || height[i] <= height[low] || height[top] - height[i] > CLIMB_FALL_M) {
+      close();
+      low = i;
+      top = i;
+    }
+  }
+  close();
+  return out;
 }
 
 const SLOPE_REACH_M = 20;
@@ -337,33 +401,49 @@ function lapStretches(secs: readonly ActivitySecond[], laps: readonly LapMark[],
 // Bests
 // ---------------------------------------------------------------------------
 
+/** From seconds of the session to points of its series. */
+type PointsOf = (seconds: PointRange) => PointRange;
+
 /** Fastest time over each distance, by the clock (a stop inside counts). */
-function bestEfforts(sport: Sport, metres: readonly number[], secs: readonly ActivitySecond[]): BestEffort[] {
+function bestEfforts(sport: Sport, metres: readonly number[], secs: readonly ActivitySecond[], pointsOf: PointsOf): BestEffort[] {
   const limit = LIMIT_MPS[sport] ?? Infinity;
   const total = metres[metres.length - 1];
   return (BEST_DISTANCES[sport] ?? []).flatMap((distance) => {
     if (total < distance) return [];
     let best = Infinity;
+    let where: PointRange = { from: 0, to: 0 };
     let i = 0;
+    /** Last second that does not count. */
+    let bad = -1;
     for (let j = 1; j < metres.length; j += 1) {
+      if (secs[j].miscounted) bad = j;
       while (metres[j] - metres[i + 1] >= distance) i += 1;
       const over = metres[j] - metres[i] - distance;
-      if (over < 0) continue;
+      if (over < 0 || i <= bad) continue;
       // The metres left over belong to the first second.
       const seconds = secs[j].elapsed - secs[i].elapsed - over / (metres[i + 1] - metres[i]);
-      if (seconds < best && distance / seconds <= limit) best = seconds;
+      if (seconds < best && distance / seconds <= limit) {
+        best = seconds;
+        where = { from: i, to: j };
+      }
     }
-    return Number.isFinite(best) ? [{ distanceM: round(distance, 1), seconds: Math.round(best) }] : [];
+    return Number.isFinite(best) ? [{ distanceM: round(distance, 1), seconds: Math.round(best), ...pointsOf(where) }] : [];
   });
 }
 
-function powerCurve(power: readonly number[]): PowerBest[] {
+function powerCurve(power: readonly number[], pointsOf: PointsOf): PowerBest[] {
   const prefix = [0];
   for (const w of power) prefix.push(prefix[prefix.length - 1] + w);
   return CURVE_SECONDS.flatMap((seconds) => {
     let best = 0;
-    for (let i = seconds; i < prefix.length; i += 1) best = Math.max(best, prefix[i] - prefix[i - seconds]);
-    return best > 0 ? [{ seconds, watts: Math.round(best / seconds) }] : [];
+    let to = 0;
+    for (let i = seconds; i < prefix.length; i += 1) {
+      const sum = prefix[i] - prefix[i - seconds];
+      if (sum <= best) continue;
+      best = sum;
+      to = i;
+    }
+    return best > 0 ? [{ seconds, watts: Math.round(best / seconds), ...pointsOf({ from: to - seconds, to }) }] : [];
   });
 }
 
@@ -397,13 +477,26 @@ function cadenceFactor(sport: Sport, values: readonly (number | undefined)[]): n
 
 function poolTotals({ lengths = [], poolLengthM }: ActivityFile): Partial<ActivityTotals> {
   if (!poolLengthM || lengths.length === 0) return {};
-  const counted = lengths.filter((l) => l.strokes !== undefined && l.strokes > 0);
+  const twice = miscounted(lengths);
+  const counted = lengths.filter((l) => l.strokes !== undefined && l.strokes > 0 && !twice(l));
   const strokes = meanOf(counted.map((l) => l.strokes));
   const swolf = meanOf(counted.map((l) => (l.strokes ?? 0) + l.seconds));
   return {
     poolLengthM: round(poolLengthM, 1),
     ...(strokes !== null && swolf !== null ? { strokesPerLength: Math.round(strokes), swolf: Math.round(swolf) } : {}),
   };
+}
+
+/** The sets of the gym. A session nobody splits comes as a single one, as long as itself: that is not a set. */
+function setsOf(sets: readonly SetMark[], secs: readonly ActivitySecond[], t0: number, pointsOf: PointsOf): StrengthSet[] | undefined {
+  if (sets.length < 2) return undefined;
+  const at = (t: number) => {
+    const i = secs.findIndex((s) => s.elapsed >= t - t0);
+    return i < 0 ? secs.length - 1 : i;
+  };
+  return [...sets]
+    .sort((a, b) => a.startT - b.startT)
+    .map(({ startT, seconds, ...set }) => ({ ...set, seconds: Math.round(seconds), ...pointsOf({ from: at(startT), to: at(startT + seconds) }) }));
 }
 
 function defined<T extends object>(values: T): T {
@@ -427,7 +520,8 @@ export function buildActivityStreams({ sport, file, thresholds, maxGapS }: Strea
   const stepS = Math.max(MIN_STEP_S, Math.ceil(secs.length / MAX_POINTS));
 
   const metres = coveredMetres(secs);
-  const altitude = smoothAltitude(secs);
+  const jumps = altitudeJumps(secs);
+  const altitude = smoothAltitude(secs, jumps);
   const flat = sport === 'run' && metres && altitude ? flatMetres(metres, altitude) : null;
   const speed = secs.map((s) => s.speedMps);
   const watts = secs.map((s) => s.powerW);
@@ -467,6 +561,17 @@ export function buildActivityStreams({ sport, file, thresholds, maxGapS }: Strea
 
   const movingS = moving !== undefined && hasSpeed ? speed.filter((v) => v !== undefined && v >= moving).length : undefined;
   const climbed = altitude ? climb(altitude) : null;
+  const lastPoint = Math.ceil(secs.length / stepS) - 1;
+  const pointsOf: PointsOf = ({ from, to }) => ({ from: Math.floor(from / stepS), to: Math.min(lastPoint, Math.ceil(to / stepS)) });
+  const climbs: ActivityClimb[] =
+    metres && altitude && moving !== undefined && sport !== 'swim'
+      ? climbStretches(metres, altitude, jumps).map(({ from, to }) => ({
+          ...pointsOf({ from, to }),
+          distanceM: Math.round(metres[to] - metres[from]),
+          gainM: Math.round(altitude[to] - altitude[from]),
+          seconds: secs[to].elapsed - secs[from].elapsed,
+        }))
+      : [];
   const orNone = (value: number | null, digits = 0): number | undefined => (value === null ? undefined : round(value, digits));
   const totals: ActivityTotals = defined({
     elapsedS: secs[secs.length - 1].elapsed + 1,
@@ -499,8 +604,10 @@ export function buildActivityStreams({ sport, file, thresholds, maxGapS }: Strea
     totals,
     splits: splits.map(toSplit),
     laps: laps.map(toSegment),
-    bests: metres ? bestEfforts(sport, metres, secs) : [],
-    powerCurve: power ? powerCurve(power) : [],
+    bests: metres ? bestEfforts(sport, metres, secs, pointsOf) : [],
+    powerCurve: power ? powerCurve(power, pointsOf) : [],
+    climbs: climbs.length > 0 ? climbs : undefined,
+    sets: setsOf(file.sets ?? [], secs, t0, pointsOf),
     speedZones,
     powerZones: power ? zoneTime(power, 1, zoneBounds('power', sport, thresholds)) : undefined,
     powerBins: power ? powerBins(power) : undefined,

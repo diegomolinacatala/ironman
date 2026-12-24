@@ -15,6 +15,7 @@ import {
   mapWeekPlan,
   mapWorkout,
 } from '../db/rows.ts';
+import { MIN_ASCENT_M } from '../planning/domain/activityStreams.ts';
 import { StoreRejectedError } from '../planning/store.ts';
 import type { CoachTurn, MetricsUpsert, PlanningStore, ProposedJointSession, RaceWrite, StoredProposal } from '../planning/store.ts';
 import { normalizeTime } from '../dates.ts';
@@ -400,6 +401,8 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
       if (series) {
         // The best efforts have their own column: ranking them must not read every series.
         const { bests, powerCurve, ...streams } = series.streams;
+        const ascentM = streams.totals.ascentM ?? 0;
+        const climbM = Math.max(0, ...(streams.climbs ?? []).map((c) => c.gainM));
         rowsOf(
           await db
             .from('workout_streams')
@@ -408,7 +411,7 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
               user_id: userId,
               source: externalId.startsWith('coros:') ? 'coros' : 'garmin',
               streams,
-              bests: [...bests, ...powerCurve],
+              bests: [...bests, ...powerCurve, ...(ascentM >= MIN_ASCENT_M ? [{ ascentM }] : []), ...(climbM > 0 ? [{ climbM }] : [])],
               heart: series.heart,
               updated_at: now().toISOString(),
             })

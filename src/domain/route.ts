@@ -133,10 +133,10 @@ export function trackBetween(track: RouteTrack, from: number, to: number): LatLn
 }
 
 /**
- * Centre and zoom that show the whole track on Apple Maps (`expo-maps`) in a box `aspect` times
- * wider than tall, with a margin. null with fewer than two points.
+ * Centre and zoom that show the whole track on Apple Maps (`expo-maps`) in a box of `aspect` (width
+ * over height), with a margin. null with fewer than two points.
  * shortcut: relies on expo-maps turning `zoom` into a square region of 360 / 2^zoom degrees that
- * MapKit fits by height in a wide box; if a release changes that, the track is framed too tight or
+ * MapKit fits by height in a wide box and by width in a tall one; if a release changes that, the track is framed too tight or
  * too loose (never wrong), and this is the one place to adjust.
  */
 export function routeCamera(points: readonly LatLng[], aspect: number): (LatLng & { zoom: number }) | null {
@@ -147,6 +147,8 @@ export function routeCamera(points: readonly LatLng[], aspect: number): (LatLng 
   const latSpan = Math.max(...lats) - Math.min(...lats);
   const lngSpan = Math.max(...lngs) - Math.min(...lngs);
   // Degrees of latitude the box must show: its own span, or what the width needs at this latitude.
-  const span = 1.35 * Math.max(latSpan, (lngSpan * Math.cos((lat * Math.PI) / 180)) / aspect, 0.002);
+  const narrow = Math.cos((lat * Math.PI) / 180) / aspect;
+  // In a tall box the region is fitted by its width, and then it already shows more height than its own.
+  const span = (1.35 * Math.max(latSpan, lngSpan * narrow, 0.002)) / Math.max(1, narrow);
   return { lat, lng: (Math.min(...lngs) + Math.max(...lngs)) / 2, zoom: Math.log2(360 / span) };
 }

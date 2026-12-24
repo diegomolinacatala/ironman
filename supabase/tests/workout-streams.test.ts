@@ -89,22 +89,22 @@ describe('a session along its time', () => {
   });
 
   test('power bests go by watts, with the best of the six weeks before; the longest one counts every session', async () => {
-    const ride = async (date: string, watts: number, distanceM: number) => {
+    const ride = async (date: string, watts: number, distanceM: number, ascentM: number, climbM?: number) => {
       const [w] = await t.asUser<{ id: string }>(alex, `insert into public.workouts (date, sport, title, duration_min, intensity) values ($1, 'bike', 'Bici', 60, 'endurance') returning id`, [date]);
       const id = w?.id ?? '';
       await t.asUser(alex, `update public.workouts set status = 'completed', completed = $2::jsonb where id = $1`, [id, JSON.stringify({ source: 'garmin', externalId: `b-${date}`, durationMin: 60, distanceM })]);
       await t.admin(`insert into public.workout_streams (workout_id, user_id, source, streams, bests) values ($1, $2, 'garmin', $3::jsonb, $4::jsonb)`, [
-        id, alex, JSON.stringify(STREAMS), JSON.stringify([{ distanceM: 5000, seconds: 600 }, { seconds: 300, watts }]),
+        id, alex, JSON.stringify(STREAMS), JSON.stringify([{ distanceM: 5000, seconds: 600 }, { seconds: 300, watts }, { ascentM }, ...(climbM ? [{ climbM }] : [])]),
       ]);
       return id;
     };
-    await ride('2026-03-01', 320, 60000);
-    await ride('2026-05-20', 280, 40000);
-    const id = await ride('2026-06-10', 300, 50000);
+    await ride('2026-03-01', 320, 60000, 900, 200);
+    await ride('2026-05-20', 280, 40000, 400);
+    const id = await ride('2026-06-10', 300, 50000, 700, 350);
     const streams = (await own(alex, id))?.streams as Json;
     assert.deepEqual(streams.powerCurve, [{ seconds: 300, watts: 300, rank: 2, of: 3, recentW: 280 }], '320 W were more than six weeks before');
     assert.deepEqual(streams.bests, [{ distanceM: 5000, seconds: 600, rank: 1, of: 3 }]);
-    assert.deepEqual(streams.longest, { rank: 2, of: 3 });
+    assert.deepEqual([streams.longest, streams.mostAscent, streams.topClimb], [{ rank: 2, of: 3 }, { rank: 2, of: 3 }, { rank: 1, of: 2 }]);
   });
 
   test('the other times on the same route: same way, same length; only the athlete sees them', async () => {

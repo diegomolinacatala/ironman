@@ -1,15 +1,16 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef } from 'react';
+import { Pressable } from 'react-native';
 import type Animated from 'react-native-reanimated';
 
-import { useFeedActivity } from '@/data/queries';
+import { useFeedActivity, useFriends } from '@/data/queries';
 import { formatDayLabel, formatTime } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import { ActivityBody } from '@/features/activity/ActivityBody';
 import { activityStats, planLine } from '@/features/social/activityModel';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
-import { EmptyState, ErrorNotice, Loading, Screen, Text } from '@/ui';
+import { Avatar, EmptyState, ErrorNotice, Loading, PRESS_OPACITY, Screen, Text } from '@/ui';
 
 /**
  * /activity/[id]: a friend's completed session, opened from the feed, with everything they share
@@ -21,6 +22,7 @@ export default function ActivityScreen() {
   const scrollRef = useRef<Animated.ScrollView>(null);
   const query = useFeedActivity(id);
   const activity = query.data;
+  const friend = useFriends().data?.find((f) => f.profile.id === activity?.actorId && f.status === 'accepted');
 
   if (query.isLoading) {
     return (
@@ -49,7 +51,19 @@ export default function ActivityScreen() {
     <Screen
       scrollRef={scrollRef}
       title={activity.title ?? sportLabel(activity.sport)}
-      overline={[activity.displayName, formatDayLabel(activity.date, today), time || null].filter(Boolean).join(' · ')}>
+      overline={[activity.displayName, formatDayLabel(activity.date, today), time || null].filter(Boolean).join(' · ')}
+      headerRight={
+        friend ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ver a ${friend.profile.displayName}`}
+            hitSlop={4}
+            onPress={() => router.push({ pathname: '/friends/[id]', params: { id: friend.profile.id } })}
+            style={({ pressed }) => pressed && { opacity: PRESS_OPACITY }}>
+            <Avatar name={friend.profile.displayName} photo={friend.profile.avatarUrl} size={36} />
+          </Pressable>
+        ) : null
+      }>
       {plan ? (
         <Text variant="callout" color="textMuted">
           {plan}

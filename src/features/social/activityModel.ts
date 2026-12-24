@@ -48,7 +48,7 @@ export function activityStats(a: SessionNumbers): ActivityStat[] {
       ? []
       : [
           whole('Potencia media', c.avgPowerW, 'W'),
-          whole('Potencia normalizada', c.normalizedPowerW, 'W'),
+          whole('Potencia media ponderada', c.normalizedPowerW, 'W'),
           whole('Mejores 20 min', c.bestPower20MinW, 'W'),
         ]),
     whole('Carga', c.tss),

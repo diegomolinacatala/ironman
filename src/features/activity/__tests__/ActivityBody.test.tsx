@@ -17,6 +17,11 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
+jest.mock(
+  'react-native-safe-area-context',
+  () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
+);
+
 jest.setTimeout(60_000);
 
 const ROUTE = encodeForTest(Array.from({ length: 7 }, (_, i) => [39 + (i * 1000) / 111_320, -0.4]));
@@ -93,9 +98,28 @@ describe('a finished session', () => {
     const split = () => screen.getByRole('button', { name: /^Km 3, Ritmo/ });
     await fireEvent.press(split());
     expect(split().props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getAllByText(/^km 3 · 5:3\d$/)).toHaveLength(4);
+    expect(screen.getAllByText(/^km 3 · 5:3\d · paso 16:\d\d$/)).toHaveLength(4);
     await fireEvent.press(split());
-    expect(screen.queryByText(/^km 3 · 5:3\d$/)).toBeNull();
+    expect(screen.queryByText(/^km 3 · 5:3\d/)).toBeNull();
+  });
+
+  test('a climb and a best effort are read where they happened', async () => {
+    await render(body(hillyRun(), { polyline: ROUTE }));
+    expect(screen.getByText('Subidas')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /^Km 0,0, Distancia (2,9\d|3,00) km, Pendiente (4,9|5,0) %, Tiempo 16:\d\d, Categoría 4\.ª$/ }));
+    expect(screen.getAllByText(/^\+1\d\d m · 16:\d\d · 5\d\d m\/h$/)).toHaveLength(4);
+    await fireEvent.press(screen.getByRole('button', { name: /^Distancia 1 km, / }));
+    expect(screen.getAllByText(/^1 km · 5:3\d$/)).toHaveLength(4);
+  });
+
+  test('the map opens on a screen of its own, with the same line, and closes', async () => {
+    await render(body(hillyRun(), { polyline: ROUTE }));
+    expect(screen.queryByRole('button', { name: 'Cerrar' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mapa a pantalla completa' }));
+    await fireEvent.press(within(screen.getAllByLabelText('Color de la línea')[1]).getByRole('button', { name: 'Tiempo' }));
+    expect(screen.getAllByLabelText(/^Línea por tiempo, de /).length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('button', { name: 'Cerrar' })).toBeNull();
   });
 
   test('the line of the map takes the colour of a series, with its range said', async () => {

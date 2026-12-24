@@ -35,6 +35,8 @@ export interface RouteMapProps {
   cursor?: LatLng | null;
   /** Aerial photo with relief instead of the street map (Apple Maps only). */
   satellite?: boolean;
+  /** Fills exactly this box, edge to edge; a card as wide as its place otherwise. */
+  size?: { width: number; height: number };
 }
 
 /**
@@ -43,11 +45,12 @@ export interface RouteMapProps {
  * feed card, with no map library: what web and an iPhone older than iOS 17 show (`RouteMap`). Without connection the
  * trace stays on a plain background.
  */
-export function RouteMapStatic({ polyline, sport, lines, stretch, cursor }: RouteMapProps) {
+export function RouteMapStatic({ polyline, sport, lines, stretch, cursor, size }: RouteMapProps) {
   const theme = useTheme();
-  const { width, onLayout } = useChartWidth();
+  const { width: placeWidth, onLayout } = useChartWidth();
+  const width = size?.width ?? placeWidth;
   const points = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
-  const height = Math.round(width / ASPECT);
+  const height = size?.height ?? Math.round(width / ASPECT);
   const drawing = useMemo(() => (width > 0 ? routeDrawing(points, width, height, 24) : null), [points, width, height]);
   if (points.length < 2) return null;
   const color = theme.sport(sport).deep;
@@ -56,7 +59,7 @@ export function RouteMapStatic({ polyline, sport, lines, stretch, cursor }: Rout
   return (
     <View
       onLayout={onLayout}
-      style={[styles.box, { backgroundColor: theme.colors.surfaceAlt }]}
+      style={[size ?? styles.card, styles.box, { backgroundColor: theme.colors.surfaceAlt }]}
       accessible
       accessibilityRole="image"
       accessibilityLabel="Mapa del recorrido">
@@ -98,7 +101,8 @@ export function RouteMapStatic({ polyline, sport, lines, stretch, cursor }: Rout
 }
 
 const styles = StyleSheet.create({
-  box: { aspectRatio: ASPECT, borderRadius: radius.md, overflow: 'hidden' },
+  box: { overflow: 'hidden' },
+  card: { aspectRatio: ASPECT, borderRadius: radius.md },
   credit: { position: 'absolute', right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.75)', paddingHorizontal: 4, borderTopLeftRadius: 4 },
   creditText: { color: '#333333', fontSize: 9, lineHeight: 12 },
 });

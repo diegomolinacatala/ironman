@@ -71,7 +71,11 @@ export function SeriesCard({ model, at, xTicks, color, focus, place, ranging, on
       </View>
       <View>
         {/* They keep their place while a value is read, or the chart would move under the finger. */}
-        <View style={[styles.figures, focus && styles.hidden]} accessibilityElementsHidden={focus !== null} importantForAccessibility={focus ? 'no-hide-descendants' : 'auto'}>
+        <View
+          style={[styles.figures, focus && styles.hidden]}
+          pointerEvents={focus ? 'none' : 'auto'}
+          accessibilityElementsHidden={focus !== null}
+          importantForAccessibility={focus ? 'no-hide-descendants' : 'auto'}>
           {model.figures.map((f) => (
             <Metric key={f.label} value={f.value} unit={f.unit} label={f.label} size="small" />
           ))}

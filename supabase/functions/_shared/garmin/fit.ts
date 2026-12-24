@@ -1,7 +1,7 @@
 /**
  * Minimal FIT reader for activity files (Garmin and COROS): the per-second `record`
- * messages, the laps, the lengths of a pool swim and the climb of the session, and
- * nothing else. Garmin's Personal API serves the original file inside a ZIP
+ * messages, the laps, the lengths of a pool swim, the sets of the gym and the climb of
+ * the session, and nothing else. Garmin's Personal API serves the original file inside a ZIP
  * (`/download-service/files/activity/{id}`, the same endpoint camino-703 uses);
  * `fitFromDownload` accepts that ZIP or a bare .fit.
  *
@@ -11,7 +11,7 @@
  * are dropped. Pure apart from the async inflate (DecompressionStream, in Deno
  * and Node).
  */
-import type { ActivityFile, ActivitySample, LapMark, PoolLength } from '../planning/domain/activityStreams.ts';
+import type { ActivityFile, ActivitySample, LapMark, PoolLength, SetMark } from '../planning/domain/activityStreams.ts';
 
 export type { ActivityFile, ActivitySample };
 
@@ -27,13 +27,18 @@ const SESSION = 18;
 const LAP = 19;
 const RECORD = 20;
 const LENGTH = 101;
-/** Fields read from each message (sampleOf, lapOf, lengthOf and the totals of the session). */
+const SET = 225;
+/** Fields read from each message (sampleOf, lapOf, lengthOf, setOf and the totals of the session). */
 const WANTED: Partial<Record<number, readonly number[]>> = {
   [SESSION]: [22, 23, 44],
   [LAP]: [2, 7, 8, 9],
   [RECORD]: [0, 1, 2, 3, 4, 5, 6, 7, 13, 53, 73, 78],
   [LENGTH]: [2, 3, 4, 5, 12],
+  [SET]: [0, 3, 4, 5, 6, 7],
 };
+/** A set carries a list of categories (uint16): the first one is read as its field, the second one as this. */
+const SET_CATEGORY = 7;
+const SET_SECOND_CATEGORY = 1007;
 const TIMESTAMP = 253;
 
 interface FieldDef {
@@ -117,6 +122,20 @@ function lengthOf(m: Fields): PoolLength | null {
   return defined({ startT: m[2], seconds, strokes: m[5] });
 }
 
+/** A set of strength; the rests between sets are messages of their own. */
+function setOf(m: Fields): SetMark | null {
+  const seconds = scaled(m[0], 1000);
+  if (m[5] !== 1 || m[6] === undefined || !seconds) return null;
+  return defined({
+    startT: m[6],
+    seconds,
+    // Several categories are the watch's guesses at the exercise; one alone is what the athlete chose.
+    exercise: m[SET_SECOND_CATEGORY] === undefined ? m[SET_CATEGORY] : undefined,
+    reps: m[3] || undefined,
+    weightKg: scaled(m[4] || undefined, 16),
+  });
+}
+
 const sum = (values: readonly (number | undefined)[]): number | undefined => {
   const present = values.filter((v) => v !== undefined);
   return present.length ? present.reduce((a, b) => a + b, 0) : undefined;
@@ -133,6 +152,7 @@ export function decodeFit(bytes: Uint8Array): ActivityFile {
   const samples: ActivitySample[] = [];
   const laps: LapMark[] = [];
   const lengths: PoolLength[] = [];
+  const sets: SetMark[] = [];
   /** One per sport in a multisport file. */
   const sessions: Fields[] = [];
   let lastTimestamp = 0;
@@ -154,7 +174,9 @@ export function decodeFit(bytes: Uint8Array): ActivityFile {
       let size = 0;
       for (let i = 0; i < count; i += 1) {
         const field = { num: bytes[pos], size: bytes[pos + 1], baseType: bytes[pos + 2], offset: size };
-        if (field.num === TIMESTAMP || wanted.includes(field.num)) fields.push(field);
+        if (global === SET && field.num === SET_CATEGORY && field.size >= 4) {
+          fields.push({ ...field, size: 2 }, { ...field, num: SET_SECOND_CATEGORY, size: 2, offset: size + 2 });
+        } else if (field.num === TIMESTAMP || wanted.includes(field.num)) fields.push(field);
         size += field.size;
         pos += 3;
       }
@@ -187,7 +209,9 @@ export function decodeFit(bytes: Uint8Array): ActivityFile {
     pos += def.size + def.devBytes;
     timestamp = values[TIMESTAMP] ?? timestamp;
     if (timestamp !== null) lastTimestamp = timestamp;
-    if (!WANTED[def.global] || timestamp === null) continue;
+    // Its time is not in the usual field.
+    if (def.global === SET) sets.push(...[setOf(values)].filter((s) => s !== null));
+    if (!WANTED[def.global] || def.global === SET || timestamp === null) continue;
     if (def.global === RECORD) samples.push(sampleOf(timestamp, values));
     else if (def.global === SESSION) sessions.push(values);
     else if (def.global === LAP) laps.push(...[lapOf(timestamp, values)].filter((l) => l !== null));
@@ -197,6 +221,7 @@ export function decodeFit(bytes: Uint8Array): ActivityFile {
     samples,
     laps,
     lengths,
+    sets,
     poolLengthM: scaled(sessions.find((s) => s[44])?.[44], 100),
     ascentM: sum(sessions.map((s) => s[22])),
     descentM: sum(sessions.map((s) => s[23])),

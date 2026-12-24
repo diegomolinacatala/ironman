@@ -1457,8 +1457,14 @@ export interface ActivitySegment {
   cadence?: number;
 }
 
+/** Points of the series something runs between, to show it on the charts and the map. */
+export interface PointRange {
+  from: number;
+  to: number;
+}
+
 /** Fastest time over a distance inside the session. */
-export interface BestEffort {
+export interface BestEffort extends Partial<PointRange> {
   distanceM: number;
   seconds: number;
   /** Position among the athlete's sessions up to that day (1 = fastest) and how many of them reach the distance. */
@@ -1467,13 +1473,36 @@ export interface BestEffort {
 }
 
 /** Best average power over a duration. */
-export interface PowerBest {
+export interface PowerBest extends Partial<PointRange> {
   seconds: number;
   watts: number;
   rank?: number;
   of?: number;
   /** Best of the six weeks before this session, W. */
   recentW?: number;
+}
+
+/** A climb of the route: 35 m or more, at 3 % or more over at least 500 m. */
+export interface ActivityClimb extends PointRange {
+  distanceM: number;
+  gainM: number;
+  /** By the clock. */
+  seconds: number;
+}
+
+/** A set of a strength session as the watch recorded it. */
+export interface StrengthSet extends PointRange {
+  seconds: number;
+  /** Category of the FIT profile (0 = bench press…); absent when the watch only guesses it. */
+  exercise?: number;
+  reps?: number;
+  weightKg?: number;
+}
+
+/** Position among the athlete's sessions of that sport up to that day (1 = the most). */
+export interface SessionPlace {
+  rank: number;
+  of: number;
 }
 
 export interface ActivityTotals {
@@ -1514,8 +1543,13 @@ export interface ActivityStreams {
   laps: ActivitySegment[];
   bests: BestEffort[];
   powerCurve: PowerBest[];
-  /** Position of its distance among the athlete's sessions of that sport up to that day (1 = the longest). */
-  longest?: { rank: number; of: number };
+  climbs?: ActivityClimb[];
+  /** Only with two or more: a single one is the whole session. */
+  sets?: StrengthSet[];
+  /** By its distance, by its climb and by its biggest single climb. */
+  longest?: SessionPlace;
+  mostAscent?: SessionPlace;
+  topClimb?: SessionPlace;
   speedZones?: ZoneTime;
   powerZones?: ZoneTime;
   /** Seconds in each 25 W band, from 0 W. */

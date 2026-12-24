@@ -25,18 +25,19 @@ const SATELLITE = { mapType: 'HYBRID' as AppleMaps.MapType, elevation: 'REALISTI
  * can move and zoom it. Flags at the start and at the end.
  */
 export function RouteMap(props: RouteMapProps) {
-  const { polyline, sport, lines, stretch, cursor, satellite = false } = props;
+  const { polyline, sport, lines, stretch, cursor, satellite = false, size } = props;
+  const aspect = size ? size.width / size.height : ASPECT;
   const theme = useTheme();
   const map = useMemo(() => {
     const points = polyline ? decodePolyline(polyline) : [];
-    const camera = routeCamera(points, ASPECT);
+    const camera = routeCamera(points, aspect);
     if (!camera) return null;
     return {
       camera: { coordinates: { latitude: camera.lat, longitude: camera.lng }, zoom: camera.zoom },
       coordinates: coordinatesOf(points),
       cursorM: (360 / 2 ** camera.zoom) * DEG_M * CURSOR_SIZE,
     };
-  }, [polyline]);
+  }, [polyline, aspect]);
   const color = theme.sport(sport).base;
   const route = useMemo(() => {
     if (!map) return [];
@@ -49,7 +50,7 @@ export function RouteMap(props: RouteMapProps) {
   const last = map.coordinates[map.coordinates.length - 1];
   const read = stretch ? coordinatesOf(stretch) : null;
   return (
-    <View style={[styles.box, { backgroundColor: theme.colors.surfaceAlt }]} accessibilityLabel="Mapa del recorrido">
+    <View style={[size ?? styles.card, styles.box, { backgroundColor: theme.colors.surfaceAlt }]} accessibilityLabel="Mapa del recorrido">
       <AppleMaps.View
         style={StyleSheet.absoluteFill}
         cameraPosition={map.camera}
@@ -67,5 +68,6 @@ export function RouteMap(props: RouteMapProps) {
 }
 
 const styles = StyleSheet.create({
-  box: { aspectRatio: ASPECT, borderRadius: radius.md, overflow: 'hidden' },
+  box: { overflow: 'hidden' },
+  card: { aspectRatio: ASPECT, borderRadius: radius.md },
 });

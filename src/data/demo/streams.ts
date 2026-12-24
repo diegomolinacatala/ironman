@@ -6,7 +6,7 @@
  * Only sessions the demo says came from the watch: one marked done by hand has none, as in the app,
  * and one read from Apple Salud has the heart rate the iPhone gave.
  */
-import { buildActivityStreams, type ActivityFile, type ActivitySample, type LapMark, type PoolLength } from '@/domain/activityStreams';
+import { MIN_ASCENT_M, buildActivityStreams, type ActivityFile, type ActivitySample, type LapMark, type PoolLength } from '@/domain/activityStreams';
 import { addDays } from '@/domain/dates';
 import type { ActivityDetail, ActivityHeart, ActivityStreams, Intensity, NumberRange, Thresholds, Workout, ZoneTime } from '@/domain/types';
 import { stepIntensity, zoneTargets } from '@/domain/zones';
@@ -182,6 +182,13 @@ export function demoDetailFor(db: DemoDb, w: Workout, mine: boolean): ActivityDe
   const { streams } = series;
   const metres = w.completed?.distanceM ?? 0;
   const longer = before.flatMap((x) => x.completed?.distanceM ?? []);
+  const placeBy = (of: (s: ActivityStreams) => number) => {
+    const own = of(streams);
+    const rest = others.map((o) => of(o.streams)).filter((v) => v > 0);
+    return own > 0 ? { rank: 1 + rest.filter((v) => v > own).length, of: 1 + rest.length } : undefined;
+  };
+  const mostAscent = placeBy(({ totals }) => ((totals.ascentM ?? 0) >= MIN_ASCENT_M ? (totals.ascentM ?? 0) : 0));
+  const topClimb = placeBy(({ climbs = [] }) => Math.max(0, ...climbs.map((c) => c.gainM)));
   const heart = shared ? series.heart : null;
   // Without the stops when the series is at hand, as in the charts.
   const secondsOf = (x: Workout) => (x.id === w.id ? streams : others.find((o) => o.workout.id === x.id)?.streams)?.totals.movingS ?? (x.completed?.durationMin ?? 0) * 60;
@@ -201,6 +208,8 @@ export function demoDetailFor(db: DemoDb, w: Workout, mine: boolean): ActivityDe
         return { ...p, rank: 1 + same.filter((s) => s.watts > p.watts).length, of: 1 + same.length, ...(recent.length > 0 ? { recentW: Math.max(...recent) } : {}) };
       }),
       ...(metres > 0 ? { longest: { rank: 1 + longer.filter((d) => d > metres).length, of: 1 + longer.length } } : {}),
+      ...(mostAscent ? { mostAscent } : {}),
+      ...(topClimb ? { topClimb } : {}),
       ...(mine ? {} : { speedZones: withoutBounds(streams.speedZones), powerZones: withoutBounds(streams.powerZones) }),
     },
     heart: heart && !mine ? { ...heart, zones: withoutBounds(heart.zones) } : heart,

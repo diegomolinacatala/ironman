@@ -1,7 +1,7 @@
 /** The tables of a session: splits, laps, best efforts, best power and the other times over its route. Pure. */
 import { formatDistance } from '@/domain/dates';
 import { formatDayMonth, formatDecimal, formatSigned } from '@/features/progress/format';
-import type { ActivityDetail, ActivitySegment, ActivityStreams, SameRouteSession, Sport, UUID } from '@/domain/types';
+import type { ActivityDetail, ActivitySegment, ActivityStreams, PointRange, SameRouteSession, Sport, UUID } from '@/domain/types';
 
 import { fixed, formatClock, readDistance, readSpeed, stretchOf, type Focus } from './streamModel';
 
@@ -54,6 +54,10 @@ function tableOf(cells: readonly Cell[], segments: readonly ActivitySegment[], r
 const speedOf = ({ distanceM, seconds, movingS = seconds }: ActivitySegment): number => (distanceM && movingS > 0 ? distanceM / movingS : 0);
 const whole = (v: number | null | undefined): string => (v === null || v === undefined ? '' : String(Math.round(v)));
 const speedTitle = (sport: Sport): string => (sport === 'run' || sport === 'swim' ? 'Ritmo' : 'Velocidad');
+/** The stretch of the charts a row stands for; none in a session saved without it. */
+const focusOf = ({ from, to }: Partial<PointRange>, label: string): Pick<TableRow, 'focus'> =>
+  from !== undefined && to !== undefined && to > from ? { focus: { from, to, label } } : {};
+
 /** Splits of a run as flat as a track say the same twice. */
 const HILLY_SPLIT_M = 8;
 
@@ -66,6 +70,9 @@ export function splitsTable(detail: ActivityDetail, sport: Sport): TableModel {
   const hilly = splits.some((s) => Math.abs(s.elevationM ?? 0) >= HILLY_SPLIT_M);
   let covered = 0;
   const ends = splits.map((s) => (covered += s.distanceM ?? 0));
+  let clock = 0;
+  /** Time on the clock at the end of each split. */
+  const passes = splits.map((s) => formatClock((clock += s.seconds)));
   const end = (i: number) => (sport === 'swim' ? formatDistance(ends[i], sport) : formatDecimal(ends[i] / 1000));
   return tableOf(
     [
@@ -81,7 +88,7 @@ export function splitsTable(detail: ActivityDetail, sport: Sport): TableModel {
       key: `split-${i}`,
       bar: fastest > 0 ? speeds[i] / fastest : 0,
       strong: full > 1 && i < full && speeds[i] === best,
-      focus: { ...stretchOf(detail, 'splits', i), label: `${sport === 'swim' ? '' : 'km '}${end(i)} · ${formatClock(splits[i].seconds)}` },
+      focus: { ...stretchOf(detail, 'splits', i), label: `${sport === 'swim' ? '' : 'km '}${end(i)} · ${formatClock(splits[i].seconds)}${i > 0 ? ` · paso ${passes[i]}` : ''}` },
     }),
   );
 }
@@ -91,19 +98,26 @@ const lapDistance = (m: number, sport: Sport): string => (sport === 'swim' || m 
 
 export function lapsTable(detail: ActivityDetail, sport: Sport): TableModel {
   const { laps } = detail.streams;
+  // Work and recovery told apart at a glance: by watts when there are, by pace or speed otherwise.
   const hasPower = laps.some((l) => l.powerW);
+  const efforts = laps.map((l) => (hasPower ? (l.powerW ?? 0) : speedOf(l)));
+  const hardest = Math.max(...efforts);
   return tableOf(
     [
-      { title: 'Vuelta', flex: 1, of: (_, i) => String(i + 1) },
-      { title: 'Distancia', flex: 1.5, of: (l) => (l.distanceM ? lapDistance(l.distanceM, sport) : '') },
-      { title: 'Tiempo', flex: 1.2, of: (l) => formatClock(l.seconds) },
+      { title: 'Vuelta', flex: 0.9, of: (_, i) => String(i + 1) },
       hasPower
-        ? { title: 'Vatios', flex: 1, of: (l) => whole(l.powerW) }
-        : { title: speedTitle(sport), flex: 1.2, of: (l) => (speedOf(l) > 0 ? readSpeed(speedOf(l), sport).value : '') },
-      { title: 'Pulso', flex: 1, of: (_, i) => whole(detail.heart?.laps[i]) },
+        ? { title: 'Vatios', flex: 2, of: (l) => whole(l.powerW) }
+        : { title: speedTitle(sport), flex: 2, of: (l) => (speedOf(l) > 0 ? readSpeed(speedOf(l), sport).value : '') },
+      { title: 'Distancia', flex: 1.4, of: (l) => (l.distanceM ? lapDistance(l.distanceM, sport) : '') },
+      { title: 'Tiempo', flex: 1.1, of: (l) => formatClock(l.seconds) },
+      { title: 'Pulso', flex: 0.9, of: (_, i) => whole(detail.heart?.laps[i]) },
     ],
     laps,
-    (i) => ({ key: `lap-${i}`, focus: { ...stretchOf(detail, 'laps', i), label: `vuelta ${i + 1} · ${formatClock(laps[i].seconds)}` } }),
+    (i) => ({
+      key: `lap-${i}`,
+      ...(hardest > 0 ? { bar: efforts[i] / hardest } : {}),
+      focus: { ...stretchOf(detail, 'laps', i), label: `vuelta ${i + 1} · ${formatClock(laps[i].seconds)}` },
+    }),
   );
 }
 
@@ -136,6 +150,108 @@ export function bestsTable({ bests }: ActivityStreams, sport: Sport): TableModel
       key: `best-${b.distanceM}`,
       cells: [effortName(b.distanceM, sport), formatClock(b.seconds), readSpeed(b.distanceM / b.seconds, sport).value, ...(ranked ? [places[i]] : [])],
       strong: b.rank === 1 && places[i] !== '',
+      ...focusOf(b, `${effortName(b.distanceM, sport)} · ${formatClock(b.seconds)}`),
+    })),
+  };
+}
+
+/** Metres won from which Strava grades a climb: its length × gradient, 8000 m·% for the fourth, is 100 × the climb. */
+const CATEGORIES: readonly (readonly [number, string])[] = [
+  [800, 'Especial'],
+  [640, '1.ª'],
+  [320, '2.ª'],
+  [160, '3.ª'],
+  [80, '4.ª'],
+];
+
+export const climbCategory = (gainM: number): string => CATEGORIES.find(([least]) => gainM >= least)?.[1] ?? '';
+
+export function climbsTable({ climbs = [], distanceM = [] }: ActivityStreams, sport: Sport): TableModel {
+  const graded = climbs.some((c) => climbCategory(c.gainM) !== '');
+  return {
+    columns: [
+      { title: 'Km', flex: 0.9 },
+      { title: 'Distancia', flex: 1.2 },
+      { title: 'Pendiente', flex: 1.3 },
+      { title: 'Tiempo', flex: 1.1 },
+      ...(graded ? [{ title: 'Categoría', flex: 1.3 }] : []),
+    ],
+    rows: climbs.map((c, i) => ({
+      key: `climb-${i}`,
+      cells: [
+        fixed((distanceM[c.from] ?? 0) / 1000),
+        lapDistance(c.distanceM, sport),
+        `${fixed((c.gainM / c.distanceM) * 100)} %`,
+        formatClock(c.seconds),
+        ...(graded ? [climbCategory(c.gainM)] : []),
+      ],
+      ...focusOf(c, `+${c.gainM} m · ${formatClock(c.seconds)} · ${Math.round((c.gainM / Math.max(1, c.seconds)) * 3600)} m/h`),
+    })),
+  };
+}
+
+/** Exercise categories of the FIT profile; the machines and the sports of the list are not sets of the gym. */
+const EXERCISES: Record<number, string> = {
+  0: 'Press de banca',
+  1: 'Gemelos',
+  2: 'Cardio',
+  3: 'Paseo con peso',
+  4: 'Leñador',
+  5: 'Core',
+  6: 'Abdominales',
+  7: 'Curl de bíceps',
+  8: 'Peso muerto',
+  9: 'Aperturas',
+  10: 'Puente de glúteo',
+  11: 'Estabilidad de cadera',
+  12: 'Kettlebell',
+  13: 'Extensión lumbar',
+  14: 'Elevación lateral',
+  15: 'Curl femoral',
+  16: 'Elevación de piernas',
+  17: 'Zancada',
+  18: 'Halterofilia',
+  19: 'Plancha',
+  20: 'Pliometría',
+  21: 'Dominada',
+  22: 'Flexiones',
+  23: 'Remo',
+  24: 'Press de hombro',
+  25: 'Estabilidad de hombro',
+  26: 'Encogimientos',
+  27: 'Abdominales',
+  28: 'Sentadilla',
+  29: 'Cuerpo entero',
+  30: 'Tríceps',
+  31: 'Calentamiento',
+  37: 'Bandas elásticas',
+  38: 'Cuerdas',
+  44: 'Saco de arena',
+  45: 'Trineo',
+  49: 'Suspensión',
+};
+
+export function setsTable({ sets = [] }: ActivityStreams): TableModel {
+  const names = sets.map((s) => (s.exercise === undefined ? '' : (EXERCISES[s.exercise] ?? '')));
+  const [named, weighed] = [names.some(Boolean), sets.some((s) => s.weightKg)];
+  return {
+    columns: [
+      { title: 'Serie', flex: 0.8 },
+      ...(named ? [{ title: 'Ejercicio', flex: 2.2 }] : []),
+      { title: 'Repeticiones', flex: 1.6 },
+      ...(weighed ? [{ title: 'Peso', flex: 1 }] : []),
+      { title: 'Tiempo', flex: 1 },
+    ],
+    rows: sets.map((s, i) => ({
+      key: `set-${i}`,
+      cells: [
+        String(i + 1),
+        ...(named ? [names[i]] : []),
+        whole(s.reps),
+        ...(weighed ? [s.weightKg ? `${formatDecimal(s.weightKg)} kg` : ''] : []),
+        formatClock(s.seconds),
+      ],
+      ...focusOf(s, [`serie ${i + 1}`, names[i], formatClock(s.seconds)].filter(Boolean).join(' · ')),
     })),
   };
 }
@@ -171,6 +287,7 @@ export function powerTable({ powerCurve }: ActivityStreams, weightKg?: number | 
         ...(ranked ? [places[i]] : []),
       ],
       strong: p.rank === 1 && places[i] !== '',
+      ...focusOf(p, `${durationName(p.seconds)} · ${p.watts} W`),
     })),
   };
 }
@@ -200,12 +317,14 @@ export function routeTable(sessions: readonly SameRouteSession[], currentId: UUI
 }
 
 /** The one line worth reading first: «La más larga de 14 · mejor marca en 10 km»; null without anything to tell. */
-export function highlight({ longest, bests, powerCurve }: ActivityStreams, sport: Sport): string | null {
-  const first = (b: { rank?: number; of?: number }) => b.rank === 1 && placeText(b) !== '';
+export function highlight({ longest, mostAscent, topClimb, bests, powerCurve }: ActivityStreams, sport: Sport): string | null {
+  const first = (b: { rank?: number; of?: number } = {}) => b.rank === 1 && placeText(b) !== '';
   const best = [...bests].reverse().find(first);
   const power = [...powerCurve].reverse().find((p) => first(p) && p.seconds >= 60);
   const parts = [
-    longest && first(longest) ? `la más larga de ${longest.of}` : null,
+    first(longest) ? `la más larga de ${longest?.of}` : null,
+    first(mostAscent) ? `la de más desnivel de ${mostAscent?.of}` : null,
+    first(topClimb) ? `la mayor subida de ${topClimb?.of}` : null,
     best ? `mejor marca en ${effortName(best.distanceM, sport).toLowerCase()}` : null,
     power ? `mejores ${durationName(power.seconds)}, ${power.watts} W` : null,
   ].filter((p): p is string => p !== null);

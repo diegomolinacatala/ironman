@@ -193,3 +193,60 @@ test('zone bounds: ascending, by sport, none for the pulse in the water', () => 
   expect(zoneBounds('power', 'run', THRESHOLDS)).toBeNull();
   expect(zoneTime([100, null, 140, 200], 5, [120, 140, 160, 180])?.seconds).toEqual([5, 0, 5, 0, 5]);
 });
+
+test('climbs: from the valley to the top, through a short dip; not a false flat nor a small hill', () => {
+  // 1 km flat, 2 km at 6 % with a dip of 5 m in the middle, 2 km at 1 %, down, and 400 m at 6 %.
+  const legs: [number, number][] = [[1000, 0], [1000, 0.06], [100, -0.05], [900, 0.06], [2000, 0.01], [2000, -0.05], [400, 0.06], [600, 0]];
+  const heightAt = (m: number) => {
+    let left = m;
+    return legs.reduce((h, [length, slope]) => {
+      const run = Math.min(length, Math.max(0, left));
+      left -= length;
+      return h + run * slope;
+    }, 50);
+  };
+  const { streams } = built({ sport: 'bike', file: { samples: samples(1601, (s) => ({ speedMps: 5, distanceM: 5 * s, altitudeM: heightAt(5 * s) })) } });
+  expect(streams.climbs).toHaveLength(1);
+  const [climb] = streams.climbs ?? [];
+  expect(climb.distanceM).toBeCloseTo(2000, -2);
+  expect(climb.gainM).toBeCloseTo(109, -1);
+  expect(climb.seconds).toBeCloseTo(400, -2);
+  expect(streams.distanceM?.[climb.from]).toBeCloseTo(1000, -2);
+  expect(streams.distanceM?.[climb.to]).toBeCloseTo(3000, -2);
+});
+
+test('height won with the watch paused (a lift) is nobody’s climb', () => {
+  const at = (height: number, from: number) => (s: number) => ({ speedMps: 5, distanceM: 5 * (s - from), altitudeM: height });
+  const { streams } = built({ sport: 'bike', file: { samples: [...samples(400, at(20, 0)), ...samples(400, at(150, 2000), 2400)] } });
+  expect(streams.climbs).toBeUndefined();
+  expect(streams.altitudeM?.filter((a) => a !== 20 && a !== 150)).toEqual([]);
+});
+
+test('a best effort says where it was', () => {
+  // The third kilometre is the fast one.
+  const speed = (s: number) => (s >= 500 && s < 700 ? 5 : 4);
+  let metres = 0;
+  const { streams } = built({ sport: 'run', file: { samples: samples(1000, (s) => ({ speedMps: speed(s), distanceM: (metres += speed(s)) })) } });
+  const best = streams.bests.find((b) => b.distanceM === 1000);
+  expect([best?.seconds, (best?.from ?? 0) * streams.stepS, (best?.to ?? 0) * streams.stepS]).toEqual([200, 495, 700]);
+});
+
+test('a length the watch counts twice gives no best effort nor strokes', () => {
+  const times = [60, 60, 30, 30, 60, 60];
+  const lengths = times.map((seconds, i) => ({ startT: T0 + times.slice(0, i).reduce((a, b) => a + b, 0), seconds, strokes: seconds / 3 }));
+  const { streams } = built({ sport: 'swim', file: { samples: samples(300, () => ({ hr: 130 })), lengths, poolLengthM: 50 } });
+  expect(streams.distanceM?.at(-1)).toBeGreaterThan(290);
+  expect(streams.bests.map((b) => [b.distanceM, b.seconds])).toEqual([[100, 120]]);
+  expect(streams.totals).toMatchObject({ strokesPerLength: 20, swolf: 80 });
+});
+
+test('the sets of the gym; a single one is the whole session', () => {
+  const file = { samples: samples(600, () => ({ hr: 110 })) };
+  const sets = [{ startT: T0 + 300, seconds: 45, exercise: 28, reps: 10, weightKg: 60 }, { startT: T0 + 60, seconds: 40, reps: 12 }];
+  const { streams } = built({ sport: 'strength', file: { ...file, sets } });
+  expect(streams.sets).toEqual([
+    { seconds: 40, reps: 12, from: 12, to: 20 },
+    { seconds: 45, exercise: 28, reps: 10, weightKg: 60, from: 60, to: 69 },
+  ]);
+  expect(built({ sport: 'strength', file: { ...file, sets: sets.slice(1) } }).streams.sets).toBeUndefined();
+});

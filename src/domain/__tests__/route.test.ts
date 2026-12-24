@@ -71,6 +71,13 @@ describe('route', () => {
     const wide = routeCamera([{ lat: 39.47, lng: -0.5 }, { lat: 39.471, lng: -0.3 }], 16 / 9);
     expect(360 / 2 ** (wide?.zoom ?? 0)).toBeCloseTo((1.35 * 0.2 * Math.cos((39.4705 * Math.PI) / 180) * 9) / 16, 4);
     expect(360 / 2 ** (routeCamera([{ lat: 1, lng: 1 }, { lat: 1, lng: 1 }], 16 / 9)?.zoom ?? 0)).toBeCloseTo(0.0027, 4);
+    // On its own screen the box is tall: a wide track fills the width, a tall one the height.
+    const [wideFull, tallFull] = [
+      [{ lat: 39.47, lng: -0.5 }, { lat: 39.471, lng: -0.3 }],
+      [{ lat: 39.4, lng: -0.37 }, { lat: 39.6, lng: -0.371 }],
+    ].map((points) => 360 / 2 ** (routeCamera(points, 0.5)?.zoom ?? 0));
+    expect(wideFull).toBeCloseTo(1.35 * 0.2, 4);
+    expect((tallFull * Math.cos((39.5 * Math.PI) / 180)) / 0.5).toBeCloseTo(1.35 * 0.2, 4);
     expect(routeCamera([{ lat: 1, lng: 1 }], 16 / 9)).toBeNull();
   });
 });

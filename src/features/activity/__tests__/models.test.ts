@@ -5,7 +5,7 @@ import type { ActivityDetail } from '@/domain/types';
 import { colouredLines, mapStyles, placeOnTrack, rangeOf, readOnTrack, shades } from '../mapModel';
 import { powerBands, powerCurveModel } from '../powerModel';
 import { axisTicks, averageSpeed, focusPlace, marks, meanIn, nearest, pointCount, positions, readSpeed, seriesModels, seriesSentence, smooth, stretchOf, zonesOf } from '../streamModel';
-import { bestsTable, durationName, effortName, highlight, lapsTable, placeText, powerTable, routeTable, splitsTable } from '../tableModel';
+import { bestsTable, climbCategory, climbsTable, durationName, effortName, highlight, lapsTable, placeText, powerTable, routeTable, setsTable, splitsTable } from '../tableModel';
 import { zoneRows } from '../zoneModel';
 import { THRESHOLDS, hillyRun, poolSwim, ride } from './fixtures';
 
@@ -31,7 +31,7 @@ describe('the charts of a session', () => {
     const pace = model(run, 'run', 'speed');
     expect(pace.figures.map((f) => [f.label, f.value, f.unit])).toEqual([['medio', '5:34', '/km'], ['más rápido', '5:33', '/km'], ['en llano', '5:03', '/km']]);
     const power = seriesModels(bike, 'bike', { normalizedPowerW: 214, intensityFactor: 0.856 }).find((m) => m.key === 'power');
-    expect(power?.figures.map((f) => `${f.label} ${f.value} ${f.unit}`)).toEqual(['media 210 W', 'normalizada 214 W', 'intensidad 86 %', 'máxima 260 W', 'trabajo 756 kJ']);
+    expect(power?.figures.map((f) => `${f.label} ${f.value} ${f.unit}`)).toEqual(['media 210 W', 'ponderada 214 W', 'intensidad 86 %', 'máxima 260 W', 'trabajo 756 kJ']);
   });
 
   test('uphill the pace on the flat is faster, downhill slower; on the flat there is no second line', () => {
@@ -131,7 +131,7 @@ describe('the tables', () => {
     expect(table.rows[0].cells[3]).toBe('+50');
     expect(table.rows[5].cells[3]).toBe('−50');
     expect(Math.max(...table.rows.map((r) => r.bar ?? 0))).toBe(1);
-    expect(table.rows[2].focus?.label).toMatch(/^km 3 · 5:3\d$/);
+    expect(table.rows[2].focus?.label).toMatch(/^km 3 · 5:3\d · paso 16:\d\d$/);
     expect(splitsTable(bike, 'bike').columns.map((c) => c.title)).toEqual(['Km', 'Velocidad', 'Vatios', 'Pulso']);
     expect(splitsTable({ ...swim, heart: null }, 'swim').columns.map((c) => c.title)).toEqual(['Metros', 'Ritmo']);
   });
@@ -145,14 +145,36 @@ describe('the tables', () => {
   test('a rest at the wall is in the clock of its split, not in its pace', () => {
     const splits = [{ seconds: 110, distanceM: 100 }, { seconds: 230, movingS: 110, distanceM: 100 }];
     const table = splitsTable({ ...swim, heart: null, streams: { ...swim.streams, splits } }, 'swim');
-    expect(table.rows.map((r) => [r.cells, r.focus?.label])).toEqual([[['100', '1:50'], '100 m · 1:50'], [['200', '1:50'], '200 m · 3:50']]);
+    expect(table.rows.map((r) => [r.cells, r.focus?.label])).toEqual([[['100', '1:50'], '100 m · 1:50'], [['200', '1:50'], '200 m · 3:50 · paso 5:40']]);
+  });
+
+  test('climbs: where, how long, how steep, and the category from 80 m on', () => {
+    expect([35, 80, 160, 320, 640, 800].map(climbCategory)).toEqual(['', '4.ª', '3.ª', '2.ª', '1.ª', 'Especial']);
+    const table = climbsTable(run.streams, 'run');
+    expect(table.columns.map((c) => c.title)).toEqual(['Km', 'Distancia', 'Pendiente', 'Tiempo', 'Categoría']);
+    const small = { ...run.streams, climbs: [{ from: 10, to: 30, distanceM: 700, gainM: 40, seconds: 180 }] };
+    expect(climbsTable(small, 'run').rows[0]).toMatchObject({ cells: ['0,2', '700 m', '5,7 %', '3:00'], focus: { from: 10, to: 30, label: '+40 m · 3:00 · 800 m/h' } });
+  });
+
+  test('sets: only the columns the watch filled', () => {
+    const sets = [{ from: 0, to: 8, seconds: 40, reps: 12 }, { from: 20, to: 28, seconds: 45, reps: 10, exercise: 28, weightKg: 62.5 }];
+    const table = setsTable({ ...run.streams, sets });
+    expect(table.columns.map((c) => c.title)).toEqual(['Serie', 'Ejercicio', 'Repeticiones', 'Peso', 'Tiempo']);
+    expect(table.rows.map((r) => r.cells)).toEqual([['1', '', '12', '', '0:40'], ['2', 'Sentadilla', '10', '62,5 kg', '0:45']]);
+    expect(setsTable({ ...run.streams, sets: sets.slice(0, 1) }).columns.map((c) => c.title)).toEqual(['Serie', 'Repeticiones', 'Tiempo']);
   });
 
   test('laps: watts when there are, pace or speed otherwise', () => {
-    expect(lapsTable(run, 'run').columns.map((c) => c.title)).toEqual(['Vuelta', 'Distancia', 'Tiempo', 'Ritmo', 'Pulso']);
-    expect(lapsTable(run, 'run').rows[1].cells).toEqual(['2', '3,00 km', '16:40', '5:33', '160']);
+    expect(lapsTable(run, 'run').columns.map((c) => c.title)).toEqual(['Vuelta', 'Ritmo', 'Distancia', 'Tiempo', 'Pulso']);
+    expect(lapsTable(run, 'run').rows[1].cells).toEqual(['2', '5:33', '3,00 km', '16:40', '160']);
     const laps = [{ seconds: 600, distanceM: 5000, powerW: 210 }, { seconds: 600, distanceM: 5200, powerW: 240 }];
-    expect(lapsTable({ ...bike, heart: null, streams: { ...bike.streams, laps } }, 'bike').rows[1].cells).toEqual(['2', '5,20 km', '10:00', '240']);
+    const rows = lapsTable({ ...bike, heart: null, streams: { ...bike.streams, laps } }, 'bike').rows;
+    expect(rows[1].cells).toEqual(['2', '240', '5,20 km', '10:00']);
+    expect(rows.map((r) => r.bar)).toEqual([210 / 240, 1]);
+    // A strength session has laps of time alone: no second column to draw a bar in.
+    const timed = lapsTable({ ...run, heart: null, streams: { ...run.streams, laps: [{ seconds: 60, distanceM: null }, { seconds: 90, distanceM: null }] } }, 'strength');
+    expect(timed.columns.map((c) => c.title)).toEqual(['Vuelta', 'Tiempo']);
+    expect(timed.rows.every((r) => r.bar === undefined)).toBe(true);
   });
 
   test('best efforts: names, and a place only when it means something', () => {
@@ -232,7 +254,7 @@ describe('the map', () => {
 
   test('the line can follow every series but the cadence, and the slope; a stop does not take the ramp', () => {
     const styles = mapStyles(seriesModels(run, 'run', {}), run.streams);
-    expect(styles.map((s) => s.title)).toEqual(['Pulso', 'Ritmo', 'Altitud', 'Pendiente']);
+    expect(styles.map((s) => s.title)).toEqual(['Pulso', 'Ritmo', 'Altitud', 'Pendiente', 'Tiempo']);
     const slope = styles[3];
     expect(slope.read(slope.values[20] ?? 0)).toEqual({ value: '5', unit: '%' });
     const [low] = rangeOf(mapStyles(seriesModels(swim, 'swim', {}), swim.streams).find((s) => s.key === 'speed')?.values ?? []);

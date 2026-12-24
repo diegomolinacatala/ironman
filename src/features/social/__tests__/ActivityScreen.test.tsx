@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import ActivityScreen from '@/app/activity/[id]';
 import type { FeedActivity } from '@/domain/types';
@@ -7,13 +7,15 @@ import { hillyRun } from '@/features/activity/__tests__/fixtures';
 
 let mockActivity: FeedActivity | null = null;
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useLocalSearchParams: () => ({ id: 'e1' }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ router: { push: (href: unknown) => mockPush(href) }, useLocalSearchParams: () => ({ id: 'e1' }) }));
 jest.mock(
   'react-native-safe-area-context',
   () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
 );
 jest.mock('@/data/queries', () => ({
   useFeedActivity: () => ({ data: mockActivity, isLoading: false, isError: false, error: null, refetch: jest.fn() }),
+  useFriends: () => ({ data: [{ status: 'accepted', profile: { id: 'a', displayName: 'Álex', avatarUrl: null } }] }),
 }));
 
 jest.setTimeout(30_000);
@@ -44,9 +46,11 @@ describe('a friend’s activity', () => {
     await render(<ActivityScreen />);
     expect(screen.getByText("Previsto 35' · hecho 33'")).toBeTruthy();
     expect(screen.getByLabelText('Mapa del recorrido')).toBeTruthy();
-    expect(headings()).toEqual(['Rodaje con cuestas', 'Pulso', 'Ritmo', 'Cadencia', 'Altitud', 'Parciales', 'Vueltas', 'Mejores marcas']);
+    expect(headings()).toEqual(['Rodaje con cuestas', 'Pulso', 'Ritmo', 'Cadencia', 'Altitud', 'Parciales', 'Vueltas', 'Subidas', 'Mejores marcas']);
     // Nothing about who sees it: that is the athlete's own business.
     expect(screen.queryByText(/amigos|Solo lo ves/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver a Álex' }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/friends/[id]', params: { id: 'a' } });
   });
 
   test('without their heart rate everything else is there, and nothing hints at it', async () => {

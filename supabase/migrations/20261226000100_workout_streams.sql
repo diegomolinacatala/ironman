@@ -18,7 +18,7 @@ create table if not exists public.workout_streams (
   user_id uuid not null references public.profiles (id) on delete cascade,
   source text not null check (source in ('garmin', 'coros', 'healthkit')),
   streams jsonb not null check (jsonb_typeof(streams) = 'object' and octet_length(streams::text) <= 131072),
-  -- [{distanceM, seconds}, …, {seconds, watts}, …]
+  -- [{distanceM, seconds, from, to}, …, {seconds, watts, from, to}, …, {ascentM}, {climbM}]
   bests jsonb not null default '[]' check (jsonb_typeof(bests) = 'array' and jsonb_array_length(bests) <= 40),
   heart jsonb check (heart is null or (jsonb_typeof(heart) = 'object' and octet_length(heart::text) <= 32768)),
   updated_at timestamptz not null default now()
@@ -55,13 +55,15 @@ as $$
   ),
   mine as (
     select b.value, private.jsonb_number(b.value -> 'distanceM') as metres,
-      private.jsonb_number(b.value -> 'seconds') as seconds, private.jsonb_number(b.value -> 'watts') as watts
+      private.jsonb_number(b.value -> 'seconds') as seconds, private.jsonb_number(b.value -> 'watts') as watts,
+      private.jsonb_number(b.value -> 'ascentM') as ascent, private.jsonb_number(b.value -> 'climbM') as climb
     from target t
     cross join lateral jsonb_array_elements(t.bests) b
   ),
   others as (
     select w.date, private.jsonb_number(b.value -> 'distanceM') as metres,
-      private.jsonb_number(b.value -> 'seconds') as seconds, private.jsonb_number(b.value -> 'watts') as watts
+      private.jsonb_number(b.value -> 'seconds') as seconds, private.jsonb_number(b.value -> 'watts') as watts,
+      private.jsonb_number(b.value -> 'ascentM') as ascent, private.jsonb_number(b.value -> 'climbM') as climb
     from target t
     join public.workout_streams s on s.user_id = t.user_id and s.workout_id <> t.workout_id
     join public.workouts w on w.id = s.workout_id and w.sport = t.sport and w.date <= t.date and w.status = 'completed'
@@ -91,13 +93,22 @@ as $$
       -- Best power over each duration, also against the six weeks before.
       'powerCurve', coalesce((
         select jsonb_agg(m.value || jsonb_build_object(
-          'rank', 1 + (select count(*) from others o where o.metres is null and o.seconds = m.seconds and o.watts > m.watts),
+          'rank', 1 + (select count(*) from others o where o.watts > m.watts and o.seconds = m.seconds),
           'of', 1 + (select count(*) from others o where o.metres is null and o.seconds = m.seconds),
           'recentW', (select max(o.watts) from others o where o.metres is null and o.seconds = m.seconds and o.date >= t.date - 42)
         ) order by m.seconds)
         from mine m where m.watts is not null
       ), '[]'::jsonb),
-      'longest', (select l.place from longest l where (l.place ->> 'of')::int > 0)
+      'longest', (select l.place from longest l where (l.place ->> 'of')::int > 0),
+      -- The most climbing and the biggest climb, among the sessions that have one.
+      'mostAscent', (
+        select jsonb_build_object('rank', 1 + (select count(*) from others o where o.ascent > m.ascent), 'of', 1 + (select count(*) from others o where o.ascent is not null))
+        from mine m where m.ascent is not null limit 1
+      ),
+      'topClimb', (
+        select jsonb_build_object('rank', 1 + (select count(*) from others o where o.climb > m.climb), 'of', 1 + (select count(*) from others o where o.climb is not null))
+        from mine m where m.climb is not null limit 1
+      )
     ),
     'heart',
     case when p_heart then case when p_own then t.heart else t.heart #- '{zones,bounds}' end end
