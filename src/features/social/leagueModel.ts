@@ -24,11 +24,14 @@ function nota(avg: number | null): string | null {
 export interface LeagueRow {
   title: string;
   subtitle: string;
-  value: string;
+  value?: string;
 }
 
 export function leagueRow(e: LeagueEntry, myId: UUID | null): LeagueRow {
-  const name = e.profile.id === myId ? 'Tú' : e.profile.displayName || `@${e.profile.username}`;
+  const isMe = e.profile.id === myId;
+  const name = isMe ? 'Tú' : e.profile.displayName || `@${e.profile.username}`;
+  // Privacy: injured and short friends read the same, or LEAGUE_RULES under the list would give the injury away.
+  if (!isMe && e.status !== 'ranked') return { title: name, subtitle: 'Esta semana no cuenta' };
   if (e.status === 'excused') return { title: name, subtitle: 'Lesión o enfermedad: esta semana no cuenta', value: 'De baja' };
   if (e.status === 'short') {
     const done = e.due > 0 ? `${e.completed} de ${e.due} sesiones` : 'Sin plan esa semana';

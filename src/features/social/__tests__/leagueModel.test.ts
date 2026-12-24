@@ -24,15 +24,25 @@ describe('league texts', () => {
     expect(leagueWeek('2026-12-27')).toBe(W);
   });
 
-  test('rows: place and points, the minimum, and an injured week', () => {
+  test('rows: place and points, and my own week without points says why', () => {
     const league = buildLeague([row('me', 3, 3), row('alex', 6, 5), row('me', 3, 3, { weekStart: '2026-12-07' })], W);
     expect(leagueRow(league[0]!, 'me')).toEqual({ title: '1. Tú', subtitle: '3 de 3 · nota 90 · racha de 2 semanas · El más constante', value: '91 pts' });
     expect(leagueRow(league[1]!, 'me')).toEqual({ title: '2. Álex', subtitle: '5 de 6 · nota 90', value: '88 pts' });
     expect(groupLine(league)).toBe('Entre todos: 8 de 9 sesiones');
-    const [short] = buildLeague([row('alex', 5, 1)], W);
-    expect(leagueRow(short!, 'me')).toEqual({ title: 'Álex', subtitle: '1 de 5 sesiones. Hacen falta 3 para puntuar', value: 'Sin puntuar' });
-    const [off] = buildLeague([row('alex', 5, 0, { excused: 5, excusedDays: 7 })], W);
+    const [short] = buildLeague([row('me', 5, 1)], W);
+    expect(leagueRow(short!, 'me')).toEqual({ title: 'Tú', subtitle: '1 de 5 sesiones. Hacen falta 3 para puntuar', value: 'Sin puntuar' });
+    const [off] = buildLeague([row('me', 5, 0, { excused: 5, excusedDays: 7 })], W);
     expect(leagueRow(off!, 'me').value).toBe('De baja');
+  });
+
+  test('a friend who was injured or ill reads exactly like one who did not reach the minimum', () => {
+    const [off] = buildLeague([row('alex', 5, 1, { excused: 4, excusedDays: 7 })], W);
+    const [short] = buildLeague([row('alex', 5, 1)], W);
+    expect([off!.status, short!.status]).toEqual(['excused', 'short']);
+    expect(leagueRow(off!, 'me')).toEqual({ title: 'Álex', subtitle: 'Esta semana no cuenta' });
+    expect(leagueRow(off!, 'me')).toEqual(leagueRow(short!, 'me'));
+    // Session not loaded yet: nobody is me, so nobody's reason shows.
+    expect(leagueRow(off!, null)).toEqual(leagueRow(short!, null));
   });
 
   test('the podium takes the ranked top three; my row goes apart when I am not on it, and never says last', () => {
