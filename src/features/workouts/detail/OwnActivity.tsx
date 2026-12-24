@@ -49,7 +49,7 @@ export function OwnActivity({ workout, athlete, scrollRef }: OwnActivityProps) {
   if (!done || !workout.completed) return null;
   const detail = streams.data;
   const shared = profile?.visibility === 'full' && profile.shareHeartRate !== false;
-  // COROS only gives the file of a session to who allows it (Tú › Conexiones › COROS).
+  // COROS only gives the file of a session to who allows it (Tú › Reloj).
   const corosOff = detail === null && profile != null && !profile.corosFiles && completedSourceLabel(workout) === 'Desde COROS';
   return (
     <>
@@ -74,7 +74,7 @@ export function OwnActivity({ workout, athlete, scrollRef }: OwnActivityProps) {
       {streams.error && !detail ? (
         <ErrorNotice message={errorMessage(streams.error, 'No se han podido cargar las gráficas.')} onRetry={() => void streams.refetch()} />
       ) : null}
-      {corosOff ? <TextLink label="Traer pulso y recorrido de COROS" href="/settings/coros" /> : null}
+      {corosOff ? <TextLink label="Traer pulso y recorrido de COROS" href="/settings/integrations" /> : null}
     </>
   );
 }

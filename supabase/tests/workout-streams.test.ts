@@ -150,6 +150,9 @@ describe('a session along its time', () => {
       await assert.rejects(save(alex, id, bad), /no válido/, JSON.stringify(bad)?.slice(0, 60));
     }
     assert.equal((await save(alex, id, { ...HEART, extra: 'x', zones: { seconds: [1, 2], bounds: [] } }))[0]?.ok, true);
+    const [{ completed }] = await t.asUser<{ completed: Record<string, unknown> }>(alex, 'select completed from public.workouts where id = $1', [id]);
+    assert.ok(Date.parse(String(completed.streamsAt)) > 0, 'read once');
+    assert.equal(completed.durationMin, 40);
     const { zones: _zones, ...clean } = HEART;
     assert.deepEqual((await own(alex, id))?.heart, clean, 'only the known fields, and no broken zones');
     await t.admin(`update public.workout_streams set source = 'garmin' where workout_id = $1`, [id]);

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/data/context';
-import { useDisconnectCoros, useIntegrations, useStartCorosConnect, useSyncCoros } from '@/data/queries';
+import { useDisconnectCoros, useIntegrations, useProfile, useStartCorosConnect, useSyncCoros, useUpdateProfile } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
 import { Button, ErrorNotice, Loading, Text, haptics, space } from '@/ui';
 
@@ -11,6 +11,7 @@ import { confirmAction } from './confirm';
 import { COROS_RETURN_URL, corosConnection, corosDirectView, corosReturnMessage } from './corosDirectModel';
 import { formatRelativeTime } from './format';
 import { IntegrationCard } from './IntegrationCard';
+import { SwitchRow } from './SwitchRow';
 
 /**
  * COROS through the official COROS MCP: the athlete authorizes once on the COROS page and
@@ -24,6 +25,8 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
   const start = useStartCorosConnect();
   const sync = useSyncCoros();
   const disconnect = useDisconnectCoros();
+  const files = useProfile().data?.corosFiles === true;
+  const update = useUpdateProfile();
   const returned = corosReturnMessage(returnUrl);
   const [message, setMessage] = useState<string | null>(returned?.ok ? returned.message : null);
   const [error, setError] = useState<string | null>(returned && !returned.ok ? returned.message : null);
@@ -32,6 +35,9 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
     setError(null);
     setMessage(null);
     try {
+      // COROS only gives the file of a session to who asks for it: this button does, with the text above it.
+      // Renewing a connection leaves the choice made below as it is.
+      if (!view.isConnected) await update.mutateAsync({ corosFiles: true });
       const url = await start.mutateAsync();
       // Demo mode connects at once (no URL); otherwise COROS sends the athlete back to the app.
       if (mode !== 'demo' && url) {
@@ -67,6 +73,16 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
     }
   };
 
+  const onFiles = async (corosFiles: boolean) => {
+    setError(null);
+    try {
+      await update.mutateAsync({ corosFiles });
+    } catch (err) {
+      logger.warn('coros files update failed', err);
+      setError(errorMessage(err, 'No se pudo guardar. Inténtalo de nuevo.'));
+    }
+  };
+
   const onDisconnect = async () => {
     const ok = await confirmAction({
       title: '¿Desconectar COROS?',
@@ -88,8 +104,8 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
   return (
     <IntegrationCard icon="watch" title="Conexión directa" status={{ tone: view.tone, label: view.label }}>
       <Text variant="callout" color="textMuted">
-        Entras con tu cuenta de COROS una vez y traemos solos, dos veces al día, tus entrenos (con distancia, pulso y carga) y tu
-        sueño, VFC, pulso en reposo y recuperación. Sin Apple Salud ni Claude.
+        Entras con tu cuenta de COROS una vez y traemos solos, dos veces al día, tus entrenos (con el recorrido y el pulso, ritmo,
+        potencia y altitud de principio a fin) y tu sueño, VFC, pulso en reposo y recuperación. Sin Apple Salud ni Claude.
       </Text>
       {integrations.isLoading ? (
         <Loading label="Comprobando conexión" />
@@ -113,9 +129,19 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
               icon="externalLink"
               size="lg"
               fullWidth
-              loading={start.isPending}
+              loading={start.isPending || (update.isPending && !view.isConnected)}
               onPress={() => void onConnect()}
             />
+          ) : null}
+          {view.isConnected ? (
+            <View style={styles.flush}>
+              <SwitchRow
+                title="Recorrido y gráficas de cada entreno"
+                value={files}
+                disabled={update.isPending}
+                onChange={(on) => void onFiles(on)}
+              />
+            </View>
           ) : null}
           {view.isConnected ? (
             <View style={styles.actions}>
@@ -140,5 +166,7 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
 
 const styles = StyleSheet.create({
   panel: { gap: space.md },
+  // The row brings the padding of a list; the card already has its own.
+  flush: { marginHorizontal: -space.lg },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

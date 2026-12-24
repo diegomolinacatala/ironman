@@ -11,10 +11,15 @@ import IntegrationsScreen from '@/app/settings/integrations';
 import NotificationSettingsScreen from '@/app/settings/notifications';
 import ProfileSettingsScreen from '@/app/settings/profile';
 import { addDays, todayISO } from '@/domain/dates';
-import type { CreatedToken, PersonalToken, Profile } from '@/domain/types';
+import type { CreatedToken, IntegrationStatus, PersonalToken, Profile } from '@/domain/types';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
-const mockState: { mode: 'demo' | 'supabase'; tokens: PersonalToken[]; profile: Profile | null } = { mode: 'supabase', tokens: [], profile: null };
+const mockState: { mode: 'demo' | 'supabase'; tokens: PersonalToken[]; profile: Profile | null; integrations: IntegrationStatus[] } = {
+  mode: 'supabase',
+  tokens: [],
+  profile: null,
+  integrations: [],
+};
 /** EXPO_PUBLIC_AI_COACH: off by default, as in the app. */
 const mockEnvFlags = { aiCoachEnabled: false };
 
@@ -149,7 +154,7 @@ jest.mock('@/data/queries', () => {
     useTokens: () => ({ data: mockState.tokens, isLoading: false, isError: false, refetch: jest.fn() }),
     useCreateToken: () => mutation(mockCreateToken),
     useRevokeToken: () => mutation(mockRevokeToken),
-    useIntegrations: () => ({ data: [], isLoading: false, isError: false, refetch: jest.fn() }),
+    useIntegrations: () => ({ data: mockState.integrations, isLoading: false, isError: false, refetch: jest.fn() }),
     useMetrics: () => ({ data: [], isLoading: false, isError: false }),
     // The bedtime reminder (stress costing sleep) reads the last days' check-ins and exams.
     useCheckins: () => ({ data: [], isLoading: false, isError: false }),
@@ -188,6 +193,7 @@ beforeEach(() => {
   mockState.mode = 'supabase';
   mockState.tokens = [];
   mockState.profile = mockProfile;
+  mockState.integrations = [];
   mockHealth.available = true;
   mockHealth.enabled = false;
   mockHealth.lastSync = null;
@@ -361,6 +367,29 @@ describe('Tu reloj › COROS', () => {
     );
     expect(mockStartCoros).toHaveBeenCalled();
     expect(await screen.findByText('COROS conectado. Hemos traído tus últimas cuatro semanas.')).toBeTruthy();
+    // The button says what it brings and asks for it before the first sync.
+    expect(screen.getByText(/con el recorrido y el pulso, ritmo, potencia y altitud/)).toBeTruthy();
+    expect(mockUpdateProfile.mock.calls).toEqual([[{ corosFiles: true }]]);
+    expect(mockUpdateProfile.mock.invocationCallOrder[0]).toBeLessThan(mockStartCoros.mock.invocationCallOrder[0]!);
+  });
+
+  test('COROS connected from before: the files are off until asked for, and renewing the connection does not turn them on', async () => {
+    const connection: IntegrationStatus = { provider: 'coros_mcp', state: 'connected', expiresAt: null, lastSyncAt: null, lastError: null };
+    mockState.profile = { ...mockProfile, watchBrand: 'coros' };
+    mockState.integrations = [connection];
+    await render(<IntegrationsScreen />);
+    const row = screen.getByRole('switch', { name: 'Recorrido y gráficas de cada entreno' });
+    expect(row.props.value).toBe(false);
+    await fireEvent(row, 'valueChange', true);
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ corosFiles: true }));
+
+    await screen.unmount();
+    mockUpdateProfile.mockClear();
+    mockState.integrations = [{ ...connection, state: 'expired' }];
+    await render(<IntegrationsScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a conectar COROS' }));
+    await waitFor(() => expect(mockStartCoros).toHaveBeenCalled());
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
   });
 
   test('COROS card, connected: last read, «Sincronizar» and the step-by-step guide', async () => {
@@ -528,6 +557,26 @@ describe('Disponibilidad', () => {
 });
 
 describe('Perfil', () => {
+  test('each one can stop sharing their heart rate; the other two levels never carry it', async () => {
+    await render(<ProfileSettingsScreen />);
+    const row = screen.getByRole('switch', { name: 'Compartir mi pulso' });
+    expect(row.props.value).toBe(true);
+    await fireEvent(row, 'valueChange', false);
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ shareHeartRate: false }));
+
+    await screen.unmount();
+    mockState.profile = { ...mockProfile, shareHeartRate: false };
+    await render(<ProfileSettingsScreen />);
+    expect(screen.getByRole('switch', { name: 'Compartir mi pulso' }).props.value).toBe(false);
+    expect(screen.getByText('Solo lo ves tú')).toBeTruthy();
+
+    await screen.unmount();
+    mockState.profile = { ...mockProfile, visibility: 'summary' };
+    await render(<ProfileSettingsScreen />);
+    expect(screen.queryByRole('switch', { name: 'Compartir mi pulso' })).toBeNull();
+    expect(screen.getByText(/no títulos, mapas ni pulso/)).toBeTruthy();
+  });
+
   test('sends only what changed', async () => {
     await render(<ProfileSettingsScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText('4:30'), '4:20');

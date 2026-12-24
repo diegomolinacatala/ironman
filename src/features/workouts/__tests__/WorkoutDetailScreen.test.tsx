@@ -475,7 +475,7 @@ describe('workout detail · analysis', () => {
       mockWorkout = { data: coros, isLoading: false };
       await render(<WorkoutDetailScreen />);
       await fireEvent.press(screen.getByRole('button', { name: 'Traer pulso y recorrido de COROS' }));
-      expect(mockRouter.push).toHaveBeenCalledWith('/settings/coros');
+      expect(mockRouter.push).toHaveBeenCalledWith('/settings/integrations');
 
       await screen.unmount();
       mockProfile = { corosFiles: true };

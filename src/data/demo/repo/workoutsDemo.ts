@@ -142,9 +142,11 @@ export function workoutsDemo({ store }: DemoDeps): WorkoutMethods {
     },
     async saveWorkoutHeart(id: UUID, stepS: number, heart: ActivityHeart) {
       const me = await requireMe(store);
-      await store.update((db) => {
-        if (!db.workouts.some((w) => w.id === id && w.userId === me && w.completed?.source === 'healthkit')) throw notFound(NOT_FOUND);
-        return { db: { ...db, heartSeries: { ...db.heartSeries, [id]: { stepS, heart } } }, result: undefined };
+      await store.update((db, clock) => {
+        const read = (w: Workout) => w.id === id && w.userId === me && w.completed?.source === 'healthkit';
+        if (!db.workouts.some(read)) throw notFound(NOT_FOUND);
+        const workouts = db.workouts.map((w) => (read(w) ? { ...w, completed: { ...w.completed, streamsAt: clock.now } } : w));
+        return { db: { ...db, workouts, heartSeries: { ...db.heartSeries, [id]: { stepS, heart } } }, result: undefined };
       });
     },
     async createWorkout(draft: WorkoutDraft) {

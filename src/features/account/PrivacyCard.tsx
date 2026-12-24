@@ -3,9 +3,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { useUpdateProfile } from '@/data/queries';
 import { visibilityHelp } from '@/domain/labels';
-import type { CalendarVisibility } from '@/domain/types';
+import type { CalendarVisibility, Profile } from '@/domain/types';
+import { SwitchRow } from '@/features/settings/SwitchRow';
 import { errorMessage, logger } from '@/lib/logger';
-import { Segmented, Text, haptics, space } from '@/ui';
+import { List, Segmented, Text, haptics, space } from '@/ui';
 
 const OPTIONS: { value: CalendarVisibility; label: string }[] = [
   { value: 'full', label: 'Todo' },
@@ -13,34 +14,55 @@ const OPTIONS: { value: CalendarVisibility; label: string }[] = [
   { value: 'busy', label: 'Solo ocupado' },
 ];
 
-/** What friends see of my calendar. Saved immediately (optimistic, reverts on error). */
-export function PrivacyCard({ value }: { value: CalendarVisibility }) {
-  const update = useUpdateProfile();
-  const [pending, setPending] = useState<CalendarVisibility | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const shown = pending ?? value;
+type Shared = Pick<Profile, 'visibility' | 'shareHeartRate'>;
 
-  const onChange = async (visibility: CalendarVisibility) => {
-    if (visibility === value) return;
-    setPending(visibility);
+/** What friends see of my calendar and my sessions. Saved immediately (optimistic, reverts on error). */
+export function PrivacyCard({ profile }: { profile: Shared }) {
+  const update = useUpdateProfile();
+  const [pending, setPending] = useState<Partial<Shared>>({});
+  const [error, setError] = useState<string | null>(null);
+  const { visibility, shareHeartRate }: Shared = { ...profile, ...pending };
+  const sharesHeart = shareHeartRate !== false;
+
+  const save = async (patch: Partial<Shared>) => {
+    setPending(patch);
     setError(null);
     try {
-      await update.mutateAsync({ visibility });
+      await update.mutateAsync(patch);
       haptics.success();
     } catch (err) {
-      logger.warn('visibility update failed', err);
+      logger.warn('sharing update failed', err);
       setError(errorMessage(err, 'No se pudo guardar. Inténtalo de nuevo.'));
     } finally {
-      setPending(null);
+      setPending({});
     }
   };
 
   return (
     <View style={styles.body}>
-      <Segmented accessibilityLabel="Visibilidad del calendario" options={OPTIONS} value={shown} onChange={(v) => void onChange(v)} />
+      <Segmented
+        accessibilityLabel="Visibilidad del calendario"
+        options={OPTIONS}
+        value={visibility}
+        onChange={(next) => {
+          if (next !== visibility) void save({ visibility: next });
+        }}
+      />
       <Text variant="caption" color="textMuted" accessibilityLiveRegion="polite">
-        {update.isPending ? 'Guardando…' : visibilityHelp(shown)}
+        {update.isPending ? 'Guardando…' : visibilityHelp(visibility)}
       </Text>
+      {/* The other two levels never carry the heart rate. */}
+      {visibility === 'full' ? (
+        <List>
+          <SwitchRow
+            title="Compartir mi pulso"
+            subtitle={sharesHeart ? 'Media, máxima, zonas y gráfica' : 'Solo lo ves tú'}
+            value={sharesHeart}
+            disabled={update.isPending}
+            onChange={(next) => void save({ shareHeartRate: next })}
+          />
+        </List>
+      ) : null}
       {error ? (
         <Text variant="caption" color="danger">
           {error}

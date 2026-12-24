@@ -275,7 +275,12 @@ begin
   on conflict (workout_id) do update
     set streams = excluded.streams, heart = excluded.heart, updated_at = now()
     where s.source = 'healthkit';
-  return found;
+  if not found then
+    return false;
+  end if;
+  -- As the server does with the files of a watch: the iPhone reads each session once.
+  update public.workouts set completed = completed || jsonb_build_object('streamsAt', now()) where id = p_workout_id;
+  return true;
 end;
 $$;
 
