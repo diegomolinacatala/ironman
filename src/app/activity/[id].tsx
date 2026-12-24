@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { Pressable } from 'react-native';
 import type Animated from 'react-native-reanimated';
 
-import { useFeedActivity, useFriends } from '@/data/queries';
+import { useFeedActivity, useFriends, useRefreshActivity } from '@/data/queries';
 import { formatDayLabel, formatTime } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import { ActivityBody } from '@/features/activity/ActivityBody';
@@ -22,6 +22,7 @@ export default function ActivityScreen() {
   const today = useToday();
   const scrollRef = useRef<Animated.ScrollView>(null);
   const query = useFeedActivity(id);
+  const refresh = useRefreshActivity();
   const activity = query.data;
   const friend = useFriends().data?.find((f) => f.profile.id === activity?.actorId && f.status === 'accepted');
 
@@ -32,7 +33,7 @@ export default function ActivityScreen() {
       </Screen>
     );
   }
-  if (query.error) {
+  if (query.error && !activity) {
     return (
       <Screen scroll={false}>
         <ErrorNotice message={errorMessage(query.error, 'No se ha podido cargar la actividad.')} onRetry={() => void query.refetch()} />
@@ -51,6 +52,8 @@ export default function ActivityScreen() {
   return (
     <Screen
       scrollRef={scrollRef}
+      onRefresh={() => void refresh()}
+      refreshing={query.isRefetching}
       title={activity.title ?? sportLabel(activity.sport)}
       overline={[activity.displayName, formatDayLabel(activity.date, today), time || null].filter(Boolean).join(' · ')}
       headerRight={

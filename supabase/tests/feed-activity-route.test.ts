@@ -26,11 +26,16 @@ describe('the map of a quedada in get_feed_activity', () => {
       `update public.workouts set status = 'completed', completed = '{"durationMin": 60}' where joint_session_id = $1 and user_id = $2 returning id`,
       [s?.id, diego],
     );
-    await t.admin('insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline) values ($1, $2, $3, $4)', [w?.id, diego, 'ENTERA', 'RECORTADA']);
+    await t.admin('insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline, waypoints) values ($1, $2, $3, $4, $5::jsonb)', [w?.id, diego, 'ENTERA', 'RECORTADA', JSON.stringify(Array(9).fill([0, 0]))]);
     const [e] = await t.admin<{ id: string }>(`select id from public.activity_events where payload ->> 'workoutId' = $1`, [w?.id]);
     const route = async (user: string | undefined) =>
       (await t.asUser<{ a: { route?: string } }>(user as string, 'select public.get_feed_activity($1) as a', [e?.id]))[0]?.a.route ?? null;
 
+    assert.equal(await route(alex), 'RECORTADA');
+    // Cut the old way, around the door of the home: only the athlete gets a map.
+    await t.admin(`update public.workout_routes set waypoints = null`);
+    assert.deepEqual([await route(alex), await route(diego)], [null, 'ENTERA']);
+    await t.admin(`update public.workout_routes set waypoints = $1::jsonb, shared_polyline = 'RECORTADA'`, [JSON.stringify(Array(9).fill([0, 0]))]);
     assert.equal(await route(alex), 'RECORTADA');
     await t.admin(`update public.profiles set visibility = 'busy' where id = $1`, [nico]);
     assert.deepEqual([await route(alex), await route(diego)], [null, 'ENTERA']);

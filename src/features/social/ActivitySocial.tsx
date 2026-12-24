@@ -27,7 +27,7 @@ export function ActivitySocial(ref: { eventId: UUID } | { workoutId: UUID }) {
   const field = useCommentField(post?.id ?? '');
 
   if (query.isLoading) return <Loading label="Cargando reacciones" />;
-  if (query.error) return <ErrorNotice message={errorMessage(query.error, 'No se han podido cargar las reacciones.')} onRetry={() => void query.refetch()} />;
+  if (query.error && !post) return <ErrorNotice message={errorMessage(query.error, 'No se han podido cargar las reacciones.')} onRetry={() => void query.refetch()} />;
   if (!post) {
     // A session of mine that is not in the feed: a sport I keep to myself, or a post I took out.
     if (!('workoutId' in ref)) return null;

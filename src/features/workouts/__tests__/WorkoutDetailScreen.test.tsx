@@ -64,6 +64,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 jest.mock('@/data/context', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/data/queries', () => ({
   useWorkout: () => ({ ...mockWorkout, error: null, refetch: jest.fn(), isRefetching: false }),
+  useRefreshActivity: () => jest.fn(),
   useJointSession: () => ({ data: null, isLoading: false, error: null }),
   useWorkoutRoute: () => ({ data: mockRoute }),
   useWorkoutStreams: (_id: string, enabled: boolean) => ({ ...(enabled ? mockStreams : { data: undefined, error: null }), refetch: mockRetryStreams }),
@@ -77,6 +78,11 @@ jest.mock('@/data/queries', () => ({
   useWeather: () => ({ data: null }),
   useNutritionProfile: () => ({ data: null, isPending: false }),
 }));
+// The conversation is a block of its own: the screen only says whose.
+jest.mock('@/features/social/ActivitySocial', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { ActivitySocial: (ref: object) => <Text>{`social ${JSON.stringify(ref)}`}</Text> };
+});
 // Routes have their own tests (features/rides).
 jest.mock('@/features/rides/RideRoutesSection', () => ({ RideRoutesSection: () => null }));
 jest.mock('@/features/workouts/useWorkoutActions', () => ({ useWorkoutActions: () => mockActions }));
@@ -327,6 +333,8 @@ describe('workout detail · «Hecho» saved without connection', () => {
     mockWorkout = { data: series({ status: 'completed', completed: { durationMin: 60 } }), isLoading: false };
     await render(<WorkoutDetailScreen />);
     expect(screen.getByText(OFFLINE_NOTICE_TEXT)).toBeTruthy();
+    // Friends cannot say anything about it until it is sent.
+    expect(screen.queryByText(/^social/)).toBeNull();
     mockWorkout = { data: series({ id: 'other' }), isLoading: false };
     await render(<WorkoutDetailScreen />);
     expect(screen.queryByText(OFFLINE_NOTICE_TEXT)).toBeNull();

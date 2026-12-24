@@ -1168,6 +1168,12 @@ export function useFeedPost(ref: FeedPostRef | undefined) {
   });
 }
 
+/** Pull to refresh of a session: its activity, its post and its comments, not every page of the feed. */
+export function useRefreshActivity() {
+  const client = useQueryClient();
+  return () => Promise.all(['activity', 'post', 'comments'].map((part) => client.invalidateQueries({ queryKey: [...qk.feed, part] })));
+}
+
 /** Changes one post wherever it is cached: the pages of the feed and its own screen. */
 function patchPost(client: QueryClient, eventId: UUID, change: (social: FeedSocial) => FeedSocial) {
   const patch = (post: FeedPost): FeedPost => (post.id === eventId ? { ...post, social: change(post.social) } : post);

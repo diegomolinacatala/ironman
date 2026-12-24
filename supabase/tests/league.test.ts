@@ -95,7 +95,7 @@ describe('nota, stickers and the weekly league', () => {
 
   test('the route: whole for its owner, trimmed for a full friend, never for summary, busy or a stranger', async () => {
     const id = await plan(alex, '2026-05-21', { durationMin: 40, distanceM: 8000 });
-    await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline) values ($1, $2, 'WHOLE', 'TRIMMED')`, [id, alex]);
+    await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline, waypoints) values ($1, $2, 'WHOLE', 'TRIMMED', $3::jsonb)`, [id, alex, JSON.stringify(Array(9).fill([0, 0]))]);
     const event = (await feedOf(diego)).find((f) => f.payload['workoutId'] === id);
     assert.ok(event);
     const routeFor = async (user: string) =>

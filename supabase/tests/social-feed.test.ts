@@ -140,7 +140,7 @@ describe('social feed', () => {
   test('a post carries the live numbers and the shared route; a summary friend gives neither title, time nor route', async () => {
     const workout = await complete(alex, 'Rodaje del río');
     const id = await eventOf(workout);
-    await t.admin('insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline) values ($1, $2, $3, $4)', [workout, alex, 'ENTERA', 'RECORTADA']);
+    await t.admin('insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline, waypoints) values ($1, $2, $3, $4, $5::jsonb)', [workout, alex, 'ENTERA', 'RECORTADA', JSON.stringify(Array(9).fill([0, 0]))]);
     // The watch corrects the distance after the post was written.
     await t.admin(`update public.workouts set completed = completed || '{"distanceM": 12345, "score": 88}' where id = $1`, [workout]);
 
@@ -416,8 +416,8 @@ describe('social feed', () => {
     await assert.rejects(t.asUser(nico, 'select public.set_post_photo($1, $2)', [shared?.id, jpeg('nico')]), pgError({ hint: 'forbidden' }));
 
     // One track gives away where everybody was: no map unless they all share everything.
-    await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline)
-      select id, user_id, 'ENTERA', 'RECORTADA' from public.workouts where joint_session_id = $1`, [session?.id]);
+    await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline, waypoints)
+      select id, user_id, 'ENTERA', 'RECORTADA', $2::jsonb from public.workouts where joint_session_id = $1`, [session?.id, JSON.stringify(Array(9).fill([0, 0]))]);
     const routes = async () => (await post(nico, shared?.id ?? ''))?.sessions?.map((s) => s.route);
     assert.deepEqual(await routes(), ['RECORTADA']);
     await t.admin(`update public.profiles set visibility = 'summary' where id = $1`, [alex]);

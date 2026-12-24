@@ -163,7 +163,9 @@ describe('CoachBuddy', () => {
     expect(buddyHidden('/today', false)).toBe(true);
     expect(['/', '/talk', '/sign-in', '/onboarding', '/about-you', '/heart-rate', '/auth/callback'].every((path) => buddyHidden(path, true))).toBe(true);
     // Forms: it covered their date pickers.
-    expect(['/settings/context', '/event/edit', '/races/edit'].map((path) => buddyHidden(path, true))).toEqual([true, true, true]);
+    expect(['/settings/context', '/event/edit', '/races/edit'].every((path) => buddyHidden(path, true))).toBe(true);
+    // Buttons where it rests.
+    expect(['/activity/abc', '/races/near/abc', '/post/abc'].every((path) => buddyHidden(path, true))).toBe(true);
     expect(['/today', '/week', '/friends/abc', '/workout/abc'].map((path) => buddyHidden(path, true))).toEqual([false, false, false, false]);
   });
 

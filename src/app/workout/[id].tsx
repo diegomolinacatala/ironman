@@ -1,13 +1,15 @@
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import type Animated from 'react-native-reanimated';
 
 import { todayISO } from '@/domain/dates';
 import { complianceOf } from '@/domain/load';
 import type { ISODate, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
-import { completeKey } from '@/data/offline/offlineQueue';
-import { useJointSession, useWorkout, useWorkoutStreams } from '@/data/queries';
+import { completeKey, usePendingOffline } from '@/data/offline/offlineQueue';
+import { useJointSession, useRefreshActivity, useWorkout, useWorkoutStreams } from '@/data/queries';
+import { BUDDY_MARGIN, BUDDY_SIZE } from '@/features/buddy/buddyModel';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { RideRoutesSection } from '@/features/rides/RideRoutesSection';
 import { ActivitySocial } from '@/features/social/ActivitySocial';
@@ -27,13 +29,14 @@ import { SessionHero } from '@/features/workouts/SessionHero';
 import { useAthleteTargets } from '@/features/workouts/useAthleteTargets';
 import { useWorkoutActions, type WorkoutActions } from '@/features/workouts/useWorkoutActions';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, useSheetTarget } from '@/ui';
+import { Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, space, useSheetTarget } from '@/ui';
 
 export default function WorkoutDetailScreen() {
   const { id, analyze } = useLocalSearchParams<{ id: string; analyze?: string }>();
   const workoutId = typeof id === 'string' ? id : undefined;
   const auth = useAuth();
   const workout = useWorkout(workoutId);
+  const refreshActivity = useRefreshActivity();
 
   // A cold-start deep link (widget) lands here before the session is restored: wait instead of flashing "no encontrado".
   if (auth.isLoading || workout.isLoading) {
@@ -64,7 +67,10 @@ export default function WorkoutDetailScreen() {
   return (
     <WorkoutDetail
       workout={workout.data}
-      onRefresh={() => void workout.refetch()}
+      onRefresh={() => {
+        void workout.refetch();
+        void refreshActivity();
+      }}
       refreshing={workout.isRefetching}
       autoAnalyze={analyze === '1'}
     />
@@ -86,6 +92,8 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
   const joint = useJointSession(workout.jointSessionId ?? undefined);
   const streams = useWorkoutStreams(workout.id, workout.status === 'completed');
   const actions = useWorkoutActions();
+  // A «Hecho» still on the phone has no post yet.
+  const unsent = usePendingOffline().some((item) => item.key === completeKey(workout.id));
   const athlete = useAthleteTargets();
   const analysis = useWorkoutAnalysisFlow(workout, athlete, autoAnalyze);
   const weather = useSessionWeather(workout.status === 'planned' ? workout : null, today);
@@ -148,7 +156,11 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
       <PlanBlocks workout={workout} athlete={athlete} weather={weather} upcoming={upcoming} />
       {upcoming ? <RideRoutesSection workout={workout} /> : null}
       {workout.jointSessionId ? <JointInfo sessionId={workout.jointSessionId} myId={myId} /> : null}
-      {workout.status === 'completed' && workout.sport !== 'rest' ? <ActivitySocial workoutId={workout.id} /> : null}
+      {workout.status === 'completed' && workout.sport !== 'rest' && !unsent ? (
+        <View style={styles.social}>
+          <ActivitySocial workoutId={workout.id} />
+        </View>
+      ) : null}
       {menu.element}
       {completing.value ? (
         <CompleteSheet
@@ -164,6 +176,11 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  // The coach figure rests at the end of the page: it does not cover «Enviar».
+  social: { gap: space.lg, paddingBottom: BUDDY_SIZE + BUDDY_MARGIN * 2 },
+});
 
 interface DetailMoveSheetProps {
   workout: Workout;

@@ -436,7 +436,7 @@ el origen y el id de la actividad, y conserva su RPE, sensaciones y notas (`doma
 ```bash
 npm run test:functions        # node --test "supabase/functions/**/*.test.ts" (Node 24, TS nativo)
 cd supabase/functions
-for fn in mcp ics push-dispatch garmin apple-revoke coach briefing meal morning plan-import weather routes; do
+for fn in mcp ics push-dispatch garmin apple-revoke coach briefing meal morning plan-import weather routes races coros watch-workouts watch-face; do
   npx --yes deno@2.9.6 check --config "$fn/deno.json" "$fn/index.ts"
 done
 ```

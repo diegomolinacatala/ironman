@@ -86,11 +86,11 @@ export function parseBuddyPlace(raw: string | null): BuddyPlace {
 /**
  * Screens where the figure makes no sense: signed out, onboarding (and its questions, full screen), the chat it opens,
  * and settings and forms, where it covered the date and time pickers at the right edge
- * (in `/post` and Juntos, the buttons of each card and comment).
+ * (in `/post`, an activity and Juntos, the buttons of each card and comment; in a race nearby, «Inscribirse»).
  */
 const HIDDEN_ROUTES = [
   '/talk', '/sign-in', '/verify', '/onboarding', '/about-you', '/heart-rate', '/mindset', '/auth',
-  '/settings', '/event', '/races/edit', '/joint/new', '/workout/edit', '/post', '/together',
+  '/settings', '/event', '/races/edit', '/joint/new', '/workout/edit', '/post', '/activity', '/races/near', '/together',
 ] as const;
 
 export function buddyHidden(pathname: string, signedIn: boolean): boolean {

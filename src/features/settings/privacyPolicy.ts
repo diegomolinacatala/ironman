@@ -98,13 +98,13 @@ const USES: PrivacySectionContent = {
 const FRIENDS_POINT: PrivacyPoint = {
   icon: 'together',
   title: 'Tus amigos',
-  text: 'Solo lo que elijas en Tú › Perfil y zonas. El pulso de tus entrenos, solo si dices que sí. Nunca tu sueño, tu recuperación, tus lesiones ni los títulos de tu calendario.',
+  text: 'Solo lo que elijas en Tú › Perfil y zonas. El pulso de tus entrenos, solo si dices que sí. Tus fotos de cara y de entrenos, solo tus amigos. Nunca tu sueño, tu recuperación, tus lesiones ni los títulos de tu calendario.',
 };
 
 const OPERATORS_POINT: PrivacyPoint = {
   icon: 'lock',
   title: 'Quien hace funcionar RoadTo',
-  text: 'Supabase (base de datos y acceso, en la UE) y Apple (notificaciones). No vendemos datos ni hay publicidad.',
+  text: 'Supabase (base de datos y acceso, en la UE) y Apple (notificaciones y mapas). Los servicios de tiempo, ciudades y rutas reciben una zona o una búsqueda, nunca quién eres. No vendemos datos ni hay publicidad.',
 };
 
 const WATCH_POINT: PrivacyPoint = {

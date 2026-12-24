@@ -36,6 +36,8 @@
 
 - **Tus amigos en RoadTo**, solo lo que elijas en *Tú › Perfil y zonas › Qué ven tus amigos* (todo, resumen sin títulos o solo
   ocupado). Nunca ven tu sueño, tu VFC, tu recuperación, tus lesiones, tu peso, tu alimentación ni los títulos de tus eventos de calendario.
+  La clasificación de la semana no cuenta las sesiones que pierdes por una lesión o una enfermedad, y no dice por qué; un amigo que las compare
+  con tu semana puede ver que faltan.
 - **El pulso de tus entrenos** es un dato de salud y no se comparte hasta que dices que sí. La app te lo pregunta una vez; si no
   contestas, solo lo ves tú. Puedes cambiarlo cuando quieras en *Tú › Perfil y zonas › Compartir mi pulso*.
   Un «sí» solo cuenta si compartes «todo»: entonces tus amigos ven el pulso de la sesión con sus cifras y sus parciales, cuánto cambia a lo largo de ella, y
@@ -59,13 +61,13 @@
     solo para generar la respuesta: según Cloudflare, no guarda esas entradas ni salidas y no las usa
     para entrenar modelos. Nunca le enviamos los títulos de tus eventos del calendario. Puedes retirar el
     permiso en *Tú › Privacidad* y la app sigue funcionando con reglas automáticas.
-- **Servicios del tiempo**, solo si añades tu ciudad, y siempre desde nuestro servidor (no reciben tu
+- **Servicios del tiempo**, solo si añades o buscas una ciudad, y siempre desde nuestro servidor (no reciben tu
   dirección IP, tu nombre ni tu cuenta):
   - **MET Norway** (Instituto Meteorológico de Noruega) recibe las coordenadas de tu ciudad redondeadas
     a unos 1 km para devolver la previsión. Los datos del tiempo son suyos (licencia CC BY 4.0).
-  - **Nominatim (OpenStreetMap)** recibe el texto que escribes al buscar tu ciudad. Guardamos las
+  - **Nominatim (OpenStreetMap)** recibe el texto que escribes al buscar una ciudad, para el tiempo o para tus carreras. Guardamos las
     búsquedas (sin saber quién las hizo) 30 días para no repetirlas.
-  Puedes quitar tu ciudad cuando quieras en *Tú › Entrenamiento › Tu ciudad para el tiempo*.
+  Puedes quitar tu ciudad cuando quieras en *Tú › Sitios y tiempo*.
 - **Carreras cerca de ti.** Nuestro servidor lee cada día la web pública de cada carrera, igual para todos: esas
   webs no reciben nada tuyo. Qué carreras te encajan se calcula con tus deportes, tu nivel, tus sesiones más largas
   de las últimas 12 semanas y tus carreras, sin salir de RoadTo. Si pulsas «Inscribirse» o «Ver web» se abre la web del

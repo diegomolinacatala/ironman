@@ -49,3 +49,25 @@ as $$
   ) || case when f.is_full then coalesce(private.workout_series(f.id, f.is_mine, f.with_heart), '{}'::jsonb) else '{}'::jsonb end)
   from found f;
 $$;
+
+-- The tracks trimmed before 20261226000100 (the ones without waypoints) were cut in a circle around the door: with
+-- several in the feed, its centre is the home. Friends do not get those; the next sync writes them again, well cut.
+-- A trigger and not only an update: the garmin function already deployed keeps writing them until the new one is out.
+create or replace function private.drop_old_shared_route()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.waypoints is null then new.shared_polyline := null; end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.drop_old_shared_route() from public, anon, authenticated;
+
+drop trigger if exists workout_routes_old_shared on public.workout_routes;
+create trigger workout_routes_old_shared before insert or update on public.workout_routes
+  for each row execute function private.drop_old_shared_route();
+
+update public.workout_routes set shared_polyline = null where waypoints is null and shared_polyline is not null;
