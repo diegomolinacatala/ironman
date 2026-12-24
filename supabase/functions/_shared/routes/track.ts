@@ -36,6 +36,8 @@ const ON_ROAD_M = 2;
 const JUNCTION_M = 60;
 const TOWN_M = 1_000;
 const PASS_M = 150;
+/** The engine may turn round this far from the very top of a pass. */
+const KEEP_M = 200;
 /** Valhalla's road density (0-15) from which the surroundings are a town. */
 const URBAN_DENSITY = 8;
 /** Half a window of the moving average that takes the noise out of the terrain model. */
@@ -96,12 +98,16 @@ function valueAt(values: readonly number[], position: number): number {
 
 const samePoint = (a: LatLng, b: LatLng): boolean => Math.abs(a.lat - b.lat) < 2e-6 && Math.abs(a.lng - b.lng) < 2e-6;
 
-/** Takes out the detours that go to a point and come back by the same road (how the engine reaches some of its via points). */
-export function withoutSpurs(points: readonly RoadPoint[]): RoadPoint[] {
+/**
+ * Takes out the detours that go to a point and come back by the same road (how the engine reaches some
+ * of its via points), except the one that turns round at `keep`: a road that ends at a mountain pass.
+ */
+export function withoutSpurs(points: readonly RoadPoint[], keep?: LatLng): RoadPoint[] {
   const out: RoadPoint[] = [];
   for (const p of points) {
-    if (out.length > 0 && samePoint(out[out.length - 1], p)) continue;
-    if (out.length > 1 && samePoint(out[out.length - 2], p)) out.pop();
+    const tip = out[out.length - 1];
+    if (tip && samePoint(tip, p)) continue;
+    if (out.length > 1 && samePoint(out[out.length - 2], p) && !(keep && distanceM(tip, keep) < KEEP_M)) out.pop();
     else out.push(p);
   }
   return out;
