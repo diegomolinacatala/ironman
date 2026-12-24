@@ -19,6 +19,8 @@
 
 **Por qué así.** Se envía también mañana porque el reloj solo recibe al sincronizar con el móvil. COROS deja crear y sustituir, no borrar: lo que se quita queda como «Sin entreno» y ese hueco se reutiliza. No se usan accesos no oficiales de Garmin: obligarían a guardar contraseñas. Detalle en `docs/ARCHITECTURE.md` §39.
 
+**Comprobado.** Tres revisores independientes (lógica, privacidad e interfaz) dan el visto bueno tras tres rondas. Tipos y suites completas de funciones, base de datos y app, bien; la migración de plataforma, en PGlite con la llamada HTTP simulada. COROS y Garmin, contra servidores simulados según su documentación: nada se ha probado con una cuenta ni un reloj reales.
+
 **Pendiente.**
 - Decidir a nombre de quién va la solicitud a Garmin y enviarla (David o Diego).
 - Diego: `supabase db push`, desplegar `watch-workouts`, `coros` y `mcp`, y después la app. Sin secretos nuevos para COROS. Quien ya tenga COROS conectado empieza a recibir entrenos en ese momento, con un aviso; publicar la app el mismo día para que pueda apagarlo.
