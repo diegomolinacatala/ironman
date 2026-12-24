@@ -87,8 +87,8 @@ export const MAX_GAP_S = 5;
 /** The pulse or the watts of the last reading are not held for longer than this. */
 const MAX_HOLD_S = 30;
 
-/** Nobody takes longer than this between two touches. */
-const MAX_POOL_HOLE_S = 600;
+/** A longer hole is never filled in: nobody takes this long between two touches, and a damaged file cannot ask for millions of seconds. */
+const MAX_HOLE_S = 600;
 
 const SPLIT_M: Partial<Record<Sport, number>> = { run: 1000, bike: 5000, swim: 100, other: 1000 };
 /** Slower than this is standing still. */
@@ -157,7 +157,7 @@ export function resample(samples: readonly ActivitySample[], maxGapS: number = M
     const next = sorted[i + 1];
     const dt = next ? next.t - t : 1;
     const advanced = dt >= 1 && next?.distanceM !== undefined && values.distanceM !== undefined ? Math.max(0, next.distanceM - values.distanceM) : null;
-    const wentOn = dt > maxGapS && advanced !== null && advanced / dt >= slowest && advanced / dt <= fastest;
+    const wentOn = dt > maxGapS && dt <= MAX_HOLE_S && advanced !== null && advanced / dt >= slowest && advanced / dt <= fastest;
     const close = (dt >= 1 && dt <= maxGapS) || wentOn;
     const metres = close ? advanced : null;
     if (metres !== null && (values.speedMps === undefined || wentOn)) values.speedMps = metres / dt;
@@ -202,7 +202,7 @@ function withPoolDistance({ samples, lengths = [], poolLengthM }: ActivityFile):
   const swimming = (t: number) => swum.some((l) => t >= l.startT && t < l.startT + l.seconds);
   const dense = closed.flatMap((s, k) => {
     const hole = (closed[k + 1]?.t ?? s.t) - s.t;
-    if (hole <= MAX_GAP_S || hole > MAX_POOL_HOLE_S) return [s];
+    if (hole <= MAX_GAP_S || hole > MAX_HOLE_S) return [s];
     return [s, ...Array.from({ length: hole - 1 }, (_, j) => ({ ...(j + 1 < MAX_HOLD_S ? s : {}), t: s.t + j + 1 })).filter((x) => swimming(x.t))];
   });
   return dense.map((s) => ({ ...s, ...at(s.t) }));

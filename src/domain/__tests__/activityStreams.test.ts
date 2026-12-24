@@ -139,6 +139,10 @@ test('laps of the watch: its own time and distance, the rest from the samples; o
   expect(built({ sport: 'run', file: { samples: steadyRun(501), laps: laps.slice(0, 1) } }).streams.laps).toEqual([]);
 });
 
+test('a hole of days is not written second by second', () => {
+  expect(resample([{ t: T0, distanceM: 0 }, { t: T0 + 4_000_000, distanceM: 12_000_000 }], 5, 'run')).toHaveLength(2);
+});
+
 test('a pool swim: the distance comes from the lengths and stops at the wall', () => {
   // 8 lengths of 25 m in 30 s, with 60 s of rest after the fourth.
   const lengths = Array.from({ length: 8 }, (_, i) => ({ startT: T0 + i * 30 + (i >= 4 ? 60 : 0), seconds: 30, strokes: 18 }));

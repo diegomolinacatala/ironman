@@ -68,8 +68,9 @@
 
 Los datos de Apple Salud solo se leen con tu permiso y se usan exclusivamente para las funciones de
 entrenamiento descritas. No se usan para publicidad ni se venden. Solo los reciben
-los encargados anteriores, para prestarte el servicio, y tus amigos en un caso: el pulso de tus entrenos, si compartes «todo»
-y no has apagado *Compartir mi pulso*. Puedes retirar el permiso en *Ajustes > Salud*.
+los encargados anteriores, para prestarte el servicio, y tus amigos: tus entrenos, con lo que elijas en
+*Qué ven tus amigos*, y su pulso solo si compartes «todo» y no has apagado *Compartir mi pulso*. El sueño, la VFC,
+la respiración y los pasos no los ve ningún amigo. Puedes retirar el permiso en *Ajustes > Salud*.
 
 ## Conservación y borrado
 
