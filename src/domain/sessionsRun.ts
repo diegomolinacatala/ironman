@@ -275,7 +275,7 @@ const long: SessionRecipe = {
         [
           'Ritmo de conversación también al final: si el pulso sube, frena o camina en las cuestas.',
           `Z2${paren(main.nums)} todo el rato.`,
-          d >= 75 ? 'Lleva agua y algo de hidratos (un gel o unos dátiles) a partir de la hora.' : 'Bebe antes de salir y, si hace calor, lleva agua.',
+          d >= 90 ? 'Lleva agua y algo de hidratos, y tómalos antes de tener hambre.' : 'Bebe antes de salir y, si hace calor, lleva agua.',
           'Cuando llegue el cansancio, acorta la zancada y mantén la postura alta.',
         ],
         `Toda la tirada en Z2${paren(firstNum(main.nums))} y, a igual ritmo, el pulso no sube más de 5 ppm en la última media hora.`,

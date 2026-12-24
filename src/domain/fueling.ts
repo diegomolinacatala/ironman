@@ -5,6 +5,7 @@
  */
 import { todayISO } from './dates';
 import { FUEL_FOODS, type FoodId, type FuelFoodId } from './foods';
+import { allergenLabel } from './labels';
 import { referenceKg } from './nutritionTargets';
 import { raceFamily, type RaceFamily } from './raceDay';
 import { canEatFood, foodOf, type Restrictions } from './recipeMatch';
@@ -29,7 +30,7 @@ export interface FuelItem {
   count: number;
   /** The icon in words: «2 geles». */
   name: string;
-  /** «Antes, a las 18:00», «Durante, en los min 30 y 60». */
+  /** «Antes, a las 18:00», «Durante, en los minutos 30 y 60». */
   when: string;
   /** «70 g de hidratos», «1,5 l de bebida isotónica». */
   what: string;
@@ -52,12 +53,14 @@ export type Eater = Restrictions & Pick<NutritionProfile, 'weightKg'>;
 export type FuelHeat = 'outside' | 'indoors';
 
 export interface FuelContext {
-  /** Null = not known: amounts only, never a food that could carry an allergen. */
+  /** Null = never told or not read: amounts only, no plate that could carry an allergen. */
   profile?: Eater | null;
   heat?: FuelHeat | null;
-  /** Minute of the day another session ends right before this one: no meal in the middle of it. */
+  /** Minute of the day the session before this one ends: no meal in the middle of it. */
   busyUntil?: number | null;
-  /** Another demanding session within 8 h. */
+  /** Another session with its own recovery starts right after: eat then. */
+  recoverLater?: boolean;
+  /** Another session that empties the stores, within 8 h. */
   again?: { time: string; gapMin: number } | null;
 }
 
@@ -84,13 +87,14 @@ const EVERY_MIN: Readonly<Record<Effort, number>> = { easy: 45, hard: 30 };
 /** No intake in the last minutes: it would not be absorbed before finishing. */
 const LAST_INTAKE_MARGIN_MIN = 15;
 
+/** The hot figure is a ceiling: drinking more than that for hours is what brings hyponatraemia. */
 const ML_PER_HOUR = { mild: 500, hot: 700 } as const;
 /** Ordinary isotonic drinks: 6 g of carbs per 100 ml. */
 const ISOTONIC_G_PER_ML = 0.06;
 const SODIUM = '300-600 mg de sodio';
 /** Average sweat goes over 1.2 l/h from about here. */
 const HOT_C = 25;
-const HEAT_REASON: Readonly<Record<FuelHeat, string>> = { outside: 'Hará calor: ', indoors: 'Bajo techo sudas más: ' };
+const HEAT_REASON: Readonly<Record<FuelHeat, string>> = { outside: 'Hará calor', indoors: 'Bajo techo sudas más' };
 
 /** A meal needs about an hour per g/kg to sit well. */
 const MEALS = { long: [{ lead: 120, perKg: 2 }, { lead: 60, perKg: 1 }], normal: [{ lead: 90, perKg: 1 }, { lead: 60, perKg: 1 }] } as const;
@@ -102,6 +106,10 @@ const PROTEIN_PER_KG = 0.3;
 const RECOVERY_WINDOW_MIN = 120;
 const REFUEL_GAP_MIN = 8 * 60;
 const REFUEL_HOURS = 4;
+/** Two sessions closer than this are one for the stomach. */
+const BACK_TO_BACK_MIN = 60;
+/** `completed` comes from watches and imports: a broken duration must not break the card. */
+const MAX_SESSION_MIN = 24 * 60;
 
 // ---------------------------------------------------------------------------
 // Example plates
@@ -118,7 +126,8 @@ const MEAL_PLATE: Plate = [
   [{ food: 'honey', grams: 15 }, { food: 'dates', grams: 16 }, { food: 'pear', grams: 160 }],
   FRUIT,
 ];
-const SNACK_PLATE: Plate = [[...FRUIT, { food: 'riceCakes', grams: 24 }]];
+/** 25 g of carbs. */
+const SNACK_PLATE: Plate = [[{ food: 'banana', grams: 120 }, { food: 'dates', grams: 40 }, { food: 'riceCakes', grams: 32 }, { food: 'apple', grams: 170 }]];
 /** 0.3 g of protein and 1 g of carbs per kg, good at any time of the day. */
 const RECOVERY_PLATE: Plate = [
   [{ food: 'bread', grams: 80 }, { food: 'potato', grams: 300 }, { food: 'riceCakes', grams: 56 }],
@@ -151,11 +160,19 @@ function plateFor(plate: Plate, scale: number | null, profile: Eater | null): Fu
 // Before, during, after
 // ---------------------------------------------------------------------------
 
-function meal(w: FuelingInput, profile: Eater | null, earliest: number): FuelItem {
+function effortOf(w: FuelingInput): Effort {
+  return HARD.includes(w.intensity) || w.sport === 'brick' ? 'hard' : 'easy';
+}
+
+/** Null = straight from another session, no time to eat. */
+function meal(w: FuelingInput, profile: Eater | null, busyUntil: number | null): FuelItem | null {
   const start = timeToMin(w.startTime);
+  if (start !== null && busyUntil !== null && busyUntil >= start) return null;
+  const free = busyUntil ?? 0;
+  const earliest = Math.max(EARLIEST_MEAL_MIN, free);
   const fits = MEALS[w.durationMin >= LONG_MIN ? 'long' : 'normal'].find(({ lead }) => start === null || start - lead >= earliest);
   const lead = fits?.lead ?? SNACK_LEAD_MIN;
-  const when = start === null ? `${lead === 120 ? '2 h' : `${lead} min`} antes` : `Antes, a las ${minToTime(start - lead)}`;
+  const when = start === null ? `${lead === 120 ? '2 h' : `${lead} min`} antes` : `Antes, a las ${minToTime(Math.max(start - lead, free))}`;
   const base = { icon: 'meal', phase: 'before', count: 1, when, how: null } as const;
   if (!fits) return { ...base, name: 'algo ligero', what: 'Algo ligero, 25 g de hidratos', example: plateFor(SNACK_PLATE, 1, profile) };
   const kg = referenceKg(profile?.weightKg);
@@ -167,10 +184,18 @@ function meal(w: FuelingInput, profile: Eater | null, earliest: number): FuelIte
   };
 }
 
-function pieceMinutes(durationMin: number, effort: Effort): number[] {
-  if (durationMin < FROM.carbs[effort]) return [];
-  const every = EVERY_MIN[effort];
-  return Array.from({ length: Math.floor((durationMin - LAST_INTAKE_MARGIN_MIN) / every) }, (_, i) => (i + 1) * every);
+/** Minutes of each piece; none in a session that does not empty the stores. */
+function pieceMinutes(w: FuelingInput): number[] {
+  if (w.sport === 'rest' || w.sport === 'mobility' || w.sport === 'strength') return [];
+  const pace = paceOf(w);
+  if (w.durationMin < FROM.carbs[pace]) return [];
+  const every = EVERY_MIN[pace];
+  return Array.from({ length: Math.floor((w.durationMin - LAST_INTAKE_MARGIN_MIN) / every) }, (_, i) => (i + 1) * every);
+}
+
+/** Series in the pool rest at the wall and nobody chews in the water: a swim takes pieces like an easy session. */
+function paceOf(w: FuelingInput): Effort {
+  return w.sport === 'swim' ? 'easy' : effortOf(w);
 }
 
 /** Gels go down at any effort; chewing guava is for easy riding. If the athlete cannot eat one, the other; if neither, null. */
@@ -181,41 +206,58 @@ function pieceFor(sport: Sport, effort: Effort, profile: Eater | null): FuelFood
   return order.find((id) => canEatFood(FUEL_FOODS[id], profile)) ?? null;
 }
 
-function pieces(w: FuelingInput, id: FuelFoodId, minutes: readonly number[], effort: Effort): FuelItem {
+/** «Sin soja ni lácteos»: some brands of gels and sports drinks warn of what others do not carry. */
+function brandWithout(profile: Eater | null): string | null {
+  const names = (profile?.allergens ?? []).map((a) => allergenLabel(a).toLowerCase());
+  const last = names.pop();
+  if (!last) return null;
+  return `Sin ${names.length > 0 ? `${names.join(', ')} ni ` : ''}${last}`;
+}
+
+const sentences = (parts: readonly (string | null)[]): string => parts.filter(Boolean).join('. ');
+
+function pieces(w: FuelingInput, id: FuelFoodId, minutes: readonly number[], heat: FuelHeat | null, profile: Eater | null): FuelItem {
   const { unit, per100 } = FUEL_FOODS[id];
   const n = minutes.length;
   const what = `${n} ${n === 1 ? unit.one : unit.many}`;
   const each = n === 1 ? '' : ' cada uno';
   const carbs = `${Math.round((unit.grams * per100[1]) / 100)} g de hidratos`;
-  const mix = effort === 'hard' && w.durationMin >= LONG_MIN ? ', con glucosa y fructosa' : '';
-  const how = id === 'guava' ? `${unit.grams} g${each}, con ${carbs}, como un gel` : `${carbs}${each}${mix}`;
+  // With the bottle it goes over 60 g an hour: one sugar alone is not absorbed that fast, and the stomach needs practice.
+  const lots = w.durationMin >= LONG_MIN && (paceOf(w) === 'hard' || heat !== null);
   return {
     icon: id,
     phase: 'during',
     count: n,
     name: what,
-    when: n === 1 ? `Durante, en el min ${minutes[0]}` : n <= 3 ? `Durante, en los min ${minutesList(minutes)}` : `Durante, cada ${minutes[0]} min`,
+    when: n === 1 ? `Durante, en el minuto ${minutes[0]}` : n <= 3 ? `Durante, en los minutos ${minutesList(minutes)}` : `Durante, cada ${minutes[0]} min`,
     what,
-    how: w.intensity === 'race' ? `${how}. Usa los mismos que en carrera` : how,
+    how: sentences([
+      id === 'guava' ? `${unit.grams} g${each}, con ${carbs}, como un gel` : `${carbs}${each}${lots ? ', con glucosa y fructosa' : ''}`,
+      lots ? 'Si nunca has tomado tanto, empieza con menos' : null,
+      w.intensity === 'race' ? `Usa ${n === 1 ? 'el mismo' : 'los mismos'} que en carrera` : null,
+      brandWithout(profile),
+    ]),
     example: [],
   };
 }
 
+/** To the nearest 50 ml, or 0.1 l from a litre up. */
 function litres(ml: number): string {
-  return ml < 1000 ? `${ml} ml` : `${String(ml / 1000).replace('.', ',')} l`;
+  const rounded = Math.round(ml / 50) * 50;
+  return rounded < 1000 ? `${rounded} ml` : `${String(Math.round(ml / 100) / 10).replace('.', ',')} l`;
 }
 
 /** `isotonic`: the bottle also carries carbs. */
-function drink(w: FuelingInput, heat: FuelHeat | null, isotonic: boolean): FuelItem | null {
+function drink(w: FuelingInput, heat: FuelHeat | null, isotonic: boolean, profile: Eater | null): FuelItem | null {
   const climate = heat ? 'hot' : 'mild';
   const salty = isotonic || w.durationMin >= FROM.electrolytes[climate];
   if (!salty && w.durationMin < FROM.water[climate]) return null;
   const perHour = ML_PER_HOUR[climate];
-  const total = litres(Math.round((perHour * w.durationMin) / 60 / 50) * 50);
+  const total = `${heat ? 'Hasta ' : ''}${litres((perHour * w.durationMin) / 60)}`;
   const [name, what, carries] = isotonic
     ? ['bebida isotónica', `${total} de bebida isotónica`, `, con ${roundTo5(perHour * ISOTONIC_G_PER_ML)} g de hidratos y ${SODIUM}`]
     : salty
-      ? ['electrolitos', `${total} con electrolitos`, `, con ${SODIUM}`]
+      ? ['electrolitos', `${total} de agua con electrolitos`, `, con ${SODIUM}`]
       : ['agua', `${total} de agua`, ''];
   return {
     icon: salty ? 'electrolytes' : 'water',
@@ -224,65 +266,75 @@ function drink(w: FuelingInput, heat: FuelHeat | null, isotonic: boolean): FuelI
     name,
     when: 'Durante, a sorbos',
     what,
-    how: `${heat ? HEAT_REASON[heat] : ''}${perHour} ml por hora${carries}`,
+    how: sentences([`${heat ? `${HEAT_REASON[heat]}: hasta` : 'Unos'} ${perHour} ml por hora, según tu sed${carries}`, salty ? brandWithout(profile) : null]),
     example: [],
   };
 }
 
-function recovery(profile: Eater | null, again: FuelContext['again']): FuelItem {
+/** `emptied`: endurance spends the carbs that strength barely touches. */
+function recovery(profile: Eater | null, emptied: boolean, again: FuelContext['again'] = null): FuelItem {
   const kg = referenceKg(profile?.weightKg);
-  const refuel = again
-    ? `Vuelves a entrenar a las ${again.time}: ${kg ? `${roundTo5(kg)} g de hidratos` : '1 g de hidratos por kg de peso'} por hora ${again.gapMin > REFUEL_HOURS * 60 ? `durante ${REFUEL_HOURS} horas` : 'hasta entonces'}`
-    : null;
+  const protein = `${kg ? roundTo5(kg * PROTEIN_PER_KG) : '15-25'} g de proteína`;
+  const perHour = kg ? `${roundTo5(kg)} g de hidratos por hora` : '1 g de hidratos por kg de peso y hora';
   return {
     icon: 'recovery',
     phase: 'after',
     count: 1,
     name: 'proteína e hidratos',
     when: 'Después, en menos de 2 h',
-    what: `${kg ? roundTo5(kg * PROTEIN_PER_KG) : '15-25'} g de proteína e hidratos`,
-    how: refuel,
+    what: kg && emptied ? `${protein} y ${roundTo5(kg)} g de hidratos` : `${protein}, con hidratos`,
+    how: again
+      ? `Vuelves a entrenar a las ${again.time}. Toma ${perHour} ${again.gapMin > REFUEL_HOURS * 60 ? `durante ${REFUEL_HOURS} horas` : 'hasta entonces, contando la comida de antes'}`
+      : null,
     example: plateFor(RECOVERY_PLATE, kg ? kg / PLATE_KG : null, profile),
   };
 }
 
 /** What a session asks for, in the order of the session. Empty = nothing special, just eat and drink as usual. */
-export function sessionFuel(w: FuelingInput, { profile = null, heat = null, busyUntil = null, again = null }: FuelContext = {}): FuelItem[] {
+export function sessionFuel(w: FuelingInput, { profile = null, heat = null, busyUntil = null, recoverLater = false, again = null }: FuelContext = {}): FuelItem[] {
   const min = w.durationMin;
   if (w.sport === 'rest' || w.sport === 'mobility') return [];
-  if (w.sport === 'strength') return min >= STRENGTH_RECOVERY_FROM ? [recovery(profile, again)] : [];
-  const effort: Effort = HARD.includes(w.intensity) || w.sport === 'brick' ? 'hard' : 'easy';
-  // Series in the pool rest at the wall and nobody chews in the water: a swim takes pieces like an easy session.
-  const pace: Effort = w.sport === 'swim' ? 'easy' : effort;
-  const minutes = pieceMinutes(min, pace);
-  const piece = minutes.length > 0 ? pieceFor(w.sport, pace, profile) : null;
+  if (w.sport === 'strength') return min >= STRENGTH_RECOVERY_FROM && !recoverLater ? [recovery(profile, false)] : [];
+  const effort = effortOf(w);
+  const minutes = pieceMinutes(w);
+  const piece = minutes.length > 0 ? pieceFor(w.sport, paceOf(w), profile) : null;
   return [
-    min >= FROM.meal[effort] ? meal(w, profile, Math.max(EARLIEST_MEAL_MIN, busyUntil ?? 0)) : null,
-    piece ? pieces(w, piece, minutes, pace) : null,
-    drink(w, heat, min >= LONG_MIN || (minutes.length > 0 && !piece)),
-    min >= FROM.recovery[effort] ? recovery(profile, again) : null,
+    min >= FROM.meal[effort] ? meal(w, profile, busyUntil) : null,
+    piece ? pieces(w, piece, minutes, heat, profile) : null,
+    drink(w, heat, min >= LONG_MIN || (minutes.length > 0 && !piece), profile),
+    // Refuelling by the hour is for two sessions that empty the stores, not for one short tempo after another.
+    min >= FROM.recovery[effort] && !recoverLater ? recovery(profile, true, minutes.length > 0 ? again : null) : null,
   ].filter((item) => item !== null);
 }
 
 /** Over before carbs matter: water is enough, as their race plan says. */
 const WATER_RACES: readonly RaceFamily[] = ['sprint', 'run_5k', 'run_10k'];
 
-/** Race day: the amounts live in the race plan and in what has been tried, so the icons only remind what to carry. */
+/**
+ * Race day: the amounts live in the race plan and in what has been tried, so the icons only remind what to carry.
+ * Same figures as the plan (`fuelBefore`, `fuelNotes`) without its gel before the start: not everyone can have it.
+ */
 function raceFuel(race: Race, profile: Eater | null): FuelItem[] | null {
   const family = raceFamily(race.distance);
   if (!family) return null;
-  const short = WATER_RACES.includes(family);
-  // The figures of the race plan (`fuelBefore`) without its foods or its gel: not everyone can have them.
-  const breakfast = short ? '2-3 h antes, ligero y rico en hidratos' : '3 h antes: 2-3 g de hidratos por kg de peso, con poca fibra y poca grasa';
-  const how = race.priority === 'A' ? 'Nada nuevo hoy: los minutos están en el plan de tu carrera' : 'Nada nuevo hoy: las marcas y cantidades que ya has probado';
+  const before = { icon: 'meal', phase: 'before', count: 1, name: 'comida con hidratos', when: 'Antes de la salida', example: [] } as const;
   const during = { phase: 'during', count: 1, when: 'Durante la carrera', example: [] } as const;
+  if (WATER_RACES.includes(family)) {
+    return [
+      { ...before, what: 'Comida ligera y rica en hidratos', how: '2-3 h antes' },
+      { ...during, icon: 'water', name: 'agua', what: 'Agua', how: 'Con eso basta. Si hace calor, bebida isotónica' },
+      recovery(profile, true),
+    ];
+  }
+  const kg = referenceKg(profile?.weightKg);
+  const tried = race.priority === 'A' ? 'Nada nuevo ese día. Los minutos, en Carreras › Día de carrera' : 'Nada nuevo ese día: las marcas y cantidades que ya has probado';
   const piece = pieceFor('run', 'hard', profile);
   const many = piece && FUEL_FOODS[piece].unit.many;
   return [
-    { icon: 'meal', phase: 'before', count: 1, name: 'desayuno de carrera', when: 'Antes de la salida', what: 'Desayuno de carrera', how: breakfast, example: [] },
-    ...(piece && !short ? [{ ...during, icon: piece, name: `tus ${many}`, what: `Tus ${many}`, how }] : []),
-    ...(short ? [] : [{ ...during, icon: 'electrolytes', name: 'electrolitos', what: 'Tu bebida con electrolitos', how: piece ? null : how } as const]),
-    recovery(profile, null),
+    { ...before, what: kg ? `${roundTo5(2 * kg)}-${roundTo5(3 * kg)} g de hidratos` : '2-3 g de hidratos por kg de peso', how: '3 h antes, con poca fibra y poca grasa' },
+    ...(piece ? [{ ...during, icon: piece, name: `tus ${many}`, what: `Tus ${many}`, how: tried }] : []),
+    { ...during, icon: 'electrolytes', name: 'electrolitos', what: 'Tu bebida con electrolitos', how: piece ? null : tried },
+    recovery(profile, true),
   ];
 }
 
@@ -291,7 +343,7 @@ function raceFuel(race: Race, profile: Eater | null): FuelItem[] | null {
 // ---------------------------------------------------------------------------
 
 export interface FuelDay {
-  /** Null = could not be read. */
+  /** Null = never told, or could not be read. */
   profile: Eater | null;
   /** Hourly forecast; empty without a city. */
   hours: readonly WeatherHour[];
@@ -307,23 +359,25 @@ export function sessionHeat(w: Pick<Workout, 'date' | 'startTime' | 'durationMin
   return hoursOn(hours, w.date).some((h) => h.hour * 60 < end && (h.hour + 1) * 60 > start && (h.tempC ?? -Infinity) >= HOT_C) ? 'outside' : null;
 }
 
+/** shortcut: a watch session counts from when it synced; use its real end once the sync stores it. */
 function justDone(w: Workout, now: Date): boolean {
-  const at = w.status === 'completed' ? Date.parse(w.completed?.completedAt ?? '') : NaN;
-  return now.getTime() - at < RECOVERY_WINDOW_MIN * 60_000;
+  const from = new Date(now.getTime() - RECOVERY_WINDOW_MIN * 60_000);
+  // By its date too: yesterday's session that syncs this morning is not one just finished.
+  return w.status === 'completed' && w.date >= todayISO(from) && Date.parse(w.completed?.completedAt ?? '') > from.getTime();
 }
 
 /** What is left to eat and drink: everything while the session is ahead, only the recovery during the two hours after it. */
 export function workoutFuel(w: Workout, day: FuelDay, now: Date = new Date()): FuelItem[] {
   const ahead = w.status === 'planned' && w.date >= todayISO(now);
   if (!ahead && !justDone(w, now)) return [];
-  const durationMin = w.completed?.durationMin ?? w.durationMin;
+  const durationMin = Math.min(w.completed?.durationMin ?? w.durationMin, MAX_SESSION_MIN);
   const race = w.intensity === 'race' ? day.races.find((r) => r.date === w.date) : undefined;
   const items = (race && raceFuel(race, day.profile)) ?? sessionFuel({ ...w, durationMin }, { profile: day.profile, heat: sessionHeat(w, day.hours), ...neighbours(w, day.sessions) });
   return ahead ? items : items.filter((i) => i.phase === 'after');
 }
 
-/** The session that ends before this one and the demanding one that comes soon after it, the same day. */
-function neighbours(w: Workout, sessions: readonly Workout[]): Pick<FuelContext, 'busyUntil' | 'again'> {
+/** What the other sessions of the day change: the one that ends before this one and the ones that come after. */
+function neighbours(w: Workout, sessions: readonly Workout[]): Pick<FuelContext, 'busyUntil' | 'recoverLater' | 'again'> {
   const start = timeToMin(w.startTime);
   if (start === null) return {};
   const end = start + w.durationMin;
@@ -333,17 +387,24 @@ function neighbours(w: Workout, sessions: readonly Workout[]): Pick<FuelContext,
     .filter((o) => o.start >= 0)
     .sort((a, b) => a.start - b.start);
   const before = others.filter((o) => o.start < start).map((o) => o.start + o.session.durationMin);
-  const next = others.find((o) => o.start >= end && o.start - end < REFUEL_GAP_MIN && sessionFuel(o.session).some((i) => i.phase === 'before'));
-  return { busyUntil: before.length > 0 ? Math.max(...before) : null, again: next ? { time: minToTime(next.start), gapMin: next.start - end } : null };
+  const after = others.filter((o) => o.start >= end);
+  const [next] = after;
+  const again = after.find((o) => o.start - end < REFUEL_GAP_MIN && pieceMinutes(o.session).length > 0);
+  return {
+    busyUntil: before.length > 0 ? Math.max(...before) : null,
+    recoverLater: next !== undefined && next.start - end < BACK_TO_BACK_MIN && sessionFuel(next.session).some((i) => i.phase === 'after'),
+    again: again ? { time: minToTime(again.start), gapMin: again.start - end } : null,
+  };
 }
 
-const PHASES: readonly (readonly [FuelPhase, string])[] = [['before', 'antes'], ['during', 'durante'], ['after', 'después']];
+export const PHASE_LABEL: Readonly<Record<FuelPhase, string>> = { before: 'Antes', during: 'Durante', after: 'Después' };
+const PHASES: readonly FuelPhase[] = ['before', 'during', 'after'];
 
 /** The icons as one sentence: «Nutrición: antes, comida con hidratos; durante, 2 geles y electrolitos; después, proteína e hidratos.» */
 export function fuelSentence(items: readonly FuelItem[]): string {
-  const parts = PHASES.flatMap(([phase, label]) => {
+  const parts = PHASES.flatMap((phase) => {
     const names = items.filter((i) => i.phase === phase).map((i) => i.name);
-    return names.length > 0 ? [`${label}, ${names.join(' y ')}`] : [];
+    return names.length > 0 ? [`${PHASE_LABEL[phase].toLowerCase()}, ${names.join(' y ')}`] : [];
   });
   return `Nutrición: ${parts.join('; ')}.`;
 }

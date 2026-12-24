@@ -250,7 +250,7 @@ const long: SessionRecipe = {
         [
           'Paciencia: la primera hora debe parecerte demasiado fácil.',
           `Z2 todo el rato${paren(main.nums)}, sin cebarte en las subidas.`,
-          'Come desde la primera hora, algo cada 20–30 minutos, y bebe un bidón por hora.',
+          'Come y bebe desde la primera hora, sin esperar a tener hambre.',
         ],
         `Acabas la salida entera en Z2${paren(firstNum(main.nums))} sin pájara y con piernas para correr un rato después.`,
         planB,
