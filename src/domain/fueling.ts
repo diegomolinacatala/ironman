@@ -189,7 +189,7 @@ function pieces(w: FuelingInput, id: FuelFoodId, minutes: readonly number[], eff
   const each = n === 1 ? '' : ' cada uno';
   const carbs = `${Math.round((unit.grams * per100[1]) / 100)} g de hidratos`;
   const mix = effort === 'hard' && w.durationMin >= LONG_MIN ? ', con glucosa y fructosa' : '';
-  const how = id === 'guava' ? `${unit.grams} g${each}, con ${carbs}` : `${carbs}${each}${mix}`;
+  const how = id === 'guava' ? `${unit.grams} g${each}, con ${carbs}, como un gel` : `${carbs}${each}${mix}`;
   return {
     icon: id,
     phase: 'during',
@@ -233,7 +233,7 @@ function drink(w: FuelingInput, heat: FuelHeat | null, isotonic: boolean): FuelI
 function recovery(profile: Eater | null, again: FuelContext['again']): FuelItem {
   const kg = referenceKg(profile?.weightKg);
   const refuel = again
-    ? `Vuelves a entrenar a las ${again.time}: come además ${kg ? `${roundTo5(kg)} g` : '1 g por kg de peso'} de hidratos cada hora${again.gapMin > REFUEL_HOURS * 60 ? `, ${REFUEL_HOURS} horas` : ' hasta entonces'}`
+    ? `Vuelves a entrenar a las ${again.time}: ${kg ? `${roundTo5(kg)} g de hidratos` : '1 g de hidratos por kg de peso'} por hora ${again.gapMin > REFUEL_HOURS * 60 ? `durante ${REFUEL_HOURS} horas` : 'hasta entonces'}`
     : null;
   return {
     icon: 'recovery',

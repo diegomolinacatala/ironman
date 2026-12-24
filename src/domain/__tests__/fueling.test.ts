@@ -73,7 +73,7 @@ describe('sessionFuel: what, how much and when', () => {
   test('a long ride: double meal, pieces by interval and an isotonic bottle', () => {
     const items = sessionFuel(ride(240, { startTime: '09:00' }), { profile: eater() });
     expect(only(items, 'meal')).toMatchObject({ when: 'Antes, a las 07:00', what: '140 g de hidratos' });
-    expect(only(items, 'guava')).toMatchObject({ when: 'Durante, cada 45 min', what: '5 dulces de guayaba', how: '35 g cada uno, con 25 g de hidratos' });
+    expect(only(items, 'guava')).toMatchObject({ when: 'Durante, cada 45 min', what: '5 dulces de guayaba', how: '35 g cada uno, con 25 g de hidratos, como un gel' });
     expect(only(items, 'electrolytes')).toMatchObject({ what: '2 l de bebida isotónica', how: '500 ml por hora, con 30 g de hidratos y 300-600 mg de sodio' });
   });
 
@@ -173,8 +173,8 @@ describe('workoutFuel: a workout of the calendar', () => {
     const first = session({ id: 'a', startTime: '10:00' });
     const second = session({ id: 'b', startTime: '14:00' });
     const sessions = [first, second];
-    expect(only(workoutFuel(first, day({ sessions }), NOW), 'recovery')?.how).toBe('Vuelves a entrenar a las 14:00: come además 70 g de hidratos cada hora hasta entonces');
-    expect(only(workoutFuel(first, day({ sessions: [first, { ...second, startTime: '18:00' }] }), NOW), 'recovery')?.how).toMatch(/cada hora, 4 horas$/);
+    expect(only(workoutFuel(first, day({ sessions }), NOW), 'recovery')?.how).toBe('Vuelves a entrenar a las 14:00: 70 g de hidratos por hora hasta entonces');
+    expect(only(workoutFuel(first, day({ sessions: [first, { ...second, startTime: '18:00' }] }), NOW), 'recovery')?.how).toMatch(/por hora durante 4 horas$/);
     expect(only(workoutFuel(first, day({ sessions: [first, { ...second, startTime: '19:30' }] }), NOW), 'recovery')?.how).toBeNull();
     expect(only(workoutFuel(session({ id: 'b', startTime: '11:15' }), day({ sessions: [first] }), NOW), 'meal')?.what).toMatch(/^Algo ligero/);
   });

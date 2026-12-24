@@ -40,7 +40,10 @@ const CARD_GRAPH = 48;
 const PADDING = space.xl - 4;
 const TOUCH = 44;
 
-/** A 44 pt target over the icons, wherever they landed; it grows to the left, away from «…». */
+/**
+ * A 44 pt target over the icons, wherever they landed; it grows to the left, away from «…».
+ * shortcut: react-native-web reports a new size but not a move, so resizing the browser leaves it behind; measure again if the web ships.
+ */
 function tapArea({ x, y, width, height }: LayoutRectangle) {
   const wide = Math.max(TOUCH, width + space.sm);
   return { left: Math.max(space.sm, PADDING + x + width - wide), top: PADDING + y + height / 2 - TOUCH / 2, width: wide };
@@ -79,6 +82,7 @@ export function SessionHero({ workout, athlete, onPress, partnerName, isKey, siz
             <Text variant="callout" style={[styles.white, styles.shrink]} numberOfLines={1}>
               {top}
             </Text>
+            {key && !status && !trailing ? <Icon name="star" size={14} color={WHITE} /> : null}
           </View>
           {icons.length > 0 ? (
             <View testID="session-fuel" onLayout={(event) => setStrip(event.nativeEvent.layout)} style={pressingFuel && styles.pressed}>
@@ -93,10 +97,6 @@ export function SessionHero({ workout, athlete, onPress, partnerName, isKey, siz
               <Text variant="caption" style={styles.white}>
                 {status}
               </Text>
-            </View>
-          ) : key ? (
-            <View style={styles.status}>
-              <Icon name="star" size={14} color={WHITE} />
             </View>
           ) : null)}
         {onMore ? <View style={styles.moreSlot} /> : null}

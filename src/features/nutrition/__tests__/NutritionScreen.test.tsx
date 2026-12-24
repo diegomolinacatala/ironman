@@ -85,12 +85,15 @@ describe('Nutrition', () => {
   test('«Combustible» lists only the sessions that ask for something, read with their icons, and opens the amounts', async () => {
     mockDate = '2999-01-01';
     mockWorkouts = [
+      makeWorkout({ id: 'gym', date: mockDate, sport: 'strength', title: 'Fuerza', durationMin: 40, startTime: '20:00' }),
+      makeWorkout({ id: 'hard', date: mockDate, title: 'Series', intensity: 'vo2', durationMin: 60, startTime: '07:00' }),
       makeWorkout({ id: 'easy', date: mockDate, title: 'Rodaje suave', durationMin: 40 }),
-      makeWorkout({ id: 'hard', date: mockDate, title: 'Series', intensity: 'vo2', durationMin: 60 }),
+      makeWorkout({ id: 'skipped', date: mockDate, title: 'Saltada', durationMin: 200, status: 'skipped' }),
+      makeWorkout({ id: 'other', date: '2999-01-02', title: 'Otro día', durationMin: 200 }),
     ];
     await render(<NutritionScreen />);
-    expect(screen.queryByText('Rodaje suave')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: /^Series\. .*Nutrición: antes, comida con hidratos; durante, 1 gel; después/ }));
+    expect(screen.getAllByText(/^(Fuerza|Series|Rodaje suave|Saltada|Otro día)$/).map((n) => n.props.children)).toEqual(['Series', 'Fuerza']);
+    await fireEvent.press(screen.getByRole('button', { name: /^Series\. .*Nutrición: antes, algo ligero; durante, 1 gel; después/ }));
     expect(screen.getByText('Durante, en el min 30')).toBeTruthy();
   });
 

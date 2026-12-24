@@ -38,7 +38,11 @@ function FuelRow({ item }: { item: FuelItem }) {
         </Text>
         <Text variant="bodyStrong">{item.what}</Text>
         {item.how ? <Text variant="callout">{item.how}</Text> : null}
-        {example ? <Text variant="callout">{example}</Text> : null}
+        {example ? (
+          <Text variant="callout" color="textMuted">
+            {example}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

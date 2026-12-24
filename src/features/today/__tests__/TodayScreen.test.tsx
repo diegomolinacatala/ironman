@@ -6,7 +6,7 @@ import TodayScreen from '@/app/(tabs)/today';
 import { completeKey, enqueueOffline, removeOfflineKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
 import { listenFlushRequests } from '@/data/offline/useOfflineSync';
 import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
-import type { NutritionProfile, Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
+import type { NutritionProfile, Race, Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import type { WeatherForecast, WeatherHour } from '@/domain/weather';
 import { ME, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
@@ -24,6 +24,7 @@ const mockEasierPatch = jest.fn((_w: Workout, _t: Thresholds | null): WorkoutPat
 let mockData: TodayData;
 let mockPending: PendingItem[] = [];
 let mockForecast: WeatherForecast | null = null;
+let mockRaces: Race[] = [];
 let mockFoodProfile: { data?: NutritionProfile | null; isPending: boolean };
 
 jest.mock('expo-router', () => ({
@@ -82,7 +83,7 @@ jest.mock('@/data/queries', () => ({
   useBriefing: () => ({ data: null }),
   useProfile: () => ({ data: null }),
   useWeather: () => ({ data: mockForecast }),
-  useRaces: () => ({ data: [] }),
+  useRaces: () => ({ data: mockRaces }),
   useNutritionProfile: () => mockFoodProfile,
 }));
 
@@ -122,6 +123,7 @@ jest.setTimeout(30000);
 beforeEach(() => {
   jest.clearAllMocks();
   mockForecast = null;
+  mockRaces = [];
   mockFoodProfile = { data: null, isPending: false };
   mockPending = [];
   mockEasierPatch.mockReturnValue(null);
@@ -322,6 +324,27 @@ describe('Hoy · what to eat and drink', () => {
     expect(screen.getByText('Por ejemplo, 5 tortitas de arroz, 2 dátiles y 1 plátano')).toBeTruthy();
     expect(screen.queryByText(/pan de barra|huevo|miel/i)).toBeNull();
     expect(screen.getByText(/comprueba siempre la etiqueta/)).toBeTruthy();
+  });
+
+  test('the forecast, the races and the clock reach the card', async () => {
+    const hot = dayForecast(false);
+    mockForecast = { ...hot, hours: hot.hours.map((h) => ({ ...h, date: FUTURE, tempC: 31 })) };
+    mockData = day(series());
+    const view = await render(<TodayScreen />);
+    expect(screen.getByRole('button', { name: /durante, 2 geles y electrolitos/ })).toBeTruthy();
+
+    mockRaces = [{ id: 'r', userId: ME, name: 'Olímpico', date: FUTURE, distance: 'olympic', priority: 'B' } as Race];
+    mockData = day({ ...series(), intensity: 'race', sport: 'brick' });
+    await view.rerender(<TodayScreen />);
+    expect(screen.getByRole('button', { name: /antes, desayuno de carrera; durante, tus geles y electrolitos/ })).toBeTruthy();
+
+    const done = (minutesAgo: number) => ({ ...series(), status: 'completed' as const, completed: { completedAt: new Date(Date.now() - minutesAgo * 60_000).toISOString() } as Workout['completed'] });
+    mockData = day(done(5));
+    await view.rerender(<TodayScreen />);
+    expect(screen.getByRole('button', { name: 'Nutrición: después, proteína e hidratos.' })).toBeTruthy();
+    mockData = day(done(180));
+    await view.rerender(<TodayScreen />);
+    expect(strip()).toBeNull();
   });
 
   test('a short easy run shows nothing, and neither does a hard one while the diet loads', async () => {
