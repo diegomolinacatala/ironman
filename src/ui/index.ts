@@ -5,7 +5,7 @@ export { Chip, Tag, type ChipProps, type TagProps } from './Chip';
 export { ScorePicker, Segmented, Stepper, TextField } from './Field';
 export { haptics } from './haptics';
 export { Icon, sportIcon, type IconName } from './Icon';
-export { InfoButton } from './InfoButton';
+export { InfoButton, InfoCorner } from './InfoButton';
 export {
   Avatar,
   Divider,

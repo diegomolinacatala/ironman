@@ -1,11 +1,11 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { GLOSSARY } from '@/domain/glossary';
 
 import { TextField } from '../Field';
-import { InfoButton } from '../InfoButton';
+import { InfoButton, InfoCorner } from '../InfoButton';
 import { Metric, Section } from '../Layout';
 
 jest.mock(
@@ -35,6 +35,7 @@ describe('InfoButton', () => {
     ['Section', <Section key="s" title="VFC" info="hrv">{null}</Section>],
     ['Metric', <Metric key="m" value="62" unit="ms" label="VFC" info="hrv" />],
     ['TextField', <TextField key="t" label="VFC" info="hrv" />],
+    ['InfoCorner', <InfoCorner key="c" term="hrv" top={16} right={16}><Pressable accessibilityRole="button" /></InfoCorner>],
   ])('%s keeps the «i» outside anything VoiceOver reads as one', async (_name, element) => {
     await render(element);
     const button = screen.getByRole('button', { name: 'Información sobre VFC' });

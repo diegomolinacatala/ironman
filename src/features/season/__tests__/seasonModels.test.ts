@@ -16,6 +16,7 @@ import {
   volumeSpoken,
   weekCaption,
   weekDates,
+  weekTerm,
   weekWhy,
 } from '../seasonModel';
 
@@ -67,6 +68,15 @@ describe('season copy', () => {
     expect(weekCaption(week({ weekStart: '2026-11-16' }))).toBe('16–22 nov · Base 2');
     expect(weekWhy(week())).toBe('Construimos el motor aeróbico.');
     expect(weekWhy(week({ plan: plan({ note: ' Viaje a Londres ' }) }))).toBe('Viaje a Londres');
+  });
+
+  test('the «i» of a week explains its own word, or the phases when it has none', () => {
+    expect(weekTerm(week({ kind: 'recovery', phase: 'base' }))).toBe('recoveryWeek');
+    expect(weekTerm(week({ kind: 'taper', phase: 'taper' }))).toBe('taper');
+    // «Recuperación» after a race and «Pico» are not a Descarga nor an Afinamiento.
+    expect(weekTerm(week({ kind: 'recovery', phase: 'recovery' }))).toBe('phases');
+    expect(weekTerm(week({ kind: 'taper', phase: 'peak' }))).toBe('phases');
+    expect(weekTerm(week({ kind: 'load' }))).toBe('phases');
   });
 
   test('race countdown counts days under two weeks and weeks after that', () => {

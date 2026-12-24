@@ -42,7 +42,7 @@ export const GLOSSARY = {
   },
   zones: {
     title: 'Zonas',
-    text: 'Son cinco niveles de esfuerzo, de Z1, muy suave, a Z5, casi a tope. Cada uno tiene su ritmo, su pulso o sus vatios, que salen de tus umbrales, y su RPE, el esfuerzo que notas del 1 al 10. Respetarlas hace que los días suaves lo sean de verdad y llegues con fuerzas a los duros.',
+    text: 'Son cinco niveles de esfuerzo, del más suave al más duro: recuperación (Z1), fondo (Z2), tempo (Z3), umbral (Z4) y VO2 (Z5). Tus umbrales dan a cada uno su ritmo, su pulso o sus vatios; el RPE es lo que te cuesta, del 1 al 10. Respetarlos hace que lo suave sea suave de verdad y llegues con fuerzas a lo duro.',
   },
   rpe: {
     title: 'Esfuerzo (RPE)',
@@ -90,7 +90,7 @@ export const GLOSSARY = {
   },
   hrv: {
     title: 'VFC',
-    text: 'Es la variabilidad de la frecuencia cardiaca: lo que cambia el tiempo entre un latido y el siguiente, en milisegundos. Suele bajar con el estrés, el poco sueño o un entreno muy duro, y subir al recuperarte. Compárala solo con tu propia media y mira la tendencia, no un día suelto.',
+    text: 'Es la variabilidad de la frecuencia cardiaca: lo que cambia el tiempo entre un latido y el siguiente, en milisegundos (ms). Suele bajar con el estrés, el poco sueño o un entreno muy duro, y subir al recuperarte. Compárala solo con tu propia media y mira la tendencia, no un día suelto.',
   },
   readiness: {
     title: 'Disposición',
@@ -98,7 +98,7 @@ export const GLOSSARY = {
   },
   bodyBattery: {
     title: 'Body Battery',
-    text: 'Es la energía que te calcula tu reloj Garmin, hasta 100, a partir del pulso, el estrés, el sueño y la actividad. Sube cuando descansas y baja cuando te esfuerzas. Sirve para ver si la noche te ha recargado; es una estimación, no una medida exacta.',
+    text: 'Es la energía que te calcula tu reloj Garmin, hasta 100, a partir de tu VFC, el estrés, el sueño y la actividad. Sube cuando descansas y baja cuando te esfuerzas. Sirve para ver si la noche te ha recargado; es una estimación, no una medida exacta.',
   },
   sleepScore: {
     title: 'Puntuación de sueño',
@@ -116,11 +116,15 @@ export const GLOSSARY = {
   },
   taper: {
     title: 'Afinamiento',
-    text: 'Son las últimas semanas antes de la carrera, de una a tres, con menos horas pero sin perder los ratos rápidos. Sirve para quitarte cansancio y conservar la forma. En los estudios suele mejorar un poco el resultado, así que no intentes recuperar ahora lo que no entrenaste antes.',
+    text: 'Son las últimas semanas antes de la carrera, de una a tres, con menos horas pero sin perder los ratos rápidos. Sirven para quitarte cansancio sin perder forma, y en los estudios suelen mejorar un poco el resultado. No es momento de recuperar entrenos que no hiciste.',
   },
   keySession: {
     title: 'Sesión clave',
-    text: 'Es una de las pocas sesiones de la semana que más te acercan a tu objetivo; en el plan llevan una estrella. Si no llegas a todo, salva estas y recorta de las demás.',
+    text: 'Es de las sesiones que más te acercan a tu objetivo: hay pocas por semana y en el plan llevan una estrella. Si una semana no llegas a todo, salva estas y recorta de las demás.',
+  },
+  brick: {
+    title: 'Brick',
+    text: 'Es una sesión con dos deportes seguidos, casi siempre bici y carrera a pie sin descanso en medio. Sirve para acostumbrar las piernas a correr cuando vienen cansadas de pedalear, como en un triatlón. Que los primeros minutos corriendo se noten raros es normal.',
   },
 
   // Races and ranking
@@ -134,13 +138,13 @@ export const GLOSSARY = {
   },
   league: {
     title: 'Puntos del ranking',
-    text: `Cuenta cuánto de tu plan hiciste (${LEAGUE.compliance} puntos), la nota media de tus sesiones (${LEAGUE.execution}) y cuántas sesiones sumaste, hasta ${LEAGUE.consistencySessions} (${LEAGUE.consistency}). Cada cual se mide con su propio plan, así que no gana quien más horas entrena. Hacen falta ${LEAGUE.minSessions} sesiones, y una lesión o enfermedad registrada no penaliza.`,
+    text: `Suma hasta ${LEAGUE.compliance} puntos por hacer tu plan, hasta ${LEAGUE.execution} por la nota media de tus sesiones y hasta ${LEAGUE.consistency} por las veces que entrenas, que se completan con ${LEAGUE.consistencySessions}. Cada cual se mide con su propio plan, así que no gana quien más horas entrena. Hacen falta ${LEAGUE.minSessions} sesiones, y una lesión o enfermedad registrada no penaliza.`,
   },
 
   // Food
   dayTarget: {
     title: 'Objetivo del día',
-    text: 'Es una horquilla de lo que conviene comer hoy, según tu peso y lo que entrenas: los días largos piden más hidratos. Comer lo suficiente ayuda a rendir y a recuperarte. Es una guía para adultos sanos, no una dieta para adelgazar.',
+    text: 'Es una horquilla de lo que conviene comer ese día, según tu peso y lo que entrenas: los días largos piden más hidratos. Comer lo suficiente ayuda a rendir y a recuperarte. Es una guía para adultos sanos, no una dieta para adelgazar.',
   },
   macros: {
     title: 'Hidratos, proteína y grasa',
@@ -156,7 +160,7 @@ export const GLOSSARY = {
   },
   sodium: {
     title: 'Sodio',
-    text: 'Es la parte de la sal que pierdes al sudar. Reponerlo ayuda en esfuerzos de más de dos horas, con calor o si sudas mucho; en los cortos no hace falta. No compensa beber de más: pasarse mucho de agua también es peligroso.',
+    text: 'Es la parte de la sal que pierdes al sudar. Conviene reponerlo en esfuerzos de más de dos horas, con calor o si sudas mucho; en los cortos no hace falta. No compensa beber de más: pasarse mucho de agua también es peligroso.',
   },
 
   // Watch data of one activity

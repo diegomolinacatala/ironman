@@ -101,6 +101,7 @@ export default function ProgressScreen() {
           {data.pmc && latest ? (
             <ChartBlock
               title="Forma"
+              info="fitness"
               value={formatInt(latest.ctl)}
               caption={formWord(latest.tsb)}
               accessibilityLabel={`Forma. ${formWord(latest.tsb)}. ${pmcSummary(data.pmc)} Ver detalle.`}
@@ -114,6 +115,7 @@ export default function ProgressScreen() {
           {data.recovery && hasRecovery ? (
             <ChartBlock
               title="Recuperación"
+              info="recovery"
               accessibilityLabel={`Recuperación. ${recovery.map(recoverySummary).join(' ')} Ver detalle.`}
               onPress={open('recovery')}>
               <RecoveryLines series={recovery} />

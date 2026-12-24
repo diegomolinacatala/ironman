@@ -87,7 +87,7 @@ export function TrainingPrefsEditor({ value, onChange, sports }: TrainingPrefsEd
       </View>
 
       <View style={styles.section}>
-        <SectionHeader title="Intensidad" />
+        <SectionHeader title="Intensidad" info="intensityModel" />
         <View style={styles.chips}>
           {INTENSITY_MODELS.map((m) => (
             <Chip

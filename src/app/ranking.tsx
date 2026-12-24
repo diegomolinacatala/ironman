@@ -1,6 +1,6 @@
 import { useAuth } from '@/data/context';
 import { useLeague } from '@/features/social/LeagueSection';
-import { groupLine, LEAGUE_RULES, leagueRow, myPlaceLine, podiumOf } from '@/features/social/leagueModel';
+import { groupLine, leagueRow, myPlaceLine, podiumOf } from '@/features/social/leagueModel';
 import { Podium } from '@/features/social/Podium';
 import { closeModal } from '@/features/workouts/ModalClose';
 import { useToday } from '@/lib/useToday';
@@ -33,16 +33,18 @@ export default function RankingScreen() {
           <ListRow left={<Avatar name={mine.profile.displayName || mine.profile.username} photo={mine.profile.avatarUrl} size={36} />} title={myPlaceLine(mine, entries)} subtitle={leagueRow(mine, myId).subtitle} value={mine.status === 'ranked' ? `${mine.points} pts` : undefined} />
         </List>
       ) : null}
-      <Section title="Todos">
+      <Section title="Todos" info="league">
         <List inset={68}>
           {[...steps, ...rest].map((e) => {
             const row = leagueRow(e, myId);
             return <ListRow key={e.profile.id} left={<Avatar name={e.profile.displayName || e.profile.username} photo={e.profile.avatarUrl} size={36} />} title={row.title} subtitle={row.subtitle} value={row.value} />;
           })}
         </List>
-        <Text variant="caption" color="textMuted">
-          {[group, LEAGUE_RULES].filter(Boolean).join('. ')}
-        </Text>
+        {group ? (
+          <Text variant="caption" color="textMuted">
+            {group}
+          </Text>
+        ) : null}
       </Section>
     </Screen>
   );

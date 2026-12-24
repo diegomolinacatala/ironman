@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { sportLabel } from '@/domain/labels';
-import { Icon, List, ListRow, Metric, Section, Text, complianceColor, sportIcon, space, useTheme, type IconName } from '@/ui';
+import { Icon, List, ListRow, Metric, Section, complianceColor, sportIcon, space, useTheme, type IconName } from '@/ui';
 
 import { formatDecimal, formatPct } from './format';
 import { WeekChart } from './WeekChart';
@@ -27,7 +27,7 @@ export function StatsWeek({ weeks: all }: { weeks: readonly VolumeWeek[] }) {
           <View style={styles.metrics}>
             <Metric value={formatDecimal(shown.completedMin / 60, 1) || '0'} unit="h" label="Hechas" />
             {shown.plannedMin > 0 ? <Metric value={formatDecimal(shown.plannedMin / 60, 1) || '0'} unit="h" label="Previstas" /> : null}
-            {shown.compliancePct != null ? <Metric value={formatPct(shown.compliancePct).replace(' %', '')} unit="%" label="Cumplimiento" /> : null}
+            {shown.compliancePct != null ? <Metric value={formatPct(shown.compliancePct).replace(' %', '')} unit="%" label="Cumplimiento" info={past.length === 0 ? 'compliance' : undefined} /> : null}
           </View>
           {shown.bySport.length > 0 ? (
             <List>
@@ -45,15 +45,12 @@ export function StatsWeek({ weeks: all }: { weeks: readonly VolumeWeek[] }) {
         </Section>
       ) : null}
       {past.length > 0 ? (
-        <Section title="Cumplimiento">
+        <Section title="Cumplimiento" info="compliance">
           <List>
             {past.map((week) => (
               <ComplianceRow key={week.weekStart} week={week} />
             ))}
           </List>
-          <Text variant="caption" color="textMuted">
-            Cumplida: el 80 % o más de lo previsto.
-          </Text>
         </Section>
       ) : null}
     </>

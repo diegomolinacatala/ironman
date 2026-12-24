@@ -8,8 +8,6 @@ import type { ISODate, UUID } from '@/domain/types';
 /** Weeks loaded: the ranked one plus the history behind streaks and «frente a tus últimas semanas». */
 export const LEAGUE_WEEKS = 12;
 
-export const LEAGUE_RULES = `Cuenta cuánto de tu plan hiciste (${LEAGUE.compliance}), lo bien que te salió (${LEAGUE.execution}) y los días que entrenaste (${LEAGUE.consistency}). Mínimo ${LEAGUE.minSessions} sesiones. Una lesión o enfermedad registrada no penaliza.`;
-
 const AWARD_LABEL: Record<LeagueAward, string> = { constant: 'El más constante', execution: 'Mejor ejecución', improved: 'El que más mejora' };
 
 /** Monday of the week the league ranks: the last one that is over. */

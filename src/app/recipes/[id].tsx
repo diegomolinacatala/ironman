@@ -89,7 +89,7 @@ function RecipeDetail({ recipe, date, slot, portion: initial }: { recipe: Recipe
         <Metric value={macros.kcal.toLocaleString('es-ES')} unit="kcal" label="Energía" size="small" />
         <Metric value={macros.carbsG} unit="g" label="Hidratos" size="small" />
         <Metric value={macros.proteinG} unit="g" label="Proteína" size="small" />
-        <Metric value={macros.fatG} unit="g" label="Grasa" size="small" />
+        <Metric value={macros.fatG} unit="g" label="Grasa" size="small" info="macros" />
       </View>
       <Section title="Ingredientes">
         <Stepper label="Raciones" value={portion} step={PORTION_STEP} min={PORTION_MIN} max={PORTION_MAX} format={portionText} onChange={setPortion} />

@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { SeasonWeek } from '@/domain/season';
-import { Button, Metric, Text, space } from '@/ui';
+import { Button, InfoButton, Metric, Row, Text, space } from '@/ui';
 
-import { adjustBlockedReason, formatSeasonHours, formatTrend, weekDates, weekWhy } from './seasonModel';
+import { adjustBlockedReason, formatSeasonHours, formatTrend, weekDates, weekTerm, weekWhy } from './seasonModel';
 
 export interface SeasonWeekDetailProps {
   week: SeasonWeek;
@@ -20,7 +20,10 @@ export function SeasonWeekDetail({ week, keySessions, onOpen, onAdjust }: Season
     <View style={styles.root} testID="season-week-detail">
       <View style={styles.head}>
         <View style={styles.title}>
-          <Text variant="heading">{week.label}</Text>
+          <Row gap="xs">
+            <Text variant="heading">{week.label}</Text>
+            <InfoButton term={weekTerm(week)} />
+          </Row>
           <Text variant="caption" color="textMuted">
             {[weekDates(week.weekStart), week.phaseLabel, week.isCurrent ? 'esta semana' : '', week.plan ? 'ajustada' : ''].filter(Boolean).join(' · ')}
           </Text>

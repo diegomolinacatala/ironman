@@ -53,7 +53,7 @@ export function FuelingTips({ workouts }: { workouts: readonly Workout[] }) {
             {hint.during ? <TipLine label="Durante" text={hint.during} /> : null}
             <TipLine label="Después" text={hint.after} />
             <Text variant="caption" color="textMuted">
-              Orientación general, no es consejo médico. g/h son gramos de hidratos por hora.
+              Orientación general, no es consejo médico.
             </Text>
           </View>
         ) : null}

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GLOSSARY, type GlossaryEntry, type TermId } from '@/domain/glossary';
 
@@ -42,7 +43,30 @@ export function InfoButton({ term }: { term: TermId }) {
   );
 }
 
+export interface InfoCornerProps {
+  /** Undefined: just the card. */
+  term: TermId | undefined;
+  /** Where the glyph goes, from the edges of the card. */
+  top: number;
+  right: number;
+  children: ReactNode;
+}
+
+/** A card with the «i» of its word in the top right corner: on top of it, not inside, because a card is read (and often pressed) as one. */
+export function InfoCorner({ term, top, right, children }: InfoCornerProps) {
+  if (!term) return children;
+  return (
+    <View>
+      {children}
+      <View style={[styles.corner, { top, right }]}>
+        <InfoButton term={term} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   // The negative margin leaves only the glyph in the layout: 44 pt to touch without making the row taller.
   button: { width: TARGET, height: TARGET, margin: (iconSize.sm - TARGET) / 2, alignItems: 'center', justifyContent: 'center' },
+  corner: { position: 'absolute' },
 });

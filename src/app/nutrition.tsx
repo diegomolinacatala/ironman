@@ -203,7 +203,7 @@ export default function NutritionScreen() {
         ) : null}
         {actionError ? <ErrorNotice message={actionError} /> : null}
         {need?.target ? (
-          <Section title={FUEL_LEVEL_LABEL[need.level]}>
+          <Section title={FUEL_LEVEL_LABEL[need.level]} info={need.level === 'load' ? 'carbLoading' : 'dayTarget'}>
             <DayTotalsBar totals={totals} target={need.target} />
             {left ? <Text variant="callout">{left}</Text> : null}
           </Section>
@@ -256,7 +256,7 @@ export default function NutritionScreen() {
         </List>
         {workouts.error ? <ErrorNotice message={errorMessage(workouts.error)} onRetry={() => void workouts.refetch()} /> : null}
         {sessions.length > 0 ? (
-          <Section title="Combustible">
+          <Section title="Combustible" info="carbsPerHour">
             <FuelingTips workouts={sessions} />
           </Section>
         ) : null}
