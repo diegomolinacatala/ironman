@@ -1276,3 +1276,28 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
   when the question is about eating (`food` topic in `coach/topics.ts`). `get_planning_context` always includes `food`. Prompts are unchanged.
 - **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
 - **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.
+
+## 40. The watch face (2026-12-24)
+
+Migration `20261226000400_watch_face.sql`, then the `watch-face` function, then the app; the face goes to Garmin's store after them.
+Tests: `supabase/tests/watch-face.test.ts`, `_shared/watch-face/watch-face.test.ts`, `domain/__tests__/watchFace.test.ts`,
+`features/watchFace/__tests__`, `garmin/face/source/PlanTest.mc` (in Garmin's simulator).
+
+- **What it shows** — date, time, the next session still to do (sport and hour, title, duration and target), the days to the race and
+  the day as a ring: length = time, thickness = intensity, dim = done. Rest or all done: what comes tomorrow. No seconds, steps or battery.
+- **One builder** — `domain/watchFace.ts` (mirrored) writes eight days of finished texts, from yesterday; the watch only picks and fits
+  them (`garmin/face/source/Plan.mc`). The preview in the app draws the athlete's own plan with the same builder, colours and places
+  (`features/watchFace`): a change of layout or of choice is made in both.
+- **Linking** — the watch makes a secret and sends it as a bearer; the server stores its SHA-256 in `watch_faces` and answers with a
+  code of 8 characters. Typing it in `/settings/watch-face` (`link_watch_face`) gives the watch an owner and erases the code. A device
+  flow because Garmin's settings are typed by hand in another app and a secret typed by a person is short or copied around. Removing
+  the watch in the app deletes the row: it gets a new code and forgets the plan on its next request.
+- **Wire** — `GET /functions/v1/watch-face` → `{from, days, race, every}` linked, `{code, every}` not linked. Any other status means
+  «keep what you have». `every` is minutes until the next request: 30 by day, until 5:00 at night, 5 in the first hour without a link and
+  60 after it. A change of plan is on the watch in half an hour at most with the phone near.
+- **Without a phone** — it goes on with the stored days; after 24 h without news the last line says from which day the data is.
+- **Battery** — one short request each half hour and one drawing per minute. AMOLED always-on: only the time, thin, dim and moving.
+- **Models** — 92 round Garmin watches from API 3.0 with 64 colours or AMOLED (`garmin/face/manifest.xml`). The server address is written at
+  build time by `scripts/garmin/build-face.mjs`; the signing key stays out of the repository.
+- **COROS** — it has no third-party faces: only its own library and «Create Your Own», a layout over a picture. The app gives that picture (the
+  sports and the race, nothing that goes out of date) and points to COROS's training plan widget for the session of the day.

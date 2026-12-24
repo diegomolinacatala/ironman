@@ -1,6 +1,6 @@
 # Política de privacidad de RoadTo
 
-**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 23 de diciembre de 2026
+**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 24 de diciembre de 2026
 
 ## Qué datos tratamos y para qué
 
@@ -22,6 +22,7 @@
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
 | Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
+| **Esfera de reloj** (opcional, relojes Garmin): qué relojes has enlazado y cuándo pidieron tu plan por última vez | Tu reloj, solo si escribes su código en la app | Enseñarte en el reloj tus entrenos de la semana y tu carrera. Llegan a través de la app Garmin Connect de tu teléfono y se guardan en el reloj. Al quitar el reloj en la app, deja de recibirlos y los borra la próxima vez que se conecta |
 | Token de notificaciones | Tu iPhone | Enviarte avisos |
 
 **No** vendemos datos, **no** hay publicidad y **no** usamos tus datos de salud para marketing.
