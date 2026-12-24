@@ -15,6 +15,8 @@
 
 **Cobertura, contra 72 carreras buscadas aparte.** Castellón y 60 km: 9 de 42 (con aviso las 9). València y 20 km: 18 de 30 (con aviso 14). Lo que falta en Castellón son sobre todo carreras de pueblo que solo están en cronoaddiction, que exige permiso por escrito.
 
+**Comprobaciones.** Tipos, 3.210 pruebas de la app, 230 de base de datos, 823 de funciones y 38 del worker. Tres revisores independientes (lógica y datos, privacidad y seguridad, interfaz) dan el visto bueno tras corregir lo que encontraron. Lectura real de las 200 webs vigiladas: 197 leídas, 78 con la misma fecha que la comprobada a mano. Pantallas vistas en la web, en claro y oscuro.
+
 **Pendiente.**
 1. Desplegar en este orden: migraciones, funciones `races` y `push-dispatch`, web pública y app. Con la versión nueva ya publicada, ejecutar `select private.schedule_race_jobs();`: hasta entonces la lista sale vacía y no hay avisos.
 2. David decide si se pide permiso a cronoaddiction: son unas 26 carreras de Castellón.
