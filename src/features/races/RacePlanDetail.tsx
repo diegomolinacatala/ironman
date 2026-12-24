@@ -69,12 +69,19 @@ export function RacePlanDetail({ detail }: { detail: PlanDetail }) {
           {schedule(fuel.run)}
         </Block>
         {fuel.notes.map((note) => (
-          <Row key={note} gap="xs">
-            <Text variant="caption" color="textMuted" style={styles.note}>
+          <View key={note} style={styles.note}>
+            <Text variant="caption" color="textMuted">
               {note}
             </Text>
-            {/\bsal\b/.test(note) ? <InfoButton term="sodium" /> : null}
-          </Row>
+            {/\bsal\b/.test(note) ? (
+              <Row gap="xs">
+                <Text variant="caption" color="textMuted">
+                  Sodio
+                </Text>
+                <InfoButton term="sodium" />
+              </Row>
+            ) : null}
+          </View>
         ))}
         <Text variant="caption" color="textMuted">
           {FUELING_DISCLAIMER}
@@ -94,5 +101,5 @@ const styles = StyleSheet.create({
   root: { gap: space.md },
   block: { gap: 2 },
   label: { fontFamily: fonts.bodySemibold, flexShrink: 1 },
-  note: { flexShrink: 1 },
+  note: { gap: space.xs },
 });

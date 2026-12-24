@@ -20,7 +20,7 @@ export function TuneLine({ text, detail, info, primary, dismiss, error = null }:
   const { colors } = useTheme();
   return (
     <View style={[styles.line, { backgroundColor: colors.surface }]}>
-      <Row gap="md">
+      <Row gap="xs">
         <Text variant="callout" accessibilityLabel={detail ? `${text} ${detail}` : text} style={styles.text}>
           {text}
         </Text>
@@ -37,6 +37,6 @@ export function TuneLine({ text, detail, info, primary, dismiss, error = null }:
 
 const styles = StyleSheet.create({
   line: { borderRadius: radius.lg, ...continuous, padding: space.lg, gap: space.sm },
-  text: { flex: 1 },
+  text: { flexShrink: 1 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
 });

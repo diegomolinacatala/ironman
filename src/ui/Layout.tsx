@@ -324,7 +324,13 @@ export function Metric({ value, unit, label, size = 'large', align = 'left', ton
   return (
     <Row gap="xs" style={styles.metricInfo}>
       {figure}
-      <InfoButton term={info} />
+      <View style={styles.metricInfoLine}>
+        {/* An empty caption line centres the «i» on the label, at any text size. */}
+        <Text variant="caption" aria-hidden>
+          {'\u200B'}
+        </Text>
+        <InfoButton term={info} />
+      </View>
     </Row>
   );
 }
@@ -463,6 +469,7 @@ const styles = StyleSheet.create({
   metricLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
   metricCenter: { alignItems: 'center' },
   metricInfo: { alignItems: 'flex-end' },
+  metricInfoLine: { flexDirection: 'row', alignItems: 'center' },
   metricFigure: { flexShrink: 1 },
   metricUnit: { fontFamily: fonts.bodyMedium },
   avatar: { alignItems: 'center', justifyContent: 'center' },

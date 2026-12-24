@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { TermId } from '@/domain/glossary';
-import { InfoCorner, Text, iconSize, radius, space, useTheme } from '@/ui';
+import { InfoCard, Text, radius, space, useTheme } from '@/ui';
 import { continuous } from '@/ui/theme';
 
 export interface StatCardProps {
   title: string;
-  /** Technical word of the card: its «i» goes in the corner. */
+  /** Technical word of the card: adds its «i». */
   info?: TermId;
   /** A short data line at the right of the title («82 %», «3 días»). */
   aside?: string;
@@ -21,10 +21,10 @@ export function StatCard({ title, info, aside, accessibilityLabel, children }: S
   const { colors } = useTheme();
   const whole = accessibilityLabel !== undefined;
   return (
-    <InfoCorner term={info} top={space.lg + 3} right={space.lg}>
+    <InfoCard term={info} title={title}>
       <View accessible={whole} accessibilityLabel={accessibilityLabel} style={[styles.card, { backgroundColor: colors.surface }]}>
-        <View style={[styles.head, info && styles.headInfo]}>
-          <Text variant="heading" accessibilityRole="header" style={styles.title}>
+        <View style={styles.head}>
+          <Text variant="heading" accessibilityRole="header" style={[styles.title, info && styles.titleInfo]}>
             {title}
           </Text>
           {aside ? (
@@ -37,7 +37,7 @@ export function StatCard({ title, info, aside, accessibilityLabel, children }: S
           {children}
         </View>
       </View>
-    </InfoCorner>
+    </InfoCard>
   );
 }
 
@@ -48,13 +48,16 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.md,
   },
+  // The line at the right goes under the title when both do not fit.
   head: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    gap: space.md,
+    columnGap: space.md,
   },
-  headInfo: { paddingRight: iconSize.sm + space.sm },
   title: { flexShrink: 1 },
+  // Room for the «i», which `InfoCard` draws on top.
+  titleInfo: { marginRight: space.xl },
   body: { gap: space.md },
 });

@@ -2,25 +2,27 @@ import { StyleSheet, View } from 'react-native';
 
 import { formatDuration } from '@/domain/dates';
 import { fuelingHint } from '@/domain/fueling';
-import type { TermId } from '@/domain/glossary';
 import { intensityLabel } from '@/domain/labels';
 import type { Workout } from '@/domain/types';
-import { InfoButton, List, ListRow, Sheet, Text, fonts, sportIcon, space, useSheetTarget, useTheme } from '@/ui';
+import { InfoButton, List, ListRow, Row, Sheet, Text, fonts, sportIcon, space, useSheetTarget, useTheme } from '@/ui';
 
-function TipLine({ label, text, info }: { label: string; text: string; info?: TermId }) {
+function TipLine({ label, text }: { label: string; text: string }) {
   return (
     <View style={styles.tipLine}>
       <Text variant="caption" color="textMuted" style={styles.tipLabel}>
         {label}
       </Text>
-      <Text variant="callout" style={styles.flex}>
-        {text}
-      </Text>
-      {info ? (
-        <View style={styles.tipInfo}>
-          <InfoButton term={info} />
-        </View>
-      ) : null}
+      <View style={styles.tipText}>
+        <Text variant="callout">{text}</Text>
+        {/\bsodio\b/.test(text) ? (
+          <Row gap="xs">
+            <Text variant="caption" color="textMuted">
+              Sodio
+            </Text>
+            <InfoButton term="sodium" />
+          </Row>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -56,7 +58,7 @@ export function FuelingTips({ workouts }: { workouts: readonly Workout[] }) {
         {hint ? (
           <View style={styles.tips}>
             <TipLine label="Antes" text={hint.before} />
-            {hint.during ? <TipLine label="Durante" text={hint.during} info={/\bsodio\b/.test(hint.during) ? 'sodium' : undefined} /> : null}
+            {hint.during ? <TipLine label="Durante" text={hint.during} /> : null}
             <TipLine label="Después" text={hint.after} />
             <Text variant="caption" color="textMuted">
               Orientación general, no es consejo médico.
@@ -72,7 +74,5 @@ const styles = StyleSheet.create({
   tips: { gap: space.md },
   tipLine: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   tipLabel: { width: 62, paddingTop: 2, fontFamily: fonts.bodySemibold },
-  // The word it explains comes in the last lines of the text.
-  tipInfo: { alignSelf: 'flex-end' },
-  flex: { flex: 1 },
+  tipText: { flex: 1, gap: space.xs },
 });

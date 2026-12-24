@@ -2,14 +2,12 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { TermId } from '@/domain/glossary';
-import { Icon, InfoCorner, Metric, Text, haptics, iconSize, radius, space, useTheme } from '@/ui';
+import { Icon, InfoCard, Metric, Text, haptics, radius, space, useTheme } from '@/ui';
 import { continuous } from '@/ui/theme';
-
-const CHEVRON = 14;
 
 export interface ChartBlockProps {
   title: string;
-  /** Technical word of the title: its «i» goes beside the chevron. */
+  /** Technical word of the title: adds its «i». */
   info?: TermId;
   value?: string;
   unit?: string;
@@ -25,7 +23,7 @@ export interface ChartBlockProps {
 export function ChartBlock({ title, info, value, unit, caption, accessibilityLabel, onPress, children }: ChartBlockProps) {
   const { colors } = useTheme();
   return (
-    <InfoCorner term={info} top={space.lg - 1} right={space.lg + CHEVRON + space.md}>
+    <InfoCard term={info} title={title}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
@@ -35,17 +33,17 @@ export function ChartBlock({ title, info, value, unit, caption, accessibilityLab
         }}
         style={({ pressed }) => [styles.block, { backgroundColor: pressed ? colors.surfacePressed : colors.surface }]}>
         <View style={styles.head}>
-          <View style={[styles.headText, info && styles.headInfo]}>
+          <View style={styles.headText}>
             <Text variant="heading">{title}</Text>
             {value != null ? <Metric value={value} unit={unit} label={caption} /> : null}
           </View>
-          <Icon name="chevronRight" size={CHEVRON} color={colors.textFaint} />
+          <Icon name="chevronRight" size={14} color={colors.textFaint} />
         </View>
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           {children}
         </View>
       </Pressable>
-    </InfoCorner>
+    </InfoCard>
   );
 }
 
@@ -53,5 +51,4 @@ const styles = StyleSheet.create({
   block: { borderRadius: radius.lg, ...continuous, padding: space.lg, gap: space.md },
   head: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md },
   headText: { flex: 1, gap: space.xxs },
-  headInfo: { paddingRight: iconSize.sm + space.sm },
 });

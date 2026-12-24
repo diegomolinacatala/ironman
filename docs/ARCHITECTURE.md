@@ -1285,9 +1285,9 @@ screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: 
 
 - **Texts** — `src/domain/glossary.ts`: `GLOSSARY` (title and text by `TermId`). Two or three sentences: what it is, what it is for,
   why it matters. They describe what the app computes, so they change with the maths; the ranking text reads its figures from `LEAGUE`.
-- **Button** — `InfoButton` (`src/ui`): 16 pt glyph, 44 pt to touch, «Información sobre …» for VoiceOver, the house `Sheet`. `Section`,
+- **Button** — `InfoButton` (`src/ui`): 14 pt outlined glyph in `accentInk` that grows with the text, 44 pt to touch, «Información sobre …» for VoiceOver, the house `Sheet`. `Section`,
   `Metric` and `TextField` take it as `info="…"`. VoiceOver reads a `Pressable` or an `accessible` view as one, so the button is always
-  a sibling: `InfoCorner` puts it on top of a card.
+  a sibling: `InfoCard` puts it on top of a card, right after the title (an unseen copy of the title keeps the place).
 - **New term** — one entry in `GLOSSARY` and `info="id"` (or `<InfoButton term="id" />`) beside the word. The type gives the ids and
   the test checks length, exclamation marks, dashes, emoji and trademarks (§10).
 - **One per word and screen**, beside the word it explains. None where the screen already says it, for everyday words, or on a row that

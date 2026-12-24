@@ -20,6 +20,12 @@
 
 **Comprobado.** Tipos y lint limpios. Pruebas de la app: 273 suites, 3.290 en verde. Base de datos, funciones y worker no cambian. Vista previa web a 390 y 320 px, en claro y en oscuro: todas las pantallas de la tabla, la hoja dentro de «Hecho», que ningún botón se salga, se pise con otro o quede dentro de otro.
 
+**Aspecto del botón (petición de David, después de verlo).** De color, algo más pequeño y mejor colocado.
+- Referencias en sus fichas de la App Store: Gentler Streak lleva varias «i» por pantalla, cada una detrás de su etiqueta, centrada y del tamaño de la letra. WHOOP y Oura ponen una sola arriba a la derecha: sirve para explicar la pantalla entera, no cada dato. Garmin escribe «Help» en azul.
+- Elegido: lo de Gentler Streak con el azul de nuestros enlaces (`accentInk`). 14 pt en vez de 16, a 4 pt de la palabra (a 16 junto a «Sesión clave», para no quitarle toques al chip). Si la palabra está dentro de un párrafo, lleva su propio rótulo debajo («Sodio»). En las tarjetas pasa de la esquina a detrás del título.
+- Descartado el círculo relleno: donde hay varias (siete en Perfil) compite con las cifras.
+- Revisión de interfaz de este cambio: primera pasada con cambios (la «i» tras un párrafo quedaba lejos de su palabra), segunda aprobada.
+
 **Revisiones independientes.** Tres revisores (lógica y datos; privacidad, seguridad y salud; interfaz), tres rondas; los tres aprueban. Corrigieron sobre todo textos que no coincidían con el cálculo, cautelas de salud (diabetes, corazón, dieta baja en sal) y botones que se salían a 320 pt con letra grande.
 
 **Aprendido.**

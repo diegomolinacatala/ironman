@@ -36,7 +36,7 @@ The athlete said: functional, but unpleasant to open every day. Observed causes:
 | `border` / `borderStrong` | `#E3E3E8` / `#C7C7CE` | `#24262B` / `#3A3D44` | list hairlines / inputs |
 | `text` / `textMuted` / `textFaint` | `#0B0C0E` / `#5A5E68` / `#6B707B` | `#F5F5F7` / `#A1A5AE` / `#8B9099` | |
 | `accent` / `accentPressed` / `onAccent` | `#0B0C0E` / `#2A2C31` / `#FFFFFF` | `#F5F5F7` / `#D6D7DB` / `#0B0C0E` | primary button, selected state, today marker |
-| `accentInk` | `#2459C4` | `#8DB2FF` | text links and text actions only |
+| `accentInk` | `#2459C4` | `#8DB2FF` | text links, text actions and the «i» of technical words, only |
 | `accentSoft` / `onAccentSoft` | `#ECECEF` / `#0B0C0E` | `#1E2025` / `#F5F5F7` | neutral highlight |
 | `success` `warning` `danger` `info` | unchanged | unchanged | status only, with icon or text |
 
@@ -115,7 +115,7 @@ Every rule here exists because the athlete noticed its absence.
 | `List` + `ListRow` | `surface`, radius 16, hairlines. Row: optional bare glyph, title, `value` at the right, chevron. 52 pt min |
 | `Metric` | number + unit + small label, tabular |
 | `Sheet` | the only bottom sheet |
-| `InfoButton` | «i» in a circle, 16 pt in `textFaint` with 44 pt to touch, opens the word's meaning in a `Sheet`. Prop `info` of `Section`, `Metric` and `TextField`. Never inside something that is itself pressed or read as one: on a card it goes on top, as a sibling (`InfoCorner`), or the press target goes behind the content (`features/races/NextRace`) |
+| `InfoButton` | Outlined «i» in a circle in `accentInk`, 14 pt (it grows with the text) with 44 pt to touch. Right after the word or short label, 4 pt away and centred on it (on the block when it wraps), never in a corner; inside a paragraph the word gets its own short label under it («Sodio»), and beside a `Chip` it keeps 16 pt so it does not take its taps; opens the word's meaning in a `Sheet`. Prop `info` of `Section`, `Metric` and `TextField`. Never inside something that is itself pressed or read as one: on a card it goes on top of the title line, as a sibling (`InfoCard`), or the press target goes behind the content (`features/races/NextRace`) |
 | `Button` | `primary` ink, `secondary` `surfaceAlt` without border, `ghost` text link |
 | `Segmented` | `surfaceAlt` track, `surface` thumb that slides 200 ms |
 | `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport and time, title in `display`, step graph in white, duration / distance / zone |
