@@ -451,7 +451,7 @@ function verdictOf(session: RideSession, efforts: readonly RideFitEffort[], even
   const minutes = efforts.reduce((sum, e) => sum + e.seconds, 0) / 60;
   const downhill = efforts.some((e) => e.grade < DESCENT);
   if (stops(all) === 0 && all.length <= Math.max(1, minutes / 12) && !downhill) return 'good';
-  return stops(all) <= Math.max(1, minutes / 20) ? 'fair' : 'poor';
+  return stops(all) <= Math.max(1, minutes / 20) && all.length <= Math.max(3, minutes / 4) ? 'fair' : 'poor';
 }
 
 /** Seconds of the whole ride; `rests` when they are not simply the road between two efforts. */
@@ -514,9 +514,10 @@ function finish(track: RideTrack, legs: [number, number][], list: readonly Stret
 type Turn = RideTrack['turns'][number];
 
 /** The turn that leaves out about `excess` easy seconds without touching `keep` (metres of the route); null when none is close. */
-function turnFor(track: RideTrack, book: Ledger, easy: readonly number[], excess: number, keep: readonly [number, number] | null): Turn | null {
+function turnFor(track: RideTrack, book: Ledger, easy: readonly number[], excess: number, limit: number, keep: readonly [number, number] | null): Turn | null {
   let best: Turn | null = null;
-  let off = Math.max(120, excess * 0.25);
+  // Better than not turning, and close enough for the ride to be accepted.
+  let off = Math.min(excess, limit);
   for (const turn of track.turns) {
     const [out, back] = turn;
     if (keep && out < keep[1] && back > keep[0]) continue;
@@ -535,7 +536,7 @@ function fitAsItComes(track: RideTrack, session: RideSession, pace: RidePace): R
   let book = ledger(list, pace);
   const easy = book.seconds(session.easyWatts);
   const excess = easy[book.size] - easySeconds(session, pace);
-  const turn = excess > 0.02 * session.seconds ? turnFor(track, book, easy, excess, null) : null;
+  const turn = excess > 0.02 * session.seconds ? turnFor(track, book, easy, excess, TIME_LIMIT * session.seconds, null) : null;
   if (turn) {
     legs = [
       [0, turn[0]],
@@ -649,7 +650,7 @@ function fitOnClimb(track: RideTrack, session: RideSession, pace: RidePace): Rid
     const keep: [number, number] = [Math.min(...ends), Math.max(...ends)];
     const plain = climbLegs(track, climb, null);
     const excess = climbSeconds(track, plain, session, pace) - session.seconds;
-    const turn = excess > 0.02 * session.seconds ? turnFor(track, whole, wholeEasy, excess, keep) : null;
+    const turn = excess > 0.02 * session.seconds ? turnFor(track, whole, wholeEasy, excess, TIME_LIMIT * session.seconds, keep) : null;
     const { legs, first } = turn ? climbLegs(track, climb, turn) : plain;
     const { list, starts } = stretches(track, legs);
     const book = ledger(list, pace);
