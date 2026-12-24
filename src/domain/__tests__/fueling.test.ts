@@ -197,6 +197,13 @@ describe('workoutFuel: a workout of the calendar', () => {
     expect(only(half, 'gel')?.how).toMatch(/plan de tu carrera/);
     expect(only(workoutFuel(raceDay, day({ races: [race('olympic', 'B')] }), NOW), 'gel')?.how).toMatch(/ya has probado/);
     expect(icons(workoutFuel(raceDay, day({ races: [race('sprint')] }), NOW))).toBe('meal recovery');
+    // The breakfast names no food, and the pieces are the ones the athlete can have.
+    expect(only(half, 'meal')?.how).toBe('3 h antes: 2-3 g de hidratos por kg de peso, con poca fibra y poca grasa');
+    const noGels = workoutFuel(raceDay, day({ races: [race('half')], profile: eater({ dislikes: ['geles'] }) }), NOW);
+    expect(only(noGels, 'guava')?.what).toBe('Tus dulces de guayaba');
+    const neither = workoutFuel(raceDay, day({ races: [race('half')], profile: eater({ dislikes: ['geles', 'guayaba'] }) }), NOW);
+    expect(icons(neither)).toBe('meal electrolytes recovery');
+    expect(only(neither, 'electrolytes')?.how).toMatch(/plan de tu carrera/);
     // Unknown distance: the usual rules.
     expect(icons(workoutFuel({ ...raceDay, durationMin: 120 }, day({ races: [race('other')] }), NOW))).toBe('meal gel×3 electrolytes recovery');
     // Another session of the race day is not the race.

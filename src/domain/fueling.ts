@@ -7,7 +7,6 @@ import { todayISO } from './dates';
 import { FUEL_FOODS, type FoodId, type FuelFoodId } from './foods';
 import { referenceKg } from './nutritionTargets';
 import { raceFamily, type RaceFamily } from './raceDay';
-import { fuelBefore } from './racePlanCopy';
 import { canEatFood, foodOf, type Restrictions } from './recipeMatch';
 import type { RecipeIngredient } from './recipeTypes';
 import type { Intensity, NutritionProfile, Race, Sport, Workout } from './types';
@@ -272,16 +271,17 @@ const WATER_RACES: readonly RaceFamily[] = ['sprint', 'run_5k', 'run_10k'];
 function raceFuel(race: Race, profile: Eater | null): FuelItem[] | null {
   const family = raceFamily(race.distance);
   if (!family) return null;
+  const short = WATER_RACES.includes(family);
+  // The figures of the race plan (`fuelBefore`) without its foods or its gel: not everyone can have them.
+  const breakfast = short ? '2-3 h antes, ligero y rico en hidratos' : '3 h antes: 2-3 g de hidratos por kg de peso, con poca fibra y poca grasa';
   const how = race.priority === 'A' ? 'Nada nuevo hoy: los minutos están en el plan de tu carrera' : 'Nada nuevo hoy: las marcas y cantidades que ya has probado';
   const during = { phase: 'during', count: 1, when: 'Durante la carrera', example: [] } as const;
+  const piece = pieceFor('run', 'hard', profile);
+  const many = piece && FUEL_FOODS[piece].unit.many;
   return [
-    { icon: 'meal', phase: 'before', count: 1, name: 'desayuno de carrera', when: 'Antes de la salida', what: 'Desayuno de carrera', how: fuelBefore(family), example: [] },
-    ...(WATER_RACES.includes(family)
-      ? []
-      : [
-          { ...during, icon: 'gel', name: 'tus geles', what: 'Tus geles', how } as const,
-          { ...during, icon: 'electrolytes', name: 'electrolitos', what: 'Tu bebida con electrolitos', how: null } as const,
-        ]),
+    { icon: 'meal', phase: 'before', count: 1, name: 'desayuno de carrera', when: 'Antes de la salida', what: 'Desayuno de carrera', how: breakfast, example: [] },
+    ...(piece && !short ? [{ ...during, icon: piece, name: `tus ${many}`, what: `Tus ${many}`, how }] : []),
+    ...(short ? [] : [{ ...during, icon: 'electrolytes', name: 'electrolitos', what: 'Tu bebida con electrolitos', how: piece ? null : how } as const]),
     recovery(profile, null),
   ];
 }
