@@ -89,7 +89,7 @@ const USES: PrivacySectionContent = {
     {
       icon: 'watch',
       title: 'Esfera del reloj',
-      text: 'Si enlazas tu Garmin, guarda tus entrenos de la semana y tu carrera, que le llegan por Garmin Connect. Quítalo cuando quieras.',
+      text: 'Si enlazas tu Garmin, tus entrenos de la semana, con su objetivo en pulso, ritmo o vatios, y tu carrera le llegan por Garmin Connect. Quítalo cuando quieras.',
     },
     { icon: 'bell', title: 'Notificaciones', text: 'El token de notificaciones de tu iPhone, para enviarte avisos.' },
   ],

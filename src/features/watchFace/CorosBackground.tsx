@@ -5,18 +5,32 @@ import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
 import { formatDayMedium } from '@/domain/dates';
-import { nextRace, raceShortName } from '@/domain/periodization';
+import { nextRace } from '@/domain/periodization';
 import type { ISODate, Race, Sport } from '@/domain/types';
+import { raceLabel } from '@/domain/watchFace';
 import { logger } from '@/lib/logger';
 import { Button, ErrorNotice, fonts, space } from '@/ui';
 
 import { FaceRing } from './FaceRing';
 import { MAIN, SOFT, SPORTS } from './faceColors';
+import { shorter } from './watchFaceModel';
+import { fit } from './WatchFacePreview';
 
 const FILE = 'roadto-esfera.png';
 /** Side of the drawing, and of the saved image in pixels: above any COROS screen. */
 const SIDE = 800;
 const DISCIPLINES: Sport[] = ['swim', 'bike', 'run'];
+
+const LABEL_Y = 0.83;
+
+/** Cuts the name of the race, never its date. */
+function fitLabel(name: string, date: string): { text: string; size: number } {
+  for (let short = name; short; short = shorter(short, false)) {
+    const line = fit(short + date, [0.068, 0.055], LABEL_Y, false);
+    if (line.text === short + date) return line;
+  }
+  return fit(date.slice(3), [0.055], LABEL_Y, false);
+}
 
 async function save(base64: string): Promise<void> {
   if (Platform.OS === 'web') {
@@ -41,7 +55,9 @@ export function CorosBackground({ races, sports, today, size }: { races: readonl
   const race = nextRace(races, today);
   const own = DISCIPLINES.filter((s) => sports.includes(s));
   const ring = own.length > 0 ? own : DISCIPLINES;
-  const label = race ? `${raceShortName(race.name)} · ${formatDayMedium(race.date)}` : 'RoadTo';
+  // «10 jun»: without the weekday, the name of the race has room.
+  const date = race ? ` · ${formatDayMedium(race.date).split(' ').slice(1).join(' ')}` : '';
+  const line = fitLabel(race ? raceLabel(race.name) : 'RoadTo', date);
 
   const onSave = () => {
     setFailed(false);
@@ -60,12 +76,12 @@ export function CorosBackground({ races, sports, today, size }: { races: readonl
 
   return (
     <View style={styles.wrap}>
-      <View accessible accessibilityRole="image" accessibilityLabel={`Fondo de RoadTo para COROS: ${label}`} style={[styles.round, { width: size, height: size, borderRadius: size / 2 }]}>
+      <View accessible accessibilityRole="image" accessibilityLabel={`Fondo de RoadTo para COROS: ${line.text}`} style={[styles.round, { width: size, height: size, borderRadius: size / 2 }]}>
         <Svg ref={svg} width={size} height={size} viewBox={`0 0 ${SIDE} ${SIDE}`}>
           <Rect width={SIDE} height={SIDE} fill="#000000" />
           <FaceRing size={SIDE} blocks={ring.map((sport, i) => ({ from: (i * 360) / ring.length, degrees: 360 / ring.length, width: 18, color: SPORTS[sport][0] }))} />
-          <SvgText x={SIDE / 2} y={SIDE * 0.9} fontSize={34} fontFamily={fonts.title} fill={race ? MAIN : SOFT} textAnchor="middle">
-            {label}
+          <SvgText x={SIDE / 2} y={SIDE * (LABEL_Y + line.size * 0.35)} fontSize={line.size * SIDE} fontFamily={fonts.title} fill={race ? MAIN : SOFT} textAnchor="middle">
+            {line.text}
           </SvgText>
         </Svg>
       </View>

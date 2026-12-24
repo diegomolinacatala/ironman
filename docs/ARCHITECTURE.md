@@ -1297,7 +1297,7 @@ Tests: `supabase/tests/watch-face.test.ts`, `_shared/watch-face/watch-face.test.
   60 after it. A change of plan is on the watch in half an hour at most with the phone near.
 - **Without a phone** — it goes on with the stored days; after 24 h without news the last line says from which day the data is.
 - **Battery** — one short request each half hour and one drawing per minute. AMOLED always-on: only the time, thin, dim and moving.
-- **Models** — 92 round Garmin watches from API 3.0 with 64 colours or AMOLED (`garmin/face/manifest.xml`). The server address is written at
+- **Models** — 86 round Garmin watches from API 3.2 with 64 colours or AMOLED (`garmin/face/manifest.xml`). The server address is written at
   build time by `scripts/garmin/build-face.mjs`; the signing key stays out of the repository.
 - **COROS** — it has no third-party faces: only its own library and «Create Your Own», a layout over a picture. The app gives that picture (the
   sports and the race, nothing that goes out of date) and points to COROS's training plan widget for the session of the day.

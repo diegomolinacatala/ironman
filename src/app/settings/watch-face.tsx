@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/data/context';
-import { useProfile, useRaces, useWorkouts } from '@/data/queries';
+import { useProfile, useRaces, useWatchFaces, useWorkouts } from '@/data/queries';
 import { addDays } from '@/domain/dates';
 import { buildWatchFace } from '@/domain/watchFace';
 import { DemoBanner } from '@/features/account/DemoBanner';
@@ -59,7 +59,7 @@ export default function WatchFaceScreen() {
     <KeyboardAvoider>
       <Screen inSheet>
         <Stack.Screen options={{ title: 'Esfera del reloj' }} />
-        <WatchBrandPicker choice={watch} />
+        {profile.data ? <WatchBrandPicker choice={watch} /> : null}
         {body()}
       </Screen>
     </KeyboardAvoider>
@@ -68,15 +68,17 @@ export default function WatchFaceScreen() {
 
 function GarminSteps() {
   const url = WATCH_FACE_STORE_URL;
+  const linked = Boolean(useWatchFaces().data?.length);
   return (
     <>
       <StepCard number={1} title="Instálala">
-        {url ? <Button label="Instalar" icon="externalLink" onPress={() => void Linking.openURL(url)} /> : <Text color="textMuted">Aún no está en la tienda de Garmin.</Text>}
+        {url ? <Button label="Instalar" variant="secondary" icon="externalLink" onPress={() => void Linking.openURL(url)} /> : <Text color="textMuted">Aún no está en la tienda de Garmin.</Text>}
       </StepCard>
       <StepCard number={2} title="Ponla en el reloj">
         <Text color="textMuted">Mantén pulsado UP, o la pantalla si es táctil › Pantalla para el reloj › RoadTo › Aplicar.</Text>
       </StepCard>
-      <StepCard number={3} title="Escribe el código del reloj">
+      <StepCard number={3} title="Escribe el código del reloj" done={linked}>
+        <Text color="textMuted">Solo el de tu propio reloj: quien lo lleve verá tus entrenos.</Text>
         <LinkWatchForm />
       </StepCard>
     </>
@@ -86,10 +88,10 @@ function GarminSteps() {
 function CorosSteps() {
   return (
     <>
-      <StepCard number={1} title="Ponla en el reloj">
+      <StepCard title="Ponla en el reloj">
         <Text color="textMuted">En la app COROS: Perfil › tu reloj › Esferas del reloj › Personalizar › crea la tuya con esta imagen de fondo.</Text>
       </StepCard>
-      <StepCard number={2} title="Tu entreno de hoy">
+      <StepCard title="Tu entreno de hoy">
         <Text color="textMuted">COROS no admite esferas de otras apps. Desde la esfera, desliza hasta el widget del plan de entrenamiento: sale lo que tengas hoy en tu calendario de COROS.</Text>
       </StepCard>
     </>

@@ -16,7 +16,7 @@
 La hora y el entreno que te toca hoy.
 
 - Tu próxima sesión: deporte, hora, duración y objetivo.
-- El día en un anillo: cada bloque dura lo que ves y es más grueso cuanto más intenso. Lo hecho se apaga.
+- El día en un anillo: cada bloque es más largo cuanto más dura y más grueso cuanto más intenso. Lo hecho se apaga.
 - Los días que faltan para tu carrera.
 - En descanso, lo que toca mañana.
 

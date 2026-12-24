@@ -6,7 +6,7 @@ export const SPORTS: Record<Sport, [string, string]> = {
   bike: ['#9B83F0', '#473A78'],
   run: ['#2CC4BC', '#0D5A56'],
   brick: ['#D070BE', '#64305A'],
-  strength: ['#A3ADBB', '#3C434D'],
+  strength: ['#DCE3EC', '#3C434D'],
   mobility: ['#CC9F67', '#5E492C'],
   other: ['#E87BA8', '#70344D'],
   rest: ['#FFFFFF', '#FFFFFF'],

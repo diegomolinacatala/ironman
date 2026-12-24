@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="985655715ace4347910610af0a001a5b" type="watchface" name="@Strings.AppName" entry="RoadToApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.0.0" version="1.0.0">
+    <iq:application id="985655715ace4347910610af0a001a5b" type="watchface" name="@Strings.AppName" entry="RoadToApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0" version="1.0.0">
         <iq:products>
             <iq:product id="enduro" />
             <iq:product id="enduro3" />
@@ -9,11 +9,8 @@
             <iq:product id="epix2pro42mm" />
             <iq:product id="epix2pro47mm" />
             <iq:product id="epix2pro51mm" />
-            <iq:product id="fenix5" />
             <iq:product id="fenix5plus" />
-            <iq:product id="fenix5s" />
             <iq:product id="fenix5splus" />
-            <iq:product id="fenix5x" />
             <iq:product id="fenix5xplus" />
             <iq:product id="fenix6" />
             <iq:product id="fenix6pro" />
@@ -40,7 +37,6 @@
             <iq:product id="fenix9pro51mm" />
             <iq:product id="fenix9prosolar47mm" />
             <iq:product id="fenix9prosolar51mm" />
-            <iq:product id="fenixchronos" />
             <iq:product id="fenixe" />
             <iq:product id="fr165" />
             <iq:product id="fr165m" />
@@ -56,11 +52,9 @@
             <iq:product id="fr265s" />
             <iq:product id="fr57042mm" />
             <iq:product id="fr57047mm" />
-            <iq:product id="fr645" />
             <iq:product id="fr645m" />
             <iq:product id="fr70" />
             <iq:product id="fr745" />
-            <iq:product id="fr935" />
             <iq:product id="fr945" />
             <iq:product id="fr945lte" />
             <iq:product id="fr955" />

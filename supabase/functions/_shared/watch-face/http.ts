@@ -69,6 +69,8 @@ export async function handleWatchFaceHttp(req: Request, deps: WatchFaceDeps): Pr
     const clientKey = clientKeyOf(req.headers);
     const own = deps.rateLimiter.hitToken(tokenKey, nowMs);
     if (!own.allowed) return tooMany(own);
+    // shortcut: the address can be made up and each isolate counts apart, so a flood can push waiting watches out of the
+    // 5,000 unlinked rows (they get another code); count in the database if it ever happens. Linked watches are not affected.
     const client = deps.rateLimiter.checkClient(clientKey, nowMs);
     if (!client.allowed) return tooMany(client);
     const link = await deps.resolve(tokenHash, newWatchCode());

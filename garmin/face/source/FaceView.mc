@@ -1,4 +1,5 @@
 import Toybox.Application;
+import Toybox.Application.Storage;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
@@ -15,7 +16,7 @@ class FaceView extends WatchUi.WatchFace {
     private var _plan as Dictionary?;
     private var _code as String?;
     private var _digits as FontResource;
-    private var _thin as FontResource;
+    private var _thin as FontResource?;
     private var _small as FontResource;
     private var _medium as FontResource;
     private var _large as FontResource;
@@ -29,7 +30,9 @@ class FaceView extends WatchUi.WatchFace {
         var settings = System.getDeviceSettings();
         _burnsIn = settings has :requiresBurnInProtection && settings.requiresBurnInProtection;
         _digits = WatchUi.loadResource(Rez.Fonts.Digits) as FontResource;
-        _thin = WatchUi.loadResource(Rez.Fonts.Thin) as FontResource;
+        if (_burnsIn) {
+            _thin = WatchUi.loadResource(Rez.Fonts.Thin) as FontResource;
+        }
         _small = WatchUi.loadResource(Rez.Fonts.Small) as FontResource;
         _medium = WatchUi.loadResource(Rez.Fonts.Medium) as FontResource;
         _large = WatchUi.loadResource(Rez.Fonts.Large) as FontResource;
@@ -43,14 +46,14 @@ class FaceView extends WatchUi.WatchFace {
         if (amoled) {
             return {
                 "swim" => [0x4DA3F0, 0x1D4A74], "bike" => [0x9B83F0, 0x473A78], "run" => [0x2CC4BC, 0x0D5A56],
-                "brick" => [0xD070BE, 0x64305A], "strength" => [0xA3ADBB, 0x3C434D], "mobility" => [0xCC9F67, 0x5E492C],
+                "brick" => [0xD070BE, 0x64305A], "strength" => [0xDCE3EC, 0x3C434D], "mobility" => [0xCC9F67, 0x5E492C],
                 "other" => [0xE87BA8, 0x70344D],
                 :done => 0x3DBE7C, :main => 0xFFFFFF, :soft => 0xA9B0BB, :track => 0x2A303A
             };
         }
         return {
             "swim" => [0x00AAFF, 0x0055AA], "bike" => [0xAA55FF, 0x5500AA], "run" => [0x00FFAA, 0x005555],
-            "brick" => [0xFF55AA, 0xAA0055], "strength" => [0xAAAAAA, 0x555555], "mobility" => [0xFFAA55, 0xAA5500],
+            "brick" => [0xFF55AA, 0xAA0055], "strength" => [0xFFFFFF, 0x555555], "mobility" => [0xFFAA55, 0xAA5500],
             "other" => [0xFF55FF, 0xAA00AA],
             :done => 0x55FF55, :main => 0xFFFFFF, :soft => 0xAAAAAA, :track => 0x555555
         };
@@ -81,9 +84,9 @@ class FaceView extends WatchUi.WatchFace {
         var clock = System.getClockTime();
         var w = dc.getWidth();
         if (_asleep && _burnsIn) {
-            var shift = 4 * (clock.min % 5 - 2);
             dc.setColor(0xAAAAAA, Graphics.COLOR_TRANSPARENT);
-            center(dc, w / 2 + shift, w / 2 + 4 * (clock.min % 3 - 1), _thin, timeText(clock));
+            // A tenth of the screen up or down each minute: no pixel may stay lit for more than three.
+            center(dc, w / 2, w / 2 + w / 10 * (clock.min % 3 - 1), _thin as FontResource, timeText(clock));
             return;
         }
         if (dc has :setAntiAlias) {
@@ -133,13 +136,15 @@ class FaceView extends WatchUi.WatchFace {
         for (var i = 0; i < lines.size(); i++) {
             var y = (w * (0.48 + 0.108 * i)).toNumber();
             var key = lines[i][1];
+            // «Mañana: descanso» must not be bigger than today's line.
+            var sizes = i == 1 && key != :main ? fonts[0] : fonts[i];
             var color = _colors[key];
             if (color instanceof Array) {
                 color = color[0];
             }
             // White for a sport newer than this version of the face.
             dc.setColor(color == null ? Graphics.COLOR_WHITE : color as Number, Graphics.COLOR_TRANSPARENT);
-            var width = drawFitted(dc, y, fonts[i], lines[i][0] as String, true);
+            var width = drawFitted(dc, y, sizes, lines[i][0] as String, true);
             if (key == :done) {
                 drawCheck(dc, w / 2 - width / 2 - w / 20, y, w / 40);
             }

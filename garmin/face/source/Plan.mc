@@ -86,7 +86,7 @@ module Plan {
 
     //! "K7QF3MZ8" -> "K7QF 3MZ8"
     function spaced(code as String) as String {
-        return code.substring(0, 4) + " " + code.substring(4, code.length());
+        return (code.substring(0, 4) as String) + " " + (code.substring(4, code.length()) as String);
     }
 
     //! The same text one step shorter: without its last part if `byParts`, else cut with dots.
@@ -103,6 +103,6 @@ module Plan {
             return text.substring(0, at) as String;
         }
         var end = text.length() - (text.find("...") == null ? 1 : 4);
-        return end < 1 ? "" : text.substring(0, end) + "...";
+        return end < 1 ? "" : (text.substring(0, end) as String) + "...";
     }
 }

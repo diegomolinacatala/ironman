@@ -1,4 +1,5 @@
 import Toybox.Application;
+import Toybox.Application.Storage;
 import Toybox.Background;
 import Toybox.Communications;
 import Toybox.Cryptography;
@@ -19,6 +20,8 @@ class RoadToApp extends Application.AppBase {
         AppBase.initialize();
     }
 
+    // The view only exists in the foreground, where this is called.
+    (:typecheck(disableBackgroundCheck))
     function getInitialView() as [Views] or [Views, InputDelegates] {
         if (Storage.getValue("secret") == null) {
             var bytes = Cryptography.randomBytes(32);
@@ -57,6 +60,7 @@ class RoadToApp extends Application.AppBase {
     }
 
     //! A plan, a code or the number of an error. An error changes nothing: the face keeps what it had.
+    (:typecheck(disableBackgroundCheck))
     function onBackgroundData(data as Application.PersistableType) as Void {
         var every = Storage.getValue("plan") == null ? 5 : 30;
         if (data instanceof Dictionary) {
@@ -105,14 +109,15 @@ class PlanService extends System.ServiceDelegate {
         );
     }
 
-    function onPlan(code as Number, data as Dictionary or String or Null) as Void {
+    function onPlan(code as Number, data as Communications.ContentType or Null) as Void {
         if (code != 200 || !(data instanceof Dictionary)) {
             Background.exit(code);
             return;
         }
-        data.put("at", Time.now().value());
+        var plan = data as Dictionary;
+        plan.put("at", Time.now().value());
         try {
-            Background.exit(data as Dictionary<Application.PropertyKeyType, Application.PropertyValueType>);
+            Background.exit(plan as Dictionary<Application.PropertyKeyType, Application.PropertyValueType>);
         } catch (e instanceof Background.ExitDataSizeLimitException) {
             Background.exit(-1);
         }

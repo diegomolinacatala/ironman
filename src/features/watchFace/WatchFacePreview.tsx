@@ -24,7 +24,7 @@ function widthOf(text: string, size: number): number {
   return [...text].reduce((sum, c) => sum + (/[ .,:'·ijlI1|]/.test(c) ? 0.28 : /[mwMW]/.test(c) ? 0.82 : 0.56), 0) * size;
 }
 
-function fit(text: string, sizes: readonly number[], y: number, byParts: boolean): { text: string; size: number } {
+export function fit(text: string, sizes: readonly number[], y: number, byParts: boolean): { text: string; size: number } {
   const inner = 0.5 - 1 / 22 - 1 / 66;
   const room = (size: number) => 2 * Math.sqrt(Math.max(0, inner ** 2 - (Math.abs(y - 0.5) + (size * 1.24) / 3) ** 2));
   const size = sizes.find((s) => widthOf(text, s) <= room(s)) ?? sizes[sizes.length - 1] ?? SMALL;
@@ -52,7 +52,9 @@ export function WatchFacePreview({ plan, now, size }: { plan: WatchFacePlan; now
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const lines = faceLines(plan, day, now.getHours() * 60 + now.getMinutes());
   const foot = faceFoot(plan, day);
-  const blocks = ringBlocks(sessionsOn(plan, day) ?? [], size);
+  const sessions = sessionsOn(plan, day) ?? [];
+  const blocks = ringBlocks(sessions, size);
+  const progress = sessions.length > 0 ? `${sessions.filter((s) => s.done).length} de ${sessions.length} sesiones hechas` : '';
 
   const text = (key: string, value: string, y: number, em: number, color: string, fontFamily: string = fonts.title) => (
     // Barlow's capitals are 0.7 em tall: half of that under the middle of the line.
@@ -62,7 +64,7 @@ export function WatchFacePreview({ plan, now, size }: { plan: WatchFacePlan; now
   );
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={`Esfera de RoadTo: ${[time, ...lines.map((l) => l[0]), foot].filter(Boolean).join(', ')}`}>
+    <View accessible accessibilityRole="image" accessibilityLabel={`Esfera de RoadTo: ${[time, ...lines.map((l) => l[0]), foot, progress].filter(Boolean).join(', ')}`}>
       <Svg width={size} height={size}>
         <Circle cx={size / 2} cy={size / 2} r={size / 2} fill="#000000" />
         {blocks.length > 0 ? <FaceRing size={size} blocks={blocks} /> : <Circle cx={size / 2} cy={size / 2} r={size / 2 - 2} stroke={TRACK} strokeWidth={size / 100} fill="none" />}
@@ -70,7 +72,7 @@ export function WatchFacePreview({ plan, now, size }: { plan: WatchFacePlan; now
         {text('time', time, 0.305, 0.27, MAIN)}
         {lines.map(([value, tone], i) => {
           const y = 0.48 + 0.108 * i;
-          const line = fit(value, LINE_SIZES[i] ?? [SMALL], y, true);
+          const line = fit(value, (i === 1 && tone !== 'main' ? LINE_SIZES[0] : LINE_SIZES[i]) ?? [SMALL], y, true);
           return text(`line${i}`, line.text, y, line.size, toneColor(tone));
         })}
         {lines[0][1] === 'done' ? <Check size={size} x={0.5 - widthOf(lines[0][0], MEDIUM) / 2 - 0.05} y={0.48} /> : null}

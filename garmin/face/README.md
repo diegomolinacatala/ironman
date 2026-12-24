@@ -22,4 +22,4 @@ The time, today's next session, the day as a ring and the days to the race. Cont
 
 To try it on a watch without the store: copy the `.prg` of that model to `GARMIN/Apps` over USB.
 
-Not supported: Forerunner 55 (8 colours), watches without `Cryptography.randomBytes`, golf, diving and aviation models.
+Not supported: Forerunner 55 (8 colours), watches below API 3.2 (the background cannot read the storage: fēnix 5, Forerunner 645 and 935), golf, diving and aviation models.

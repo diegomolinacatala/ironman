@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { useLinkWatchFace, useRemoveWatchFace, useWatchFaces } from '@/data/queries';
 import type { WatchFaceLink } from '@/domain/types';
@@ -26,6 +26,7 @@ export function LinkWatchForm() {
     try {
       await link.mutateAsync(code);
       haptics.success();
+      Keyboard.dismiss();
       setText('');
     } catch (err) {
       logger.warn('link watch face failed', err);
@@ -60,7 +61,7 @@ export function LinkedWatches() {
   const [error, setError] = useState<string | null>(null);
 
   const onRemove = async (watch: WatchFaceLink) => {
-    const ok = await confirmAction({ title: '¿Quitar este reloj?', message: 'Borrará tu plan la próxima vez que se conecte.', confirmLabel: 'Quitar', destructive: true });
+    const ok = await confirmAction({ title: '¿Quitar este reloj?', message: 'El reloj dejará de mostrar tu plan cuando vuelva a conectarse.', confirmLabel: 'Quitar', destructive: true });
     if (!ok) return;
     setError(null);
     try {
@@ -81,7 +82,7 @@ export function LinkedWatches() {
             key={watch.id}
             icon="watch"
             title={`Enlazado ${formatRelativeTime(watch.linkedAt)}`}
-            subtitle={isWaiting(watch) ? 'Esperando al reloj' : `Último dato ${formatRelativeTime(watch.lastSeenAt)}`}
+            subtitle={isWaiting(watch) ? 'Esperando al reloj, hasta 1 h' : `Último dato ${formatRelativeTime(watch.lastSeenAt)}`}
             right={<Button label="Quitar" variant="ghost" loading={remove.isPending && remove.variables === watch.id} onPress={() => void onRemove(watch)} />}
           />
         ))}

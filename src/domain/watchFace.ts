@@ -72,6 +72,7 @@ const PLAIN: Record<string, string> = { '…': '...', '“': '"', '”': '"', '�
 function plain(text: string): string {
   return text
     .normalize('NFC')
+    .replace(/\u00ad/g, '')
     .replace(/[…“”″‘’′]/g, (c) => PLAIN[c] ?? '')
     .replace(/[‐-―−→]/g, '-')
     .replace(/[^\x20-\x7e\xa1-\xff]+/g, ' ')
@@ -125,6 +126,11 @@ function daySessions(workouts: readonly Workout[], ctx: Parameters<typeof mainTa
   }));
 }
 
+/** «Ironman 70.3 Vitoria» → «Vitoria»: the place is what tells one race from another when the line is cut. */
+export function raceLabel(name: string): string {
+  return plain(raceShortName(name)).replace(/^(?:ironman(?: 70\.3)?|challenge) (?!70\.3$)/i, '').slice(0, MAX_TEXT).trim();
+}
+
 export function buildWatchFace({ today, workouts, races, thresholds }: WatchFaceInput): WatchFacePlan {
   const race = nextRace(races, today);
   const ctx = { thresholds, raceDistance: race?.distance ?? null };
@@ -135,6 +141,6 @@ export function buildWatchFace({ today, workouts, races, thresholds }: WatchFace
       const date = addDays(from, i);
       return daySessions(workouts.filter((w) => w.date === date), ctx, DETAILED_DAYS.includes(i));
     }),
-    race: race ? { name: plain(raceShortName(race.name)).slice(0, MAX_TEXT).trim(), day: dayNumber(race.date) } : null,
+    race: race ? { name: raceLabel(race.name), day: dayNumber(race.date) } : null,
   };
 }

@@ -1,4 +1,4 @@
-import { buildWatchFace, dayNumber } from '../watchFace';
+import { buildWatchFace, dayNumber, raceLabel } from '../watchFace';
 import { makeRace, makeWorkout } from './fixtures';
 
 const TODAY = '2026-12-24';
@@ -19,10 +19,14 @@ describe('buildWatchFace', () => {
 
   test('texts of a session, in Latin-1', () => {
     const [session] = today(
-      [makeWorkout({ date: TODAY, sport: 'run', startTime: '19:00', durationMin: 70, intensity: 'endurance', steps: [], title: 'Rodaje 🏃 – “suave”' })],
+      [makeWorkout({ date: TODAY, sport: 'run', startTime: '19:00', durationMin: 70, intensity: 'endurance', steps: [], title: 'Ro\u00addaje 🏃 – “suave”' })],
       { thresholds: { lthr: 170 } },
     );
     expect(session).toMatchObject({ head: 'Carrera · 19:00', title: 'Rodaje - "suave"', info: "1h 10' · Z2 · 145-151 ppm", done: false, end: 20 * 60 + 10 });
+  });
+
+  test('a race is named by its place', () => {
+    expect(['Ironman 70.3 Vitoria-Gasteiz', 'Challenge Salou', 'Ironman 70.3', 'Triatlón de Valencia'].map(raceLabel)).toEqual(['Vitoria-Gasteiz', 'Salou', 'Ironman 70.3', 'Valencia']);
   });
 
   test('the ring shares 360 degrees between the sessions of the day by time, and thickens with intensity', () => {

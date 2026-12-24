@@ -22,7 +22,7 @@
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
 | Denuncias que envías (motivo, a quién y el mensaje denunciado) y bloqueos | Tú | Revisar abusos y que no te contacte quien bloqueas |
-| **Esfera de reloj** (opcional, relojes Garmin): qué relojes has enlazado y cuándo pidieron tu plan por última vez | Tu reloj, solo si escribes su código en la app | Enseñarte en el reloj tus entrenos de la semana y tu carrera. Llegan a través de la app Garmin Connect de tu teléfono y se guardan en el reloj. Al quitar el reloj en la app, deja de recibirlos y los borra la próxima vez que se conecta |
+| **Esfera de reloj** (opcional, relojes Garmin): una huella de la clave de cada reloj (no la clave), cuándo lo enlazaste y cuándo pidió tu plan por última vez | Tu reloj, al poner la esfera. Hasta que escribes su código en la app no está unido a tu cuenta, y si nadie lo hace se borra al mes de su última petición | Enseñarte en el reloj tus entrenos de la semana (si están hechos y su objetivo en pulso, ritmo o vatios) y tu carrera. El reloj guarda una copia, que borra la próxima vez que se conecta después de quitarlo en la app o de eliminar tu cuenta |
 | Token de notificaciones | Tu iPhone | Enviarte avisos |
 
 **No** vendemos datos, **no** hay publicidad y **no** usamos tus datos de salud para marketing.
@@ -54,6 +54,8 @@
   - **Apple (Apple Maps)**, en el iPhone con iOS 17 o posterior.
   - **OpenStreetMap** (Fundación OpenStreetMap), en la versión web y en iPhone con iOS anterior. Los
     datos del mapa son © colaboradores de OpenStreetMap (licencia ODbL).
+- **Garmin**, solo si enlazas la esfera de reloj: los entrenos de la semana, si están hechos (también cuando lo sabemos
+  por Apple Salud), su objetivo en pulso, ritmo o vatios y tu carrera pasan por la app Garmin Connect de tu teléfono para llegar al reloj.
 - **Tu propio Claude**, solo si tú creas el conector: lo que tu Claude lea o escriba en la app queda
   sujeto también a tu relación con Anthropic. La app no envía nada a Anthropic por su cuenta.
 
@@ -61,7 +63,7 @@
 
 Los datos de Apple Salud solo se leen con tu permiso y se usan exclusivamente para las funciones de
 entrenamiento descritas. No se usan para publicidad ni se venden ni se comparten con terceros salvo
-los encargados anteriores para prestarte el servicio. Puedes retirar el permiso en *Ajustes > Salud*.
+los encargados anteriores para prestarte el servicio y, si enlazas la esfera de reloj, el paso por Garmin Connect ya descrito. Puedes retirar el permiso en *Ajustes > Salud*.
 
 ## Conservación y borrado
 
