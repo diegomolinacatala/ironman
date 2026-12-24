@@ -202,7 +202,7 @@ export const GLOSSARY = {
   },
   work: {
     title: 'Trabajo (kJ)',
-    text: 'Es la energía que ha llegado a los pedales, en kilojulios. El cuerpo gasta unas cuatro o cinco veces más, pero una kilocaloría son unos cuatro kilojulios: por eso la cifra se parece a las kilocalorías gastadas. Sirve para comparar salidas y ver cuáles piden comer más, sin cuadrarla con la comida.',
+    text: 'Es la energía que ha llegado a los pedales, en kilojulios. El cuerpo gasta unas cuatro o cinco veces más, pero una kilocaloría son unos cuatro kilojulios: por eso la cifra se parece a las kilocalorías gastadas. Sirve para comparar salidas y ver cuáles piden comer más; no hace falta comer esa cifra exacta.',
   },
   powerCurve: {
     title: 'Mejores potencias',

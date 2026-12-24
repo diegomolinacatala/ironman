@@ -18,9 +18,17 @@
 
 **Añadir un término.** Una entrada en `glossary.ts` y `info="id"` junto a la palabra.
 
-**Comprobado.** Tipos, lint y pruebas (cifras al final de la rama). Vista previa web a 390 y 320 px, en claro y en oscuro: todas las pantallas de la tabla, la hoja dentro de «Hecho», que ningún botón se salga, se pise con otro o quede dentro de otro.
+**Comprobado.** Tipos y lint limpios. Pruebas de la app: 273 suites, 3.290 en verde. Base de datos, funciones y worker no cambian. Vista previa web a 390 y 320 px, en claro y en oscuro: todas las pantallas de la tabla, la hoja dentro de «Hecho», que ningún botón se salga, se pise con otro o quede dentro de otro.
+
+**Revisiones independientes.** Tres revisores (lógica y datos; privacidad, seguridad y salud; interfaz), tres rondas; los tres aprueban. Corrigieron sobre todo textos que no coincidían con el cálculo, cautelas de salud (diabetes, corazón, dieta baja en sal) y botones que se salían a 320 pt con letra grande.
+
+**Aprendido.**
+- El texto de la «i» tiene que cuadrar con el consejo que sale al lado: el del sodio decía «más de dos horas» y la app ya lo recomienda desde hora y media en sesiones exigentes.
+- Las filas de cifras necesitan `flexWrap`: con letra al 140 % en 320 pt la última se salía.
 
 **Pendiente.**
+- Decidir si se enlazan las fuentes dentro de la app: Apple ha pedido citas a otras apps de nutrición y salud (norma 1.4.1). Hoy solo están en §42.
+- El ranking dice a los amigos «Lesión o enfermedad» (`leagueModel.ts`), y la política de privacidad promete que no ven las lesiones. Es anterior a esta rama.
 - En iPhone: VoiceOver, letra grande y la hoja que se abre sobre otra hoja (Esfuerzo en «Hecho» y Nutrición en Carreras).
 - Colocar los textos de la actividad y del feed al juntar las ramas. Están escritos los de la pantalla de hoy y los de las gráficas nuevas (cadencia, SWOLF, ritmo en llano, intensidad, trabajo, mejores potencias y W/kg).
 - El rótulo «Potencia normalizada» de la actividad debe pasar a «Potencia media ponderada»: el nombre en inglés es una marca.

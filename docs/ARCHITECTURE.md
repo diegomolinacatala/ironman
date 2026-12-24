@@ -1308,7 +1308,7 @@ screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: 
 
 Written and not placed yet, because other branches were changing those screens (the activity and the feed): `score`, `avgHr`,
 `normalizedPower` («Potencia media ponderada»: the usual name is a trademark), `best20`, `decoupling`, `efficiency`, and for the new
-charts of the activity `cadence`, `swolf`, `flatPace`, `relativeIntensity`, `work`, `powerCurve` and `wattsPerKg`.
+charts of the activity `cadence`, `swolf`, `flatPace`, `relativeIntensity`, `work` (only on the bike), `powerCurve` and `wattsPerKg` (only on the athlete's own: it gives the weight away).
 
 Sources of the texts:
 
@@ -1325,7 +1325,7 @@ Sources of the texts:
 | Day's target, macros | ACSM, AND and DC 2016 position (PubMed 26917108); EU register 432/2012 for protein |
 | Carbohydrate per hour and loading | Jeukendrup 2014 (PMC4008807); Burke 2011 (PubMed 21660838); doi 10.1007/s40279-022-01757-1 |
 | Carbohydrate and diabetes | Riddell 2017 (Lancet Diabetes Endocrinol 5(5):377-390) |
-| Sodium | NBK572128, PMC8001428; doi 10.3390/ijerph19063651 |
+| Sodium | NBK572128, PMC8001428; doi 10.3390/ijerph19063651; GSSI, Sports Science Exchange 122 |
 | Body Battery, sleep score | Garmin's manual and blog; Craven 2022 (PMC9584849) for the day after a bad night |
 | Decoupling, efficiency | TrainingPeaks on aerobic decoupling (the 5 % is a coaching rule of thumb); PubMed 1447078, 22410803 |
 | Cadence, SWOLF, pace on the flat | University of Michigan 2019 on 100 km runners; Garmin's «Swim Terminology»; Strava's help on Grade Adjusted Pace |

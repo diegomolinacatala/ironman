@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   tips: { gap: space.md },
   tipLine: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   tipLabel: { width: 62, paddingTop: 2, fontFamily: fonts.bodySemibold },
-  // The word it explains closes the text.
+  // The word it explains comes in the last lines of the text.
   tipInfo: { alignSelf: 'flex-end' },
   flex: { flex: 1 },
 });
