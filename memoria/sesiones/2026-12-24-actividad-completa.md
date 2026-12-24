@@ -24,13 +24,14 @@
 - Un fichero que siempre falla ya no bloquea la cola, y una respuesta de COROS sin fichero se vuelve a pedir en vez de darse por leída.
 - El hueco del mapa de los amigos tenía la casa justo en el centro. Ahora se centra en una cuadrícula fija de unos 200 m.
 - Desplazar la página con el dedo sobre una gráfica cambiaba lo que leían todas.
+- La mejor marca de 100 m en piscina salía del calentamiento y no de las series. Ahora se calcula por largos enteros.
 - La política decía que los datos de Apple Salud no llegan a los amigos.
 
-**Comprobaciones.** Tipos, pruebas de la app, de base de datos y de funciones, y recorrido en la vista previa web (claro, oscuro y letra grande). Tres revisores independientes: lógica, privacidad e interfaz.
+**Comprobaciones.** Tipos, pruebas de la app, de base de datos y de funciones, y recorrido en la vista previa web (claro, oscuro y letra grande). Tres revisores independientes (lógica, privacidad e interfaz): los tres aprueban en la tercera ronda. Conjunto completo: 3.271 pruebas de la app, 228 de base de datos, 808 de funciones y 38 del worker.
 
 **Sin comprobar.**
 - COROS con una cuenta real: la forma de la respuesta no está documentada.
-- En iPhone: Apple Maps con la línea de color y a pantalla completa, el gesto sobre las gráficas dentro del desplazamiento, VoiceOver y el pulso de Apple Salud.
+- En iPhone: Apple Maps con la línea de color y a pantalla completa, el gesto sobre las gráficas dentro del desplazamiento (si la página se mueve al leer), el globo que marca el punto en el mapa, VoiceOver y el pulso de Apple Salud.
 
 **Pendiente.**
 - Desplegar en orden: `20261226000100_workout_streams.sql`, funciones `garmin` y `coros`, app.

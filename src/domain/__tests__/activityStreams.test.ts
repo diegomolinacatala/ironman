@@ -183,6 +183,11 @@ test('a set after an easy warm-up: the best 100 m is the fastest repetition, wha
   }
 });
 
+test('three lengths of 33.33 m are 100 m', () => {
+  const lengths = [0, 40, 80].map((s) => ({ startT: T0 + s, seconds: 40, strokes: 20 }));
+  expect(built({ sport: 'swim', file: { samples: samples(120, () => ({ hr: 130 })), lengths, poolLengthM: 33.33 } }).streams.bests.map((b) => [b.distanceM, b.seconds])).toEqual([[100, 120]]);
+});
+
 test('one distance of zero in the middle of a run is a bad reading, not another leg', () => {
   const file = { samples: samples(3000, (s) => ({ distanceM: s === 1500 ? 0 : s * 3 })) };
   expect(built({ sport: 'run', file }).streams.distanceM?.at(-1)).toBeLessThan(9100);

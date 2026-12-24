@@ -448,7 +448,8 @@ function poolBests({ lengths = [] }: ActivityFile, poolLengthM: number, secs: re
     return i < 0 ? secs.length - 1 : i;
   };
   return (BEST_DISTANCES.swim ?? []).flatMap((distance) => {
-    const count = Math.ceil(distance / poolLengthM - 1e-6);
+    // Three lengths of 33.33 m are 100 m.
+    const count = Math.ceil(distance / poolLengthM - 0.02);
     let best: { seconds: number; from: number; to: number } | null = null;
     let first = 0;
     for (let j = 0; j < swum.length; j += 1) {
