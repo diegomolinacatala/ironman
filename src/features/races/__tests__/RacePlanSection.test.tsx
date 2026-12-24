@@ -24,8 +24,9 @@ jest.mock(
 );
 jest.mock('@/data/queries', () => ({
   useRaces: () => ({ data: mockRaces, isLoading: false, error: null, refetch: jest.fn(), isRefetching: false }),
-  useProfile: () => ({ data: { thresholds: mockThresholds, level: 'intermediate' }, isLoading: false }),
+  useProfile: () => ({ data: { thresholds: mockThresholds, level: 'intermediate', sports: ['run'], notificationPrefs: {} }, isLoading: false }),
   useWorkouts: () => ({ data: mockWorkouts, isLoading: false }),
+  useRaceEvents: () => ({ data: [], isLoading: false, error: null }),
 }));
 
 jest.setTimeout(30000);

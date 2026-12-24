@@ -29,7 +29,8 @@ export function NotificationRow({ notification, onPress }: NotificationRowProps)
           {notification.title}
         </Text>
         {notification.body ? (
-          <Text variant="callout" color="textMuted" numberOfLines={2}>
+          // A race notice ends with its question: never cut.
+          <Text variant="callout" color="textMuted" numberOfLines={notification.type === 'race_open' ? undefined : 2}>
             {notification.body}
           </Text>
         ) : null}

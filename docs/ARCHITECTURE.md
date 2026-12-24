@@ -1398,3 +1398,36 @@ target per step. Tomorrow goes ahead because a watch only takes a workout when i
 - **Claude** — the MCP texts tell it not to create today's and tomorrow's run and bike when COROS is connected.
 - Garmin rows are not returned by `integration_status()`: released apps read any unknown provider as the personal Garmin key.
 - Unverified without a watch and an account: that an edited workout reaches the watch by itself (COROS documents only new ones), and Garmin's exact answers.
+
+## 41. Races near the athlete (2026-12-24)
+
+Migrations `20261226000500_races_nearby.sql` and `20261226000501_races_nearby_platform.sql`, then `push-dispatch` and the new `races`
+function, then the app, and last the cron (below). Tests: `supabase/tests/races-nearby.test.ts`, `_shared/races/races.test.ts`, `domain/__tests__/raceFit.test.ts`,
+`features/races/__tests__/{nearModel,NearbyScreens}.test.ts(x)`, `data/__tests__/racesNear.test.ts`.
+
+```
+site/carreras.json ─► race_events ◄─ races (cron, each page once a day) ─► race_open notice ─► «Sí» / «No»
+ (by hand: which)      (what we know)    official page → date, state, link     push + Avisos       answer_race_notice
+```
+
+- **Source** — `site/carreras.json`, our own list of races that repeat every year: name, place, distances and official page, checked by hand.
+  Only facts, and only from pages that allow it: open data (Madrid, CC BY 4.0), Wikidata coordinates (CC0) and the page of each organiser.
+  Calendars and timing platforms that forbid reuse (RFEA, FETRI, TRICV, FACV, FNCV, rockthesport, cronoaddiction…) are not read; a race that
+  lives only there is not in the list. `web: null` = the organiser does not want robots (or has no page): the app shows it with its link and never
+  announces its opening. Add a race there, run `node scripts/race-catalogue.mjs <id>` to see what the reader understands, and publish the site:
+  the server picks up the list by itself, no deploy.
+- **Reading** — `_shared/races/`: `fetch.ts` (public https names only, robots.txt on every hop, size and time limits), `page.ts` (date of the
+  next edition, `open | soon | closed | sold_out | unknown`, opening day and link; when in doubt it says nothing), `state.ts` (an
+  opening counts only when it is seen: known before as not open, and now open with words or a link that were not there), `sweep.ts`. A page that fails keeps what was known.
+- **What fits** — `domain/raceFit.ts` (mirrored; the list and the notices use the same). Each distance is `fit`, `late` (no weeks enough), `bigger` or
+  `no`, from the longest session of 12 weeks, the level and the athlete's own races. A `bigger` one is never recommended: it is **asked
+  about once** («¿Quieres avisos de maratones?»). An answer in `profiles.race_prefs.tiers` always wins. In a city = 3 km, near = 60 km; cities are
+  the ones in Sitios and up to 4 more in `race_prefs.cities`.
+- **Notice** — type `race_open`, once per race, edition and athlete (`race_notices`). `data.question` is `openings` («¿Quieres seguir
+  recibiendo estos avisos?») until they said yes, or the tier being asked about. The answer comes from the buttons of the notification (category
+  `race_open`), from Avisos or from the race, and goes through `answer_race_notice`: it is stored in the notice, in
+  `notification_prefs.raceOpenings` or in `race_prefs.tiers`. A trigger keeps `raceOpenings` when a form saves the preferences without it. A `notifications_type_check` redefined later must keep `race_open`.
+- **Screens** — `/races/near` (Para ti / Todas, by city and then close), `/races/near/[id]` (sign up, add to my races), `/settings/races` (cities,
+  distances, notices).
+- **Cron** — job `rti-races`, minute 17 of every hour. **It is not scheduled by the migration**: older app versions would get a question they
+  cannot answer. Last step, once the version with these screens is out: `select private.schedule_race_jobs();`. Until then the list is empty.

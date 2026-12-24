@@ -13,6 +13,7 @@ const mockRouter = {
   canGoBack: jest.fn(() => true),
 };
 const mockMarkRead = jest.fn();
+const mockAnswer = jest.fn();
 let mockItems: AppNotification[] = [];
 
 jest.mock('expo-router', () => ({
@@ -27,6 +28,7 @@ jest.mock(
 jest.mock('@/data/queries', () => ({
   useNotifications: () => ({ data: mockItems, isLoading: false, error: null, isRefetching: false, refetch: jest.fn() }),
   useMarkNotificationsRead: () => ({ mutate: mockMarkRead, mutateAsync: jest.fn(), isPending: false, variables: undefined }),
+  useAnswerRaceNotice: () => ({ mutate: mockAnswer, isPending: false, error: null }),
 }));
 
 // The pending list has its own tests (pending, PendingBlock): here Avisos only renders what it is given.
@@ -63,6 +65,18 @@ describe('Avisos', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Álex te invita/ }));
     expect(mockRouter.push).toHaveBeenCalledWith('/joint/j1');
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+
+  test('a race notice asks «Sí» or «No»; once answered it says what was kept', async () => {
+    const data = { url: '/races/near/10k', raceId: '10k', question: 'run_marathon' };
+    mockItems = [notification({ id: 'ra', type: 'race_open', title: 'Marató bp Castelló: inscripciones abiertas', body: '¿Quieres avisos de maratones?', data })];
+    const view = await render(<NotificationsScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'No' }));
+    expect(mockAnswer).toHaveBeenCalledWith({ id: 'ra', yes: false }, expect.anything());
+    mockItems = [{ ...mockItems[0]!, data: { ...data, answer: false } }];
+    await view.rerender(<NotificationsScreen />);
+    expect(screen.queryByRole('button', { name: 'No' })).toBeNull();
+    expect(screen.getByText('Sin avisos de maratones')).toBeTruthy();
   });
 
   test('what waits for an answer comes first under «Por responder»', async () => {

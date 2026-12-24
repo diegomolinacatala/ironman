@@ -43,6 +43,8 @@ function TimeStepper({ label, value, onChange }: { label: string; value: string;
 /** Notification preferences (stored in the profile) + local notification rescheduling. */
 export function NotificationPrefsForm({ profile }: { profile: Profile }) {
   const [prefs, setPrefs] = useState<NotificationPrefs>(profile.notificationPrefs);
+  // Apart from the rest: sent only when changed here, so that a «No» given in a notice is never undone.
+  const [openings, setOpenings] = useState<boolean | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const permission = useNotificationPermission();
   const { mode } = useAuth();
@@ -61,7 +63,7 @@ export function NotificationPrefsForm({ profile }: { profile: Profile }) {
 
   const onSave = async () => {
     setWarning(null);
-    const updated = await save({ notificationPrefs: prefs });
+    const updated = await save({ notificationPrefs: { ...prefs, raceOpenings: openings ?? undefined } });
     if (!updated) return;
     // Without loaded workouts we skip: AppEffects reschedules on the next foreground anyway.
     if (Platform.OS !== 'web' && workouts.data) {
@@ -117,6 +119,7 @@ export function NotificationPrefsForm({ profile }: { profile: Profile }) {
         </SwitchRow>
         <SwitchRow title="Acuéstate antes" value={prefs.bedtimeReminder !== false} onChange={(bedtimeReminder) => set({ bedtimeReminder })} />
         <SwitchRow title="Planificar la semana" value={prefs.weeklyPlanReminder} onChange={(weeklyPlanReminder) => set({ weeklyPlanReminder })} />
+        <SwitchRow title="Avisos de inscripciones" value={openings ?? profile.notificationPrefs.raceOpenings !== false} onChange={setOpenings} />
         <SwitchRow title="Amigos y quedadas" value={prefs.social} onChange={(social) => set({ social })} />
       </List>
 

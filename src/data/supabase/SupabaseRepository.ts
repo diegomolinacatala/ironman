@@ -20,6 +20,7 @@ import { nutritionApi } from './nutritionApi';
 import { planImportApi } from './planImportApi';
 import { speechApi } from './speechApi';
 import { planningApi } from './planningApi';
+import { racesNearApi } from './racesNearApi';
 import { profileApi } from './profileApi';
 import { subscribeRealtime } from './realtime';
 import { socialApi } from './socialApi';
@@ -55,6 +56,7 @@ export function createSupabaseRepository(options: SupabaseRepositoryOptions = {}
     ...speechApi(ctx),
     ...weatherApi(ctx),
     ...watchApi(ctx),
+    ...racesNearApi(ctx),
   };
 
   const requestCoach = createCoachRequester({ ctx, repo: data, today: () => todayISO(now()) });

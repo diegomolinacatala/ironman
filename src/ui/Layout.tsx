@@ -226,6 +226,8 @@ export interface ListRowProps {
   destructive?: boolean;
   /** A row that is ticked and unticked (shopping list): read as a checkbox. */
   checked?: boolean;
+  /** Read instead of title, subtitle and value, when they need more words. */
+  accessibilityLabel?: string;
 }
 
 /** 52 pt minimum. Pressed = `surfacePressed` background. */
@@ -242,6 +244,7 @@ export function ListRow({
   showChevron,
   destructive,
   checked,
+  accessibilityLabel,
 }: ListRowProps) {
   const { colors } = useTheme();
   const glyph = iconColor ?? (destructive ? colors.danger : colors.textMuted);
@@ -269,7 +272,7 @@ export function ListRow({
     </>
   );
   if (!onPress) return <View style={styles.row}>{body}</View>;
-  const label = [title, subtitle, below?.label, value].filter(Boolean).join('. ');
+  const label = accessibilityLabel ?? [title, subtitle, below?.label, value].filter(Boolean).join('. ');
   return (
     <Pressable
       accessibilityRole={checked === undefined ? 'button' : 'checkbox'}

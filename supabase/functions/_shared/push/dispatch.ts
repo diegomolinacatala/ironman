@@ -97,6 +97,8 @@ export function toApnsMessage(n: PendingNotification, deviceToken: string): Apns
     title: n.title,
     body: n.body,
     threadId: n.type,
+    // «Sí» / «No» on the notification itself, only while it asks something.
+    ...(n.type === 'race_open' && n.data.question ? { category: 'race_open' } : {}),
     collapseId: n.id,
     data: { ...n.data, notificationId: n.id, type: n.type },
   };

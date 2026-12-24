@@ -75,6 +75,8 @@ function RootNavigator() {
         <Stack.Screen name="proposal/[id]" options={{ ...modal, title: 'Propuesta' }} />
         <Stack.Screen name="races/index" options={{ ...header, title: 'Carreras' }} />
         <Stack.Screen name="races/edit" options={{ ...modal, title: 'Carrera' }} />
+        <Stack.Screen name="races/near/index" options={{ ...header, title: 'Cerca de ti' }} />
+        <Stack.Screen name="races/near/[id]" options={{ ...header, title: '' }} />
         <Stack.Screen name="nutrition" options={{ ...header, title: 'Nutrición' }} />
         <Stack.Screen name="recipes/index" options={{ ...header, title: 'Recetas' }} />
         <Stack.Screen name="recipes/[id]" options={{ ...header, title: '' }} />
@@ -95,6 +97,7 @@ function RootNavigator() {
         <Stack.Screen name="settings/voice" options={{ ...header, title: 'Voz' }} />
         <Stack.Screen name="settings/coach-look" options={{ ...header, title: 'Aspecto' }} />
         <Stack.Screen name="settings/weather" options={{ ...header, title: 'Sitios y tiempo' }} />
+        <Stack.Screen name="settings/races" options={{ ...header, title: 'Ciudades y distancias' }} />
         <Stack.Screen name="settings/places" options={{ ...header, title: 'Sitios y tiempo' }} />
         <Stack.Screen name="settings/journal" options={{ ...header, title: 'Hábitos' }} />
         <Stack.Screen name="settings/integrations" options={{ ...header, title: 'Reloj' }} />

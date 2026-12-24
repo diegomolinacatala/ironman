@@ -131,6 +131,8 @@ export interface ApnsMessage {
   body: string;
   /** Groups the notifications in Notification Center (`aps.thread-id`). */
   threadId: string;
+  /** Action buttons registered by the app (`aps.category`, src/integrations/notifications.ts). */
+  category?: string;
   /** `apns-collapse-id` (≤ 64 bytes): a resend replaces the notification instead of duplicating it. */
   collapseId?: string;
   /** Custom keys (deep-link `url`, ids) sent next to `aps`. */
@@ -153,6 +155,7 @@ export function apnsPayload(message: ApnsMessage): Record<string, unknown> {
       alert: { title: truncate(message.title, ALERT_TITLE_MAX), body: truncate(message.body, ALERT_BODY_MAX) },
       sound: 'default',
       'thread-id': message.threadId,
+      ...(message.category ? { category: message.category } : {}),
     },
   };
 }

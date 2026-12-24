@@ -423,3 +423,10 @@ export function urlFromNotificationData(data: unknown): string | null {
   if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return null;
   return url;
 }
+
+/** «Sí» / «No» pressed on a race notice (category 'race_open'); null for a plain tap or any other notice. */
+export function answerFromResponse(action: string, data: unknown): { id: string; yes: boolean } | null {
+  const { type, notificationId } = (data ?? {}) as Record<string, unknown>;
+  if (type !== 'race_open' || typeof notificationId !== 'string' || (action !== 'yes' && action !== 'no')) return null;
+  return { id: notificationId, yes: action === 'yes' };
+}

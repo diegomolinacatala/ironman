@@ -8,7 +8,7 @@ import { Button, Disclosure, Segmented, Text, TextField, fonts, space } from '@/
 
 import { DistancePicker } from './DistancePicker';
 import { RaceDateField } from './RaceDateField';
-import { PREP_OPTIONS, defaultRaceName, formPrep, initialRaceForm, prepHint, validateRaceForm, type RaceFormState } from './raceFormModel';
+import { DATE_TO_CONFIRM, PREP_OPTIONS, defaultRaceName, formPrep, initialRaceForm, prepHint, validateRaceForm, type RaceFormState } from './raceFormModel';
 import { PRIORITIES, PRIORITY_INFO } from './raceModel';
 
 export interface RaceFormProps {
@@ -21,11 +21,13 @@ export interface RaceFormProps {
   onDelete?: () => void;
   /** No race yet: this one defaults to A (the season goal). */
   isFirstRace?: boolean;
+  /** What is already known of a new one (Cerca de ti). */
+  preset?: Partial<RaceFormState>;
 }
 
 /** Create / edit race form (modal body). */
-export function RaceForm({ race, today, saving, deleting, error, onSave, onDelete, isFirstRace = false }: RaceFormProps) {
-  const [form, setForm] = useState<RaceFormState>(() => initialRaceForm(race, today, isFirstRace));
+export function RaceForm({ race, today, saving, deleting, error, onSave, onDelete, isFirstRace = false, preset }: RaceFormProps) {
+  const [form, setForm] = useState<RaceFormState>(() => initialRaceForm(race, today, isFirstRace, preset));
   const hasDetails = Boolean(form.location || form.goal || form.notes);
   // B/C races: how the athlete prepares it (null for A races, which always get the full taper).
   const prep = formPrep(form);
@@ -70,7 +72,20 @@ export function RaceForm({ race, today, saving, deleting, error, onSave, onDelet
         maxLength={80}
         returnKeyType="next"
       />
-      <RaceDateField value={form.date} onChange={(v) => set('date', v)} />
+      <View style={styles.date}>
+        <RaceDateField
+          value={form.date}
+          onChange={(v) => {
+            set('date', v);
+            if (form.notes === DATE_TO_CONFIRM && v !== form.date) set('notes', '');
+          }}
+        />
+        {form.notes === DATE_TO_CONFIRM ? (
+          <Text variant="caption" color="textMuted">
+            {DATE_TO_CONFIRM}
+          </Text>
+        ) : null}
+      </View>
       <DistancePicker value={form.distance} onChange={(v) => set('distance', v)} />
       <View style={styles.field}>
         <Text variant="caption" color="textMuted" style={styles.label}>
@@ -145,6 +160,7 @@ export function RaceForm({ race, today, saving, deleting, error, onSave, onDelet
 }
 
 const styles = StyleSheet.create({
+  date: { gap: space.xs },
   content: { gap: space.xl },
   field: { gap: space.xs },
   label: { fontFamily: fonts.bodySemibold },

@@ -56,6 +56,7 @@ import type {
   PublicProfile,
   Race,
   RaceDraft,
+  RaceEvent,
   SpeechAudio,
   SpeechVoice,
   SyncResult,
@@ -377,4 +378,10 @@ export interface Repository {
   /** Only the athlete who asked for the consent can finish it. */
   finishGarminTraining(consent: { code: string; state: string }): Promise<void>;
   disconnectGarminTraining(): Promise<void>;
+
+  // Races near the athlete ----------------------------------------------------
+  /** Organised races that repeat every year, with what their official page says today. */
+  listRaceEvents(): Promise<RaceEvent[]>;
+  /** «Sí» / «No» in a race notice: these notices, or the distance it asked about (kept in the profile). */
+  answerRaceNotice(notificationId: UUID, yes: boolean): Promise<void>;
 }

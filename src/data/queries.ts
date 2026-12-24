@@ -91,6 +91,7 @@ export const qk = {
   /** Keyed by the city's coordinates: a new city is a new forecast. */
   weather: (place: string) => ['weather', place] as const,
   planImports: ['plan_imports'] as const,
+  raceEvents: ['race_events'] as const,
 };
 
 /** Root keys invalidated for each change topic. */
@@ -1106,4 +1107,21 @@ export function useFinishGarminTraining() {
 export function useDisconnectGarminTraining() {
   const repo = useRepository();
   return useRepoMutation(() => repo.disconnectGarminTraining(), ['integrations']);
+}
+
+// ---------------------------------------------------------------------------
+// Races near the athlete (Carreras › Cerca de ti)
+// ---------------------------------------------------------------------------
+
+/** The server reads each official page once a day: an hour is fresh enough. */
+const RACE_EVENTS_STALE_MS = 60 * 60_000;
+
+export function useRaceEvents() {
+  const repo = useRepository();
+  return useQuery({ queryKey: qk.raceEvents, queryFn: () => repo.listRaceEvents(), enabled: useSignedIn(), staleTime: RACE_EVENTS_STALE_MS });
+}
+
+export function useAnswerRaceNotice() {
+  const repo = useRepository();
+  return useRepoMutation(({ id, yes }: { id: UUID; yes: boolean }) => repo.answerRaceNotice(id, yes), ['notifications', 'profile']);
 }

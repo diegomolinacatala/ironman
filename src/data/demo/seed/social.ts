@@ -1,4 +1,5 @@
 import { addDays, formatDayLabel, weekdayOf } from '@/domain/dates';
+import { optionsLabel, raceDayText } from '@/domain/raceFit';
 import { specToDraft } from '@/domain/sessions';
 import type { ISODate, ISODateTime, PlanChange, PlanProposal, Sport, UUID, Weekday, Workout, WorkoutDraft } from '@/domain/types';
 
@@ -6,6 +7,7 @@ import type { DemoClock, DemoDb, DemoFriendship, DemoJointSession } from '../db'
 import { feedForCompletion, feedForRace, notify } from '../events';
 import { feedForJointConfirmed } from '../jointOps';
 import { DEMO_USERS } from '../ids';
+import { demoRaceEvents } from '../repo/racesNearDemo';
 import { linkJointWorkout, type SeedAthlete } from './workouts';
 
 function daysAgoIso(clock: DemoClock, days: number, hours = 0): ISODateTime {
@@ -199,11 +201,13 @@ export function seedNotifications(
 ): DemoDb {
   const me = DEMO_USERS.diego;
   const { pending, confirmed } = refs;
+  const facsa = demoRaceEvents(clock.today).find((r) => r.id === '10k-facsa-castello');
   const steps = [
     { type: 'kudos' as const, title: 'Álex te ha dado kudos', body: 'Por tu entreno', data: { url: '/together', fromUserId: DEMO_USERS.alex }, createdAt: daysAgoIso(clock, 1, 2), readAt: clock.now },
     { type: 'joint_response' as const, title: `Álex se apunta a «${confirmed.title}»`, body: whenLabel(confirmed, clock.today), data: { url: `/joint/${confirmed.id}`, jointSessionId: confirmed.id, fromUserId: DEMO_USERS.alex, accepted: true }, createdAt: daysAgoIso(clock, 1), readAt: clock.now },
     { type: 'friend_request' as const, title: 'Nueva solicitud de amistad', body: 'Lucía (@lucia) quiere entrenar contigo.', data: { url: '/together', friendshipId: refs.luciaFriendshipId, fromUserId: DEMO_USERS.lucia }, createdAt: daysAgoIso(clock, 0, 5) },
     { type: 'joint_invite' as const, title: 'Álex te invita a entrenar', body: `${pending.title} · ${whenLabel(pending, clock.today)}`, data: { url: `/joint/${pending.id}`, jointSessionId: pending.id, fromUserId: DEMO_USERS.alex }, createdAt: daysAgoIso(clock, 0, 3) },
+    ...(facsa ? [{ type: 'race_open' as const, title: `${facsa.name}: inscripciones abiertas`, body: `${raceDayText(facsa)} · ${optionsLabel(facsa.options)} · ${facsa.city}. ¿Quieres seguir recibiendo estos avisos?`, data: { url: `/races/near/${facsa.id}`, raceId: facsa.id, question: 'openings' }, createdAt: daysAgoIso(clock, 0, 1) }] : []),
   ];
   return steps.reduce((acc, n) => notify(acc, me, n, clock), db);
 }

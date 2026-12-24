@@ -42,6 +42,7 @@ export function seedProfiles(createdAt: ISODateTime): Profile[] {
       poolDays: [1, 3, 4],
     },
     visibility: 'full',
+    racePrefs: { cities: [{ name: 'Castelló de la Plana', lat: 39.986, lon: -0.0374 }, { name: 'València', lat: 39.47, lon: -0.3764 }] },
     coachNotes:
       'Estudiante de máster: clases de lunes a viernes de 9 a 14 h. Juego al pádel con los del máster algunas semanas. Molestias de cintilla iliotibial en 2025: cuidado con subir el volumen de carrera de golpe. Como de todo; intento llegar a 1,6 g/kg de proteína.',
     // Like the v2 migration (`onboarded_at = null`): the demo athlete goes through the new onboarding once.

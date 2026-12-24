@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
 import { logger } from '@/lib/logger';
 
 import { configureNotifications } from '../notifications';
-import { urlFromNotificationData } from '../notifications/schedule';
+import { answerFromResponse, urlFromNotificationData } from '../notifications/schedule';
 
 const isNative = Platform.OS === 'ios' || Platform.OS === 'android';
 /** Lets the index gate finish its own redirect before we push. */
@@ -21,9 +21,15 @@ const MAX_RETRIES = 20;
 /** Tab routes (Juntos, Plan, Hoy, Progreso, Tú). */
 const TAB_PATH = /^\/(today|week|together|progress|me)\/?(?:[?#].*)?$/;
 
-export function useNotificationRouting(ready: boolean): void {
+/** `onAnswer`: «Sí» / «No» pressed on the notification itself (a race notice), once signed in. */
+export function useNotificationRouting(ready: boolean, onAnswer?: (notificationId: string, yes: boolean) => void): void {
   const navigation = useNavigationContainerRef();
   const pending = useRef<string | null>(null);
+  const answer = useRef<{ id: string; yes: boolean } | null>(null);
+  const answerRef = useRef(onAnswer);
+  useEffect(() => {
+    answerRef.current = onAnswer;
+  }, [onAnswer]);
   const readyRef = useRef(ready);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -38,6 +44,8 @@ export function useNotificationRouting(ready: boolean): void {
         return;
       }
       pending.current = null;
+      if (answer.current) answerRef.current?.(answer.current.id, answer.current.yes);
+      answer.current = null;
       try {
         // Tab destinations switch tabs instead of stacking a second copy of the tab navigator.
         if (TAB_PATH.test(url)) router.navigate(url as Href);
@@ -58,19 +66,21 @@ export function useNotificationRouting(ready: boolean): void {
     if (!isNative) return undefined;
     configureNotifications();
     let active = true;
-    const enqueue = (data: unknown, delay: number) => {
+    const enqueue = (response: Notifications.NotificationResponse, delay: number) => {
+      const { data } = response.notification.request.content;
       const url = urlFromNotificationData(data);
       if (!url) return;
       pending.current = url;
+      answer.current = answerFromResponse(response.actionIdentifier, data);
       schedule(delay);
     };
     Notifications.getLastNotificationResponseAsync()
       .then((response) => {
-        if (active && response) enqueue(response.notification.request.content.data, SETTLE_MS);
+        if (active && response) enqueue(response, SETTLE_MS);
       })
       .catch((error: unknown) => logger.warn('notifications: last response failed', error));
     const subscription = Notifications.addNotificationResponseReceivedListener((response) =>
-      enqueue(response.notification.request.content.data, 0),
+      enqueue(response, 0),
     );
     return () => {
       active = false;
