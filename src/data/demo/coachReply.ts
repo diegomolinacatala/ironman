@@ -7,7 +7,7 @@
  * intents of the message (`coachIntents`).
  */
 import { diffDays, formatDuration, formatWeekRange } from '@/domain/dates';
-import { fuelingHint } from '@/domain/fueling';
+import { sessionFuel } from '@/domain/fueling';
 import { phaseLabel, readinessLabel } from '@/domain/labels';
 import { weekSummary } from '@/domain/load';
 import { nextRace, phaseFor } from '@/domain/periodization';
@@ -89,9 +89,8 @@ function nextWorkoutLine(ctx: CoachContext): string | null {
 function nutritionLine(ctx: CoachContext): string {
   const w = nextWorkout(ctx);
   if (!w) return 'Prioriza comida real, hidratos alrededor de los entrenos y proteína repartida en el día.';
-  const hint = fuelingHint({ sport: w.sport, durationMin: w.durationMin, intensity: w.intensity });
-  const during = hint.during ? ` Durante: ${hint.during}` : '';
-  return `Para «${w.title}» — Antes: ${hint.before}${during} Después: ${hint.after} (Orientación general, no es consejo médico.)`;
+  const items = sessionFuel(w).map((i) => `${i.when}: ${i.what}.`);
+  return `Para «${w.title}»: ${items.length > 0 ? items.join(' ') : 'nada especial, come y bebe como siempre.'} (Orientación general, no es consejo médico.)`;
 }
 
 // ---------------------------------------------------------------------------

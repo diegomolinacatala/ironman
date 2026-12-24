@@ -2,16 +2,19 @@ import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import NutritionScreen from '@/app/nutrition';
-import type { NutritionLog } from '@/domain/types';
+import type { NutritionLog, Workout } from '@/domain/types';
+import { makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockDelete = jest.fn(async (_id: string) => undefined);
 const mockUpdate = jest.fn(async (_input: { id: string; patch: Record<string, unknown> }) => undefined);
 const mockCreate = jest.fn(async (_draft: Record<string, unknown>) => undefined);
 let mockQueued: Record<string, unknown>[] = [];
+let mockWorkouts: Workout[] = [];
 const mockRemoveQueued = jest.fn();
 const mockDeletePhoto = jest.fn(async (_id: string) => undefined);
 const mockConfirm = jest.fn(async () => true);
+let mockDate = '2026-10-27';
 const mockLogs: NutritionLog[] = [
   {
     id: 'n1',
@@ -31,7 +34,7 @@ jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
-  useLocalSearchParams: () => ({ date: '2026-10-27' }),
+  useLocalSearchParams: () => ({ date: mockDate }),
   Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
 }));
 jest.mock(
@@ -53,7 +56,8 @@ jest.mock('@/data/queries', () => ({
   useRaces: () => ({ data: [], error: null, refetch: jest.fn() }),
   useUpdateNutrition: () => ({ mutateAsync: mockUpdate, isPending: false }),
   useNutrition: () => ({ data: mockLogs, isLoading: false, error: null, isRefetching: false, refetch: jest.fn() }),
-  useWorkouts: () => ({ data: [], isLoading: false, error: null, refetch: jest.fn() }),
+  useWorkouts: () => ({ data: mockWorkouts, isLoading: false, error: null, refetch: jest.fn() }),
+  useWeather: () => ({ data: null }),
   useCreateNutrition: () => ({ mutateAsync: mockCreate, isPending: false }),
   useDeleteNutrition: () => ({ mutateAsync: mockDelete, isPending: false }),
 }));
@@ -66,6 +70,8 @@ jest.mock('@/integrations/camera/mealPhoto', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockQueued = [];
+  mockWorkouts = [];
+  mockDate = '2026-10-27';
 });
 
 describe('Nutrition', () => {
@@ -73,7 +79,19 @@ describe('Nutrition', () => {
     await render(<NutritionScreen />);
     expect(screen.getByText('Pasta con atún')).toBeTruthy();
     expect(screen.getByText('640')).toBeTruthy();
-    expect(screen.queryByText(/Combustible para tus sesiones/)).toBeNull();
+    expect(screen.queryByText('Combustible')).toBeNull();
+  });
+
+  test('«Combustible» lists only the sessions that ask for something, read with their icons, and opens the amounts', async () => {
+    mockDate = '2999-01-01';
+    mockWorkouts = [
+      makeWorkout({ id: 'easy', date: mockDate, title: 'Rodaje suave', durationMin: 40 }),
+      makeWorkout({ id: 'hard', date: mockDate, title: 'Series', intensity: 'vo2', durationMin: 60 }),
+    ];
+    await render(<NutritionScreen />);
+    expect(screen.queryByText('Rodaje suave')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /^Series\. .*Nutrición: antes, comida con hidratos; durante, 1 gel; después/ }));
+    expect(screen.getByText('Durante, en el min 30')).toBeTruthy();
   });
 
   test('deleting an entry also deletes its private photo', async () => {

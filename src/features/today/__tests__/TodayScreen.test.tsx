@@ -6,7 +6,7 @@ import TodayScreen from '@/app/(tabs)/today';
 import { completeKey, enqueueOffline, removeOfflineKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
 import { listenFlushRequests } from '@/data/offline/useOfflineSync';
 import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
-import type { Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
+import type { NutritionProfile, Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import type { WeatherForecast, WeatherHour } from '@/domain/weather';
 import { ME, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
@@ -24,6 +24,7 @@ const mockEasierPatch = jest.fn((_w: Workout, _t: Thresholds | null): WorkoutPat
 let mockData: TodayData;
 let mockPending: PendingItem[] = [];
 let mockForecast: WeatherForecast | null = null;
+let mockFoodProfile: { data?: NutritionProfile | null; isPending: boolean };
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -82,6 +83,7 @@ jest.mock('@/data/queries', () => ({
   useProfile: () => ({ data: null }),
   useWeather: () => ({ data: mockForecast }),
   useRaces: () => ({ data: [] }),
+  useNutritionProfile: () => mockFoodProfile,
 }));
 
 function data(overrides: Partial<TodayData> = {}): TodayData {
@@ -120,6 +122,7 @@ jest.setTimeout(30000);
 beforeEach(() => {
   jest.clearAllMocks();
   mockForecast = null;
+  mockFoodProfile = { data: null, isPending: false };
   mockPending = [];
   mockEasierPatch.mockReturnValue(null);
 });
@@ -298,6 +301,46 @@ describe('Hoy · the session', () => {
     mockData = data();
     await render(<TodayScreen />);
     expect(screen.getByText('Descanso')).toBeTruthy();
+  });
+});
+
+describe('Hoy · what to eat and drink', () => {
+  const FUTURE = '2999-01-01';
+  const series = () => makeWorkout({ id: 'h', date: FUTURE, title: 'Series 3×8', intensity: 'threshold', durationMin: 75, startTime: '19:00' });
+  const day = (...todayWorkouts: Workout[]) => data({ today: FUTURE, weekStart: '2998-12-31', todayWorkouts });
+  const strip = () => screen.queryByRole('button', { name: /^Nutrición/ });
+
+  test('the icons of a hard session open what, how much and when; the card itself does not', async () => {
+    mockFoodProfile = { data: { weightKg: 70, diet: 'vegan', allergens: ['gluten'], dislikes: [], servings: 1 }, isPending: false };
+    mockData = day(series());
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Nutrición: antes, comida con hidratos; durante, 2 geles; después, proteína e hidratos.' }));
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(screen.getByText('Antes, a las 17:30')).toBeTruthy();
+    expect(screen.getByText('70 g de hidratos')).toBeTruthy();
+    expect(screen.getByText('Durante, en los min 30 y 60')).toBeTruthy();
+    expect(screen.getByText('Por ejemplo, 5 tortitas de arroz, 2 dátiles y 1 plátano')).toBeTruthy();
+    expect(screen.queryByText(/pan de barra|huevo|miel/i)).toBeNull();
+    expect(screen.getByText(/comprueba siempre la etiqueta/)).toBeTruthy();
+  });
+
+  test('a short easy run shows nothing, and neither does a hard one while the diet loads', async () => {
+    mockData = day(makeWorkout({ id: 'e', date: FUTURE, durationMin: 45 }));
+    await render(<TodayScreen />);
+    expect(strip()).toBeNull();
+    mockFoodProfile = { isPending: true };
+    mockData = day(series());
+    await render(<TodayScreen />);
+    expect(strip()).toBeNull();
+  });
+
+  test('when the diet cannot be read there are amounts but no foods', async () => {
+    mockFoodProfile = { isPending: false };
+    mockData = day(series());
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Nutrición/ }));
+    expect(screen.getByText('1 g de hidratos por kg de peso')).toBeTruthy();
+    expect(screen.queryByText(/Por ejemplo/)).toBeNull();
   });
 });
 

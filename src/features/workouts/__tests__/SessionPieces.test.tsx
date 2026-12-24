@@ -1,7 +1,10 @@
 import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text, type ViewStyle } from 'react-native';
 
+import { sessionFuel } from '@/domain/fueling';
+
+import { exampleText } from '../FuelDetail';
 import { SessionHero } from '../SessionHero';
 import { SessionRow, sessionDataLine } from '../SessionRow';
 import { StepGraph, blockFraction, blockOpacity } from '../StepGraph';
@@ -72,6 +75,17 @@ describe('SessionRow', () => {
   });
 });
 
+describe('FuelDetail', () => {
+  test('a plate reads like speech: units by their name, the rest by weight, only names without grams', () => {
+    expect(exampleText([{ food: 'bread', grams: 60 }, { food: 'honey', grams: 15 }, { food: 'banana', grams: 120 }])).toBe(
+      'Por ejemplo, 60 g de pan de barra, 15 g de miel y 1 plátano',
+    );
+    expect(exampleText([{ food: 'banana', grams: 120 }])).toBe('Por ejemplo, 1 plátano');
+    expect(exampleText([{ food: 'bread', grams: null }, { food: 'egg', grams: null }])).toBe('Por ejemplo, pan de barra y huevos');
+    expect(exampleText([])).toBeNull();
+  });
+});
+
 describe('SessionHero', () => {
   const w = makeWorkout({ title: 'Series 4×4', sport: 'run', durationMin: 60, distanceM: 10000, intensity: 'threshold', steps, startTime: '18:30', date: '2999-01-01', isKey: true });
 
@@ -110,6 +124,34 @@ describe('SessionHero', () => {
     expect(screen.getByRole('button').props.accessibilityLabel).toContain('objetivo 4:36 /km');
     await view.rerender(<SessionHero workout={w} />);
     expect(screen.queryByText(/\/km/, { includeHiddenElements: true })).toBeNull();
+  });
+
+  test('the icons are one button with a sentence, apart from the card; without anything to eat there is none', async () => {
+    const onPress = jest.fn();
+    const onFuel = jest.fn();
+    const items = sessionFuel({ sport: 'run', durationMin: 105, intensity: 'threshold' });
+    const view = await render(<SessionHero workout={w} onPress={onPress} fuel={{ items, onPress: onFuel }} />);
+    expect(screen.getByText('3', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('3')).toBeNull();
+    const [card, icons] = screen.getAllByRole('button');
+    expect(card?.props.accessibilityLabel).not.toContain('Nutrición');
+    expect(icons?.props.accessibilityLabel).toBe('Nutrición: antes, comida con hidratos; durante, 3 geles y agua; después, proteína e hidratos.');
+    await fireEvent.press(screen.getByRole('button', { name: /^Nutrición/ }));
+    expect(onFuel).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+    await view.rerender(<SessionHero workout={w} onPress={onPress} fuel={{ items: [], onPress: onFuel }} />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  test('the tap area follows the icons, at least 44 pt wide and never over the edge', async () => {
+    const items = sessionFuel({ sport: 'strength', durationMin: 45, intensity: 'endurance' });
+    await render(<SessionHero workout={w} fuel={{ items, onPress: jest.fn() }} />);
+    const area = () => StyleSheet.flatten(screen.getByRole('button', { name: /^Nutrición/ }).props.style as ViewStyle);
+    const icons = screen.getByTestId('session-fuel', { includeHiddenElements: true });
+    await fireEvent(icons, 'layout', { nativeEvent: { layout: { x: 250, y: 0, width: 18, height: 22 } } });
+    expect(area()).toMatchObject({ left: 244, width: 44, height: 44, top: 9 });
+    await fireEvent(icons, 'layout', { nativeEvent: { layout: { x: 0, y: 34, width: 18, height: 22 } } });
+    expect(area()).toMatchObject({ left: 8, width: 44, top: 43 });
   });
 
   test('a rest day has no graph or metrics', async () => {
