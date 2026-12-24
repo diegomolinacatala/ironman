@@ -77,7 +77,7 @@ function segmentsOf(value: unknown): ActivitySegment[] {
   return items(value).map((item) => ({
     seconds: 0,
     distanceM: null,
-    ...numbersOf(item, ['seconds', 'distanceM', 'elevationM', 'flatMps', 'powerW', 'cadence']),
+    ...numbersOf(item, ['seconds', 'movingS', 'distanceM', 'elevationM', 'flatMps', 'powerW', 'cadence']),
   }));
 }
 

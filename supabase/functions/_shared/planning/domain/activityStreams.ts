@@ -78,6 +78,8 @@ export const MAX_GAP_S = 5;
 const SPLIT_M: Partial<Record<Sport, number>> = { run: 1000, bike: 5000, swim: 100, other: 1000 };
 /** Slower than this is standing still. */
 const MOVING_MPS: Partial<Record<Sport, number>> = { run: 0.8, bike: 1, swim: 0.2 };
+/** A shorter stop inside a split is the noise of the speed. */
+const MIN_STOP_S = 3;
 /** Faster than this over a whole best effort is a GPS jump, not an athlete. */
 const LIMIT_MPS: Partial<Record<Sport, number>> = { run: 11, bike: 30, swim: 2.6 };
 
@@ -440,6 +442,8 @@ export function buildActivityStreams({ sport, file, thresholds, maxGapS }: Strea
   const turning = cadence.filter((c) => c !== undefined && c > 0);
   const bpm = secs.map((s) => s.hr);
 
+  const moving = MOVING_MPS[sport];
+  const hasSpeed = speed.some((v) => v !== undefined && v > 0);
   const splitM = SPLIT_M[sport];
   const splits = metres && splitM ? splitStretches(metres, splitM) : [];
   const laps = lapStretches(secs, file.laps ?? [], t0, metres);
@@ -456,9 +460,13 @@ export function buildActivityStreams({ sport, file, thresholds, maxGapS }: Strea
       cadence: pedalled === null ? undefined : Math.round(pedalled),
     });
   };
+  // A split is read by its pace, and standing still is not pace; a lap keeps the time the watch gave it.
+  const toSplit = (split: Stretch): ActivitySegment => {
+    const still = moving !== undefined && hasSpeed ? speed.slice(split.from, split.to).filter((v) => v !== undefined && v < moving).length : 0;
+    const movingS = split.seconds - still;
+    return still >= MIN_STOP_S && movingS > 0 ? { ...toSegment({ ...split, seconds: movingS }), seconds: split.seconds, movingS } : toSegment(split);
+  };
 
-  const moving = MOVING_MPS[sport];
-  const hasSpeed = speed.some((v) => v !== undefined && v > 0);
   const movingS = moving !== undefined && hasSpeed ? speed.filter((v) => v !== undefined && v >= moving).length : undefined;
   const climbed = altitude ? climb(altitude) : null;
   const orNone = (value: number | null, digits = 0): number | undefined => (value === null ? undefined : round(value, digits));
@@ -491,7 +499,7 @@ export function buildActivityStreams({ sport, file, thresholds, maxGapS }: Strea
     altitudeM: altitude ? toSeries(altitude, stepS, 1) : undefined,
     tempC: toSeries(secs.map((s) => s.tempC), stepS, 0),
     totals,
-    splits: splits.map(toSegment),
+    splits: splits.map(toSplit),
     laps: laps.map(toSegment),
     bests: metres ? bestEfforts(sport, metres, secs) : [],
     powerCurve: power ? powerCurve(power) : [],

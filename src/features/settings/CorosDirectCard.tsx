@@ -136,7 +136,7 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
           {view.isConnected ? (
             <View style={styles.flush}>
               <SwitchRow
-                title="Recorrido y gráficas de cada entreno"
+                title="Recorrido y gráficas"
                 value={files}
                 disabled={update.isPending}
                 onChange={(on) => void onFiles(on)}

@@ -142,11 +142,17 @@ describe('the tables', () => {
     expect(table.rows.map((r) => [r.cells[0], r.strong])).toEqual([['1', true], ['2', false], ['2,1', false]]);
   });
 
+  test('a rest at the wall is in the clock of its split, not in its pace', () => {
+    const splits = [{ seconds: 110, distanceM: 100 }, { seconds: 230, movingS: 110, distanceM: 100 }];
+    const table = splitsTable({ ...swim, heart: null, streams: { ...swim.streams, splits } }, 'swim');
+    expect(table.rows.map((r) => [r.cells, r.focus?.label])).toEqual([[['100', '1:50'], '100 m · 1:50'], [['200', '1:50'], '200 m · 3:50']]);
+  });
+
   test('laps: watts when there are, pace or speed otherwise', () => {
     expect(lapsTable(run, 'run').columns.map((c) => c.title)).toEqual(['Vuelta', 'Distancia', 'Tiempo', 'Ritmo', 'Pulso']);
-    expect(lapsTable(run, 'run').rows[1].cells).toEqual(['2', '3 km', '16:40', '5:33', '160']);
+    expect(lapsTable(run, 'run').rows[1].cells).toEqual(['2', '3,00 km', '16:40', '5:33', '160']);
     const laps = [{ seconds: 600, distanceM: 5000, powerW: 210 }, { seconds: 600, distanceM: 5200, powerW: 240 }];
-    expect(lapsTable({ ...bike, heart: null, streams: { ...bike.streams, laps } }, 'bike').rows[1].cells).toEqual(['2', '5,2 km', '10:00', '240']);
+    expect(lapsTable({ ...bike, heart: null, streams: { ...bike.streams, laps } }, 'bike').rows[1].cells).toEqual(['2', '5,20 km', '10:00', '240']);
   });
 
   test('best efforts: names, and a place only when it means something', () => {

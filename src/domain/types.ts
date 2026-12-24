@@ -1446,6 +1446,8 @@ export interface ZoneTime {
 /** A stretch of the session: a split of fixed distance or a lap of the watch. */
 export interface ActivitySegment {
   seconds: number;
+  /** Without standing still (a light, a rest at the wall); only in the splits with a stop inside. */
+  movingS?: number;
   distanceM: number | null;
   /** Height won minus height lost, m. */
   elevationM?: number;

@@ -70,13 +70,13 @@ export const paceUnitM = (sport: Sport): number | null => (sport === 'run' ? 100
 
 export function readSpeed(mps: number, sport: Sport): Reading {
   const per = paceUnitM(sport);
-  if (per === null) return { value: oneDecimal(mps * 3.6), unit: 'km/h' };
+  if (per === null) return { value: fixed(mps * 3.6), unit: 'km/h' };
   const seconds = per / Math.max(mps, 1e-6);
   return { value: seconds > STILL_S ? '–' : formatPace(seconds), unit: sport === 'run' ? '/km' : '/100 m' };
 }
 
-/** One decimal always: a figure under the finger must not change width. */
-const oneDecimal = (v: number): string => v.toFixed(1).replace('.', ',');
+/** Always the same decimals: a figure under the finger must not change width, nor a column be ragged. */
+export const fixed = (v: number, digits = 1): string => v.toFixed(digits).replace('.', ',');
 
 export const cadenceUnit = (sport: Sport): string => (sport === 'run' ? 'pasos/min' : sport === 'swim' ? 'brazadas/min' : 'rpm');
 
@@ -264,7 +264,9 @@ export function seriesModels(detail: ActivityDetail, sport: Sport, completed: Co
   if (streams.cadence) {
     const values = smooth(streams.cadence, Math.round(20 / streams.stepS));
     const { low, max } = boundsOf(values);
-    const [lo, hi] = [Math.max(0, Math.min(low, (totals.avgCadence ?? low) * 0.9) - 4), max + 4];
+    const usual = totals.avgCadence ?? low;
+    // 15 % to each side at least: an even cadence is an even line across the middle.
+    const [lo, hi] = [Math.max(0, Math.min(low, usual * 0.85)), Math.max(max, usual * 1.15)];
     out.push({
       key: 'cadence',
       title: 'Cadencia',
@@ -401,7 +403,7 @@ export function focusPlace(streams: ActivityStreams, sport: Sport, { from, to, l
   const { distanceM: metres, altitudeM: altitude, stepS } = streams;
   if (from === to) {
     const at = metres?.[from];
-    const place = at === undefined || !hasDistance(streams) ? null : sport === 'swim' ? readDistance(at, sport) : `km ${oneDecimal(at / 1000)}`;
+    const place = at === undefined || !hasDistance(streams) ? null : sport === 'swim' ? readDistance(at, sport) : `km ${fixed(at / 1000)}`;
     return [place, formatClock(from * stepS)].filter(Boolean).join(' · ');
   }
   const covered = metres ? metres[to] - metres[from] : 0;

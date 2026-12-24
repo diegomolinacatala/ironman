@@ -378,7 +378,7 @@ describe('Tu reloj › COROS', () => {
     mockState.profile = { ...mockProfile, watchBrand: 'coros' };
     mockState.integrations = [connection];
     await render(<IntegrationsScreen />);
-    const row = screen.getByRole('switch', { name: 'Recorrido y gráficas de cada entreno' });
+    const row = screen.getByRole('switch', { name: 'Recorrido y gráficas' });
     expect(row.props.value).toBe(false);
     await fireEvent(row, 'valueChange', true);
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ corosFiles: true }));

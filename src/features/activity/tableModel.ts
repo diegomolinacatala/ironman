@@ -3,7 +3,7 @@ import { formatDistance } from '@/domain/dates';
 import { formatDayMonth, formatDecimal, formatSigned } from '@/features/progress/format';
 import type { ActivityDetail, ActivitySegment, ActivityStreams, SameRouteSession, Sport, UUID } from '@/domain/types';
 
-import { formatClock, readDistance, readSpeed, stretchOf, type Focus } from './streamModel';
+import { fixed, formatClock, readDistance, readSpeed, stretchOf, type Focus } from './streamModel';
 
 export interface Column {
   title: string;
@@ -51,7 +51,7 @@ function tableOf(cells: readonly Cell[], segments: readonly ActivitySegment[], r
   };
 }
 
-const speedOf = ({ distanceM, seconds }: ActivitySegment): number => (distanceM && seconds > 0 ? distanceM / seconds : 0);
+const speedOf = ({ distanceM, seconds, movingS = seconds }: ActivitySegment): number => (distanceM && movingS > 0 ? distanceM / movingS : 0);
 const whole = (v: number | null | undefined): string => (v === null || v === undefined ? '' : String(Math.round(v)));
 const speedTitle = (sport: Sport): string => (sport === 'run' || sport === 'swim' ? 'Ritmo' : 'Velocidad');
 /** Splits of a run as flat as a track say the same twice. */
@@ -86,13 +86,16 @@ export function splitsTable(detail: ActivityDetail, sport: Sport): TableModel {
   );
 }
 
+/** Laps are often almost the same: «2,59 km» and «2,62 km», not «2,6 km» twice. */
+const lapDistance = (m: number, sport: Sport): string => (sport === 'swim' || m < 1000 ? readDistance(m, sport) : `${fixed(m / 1000, 2)} km`);
+
 export function lapsTable(detail: ActivityDetail, sport: Sport): TableModel {
   const { laps } = detail.streams;
   const hasPower = laps.some((l) => l.powerW);
   return tableOf(
     [
       { title: 'Vuelta', flex: 1, of: (_, i) => String(i + 1) },
-      { title: 'Distancia', flex: 1.5, of: (l) => (l.distanceM ? readDistance(l.distanceM, sport) : '') },
+      { title: 'Distancia', flex: 1.5, of: (l) => (l.distanceM ? lapDistance(l.distanceM, sport) : '') },
       { title: 'Tiempo', flex: 1.2, of: (l) => formatClock(l.seconds) },
       hasPower
         ? { title: 'Vatios', flex: 1, of: (l) => whole(l.powerW) }
@@ -163,7 +166,7 @@ export function powerTable({ powerCurve }: ActivityStreams, weightKg?: number | 
       cells: [
         durationName(p.seconds),
         String(p.watts),
-        ...(weightKg ? [(p.watts / weightKg).toFixed(1).replace('.', ',')] : []),
+        ...(weightKg ? [fixed(p.watts / weightKg)] : []),
         ...(recent ? [whole(p.recentW)] : []),
         ...(ranked ? [places[i]] : []),
       ],

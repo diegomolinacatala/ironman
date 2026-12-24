@@ -149,7 +149,11 @@ test('a pool swim: the distance comes from the lengths and stops at the wall', (
     [100, 120],
     [200, 300],
   ]);
-  expect(streams.splits.map((s) => s.distanceM)).toEqual([100, 100]);
+  // The clock of the second hundred carries the rest; its pace does not.
+  expect(streams.splits.map((s) => [s.distanceM, s.seconds, s.movingS])).toEqual([
+    [100, 120, undefined],
+    [100, 180, 120],
+  ]);
   expect(streams.speedZones?.seconds.reduce((a, b) => a + b, 0)).toBe(240);
 });
 
