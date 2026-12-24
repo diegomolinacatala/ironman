@@ -239,7 +239,7 @@ const DELAY: Readonly<Record<RideEventKind, number>> = { signal: 15, stop: 8, ra
 const TOWN_MS = 25 / 3.6;
 const DOWNHILL_MS = 48 / 3.6;
 /** Steeper down than this, the power of an interval cannot be held. */
-const DESCENT = -0.03;
+const DESCENT = -0.025;
 const MIN_CLIMB = 0.035;
 /** Accepted difference between the ride and the plan. */
 const TIME_LIMIT = 0.12;
@@ -334,7 +334,7 @@ function ledger(list: readonly Stretch[], pace: RidePace): Ledger {
     size: list.length,
     metres: totals(length),
     trouble: totals((s) => s.events.reduce((sum, e) => sum + WEIGHT[e.kind], 0)),
-    bad: totals((s) => length(s) * ((s.urban ? 1 : 0) + (s.national ? 0.5 : 0) + (s.unpaved ? 2 : 0) + (s.grade < DESCENT ? 2 : 0))),
+    bad: totals((s) => length(s) * ((s.urban ? 1 : 0) + (s.national ? 0.5 : 0) + (s.unpaved ? 2 : 0) + (s.grade < DESCENT ? 4 : 0))),
     seconds(watts) {
       const known = byWatts.get(watts);
       if (known) return known;
@@ -449,7 +449,8 @@ function verdictOf(session: RideSession, efforts: readonly RideFitEffort[], even
   if (session.climbs && efforts.some((e) => e.grade < MIN_CLIMB * 0.8)) return 'poor';
   const all = efforts.flatMap((e) => e.events);
   const minutes = efforts.reduce((sum, e) => sum + e.seconds, 0) / 60;
-  if (stops(all) === 0 && all.length <= Math.max(1, minutes / 12)) return 'good';
+  const downhill = efforts.some((e) => e.grade < DESCENT);
+  if (stops(all) === 0 && all.length <= Math.max(1, minutes / 12) && !downhill) return 'good';
   return stops(all) <= Math.max(1, minutes / 20) ? 'fair' : 'poor';
 }
 
@@ -569,26 +570,37 @@ function cleanStretches(track: RideTrack): [number, number][] {
   return out.sort((a, b) => b[1] - b[0] - (a[1] - a[0])).slice(0, SHUTTLES_TRIED);
 }
 
-/** A shorter loop that repeats its cleanest stretch, there and back, until it lasts what the session does. */
+/** How far past the clean stretch the rider may go to turn round for home. */
+const TURN_NEAR_M = 1_500;
+
+/**
+ * Repeats the cleanest stretch, there and back, until the ride lasts what the session does: on a short
+ * route as it is, or going no farther than that stretch on a long one.
+ */
 function fitShuttling(track: RideTrack, session: RideSession, pace: RidePace): RideFit[] {
-  const { list } = stretches(track, [[0, track.distanceM]]);
-  const book = ledger(list, pace);
+  const book = ledger(stretches(track, [[0, track.distanceM]]).list, pace);
   const easy = book.seconds(session.easyWatts);
+  const at = (m: number) => easy[indexAt(book.metres, m)];
   const missing = easySeconds(session, pace) - easy[book.size];
   return cleanStretches(track).flatMap(([a, b]): RideFit[] => {
-    const speed = (b - a) / (easy[indexAt(book.metres, b)] - easy[indexAt(book.metres, a)] || 1);
-    const extra = missing * speed;
-    if (extra < 2 * SHUTTLE_MIN_M) return [];
-    const times = Math.ceil(extra / (2 * (b - a)));
-    const from = Math.round(b - extra / (2 * times));
-    const legs: [number, number][] = [[0, b]];
-    for (let i = 0; i < times; i += 1) legs.push([b, from], [from, b]);
-    legs.push([b, track.distanceM]);
-    const ridden = stretches(track, legs).list;
-    const laps = ledger(ridden, pace);
-    const placed = placeEfforts(laps, session);
-    const fit = placed && finish(track, legs, ridden, laps, { ...placed, cost: placed.cost + SHUTTLE_COST }, session);
-    return fit ? [fit] : [];
+    const home = track.turns.find(([out]) => out >= b && out <= b + TURN_NEAR_M);
+    return [null, home ?? null].flatMap((turn, i): RideFit[] => {
+      if (i > 0 && !turn) return [];
+      const speed = (b - a) / (at(b) - at(a) || 1);
+      const extra = (missing + (turn ? at(turn[1]) - at(turn[0]) : 0)) * speed;
+      if (extra < 2 * SHUTTLE_MIN_M) return [];
+      const times = Math.ceil(extra / (2 * (b - a)));
+      const from = Math.round(b - extra / (2 * times));
+      const legs: [number, number][] = [[0, b]];
+      for (let k = 0; k < times; k += 1) legs.push([b, from], [from, b]);
+      if (turn) legs.push([b, turn[0]], [turn[1], track.distanceM]);
+      else legs.push([b, track.distanceM]);
+      const ridden = stretches(track, legs).list;
+      const laps = ledger(ridden, pace);
+      const placed = placeEfforts(laps, session);
+      const fit = placed && finish(track, legs, ridden, laps, { ...placed, cost: placed.cost + SHUTTLE_COST }, session);
+      return fit ? [fit] : [];
+    });
   });
 }
 
@@ -713,11 +725,12 @@ export function fitRide(track: RideTrack, session: RideSession, pace: RidePace):
   return [...(plain ? [plain] : []), ...(session.efforts.length > 0 ? fitShuttling(track, session, pace) : [])];
 }
 
-/** The best rides for the session, best first and different from each other. */
+/** The best rides for the session, best first and different from each other; the ones that do not suit it only when there is nothing else. */
 export function bestRides(fits: readonly RideFit[]): RideFit[] {
   const order: readonly RideVerdict[] = ['good', 'fair', 'poor'];
+  const suits = fits.filter((f) => f.verdict !== 'poor');
   const out: RideFit[] = [];
-  for (const fit of [...fits].sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict) || a.score - b.score)) {
+  for (const fit of [...(suits.length > 0 ? suits : fits)].sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict) || a.score - b.score)) {
     if (out.length >= PROPOSALS) break;
     if (out.every((o) => o.track.id !== fit.track.id && overlap(o.track, fit.track) < SAME_RIDE)) out.push(fit);
   }
