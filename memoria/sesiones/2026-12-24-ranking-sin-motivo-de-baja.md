@@ -12,7 +12,7 @@
 
 **Comprobaciones.** Prueba nueva en `leagueModel.test.ts`; 6 suites y 66 pruebas en verde (liga, lunes, nota, avisos, Hoy, feed). `tsc` solo falla en `RouteMap.ios.tsx` porque `expo-maps` no está instalado en este ordenador. Sin probar en pantalla.
 
-**Servidor (decisión de David, mismo día).** `week_standings` enviaba `excused` y `excused_days` de cada amigo a su móvil. La migración `20261226000300_league_injury_privacy.sql` los deja a 0 para los amigos y quita de `planned` las sesiones perdidas en días de baja. Mismos puntos y mismo formato; tu fila no cambia. La demo hace lo mismo (`weekStandingsFor`).
+**Servidor (decisión de David, mismo día).** `week_standings` enviaba `excused` y `excused_days` de cada amigo a su móvil. La migración `20261226000900_league_injury_privacy.sql` los deja a 0 para los amigos y quita de `planned` las sesiones perdidas en días de baja. Mismos puntos y mismo formato; tu fila no cambia. La demo hace lo mismo (`weekStandingsFor`).
 
 - **Descartado:** calcular la liga entera en el servidor. Es lo más privado, pero duplica `buildLeague` en SQL.
 - **Límites aceptados:** la racha de un amigo puede salir más corta en tu móvil que en el suyo tras una baja, porque esa semana ya no la congela. Comparando con su calendario visible aún se notan sesiones de menos.
