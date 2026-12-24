@@ -2,10 +2,11 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { useAuth } from '@/data/context';
+import { addDays, todayISO } from '@/domain/dates';
 import type { ISODate } from '@/domain/types';
 import { readUserJson, removeUserKey, writeUserJson } from '@/integrations/deviceState';
 
-import { parseGuideState, startState, type GuideState } from './guideModel';
+import { GUIDE_DAYS, parseGuideState, startState, type GuideState } from './guideModel';
 
 interface Snapshot {
   userId: string | null;
@@ -29,7 +30,13 @@ function subscribe(listener: () => void): () => void {
 
 /** The guide of `userId` as it is stored (null = none). */
 export async function readGuide(userId: string): Promise<GuideState | null> {
-  return parseGuideState(await readUserJson<unknown>('guide', userId, null));
+  const state = parseGuideState(await readUserJson<unknown>('guide', userId, null));
+  const today = todayISO();
+  if (!state || state.startedOn <= today) return state;
+  // The clock of the phone was ahead when signing up: over for good, instead of starting the day that date arrives.
+  const over = { ...state, startedOn: addDays(today, -GUIDE_DAYS) };
+  await writeUserJson('guide', userId, over);
+  return over;
 }
 
 /** Signing up starts it. Whoever already had an account has none. */

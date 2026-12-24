@@ -90,10 +90,17 @@ export function ContextFlow({ profile, onDone, reopen = false, flowRef }: Contex
   const metrics = useMetrics({ from: addDays(today, -WATCH_DAYS), to: today });
   const watch = useMemo(() => watchSleepTimes(metrics.data ?? []), [metrics.data]);
 
+  /** A level that could not be stored is not known: the first plan would be made with the default one. */
+  const knowLevel = (stored: AthleteContext | null, level: AthleteLevel | null): void => {
+    if (stored?.answered.includes('level')) leveled.current = true;
+    else if (!stored && level) leveled.current = startContext(profile.athleteContext).answered.includes('level');
+  };
+
   const commit = (next: AthleteContext, level: AthleteLevel | null = null): void => {
     const previous = ctx;
     setCtx(next);
     void save(next, previous, level).then((stored) => {
+      knowLevel(stored, level);
       // Keep the life-event ids of new periods (the next save must not create them again).
       if (stored) setCtx((now) => (now === next ? stored : { ...now, periods: withEventIds(now.periods, stored.periods) }));
     });
@@ -137,6 +144,7 @@ export function ContextFlow({ profile, onDone, reopen = false, flowRef }: Contex
     if (onDone && !nextQuestion(next, sports, true)) {
       // The last one stays until it is stored: the first plan reads it, and after a failed save it can be tapped again.
       void save(next, ctx, level).then((stored) => {
+        knowLevel(stored, level);
         if (stored) onDone();
       });
       return;

@@ -357,6 +357,23 @@ describe('onboarding', () => {
     expect(mockState.profile?.level).toBe('advanced');
   });
 
+  test('a level that could not be stored is not taken for known: the plan is still a gentle one', async () => {
+    mockState.profile = baseProfile({ athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'race', answered: ['purpose'] } });
+    mockState.stored[KEY] = { version: 2, step: 'context' };
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockUpdateProfile.mockRejectedValueOnce(new Error('offline'));
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Principiante');
+    await screen.findByRole('header', { name: '¿Cuántos días a la semana quieres entrenar?' });
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Continuar');
+    await waitFor(() => expect(mockCoach).toHaveBeenCalled());
+    expect(mockState.profile?.level).toBe('beginner');
+    warn.mockRestore();
+  });
+
   test('an answer that is stored late never takes the athlete back: the plan is made once', async () => {
     mockState.profile = baseProfile({ athleteContext: { ...ANSWERED, answered: ANSWERED.answered.filter((id) => id !== 'time') } });
     mockState.stored[KEY] = { version: 2, step: 'context' };

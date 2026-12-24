@@ -100,6 +100,12 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
     updateGuide((s) => offer(s, { lessons, question: questionId }, today));
   }, [ready, untouched, lessons, questionId, today, entry]);
 
+  // Kept, because the facts only look a few days back: marked once, «Marca un entreno» is learnt for good.
+  const trained = state !== null && state !== undefined && facts?.hasCompleted === true;
+  useEffect(() => {
+    if (trained) updateGuide((s) => learn(s, 'done'));
+  }, [trained]);
+
   const id = active?.current?.id ?? null;
   if (quiet || !id || !facts || !lessons) return null;
   const dismiss = () => updateGuide((s) => close(s, today));

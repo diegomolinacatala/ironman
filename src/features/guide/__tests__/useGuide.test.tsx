@@ -6,7 +6,7 @@ import { addDays } from '@/domain/dates';
 import { readUserJson } from '@/integrations/deviceState';
 
 import { learn, type GuideState } from '../guideModel';
-import { resetGuide, startGuide, updateGuide } from '../guideStore';
+import { readGuide, resetGuide, startGuide, updateGuide } from '../guideStore';
 import { useGuide, useGuideVisits, type GuideStep } from '../useGuide';
 
 const DAY = '2026-12-23';
@@ -129,6 +129,20 @@ describe('useGuide', () => {
     expect((await stored())?.current).toBeNull();
     await rerender(false);
     expect(lessonId(result.current)).toBe('workout');
+  });
+
+  test('a session marked once is learnt for good, even when that week is over', async () => {
+    const one = mockWorkouts[0]!;
+    one.status = 'completed';
+    await renderHook(() => useGuide('2026-12-26', false));
+    expect((await stored())?.past).toContainEqual({ id: 'done', done: true });
+    one.status = 'planned';
+  });
+
+  test('a sign-up with the clock ahead is over for good, not waiting for that day', async () => {
+    await startGuide('u1', '2099-01-01');
+    expect((await readGuide('u1'))?.startedOn.slice(0, 2)).toBe('20');
+    expect((await stored())!.startedOn < '2099-01-01').toBe(true);
   });
 
   test('nothing is spent under another screen: it waits for Hoy to be in front', async () => {
