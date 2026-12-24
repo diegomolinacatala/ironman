@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { decodePolyline, routeDrawing } from '@/domain/route';
+import { decodePolyline, routeDrawing, type LatLng } from '@/domain/route';
 import type { Sport } from '@/domain/types';
 import { useChartWidth } from '@/features/progress/useChartWidth';
 import { Text, radius, useTheme } from '@/ui';
@@ -12,10 +12,19 @@ const ASPECT = 16 / 9;
 const TILE_URL = 'https://tile.openstreetmap.org';
 const TILE_HEADERS = { 'User-Agent': 'RoadTo/1.0 (+https://diegomolinacatala.github.io/ironman/)' };
 
+/** The easy part of a proposed ride: grey reads on the light map in both schemes. */
+export const REST_COLOR = '#6B707B';
+
+export function routePoints(line: RouteMapProps['polyline']): readonly LatLng[] {
+  return typeof line === 'string' ? decodePolyline(line) : (line ?? []);
+}
+
 export interface RouteMapProps {
-  /** Encoded polyline (`workout_routes`); nothing is drawn without one. */
-  polyline: string | null | undefined;
+  /** Encoded polyline (`workout_routes`) or the points themselves; nothing is drawn without one. */
+  polyline: string | null | undefined | readonly LatLng[];
   sport: Sport;
+  /** Stretches that stand out (the intervals of a proposed ride): the rest of the line turns grey and thinner. */
+  highlights?: readonly (readonly LatLng[])[];
 }
 
 /**
@@ -24,14 +33,15 @@ export interface RouteMapProps {
  * feed card, with no map library: what web and an iPhone older than iOS 17 show (`RouteMap`). Without connection the
  * trace stays on a plain background.
  */
-export function RouteMapStatic({ polyline, sport }: RouteMapProps) {
+export function RouteMapStatic({ polyline, sport, highlights }: RouteMapProps) {
   const theme = useTheme();
   const { width, onLayout } = useChartWidth();
-  const points = useMemo(() => (polyline ? decodePolyline(polyline) : []), [polyline]);
+  const points = useMemo(() => routePoints(polyline), [polyline]);
   const height = Math.round(width / ASPECT);
-  const drawing = useMemo(() => (width > 0 ? routeDrawing(points, width, height, 24) : null), [points, width, height]);
+  const drawing = useMemo(() => (width > 0 ? routeDrawing(points, width, height, 24, highlights) : null), [points, width, height, highlights]);
   if (points.length < 2) return null;
-  const color = theme.sport(sport).deep;
+  const deep = theme.sport(sport).deep;
+  const color = drawing?.parts.length ? REST_COLOR : deep;
   return (
     <View
       onLayout={onLayout}
@@ -51,6 +61,9 @@ export function RouteMapStatic({ polyline, sport }: RouteMapProps) {
           <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
             <Path d={drawing.d} stroke="#FFFFFF" strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             <Path d={drawing.d} stroke={color} strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            {drawing.parts.map((d) => (
+              <Path key={d} d={d} stroke={deep} strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            ))}
             <Circle cx={drawing.start.x} cy={drawing.start.y} r={5} fill="#FFFFFF" stroke={color} strokeWidth={2.5} />
             <Circle cx={drawing.end.x} cy={drawing.end.y} r={5.5} fill={color} stroke="#FFFFFF" strokeWidth={1.5} />
           </Svg>

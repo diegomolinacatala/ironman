@@ -789,6 +789,40 @@ export function lineBetween(line: readonly RidePoint[], from: number, to: number
   return line.filter((p) => p.at >= from && p.at <= to);
 }
 
+/** Metres of the route ridden between two ridden distances, one piece per leg. */
+function piecesOf(fit: RideFit, from: number, to: number): [number, number][] {
+  let ridden = 0;
+  return fit.legs.flatMap(([a, b]): [number, number][] => {
+    const length = Math.abs(b - a);
+    const start = Math.max(0, from - ridden);
+    const end = Math.min(length, to - ridden);
+    ridden += length;
+    if (end <= start) return [];
+    return [b >= a ? [a + start, a + end] : [a - end, a - start]];
+  });
+}
+
+/** The road most of a ridden stretch goes along; empty when it has no name. */
+export function mainRoad(fit: RideFit, from: number, to: number): string {
+  const { roads, distanceM } = fit.track;
+  const metres = new Map<string, number>();
+  for (const [low, high] of piecesOf(fit, from, to)) {
+    roads.forEach((road, i) => {
+      const shared = Math.min(high, roads[i + 1]?.m ?? distanceM) - Math.max(low, road.m);
+      if (shared > 0 && road.name) metres.set(road.name, (metres.get(road.name) ?? 0) + shared);
+    });
+  }
+  return [...metres].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+}
+
+/** What the ride is called: the town or pass farthest along from both ends, or its main road. */
+export function rideName(fit: RideFit): string {
+  const passed = piecesOf(fit, 0, fit.distanceM);
+  const inside = (m: number) => Math.min(m, fit.track.distanceM - m);
+  const place = fit.track.places.filter((p) => passed.some(([a, b]) => p.m >= a && p.m <= b)).sort((a, b) => inside(b.m) - inside(a.m))[0];
+  return place && inside(place.m) > 0.1 * fit.track.distanceM ? place.name : mainRoad(fit, 0, fit.distanceM);
+}
+
 const xml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** GPX 1.1: the line with its height and a waypoint where each effort starts and ends. `labels` has one name per effort. */

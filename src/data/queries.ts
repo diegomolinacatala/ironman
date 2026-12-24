@@ -37,11 +37,14 @@ import type {
   Workout,
   WorkoutDraft,
   WorkoutPatch,
+  RideRoutes,
+  RideRoutesRequest,
 } from '@/domain/types';
 
 import { addDays, todayISO } from '@/domain/dates';
 import { DEFAULT_NUTRITION_PROFILE } from '@/domain/recipeMatch';
 import type { PlanImportDraft, PlanParseInput } from '@/domain/planImport';
+import { fitRide, type RideFit, type RidePace, type RideSession } from '@/domain/rideRoutes';
 import { cityOn } from '@/domain/whereabouts';
 
 import { useAuth, useRepository } from './context';
@@ -1052,4 +1055,43 @@ export function useApplyPlanImport() {
 export function useDeletePlanImport() {
   const repo = useRepository();
   return useRepoMutation((id: string) => repo.deletePlanImport(id), ['plan_imports', 'workouts']);
+}
+
+// ---------------------------------------------------------------------------
+// Bike routes for a session (docs/ARCHITECTURE.md §43)
+// ---------------------------------------------------------------------------
+
+/** Between two questions while the server looks for the rides (about half a minute the first time). */
+const RIDE_POLL_MS = 5_000;
+
+/** Rides around the start of `request.date`; `place` = the city of that day, so another city is another search. */
+export function useRideRoutes(request: RideRoutesRequest | null, place: string) {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: ['ride_routes', place, request?.km ?? 0, request?.hilly ?? false],
+    queryFn: () => (repo.getRideRoutes && request ? repo.getRideRoutes(request) : Promise.reject(new RepositoryError('not_found', ''))),
+    enabled: useSignedIn() && request !== null && Boolean(repo.getRideRoutes),
+    staleTime: (query) => (query.state.data?.status === 'ready' ? 24 * 60 * 60_000 : 0),
+    refetchInterval: (query) => (query.state.status === 'success' && query.state.data?.status === 'building' ? RIDE_POLL_MS : false),
+  });
+}
+
+/** Every way of doing the session on those rides, a few milliseconds at a time so the screen keeps moving. */
+export function useRideFits(routes: { data: RideRoutes | undefined; dataUpdatedAt: number }, session: RideSession | null, pace: RidePace | null) {
+  const { data, dataUpdatedAt } = routes;
+  return useQuery({
+    queryKey: ['ride_fits', dataUpdatedAt, data?.tracks.map((t) => t.id).join() ?? '', session, pace],
+    queryFn: async ({ signal }) => {
+      const fits: RideFit[] = [];
+      for (const track of data?.tracks ?? []) {
+        await new Promise((next) => setTimeout(next, 0));
+        if (signal.aborted) break;
+        if (session && pace) fits.push(...fitRide(track, session, pace));
+      }
+      return fits;
+    },
+    enabled: data?.status === 'ready' && session !== null && pace !== null,
+    staleTime: Infinity,
+    structuralSharing: false,
+  });
 }

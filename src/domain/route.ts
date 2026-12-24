@@ -45,6 +45,8 @@ export interface MapTile {
 export interface RouteDrawing {
   /** SVG path («M x y L x y …») inside the box. */
   d: string;
+  /** The same for each stretch asked to stand out. */
+  parts: string[];
   start: { x: number; y: number };
   end: { x: number; y: number };
   /** Web Mercator tiles («slippy map» z/x/y) that cover the box, each `tileSize` wide and tall. */
@@ -66,7 +68,7 @@ function mercator(p: LatLng): { x: number; y: number } {
  * lists the map tiles behind it. Tiles are drawn between half and full size (the next zoom, scaled
  * down), so the track always fills the box and the map stays sharp. null with fewer than two points.
  */
-export function routeDrawing(points: readonly LatLng[], width: number, height: number, pad: number): RouteDrawing | null {
+export function routeDrawing(points: readonly LatLng[], width: number, height: number, pad: number, highlights: readonly (readonly LatLng[])[] = []): RouteDrawing | null {
   if (points.length < 2 || width <= 2 * pad || height <= 2 * pad) return null;
   const world = points.map(mercator);
   const xs = world.map((p) => p.x);
@@ -79,7 +81,9 @@ export function routeDrawing(points: readonly LatLng[], width: number, height: n
   const originX = ((minX + maxX) / 2) * scale - width / 2;
   const originY = ((minY + maxY) / 2) * scale - height / 2;
   const round = (v: number) => Math.round(v * 10) / 10;
-  const all = world.map((p) => ({ x: round(p.x * scale - originX), y: round(p.y * scale - originY) }));
+  const inBox = (p: { x: number; y: number }) => ({ x: round(p.x * scale - originX), y: round(p.y * scale - originY) });
+  const pathOf = (line: readonly { x: number; y: number }[]) => line.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+  const all = world.map(inBox);
   const n = 2 ** z;
   const tiles: MapTile[] = [];
   for (let ty = Math.max(0, Math.floor(originY / tileSize)); ty <= Math.min(n - 1, Math.floor((originY + height) / tileSize)); ty += 1) {
@@ -87,7 +91,7 @@ export function routeDrawing(points: readonly LatLng[], width: number, height: n
       tiles.push({ z, x: ((tx % n) + n) % n, y: ty, left: round(tx * tileSize - originX), top: round(ty * tileSize - originY) });
     }
   }
-  return { d: all.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' '), start: all[0], end: all[all.length - 1], tiles, tileSize: round(tileSize) };
+  return { d: pathOf(all), parts: highlights.map((h) => pathOf(h.map(mercator).map(inBox))), start: all[0], end: all[all.length - 1], tiles, tileSize: round(tileSize) };
 }
 
 /**

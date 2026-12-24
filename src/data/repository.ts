@@ -71,6 +71,8 @@ import type {
   ISODate,
   ISODateTime,
   WeatherPlaceOption,
+  RideRoutes,
+  RideRoutesRequest,
 } from '@/domain/types';
 import type { WeatherForecast } from '@/domain/weather';
 
@@ -364,4 +366,11 @@ export interface Repository {
   // Realtime -----------------------------------------------------------------
   /** Calls `onChange` when data that affects the user changes remotely. Returns unsubscribe. */
   subscribe(onChange: (topic: ChangeTopic) => void): () => void;
+
+  // Bike routes (docs/ARCHITECTURE.md §43) --------------------------------------
+  /**
+   * Rides around the athlete's start for `km` (`routes` edge function; a few real ones in demo mode).
+   * 'building' while the server looks for them: ask again. Absent on test doubles.
+   */
+  getRideRoutes?(request: RideRoutesRequest): Promise<RideRoutes>;
 }
