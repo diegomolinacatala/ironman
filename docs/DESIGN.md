@@ -144,7 +144,7 @@ Saving swaps the content (one 160 ms fade) for the result: ring, one word, one s
 
 ### Onboarding
 Five steps with a segmented bar on top, which moves with every answer, and one pinned button. Everything is a tap except
-the name. «¿Qué conectamos?» is one list of switches, all off: its second lines say what each one is for, the one place
+the name. «¿Qué conectamos?» is one list, all off: three buttons for the watch and a switch each for the rest. Its second lines say what each one is for, the one place
 where a row may (App Review asks for the reason next to the switch).
 
 ### «Sobre ti» (`/about-you`)

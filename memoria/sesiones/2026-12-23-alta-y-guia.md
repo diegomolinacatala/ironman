@@ -6,8 +6,8 @@
 
 **Cambios comunes.**
 - **Alta en cinco pasos**: nombre, para qué y deportes, las preguntas de un toque, «¿Qué conectamos?» y el plan. Unas 9 pantallas, de 11 a 13 toques y solo el nombre por escribir. Ningún deporte viene marcado (el aviso, si falta, sale junto al botón), la barra avanza con cada respuesta y «Atrás» reabre la última pregunta. Quien las deja con «Ahora no» sin decir su nivel empieza con un plan de principiante.
-- **«¿Qué conectamos?»**: reloj (Apple Salud, valga para la marca que valga), calendario (con sus calendarios a la vista, para quitar los que no se quieran leer), avisos y Claude, todo apagado y opcional. Al encender uno sale el aviso de iOS, sin pantalla nuestra en medio. Sustituye a los pasos guiados de Garmin, COROS, Claude, calendario e informe, que estaban detrás de «Conectar primero». La clave de Garmin y el enlace de Claude siguen en Tú, y Claude dice ahora qué va a leer.
-- **Avisos tranquilos en una cuenta nueva**: el recordatorio antes de cada entreno y las novedades de los amigos. El informe, la pregunta de la noche, el recordatorio del domingo y el de acostarse se encienden en Tú. El permiso ya no sale de golpe al acabar el alta.
+- **«¿Qué conectamos?»**: reloj con tres botones (Garmin y COROS abren su guía encima del alta; Apple Watch se conecta con un toque por Apple Salud), calendario (con sus calendarios a la vista, para quitar los que no se quieran leer), avisos, informe de la mañana con su hora y Claude, todo apagado y opcional. Al encender uno sale el aviso de iOS, sin pantalla nuestra en medio. Reúne en una pantalla los pasos guiados de Diego (Garmin, COROS, Claude, calendario e informe), que estaban detrás de «Conectar primero»: las guías son las mismas de Tú. Claude dice ahora qué va a leer.
+- **Avisos tranquilos en una cuenta nueva**: el recordatorio antes de cada entreno y las novedades de los amigos. El informe, solo si lo pide en el alta. La pregunta de la noche, el recordatorio del domingo y el de acostarse se encienden en Tú. El permiso ya no sale de golpe al acabar el alta.
 - **Una cosa como mucho se abre sola en cada entrada** (`src/lib/entry.ts`): «Sobre ti», la hoja de la mañana o el ranking del lunes. En una cuenta nueva, la hoja de la mañana solo se abre mientras se conteste.
 - **La app se abre por fases** (`guide/stage.ts`): el primer día, lo básico; una fase más cada día, o antes si se usa; todo al tercero. No se bloquea nada y Tú › «Ver todo» lo abre al momento.
 - **La guía** (`src/features/guide`): catálogo de funciones, una frase y un botón cada una; se aprende al abrir la pantalla, por el camino que sea. Una cosa por entrada y dos al día. Desde el segundo día, una pregunta opcional de «Sobre ti» al día como mucho. El quinto se despide. Tú › Guía es el índice de todo.
@@ -26,6 +26,6 @@
 **Revisión (24-12).** Seis agentes de IA con miradas distintas (usuaria nueva, diseño, accesibilidad, datos, ingeniería y escéptico) recorrieron las tres maneras de enseñar en la web y en el código, en cuatro rondas y una confirmación. Acabaron en 9 o más todas. Lo que más cambió: los días con dos entrenos la guía va encima de ellos en vez de callar (a quien entrena mucho solo le hablaba en 1 de 9 entradas), y quien no dice su nivel empieza con un plan de principiante.
 
 **Pendiente.**
-- David elige entre las tres ramas: `feat/onboarding-coach`, `feat/onboarding-pasos` y `feat/onboarding-iniciacion`. La PR 29 va antes. La PR 37 toca los mismos archivos: hay que encajarla en la elegida.
+- David elige la A, «El coach te lo enseña» (24-12), rama `feat/onboarding-coach`. La PR 29 va antes. La PR 37 toca los mismos archivos: hay que encajarla en la elegida.
 - Probar en un iPhone: permisos de iOS, Apple Salud, vibración y VoiceOver. Solo se ha visto en la web.
-- Hablar con Diego de los pasos guiados del alta que desaparecen y de las notas de App Review.
+- Enseñar a Diego cómo quedan sus pasos guiados en una pantalla y las notas de App Review.
