@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/today';
@@ -25,7 +25,7 @@ let mockData: TodayData;
 let mockPending: PendingItem[] = [];
 let mockForecast: WeatherForecast | null = null;
 let mockRaces: Race[] = [];
-let mockFoodProfile: { data?: NutritionProfile | null; isPending: boolean };
+let mockFoodProfile: { data?: NutritionProfile | null; isPending: boolean; error?: Error; refetch?: () => void };
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -310,20 +310,20 @@ describe('Hoy · what to eat and drink', () => {
   const FUTURE = '2999-01-01';
   const series = () => makeWorkout({ id: 'h', date: FUTURE, title: 'Series 3×8', intensity: 'threshold', durationMin: 75, startTime: '19:00' });
   const day = (...todayWorkouts: Workout[]) => data({ today: FUTURE, weekStart: '2998-12-31', todayWorkouts });
-  const strip = () => screen.queryByRole('button', { name: /^Nutrición/ });
+  const strip = () => screen.queryByRole('button', { name: /\. Nutrición: / });
 
   test('the icons of a hard session open what, how much and when; the card itself does not', async () => {
     mockFoodProfile = { data: { weightKg: 70, diet: 'vegan', allergens: ['gluten'], dislikes: [], servings: 1 }, isPending: false };
     mockData = day(series());
     await render(<TodayScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Nutrición: antes, comida con hidratos; durante, 2 geles; después, proteína e hidratos.' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Series 3×8. Nutrición: antes, comida con hidratos; durante, 2 geles; después, proteína e hidratos.' }));
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(screen.getByText('Antes, a las 17:30')).toBeTruthy();
     expect(screen.getByText('70 g de hidratos')).toBeTruthy();
-    expect(screen.getByText('Durante, en los min 30 y 60')).toBeTruthy();
-    expect(screen.getByText('Por ejemplo, 5 tortitas de arroz, 2 dátiles y 1 plátano')).toBeTruthy();
-    expect(screen.queryByText(/pan de barra|huevo|miel/i)).toBeNull();
-    expect(screen.getByText(/comprueba siempre la etiqueta/)).toBeTruthy();
+    expect(screen.getByText('Durante, en los minutos 30 y 60')).toBeTruthy();
+    expect(screen.getByText('Por ejemplo, 1 patata, 2 dátiles y 1 plátano')).toBeTruthy();
+    expect(screen.queryByText(/pan de barra|tortita|huevo|miel/i)).toBeNull();
+    expect(screen.queryByText('Alergias y dieta')).toBeNull();
   });
 
   test('the forecast, the races and the clock reach the card', async () => {
@@ -336,12 +336,14 @@ describe('Hoy · what to eat and drink', () => {
     mockRaces = [{ id: 'r', userId: ME, name: 'Olímpico', date: FUTURE, distance: 'olympic', priority: 'B' } as Race];
     mockData = day({ ...series(), intensity: 'race', sport: 'brick' });
     await view.rerender(<TodayScreen />);
-    expect(screen.getByRole('button', { name: /antes, desayuno de carrera; durante, tus geles y electrolitos/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /antes, comida con hidratos; durante, tus geles y electrolitos/ })).toBeTruthy();
 
     const done = (minutesAgo: number) => ({ ...series(), status: 'completed' as const, completed: { completedAt: new Date(Date.now() - minutesAgo * 60_000).toISOString() } as Workout['completed'] });
     mockData = day(done(5));
     await view.rerender(<TodayScreen />);
-    expect(screen.getByRole('button', { name: 'Nutrición: después, proteína e hidratos.' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Series 3×8. Nutrición: después, proteína e hidratos.' })).toBeTruthy();
+    // A lone icon says its moment in words.
+    expect(screen.getByText('Después', { includeHiddenElements: true })).toBeTruthy();
     mockData = day(done(180));
     await view.rerender(<TodayScreen />);
     expect(strip()).toBeNull();
@@ -357,13 +359,31 @@ describe('Hoy · what to eat and drink', () => {
     expect(strip()).toBeNull();
   });
 
-  test('when the diet cannot be read there are amounts but no foods', async () => {
-    mockFoodProfile = { isPending: false };
+  /** Opens the detail: amounts and the notes, but not one food. */
+  async function openWithoutFoods() {
     mockData = day(series());
     await render(<TodayScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: /^Nutrición/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /\. Nutrición: / }));
     expect(screen.getByText('1 g de hidratos por kg de peso')).toBeTruthy();
     expect(screen.queryByText(/Por ejemplo/)).toBeNull();
+    expect(screen.getByText(/comprueba siempre la etiqueta.*adultos sanos/)).toBeTruthy();
+  }
+
+  test('never told diet and allergies: no foods, and the row to fill them in closes the sheet first', async () => {
+    await openWithoutFoods();
+    await fireEvent.press(screen.getByRole('button', { name: 'Alergias y dieta. Sin rellenar' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/nutrition');
+    await waitFor(() => expect(screen.queryByText('Alergias y dieta')).toBeNull());
+  });
+
+  test('diet that cannot be read: no foods, and it says so with a retry', async () => {
+    const refetch = jest.fn();
+    mockFoodProfile = { isPending: false, error: new Error('sin red'), refetch };
+    await openWithoutFoods();
+    expect(screen.getByText('No se han podido comprobar tus alergias.')).toBeTruthy();
+    expect(screen.queryByText('Alergias y dieta')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(refetch).toHaveBeenCalled();
   });
 });
 

@@ -79,10 +79,10 @@ describe('Nutrition', () => {
     await render(<NutritionScreen />);
     expect(screen.getByText('Pasta con atún')).toBeTruthy();
     expect(screen.getByText('640')).toBeTruthy();
-    expect(screen.queryByText('Combustible')).toBeNull();
+    expect(screen.queryByText('Antes, durante y después')).toBeNull();
   });
 
-  test('«Combustible» lists only the sessions that ask for something, read with their icons, and opens the amounts', async () => {
+  test('«Antes, durante y después» lists only the sessions that ask for something, read with their icons, and opens the amounts', async () => {
     mockDate = '2999-01-01';
     mockWorkouts = [
       makeWorkout({ id: 'gym', date: mockDate, sport: 'strength', title: 'Fuerza', durationMin: 40, startTime: '20:00' }),
@@ -93,8 +93,8 @@ describe('Nutrition', () => {
     ];
     await render(<NutritionScreen />);
     expect(screen.getAllByText(/^(Fuerza|Series|Rodaje suave|Saltada|Otro día)$/).map((n) => n.props.children)).toEqual(['Series', 'Fuerza']);
-    await fireEvent.press(screen.getByRole('button', { name: /^Series\. .*Nutrición: antes, algo ligero; durante, 1 gel; después/ }));
-    expect(screen.getByText('Durante, en el min 30')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /^Series\. 1h.*Nutrición: antes, algo ligero; durante, 1 gel; después/ }));
+    expect(screen.getByText('Durante, en el minuto 30')).toBeTruthy();
   });
 
   test('deleting an entry also deletes its private photo', async () => {

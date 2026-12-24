@@ -135,8 +135,9 @@ describe('SessionHero', () => {
     expect(screen.queryByText('3')).toBeNull();
     const [card, icons] = screen.getAllByRole('button');
     expect(card?.props.accessibilityLabel).not.toContain('Nutrición');
-    expect(icons?.props.accessibilityLabel).toBe('Nutrición: antes, comida con hidratos; durante, 3 geles y agua; después, proteína e hidratos.');
-    await fireEvent.press(screen.getByRole('button', { name: /^Nutrición/ }));
+    expect(icons?.props.accessibilityLabel).toBe('Series 4×4. Nutrición: antes, comida con hidratos; durante, 3 geles y agua; después, proteína e hidratos.');
+    expect(screen.queryByText('Antes', { includeHiddenElements: true })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /Nutrición: / }));
     expect(onFuel).toHaveBeenCalledTimes(1);
     expect(onPress).not.toHaveBeenCalled();
     await view.rerender(<SessionHero workout={w} onPress={onPress} fuel={{ items: [], onPress: onFuel }} />);
@@ -146,7 +147,8 @@ describe('SessionHero', () => {
   test('the tap area follows the icons, at least 44 pt wide and never over the edge', async () => {
     const items = sessionFuel({ sport: 'strength', durationMin: 45, intensity: 'endurance' });
     await render(<SessionHero workout={w} fuel={{ items, onPress: jest.fn() }} />);
-    const area = () => StyleSheet.flatten(screen.getByRole('button', { name: /^Nutrición/ }).props.style as ViewStyle);
+    const area = () => StyleSheet.flatten(screen.getByRole('button', { name: /Nutrición: / }).props.style as ViewStyle);
+    expect(screen.getByText('Después', { includeHiddenElements: true })).toBeTruthy();
     const icons = screen.getByTestId('session-fuel', { includeHiddenElements: true });
     await fireEvent(icons, 'layout', { nativeEvent: { layout: { x: 250, y: 0, width: 18, height: 22 } } });
     expect(area()).toMatchObject({ left: 244, width: 44, height: 44, top: 9 });

@@ -215,8 +215,9 @@ describe('workout detail · the coach’s prescription', () => {
     const view = await render(<WorkoutDetailScreen />);
     expect(screen.getByText('Nutrición')).toBeTruthy();
     // The swim ends at 8:00: no time for a meal before the series.
-    expect(screen.getByLabelText(/^Antes, a las 07:50\. Algo ligero, 25 g de hidratos\. Por ejemplo, 1 plátano\.$/)).toBeTruthy();
-    expect(screen.getByLabelText('Durante, en el min 30. 1 gel. 25 g de hidratos.')).toBeTruthy();
+    expect(screen.getByLabelText('Antes, a las 08:00. Algo ligero, 25 g de hidratos.')).toBeTruthy();
+    expect(screen.getByLabelText('Durante, en el minuto 30. 1 gel. 25 g de hidratos.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Alergias y dieta. Sin rellenar' })).toBeTruthy();
     mockWorkout = { data: series({ date: addDays(todayISO(), -2) }), isLoading: false };
     await view.rerender(<WorkoutDetailScreen />);
     expect(screen.queryByText('Nutrición')).toBeNull();

@@ -20,8 +20,6 @@ export interface SessionHeroProps {
   athlete?: Pick<AthleteTargets, 'thresholds' | 'raceDistance'>;
   onPress?: () => void;
   partnerName?: string | null;
-  /** Shown instead of the star; reserved for the key-session mark. Defaults to `workout.isKey`. */
-  isKey?: boolean;
   /** `card` on Hoy, `detail` (taller graph, bigger title) on the workout screen. */
   size?: 'card' | 'detail';
   /** One line under the metrics (for example the rain forecast). */
@@ -30,8 +28,6 @@ export interface SessionHeroProps {
   fuel?: { items: readonly FuelItem[]; onPress: () => void };
   /** Shows the «…» button at the top right. */
   onMore?: () => void;
-  /** Replaces the status line at the top right. */
-  trailing?: React.ReactNode;
 }
 
 const WHITE = '#FFFFFF';
@@ -53,7 +49,7 @@ function tapArea({ x, y, width, height }: LayoutRectangle) {
  * The one filled surface of a screen: `sport.deep`, radius 24, white content. Sport and time,
  * the title in `display`, the step graph in white and duration / distance / zone.
  */
-export function SessionHero({ workout, athlete, onPress, partnerName, isKey, size = 'card', note, fuel, onMore, trailing }: SessionHeroProps) {
+export function SessionHero({ workout, athlete, onPress, partnerName, size = 'card', note, fuel, onMore }: SessionHeroProps) {
   const theme = useTheme();
   const [strip, setStrip] = useState<LayoutRectangle>({ x: 0, y: 0, width: 0, height: 0 });
   const [pressingFuel, setPressingFuel] = useState(false);
@@ -62,7 +58,6 @@ export function SessionHero({ workout, athlete, onPress, partnerName, isKey, siz
   const done = workout.status === 'completed';
   const skipped = workout.status === 'skipped';
   const missed = compliance === 'missed';
-  const key = isKey ?? workout.isKey;
   const time = formatTime(workout.startTime);
   const distance = displayDistanceM(workout);
   const rest = workout.sport === 'rest';
@@ -82,7 +77,16 @@ export function SessionHero({ workout, athlete, onPress, partnerName, isKey, siz
             <Text variant="callout" style={[styles.white, styles.shrink]} numberOfLines={1}>
               {top}
             </Text>
-            {key && !status && !trailing ? <Icon name="star" size={14} color={WHITE} /> : null}
+            {status ? (
+              <View style={styles.status}>
+                {done ? <Icon name="check" size={12} color={WHITE} weight="bold" /> : null}
+                <Text variant="caption" style={styles.white}>
+                  {status}
+                </Text>
+              </View>
+            ) : workout.isKey ? (
+              <Icon name="star" size={14} color={WHITE} />
+            ) : null}
           </View>
           {icons.length > 0 ? (
             <View testID="session-fuel" onLayout={(event) => setStrip(event.nativeEvent.layout)} style={pressingFuel && styles.pressed}>
@@ -90,15 +94,6 @@ export function SessionHero({ workout, athlete, onPress, partnerName, isKey, siz
             </View>
           ) : null}
         </View>
-        {trailing ??
-          (status ? (
-            <View style={styles.status}>
-              {done ? <Icon name="check" size={12} color={WHITE} weight="bold" /> : null}
-              <Text variant="caption" style={styles.white}>
-                {status}
-              </Text>
-            </View>
-          ) : null)}
         {onMore ? <View style={styles.moreSlot} /> : null}
       </View>
       <Text variant="display" numberOfLines={3} style={[styles.white, detail && styles.detailTitle, skipped && styles.struck]}>
@@ -148,7 +143,7 @@ export function SessionHero({ workout, athlete, onPress, partnerName, isKey, siz
       {fuel && icons.length > 0 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={fuelSentence(icons)}
+          accessibilityLabel={`${workout.title}. ${fuelSentence(icons)}`}
           onPressIn={() => setPressingFuel(true)}
           onPressOut={() => setPressingFuel(false)}
           onPress={() => {
@@ -172,16 +167,17 @@ const styles = StyleSheet.create({
   skipped: { opacity: 0.75 },
   inner: { padding: PADDING, gap: space.lg },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  topMain: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.sm, rowGap: space.md },
+  topMain: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.lg, rowGap: space.md },
   sport: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   shrink: { flexShrink: 1 },
   white: { color: WHITE },
-  status: { minHeight: 22, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   detailTitle: { fontSize: 40, lineHeight: 44 },
   struck: { textDecorationLine: 'line-through' },
-  metrics: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xl },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: space.xl, rowGap: space.sm },
   note: { opacity: 0.85 },
-  moreSlot: { width: 22 },
+  // Up to where the target of «…» starts, so that the icons never sit under it.
+  moreSlot: { width: 25 },
   more: { position: 'absolute', top: 9, right: 9, width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   fuel: { position: 'absolute', height: TOUCH },
   pressed: { opacity: PRESS_OPACITY },

@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import type { FuelIconName, FuelItem } from '@/domain/fueling';
+import { PHASE_LABEL, type FuelIconName, type FuelItem } from '@/domain/fueling';
 import { Text, fonts, space } from '@/ui';
 
 /** Our own set (docs/DESIGN.md §6): 24 × 24, one colour, filled shapes with the detail cut out, readable from 16 pt. */
@@ -10,7 +10,7 @@ const GLYPHS: Readonly<Record<FuelIconName, string>> = {
   meal:
     'M4.2 2.9a.8 .8 0 0 1 1.6 0V8h1.4V2.9a.8 .8 0 0 1 1.6 0V8h1.4V2.9a.8 .8 0 0 1 1.6 0V9a3.8 3.8 0 0 1 -2.5 3.55V20.7a1.3 1.3 0 0 1 -2.6 0V12.55A3.8 3.8 0 0 1 4.2 9ZM19.4 3V20.7a1.3 1.3 0 0 1 -2.6 0V14.6h-1.4a1 1 0 0 1 -1 -1V9.2C14.4 5.6 16.3 2.6 18.4 2.1a.8 .8 0 0 1 1 .9Z',
   gel:
-    'M9.56 2.6L10.79 1.87L11.46 3.15L12.69 2.41L13.35 3.69L14.59 2.96L15.25 4.24L16.49 3.5L17.15 4.78L18.39 4.05L19.05 5.33L14.44 21.4L13.21 22.13L12.54 20.85L11.31 21.59L10.65 20.31L9.41 21.04L8.75 19.76L7.51 20.5L6.85 19.22L5.61 19.95L4.95 18.67ZM13.2 7.8C13.2 7.8 9.47 10.48 8.89 12.49A2.85 2.85 0 0 0 14.37 14.06C14.95 12.06 13.2 7.8 13.2 7.8Z',
+    'M9.33 3.54L10.25 4.79L11.68 4.21L12.6 5.46L14.04 4.89L14.16 7.73L17.43 10.85L14.34 21.62L13.44 20.32L11.98 20.94L11.08 19.64L9.63 20.27L8.73 18.97L7.27 19.59L6.37 18.29L4.92 18.92ZM9.27 11.01L14.84 12.61L14.46 13.95L8.88 12.35ZM8.39 14.08L13.96 15.68L13.57 17.03L8 15.43ZM17.18 2C17.55 2.93 19.03 4.96 19.03 5.89A1.85 1.85 0 0 1 15.33 5.89C15.33 4.96 16.81 2.93 17.18 2Z',
   guava:
     'M12 5.6A8.2 8.2 0 1 1 12 22A8.2 8.2 0 1 1 12 5.6ZM12 8.45A.75 1.35 0 1 0 12 11.15A.75 1.35 0 1 0 12 8.45ZM16.63 11.12A.75 1.35 60 1 0 14.29 12.48A.75 1.35 60 1 0 16.63 11.12ZM16.63 16.48A.75 1.35 120 1 0 14.29 15.12A.75 1.35 120 1 0 16.63 16.48ZM12 19.15A.75 1.35 180 1 0 12 16.45A.75 1.35 180 1 0 12 19.15ZM7.37 16.48A.75 1.35 240 1 0 9.71 15.12A.75 1.35 240 1 0 7.37 16.48ZM7.37 11.12A.75 1.35 300 1 0 9.71 12.48A.75 1.35 300 1 0 7.37 11.12ZM12.4 4.7C12.4 2.7 14.2 1.5 17 1.7 17 4 15.2 5.2 12.4 4.7Z',
   electrolytes:
@@ -37,21 +37,35 @@ export function FuelIcon({ name, size = 24, color }: FuelIconProps) {
 }
 
 const STRIP_ICON = 18;
+/** The icons say as much as the text beside them, so they grow with it, up to where `Text` stops. */
+const MAX_SCALE = 1.4;
 
 export interface FuelStripProps {
   items: readonly FuelItem[];
   color: string;
 }
 
-/** Before | during | after in a row, with a number from two pieces up. Hidden from VoiceOver: use `fuelSentence` on what holds it. */
+/**
+ * Before | during | after in a row, with a number from two pieces up; when there is only one of the three, its word goes
+ * first. Hidden from VoiceOver: use `fuelSentence` on what holds it.
+ */
 export function FuelStrip({ items, color }: FuelStripProps) {
+  const { fontScale } = useWindowDimensions();
+  const size = STRIP_ICON * Math.min(Math.max(fontScale, 1), MAX_SCALE);
+  const [first] = items;
+  const alone = first && items.every((i) => i.phase === first.phase) ? PHASE_LABEL[first.phase] : null;
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.strip}>
+      {alone ? (
+        <Text variant="caption" style={{ color }}>
+          {alone}
+        </Text>
+      ) : null}
       {items.map((item, index) => (
         <Fragment key={`${item.phase}-${item.icon}`}>
           {index > 0 && items[index - 1]?.phase !== item.phase ? <View style={[styles.line, { backgroundColor: color }]} /> : null}
           <View style={styles.item}>
-            <FuelIcon name={item.icon} size={STRIP_ICON} color={color} />
+            <FuelIcon name={item.icon} size={size} color={color} />
             {item.count > 1 ? (
               <Text variant="callout" style={[styles.count, { color }]}>
                 {item.count}
@@ -66,7 +80,7 @@ export function FuelStrip({ items, color }: FuelStripProps) {
 
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  line: { width: 1, height: 14, opacity: 0.4 },
+  line: { width: 1, height: 14, opacity: 0.6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
   count: { fontFamily: fonts.numeric, fontVariant: ['tabular-nums'] },
 });
