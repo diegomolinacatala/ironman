@@ -38,7 +38,7 @@ describe('activityInsights', () => {
     });
     expect(activityInsights(ride)).toEqual([
       'Pulso estable en la segunda mitad (desacople del 3 %): buena señal de base aeróbica.',
-      'Potencia normalizada 212 W · IF 0,85.',
+      'Potencia media ponderada 212 W · intensidad 85 %.',
       'Mejor potencia: 1 min 320 W · 5 min 270 W · 20 min 235 W.',
     ]);
     expect(activityInsights(done('bike', { bestPower1MinW: 320, bestPower20MinW: 235 }))).toEqual([]);

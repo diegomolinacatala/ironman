@@ -148,7 +148,7 @@ describe('Aspecto', () => {
 describe('CoachBuddy', () => {
   test('hidden when signed out, in onboarding and inside the chat it opens', () => {
     expect(buddyHidden('/today', false)).toBe(true);
-    expect(['/', '/talk', '/sign-in', '/onboarding', '/about-you', '/auth/callback'].map((path) => buddyHidden(path, true))).toEqual([true, true, true, true, true, true]);
+    expect(['/', '/talk', '/sign-in', '/onboarding', '/about-you', '/heart-rate', '/auth/callback'].every((path) => buddyHidden(path, true))).toBe(true);
     // Forms: it covered their date pickers.
     expect(['/settings/context', '/event/edit', '/races/edit'].map((path) => buddyHidden(path, true))).toEqual([true, true, true]);
     expect(['/today', '/week', '/friends/abc', '/workout/abc'].map((path) => buddyHidden(path, true))).toEqual([false, false, false, false]);

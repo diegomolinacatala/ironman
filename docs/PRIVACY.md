@@ -12,13 +12,15 @@
 | Entrenos planificados y realizados, carreras, imprevistos, check-in diario, nutrición | Tú, tu Claude (si lo conectas) | Tu calendario, tu carga y las propuestas de cambios |
 | Datos de salud de **Apple Salud** (entrenos, sueño, frecuencia cardiaca, respiración durante el sueño, VFC, pasos) | Apple Salud, solo con tu permiso | Marcar entrenos como hechos, estimar tu recuperación y avisarte si la noche apunta a que te estás poniendo malo |
 | Métricas de **Garmin** (sueño, VFC, respiración y pulso durante el sueño, Body Battery, actividades) | Tu clave personal de Garmin, solo si la conectas | Lo mismo que el anterior |
+| Métricas de **COROS** (sueño, VFC, pulso en reposo, recuperación, actividades) | Tu cuenta de COROS, solo si la conectas | Lo mismo que el anterior |
+| **Cada entreno de principio a fin**: pulso, ritmo, potencia, cadencia, altitud y temperatura, con sus parciales, vueltas, zonas, subidas, series de fuerza y mejores marcas | El fichero de la actividad en Garmin o en COROS (este se activa al conectar y se apaga en «Recorrido y gráficas»); de Apple Salud, solo el pulso | Enseñarte las gráficas de la sesión y compararla con las tuyas de antes. Guardamos un resumen de como mucho 360 puntos por sesión, no el fichero |
 | Horas ocupadas de tu **calendario** (inicio y fin; el título solo lo ves tú) | Calendario del iPhone, solo con tu permiso | Encontrar huecos para entrenar |
 | Tus entrenos, escritos en un calendario «RoadTo» de tu iPhone | La app, solo si lo activas | Que veas tus sesiones en tu calendario con un aviso antes |
 | Lo que le dices o escribes a tu coach (la voz se convierte en texto **en el iPhone**) | Tú | Entender lesiones, cambios de planes y preferencias, y ajustar tu plan |
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Tu alimentación, si la rellenas: peso, dieta, **alergias e intolerancias**, lo que no te gusta, tu menú de la semana y tu lista de la compra | Tú | Calcular cuánto comer según lo que entrenas y proponerte recetas y menús que encajen contigo |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
-| **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
+| **Recorrido GPS** de tus entrenos al aire libre | El fichero de la actividad en Garmin o en COROS (este se activa al conectar y se apaga en «Recorrido y gráficas») | Enseñarte el mapa del recorrido y las otras veces que lo hiciste. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
 | **Ciudades para tus carreras** (las de *Sitios* y las que añadas, nunca la ubicación del iPhone) y las distancias de las que quieres avisos | Tú | Enseñarte las carreras de tus ciudades y de cerca, y avisarte cuando se abren las inscripciones |
 | Mensajes en las quedadas, kudos y tu @usuario | Tú | Que tus amigos te encuentren y os organicéis |
@@ -29,8 +31,15 @@
 
 ## Con quién se comparten
 
-- **Tus amigos en RoadTo**, solo lo que elijas en *Privacidad* (todo, resumen sin títulos o solo
-  ocupado). Nunca ven tus datos de salud, tus lesiones, tu alimentación ni los títulos de tus eventos de calendario.
+- **Tus amigos en RoadTo**, solo lo que elijas en *Tú › Perfil y zonas › Qué ven tus amigos* (todo, resumen sin títulos o solo
+  ocupado). Nunca ven tu sueño, tu VFC, tu recuperación, tus lesiones, tu peso, tu alimentación ni los títulos de tus eventos de calendario.
+- **El pulso de tus entrenos** es un dato de salud y no se comparte hasta que dices que sí. La app te lo pregunta una vez; si no
+  contestas, solo lo ves tú. Puedes cambiarlo cuando quieras en *Tú › Perfil y zonas › Compartir mi pulso*.
+  Un «sí» solo cuenta si compartes «todo»: entonces tus amigos ven el pulso de la sesión con sus cifras y sus parciales, cuánto cambia a lo largo de ella, y
+  cuánto tiempo pasaste en cada zona, también en las sesiones que ya habías hecho y también los amigos que añadas después. Guardamos cuándo contestaste. No les enviamos dónde empiezan tus zonas ni tus umbrales, aunque con esos datos se pueden
+  estimar. Si lo apagas, dejan de verlo al momento, también en las sesiones pasadas. Con «todo» ven además las gráficas,
+  los parciales y las marcas de la sesión, y con «resumen» solo el deporte, el día, la hora, la intensidad, la duración, la distancia y la nota. La nota, la carga y
+  las calorías pueden depender en parte del pulso, y se ven aunque no compartas el pulso.
 - **Encargados del tratamiento** que hacen funcionar el servicio:
   - Supabase (base de datos y autenticación, servidores en la UE).
   - Apple (envío de notificaciones push).
@@ -71,14 +80,16 @@
 ## Datos de salud (HealthKit)
 
 Los datos de Apple Salud solo se leen con tu permiso y se usan exclusivamente para las funciones de
-entrenamiento descritas. No se usan para publicidad ni se venden ni se comparten con terceros salvo
-los encargados anteriores para prestarte el servicio. Puedes retirar el permiso en *Ajustes > Salud*.
+entrenamiento descritas. No se usan para publicidad ni se venden. Solo los reciben
+los encargados anteriores, para prestarte el servicio, y tus amigos: tus entrenos, con lo que elijas en
+*Qué ven tus amigos*, y su pulso solo si compartes «todo» y has dicho que sí a compartirlo. El sueño, la VFC,
+la respiración y los pasos no los ve ningún amigo. Puedes retirar el permiso en *Ajustes > Salud*.
 
 ## Conservación y borrado
 
 Conservamos tus datos mientras tengas cuenta. En **Tú > Cuenta > Eliminar cuenta** eliminas tu cuenta y todos tus
 datos de forma inmediata e irreversible (si entraste con Apple, también revocamos el acceso de la app a
-tu Apple ID). Las claves de Garmin se guardan cifradas y se borran al desconectar.
+tu Apple ID). Las claves de Garmin y de COROS se guardan cifradas y se borran al desconectar.
 
 ## Tus derechos
 

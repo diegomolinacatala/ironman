@@ -11,6 +11,8 @@
  * `RepositoryError` with a user-facing Spanish message.
  */
 import type {
+  ActivityDetail,
+  ActivityHeart,
   AppNotification,
   ApplyResult,
   BusyBlock,
@@ -384,4 +386,10 @@ export interface Repository {
   listRaceEvents(): Promise<RaceEvent[]>;
   /** «Sí» / «No» in a race notice: these notices, or the distance it asked about (kept in the profile). */
   answerRaceNotice(notificationId: UUID, yes: boolean): Promise<void>;
+
+  // A completed session along its time (docs/ARCHITECTURE.md §37) ------------
+  /** Series, zones, splits, laps, best efforts and other times on the route of one of my completed sessions; null without the watch's file. */
+  getWorkoutStreams(id: UUID): Promise<ActivityDetail | null>;
+  /** Stores the heart rate the iPhone read from Apple Salud for one of my sessions; what a watch's file brought is kept. */
+  saveWorkoutHeart(id: UUID, stepS: number, heart: ActivityHeart): Promise<void>;
 }

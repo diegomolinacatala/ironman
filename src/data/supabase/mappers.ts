@@ -146,6 +146,8 @@ export function rowToProfile(row: ProfileRow): Profile {
     ...(weatherPlace ? { weatherPlace } : {}),
     ...(trainingPrefs ? { trainingPrefs } : {}),
     ...(journalHabits.length > 0 ? { journalHabits } : {}),
+    ...(typeof row.share_heart_rate === 'boolean' ? { shareHeartRate: row.share_heart_rate } : {}),
+    ...(row.coros_files === true ? { corosFiles: true } : {}),
     id: row.id,
     username: row.username,
     displayName: row.display_name,
@@ -190,6 +192,8 @@ export function profileToRow(profile: Profile): ProfileRow {
     week_questions: profile.weekQuestions ?? null,
     race_prefs: profile.racePrefs ?? null,
     journal_habits: profile.journalHabits ?? null,
+    share_heart_rate: profile.shareHeartRate ?? null,
+    coros_files: profile.corosFiles ?? false,
     created_at: profile.createdAt,
   };
 }
@@ -224,6 +228,8 @@ export function profilePatchToRow(patch: ProfilePatch): Row {
     race_prefs: patch.racePrefs,
     ...weatherPlaceColumns(patch.weatherPlace),
     journal_habits: patch.journalHabits,
+    share_heart_rate: patch.shareHeartRate,
+    coros_files: patch.corosFiles,
   });
 }
 

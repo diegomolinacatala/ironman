@@ -1125,3 +1125,17 @@ export function useAnswerRaceNotice() {
   const repo = useRepository();
   return useRepoMutation(({ id, yes }: { id: UUID; yes: boolean }) => repo.answerRaceNotice(id, yes), ['notifications', 'profile']);
 }
+
+// ---------------------------------------------------------------------------
+// A completed session along its time (docs/ARCHITECTURE.md §37)
+// ---------------------------------------------------------------------------
+
+/** Series, zones, splits, laps and best efforts of one of my completed sessions; null when no watch file brought them. */
+export function useWorkoutStreams(id: UUID | undefined, enabled = true) {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: [...qk.workout(id ?? ''), 'streams'],
+    queryFn: () => repo.getWorkoutStreams(id as UUID),
+    enabled: useSignedIn() && Boolean(id) && enabled,
+  });
+}

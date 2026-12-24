@@ -5,6 +5,7 @@
 import { parseProposalBefore } from '../planning/proposal-before.ts';
 import { StoreRejectedError } from '../planning/store.ts';
 import type {
+  ActivitySeries,
   ApplyChangesResult,
   MetricsUpsert,
   PlanningStore,
@@ -110,7 +111,8 @@ export interface FakeState {
   profiles: Profile[];
   workouts: Workout[];
   /** GPS tracks saved with the analysis, by workout id. */
-  routes: Record<UUID, { polyline: string; shared: string | null }>;
+  routes: Record<UUID, { polyline: string; shared: string | null; waypoints: [number, number][] }>;
+  series: Record<UUID, ActivitySeries>;
   races: (Race & { userId: UUID })[];
   events: (LifeEvent & { userId: UUID })[];
   busy: (BusyBlock & { userId: UUID })[];
@@ -133,6 +135,7 @@ export function emptyState(): FakeState {
     profiles: [profile()],
     workouts: [],
     routes: {},
+    series: {},
     races: [],
     events: [],
     busy: [],
@@ -267,17 +270,18 @@ export function fakeStore(state: FakeState, applyResult?: ApplyChangesResult): P
       state.workouts[idx] = { ...state.workouts[idx], status: 'completed', completed };
       return true;
     },
-    enrichCompletedWorkout: async (userId, workoutId, completed) => {
-      // Like the real store: only a completed workout with no activity linked yet.
-      const idx = state.workouts.findIndex((w) => w.id === workoutId && w.userId === userId && w.status === 'completed' && !w.completed?.externalId);
+    enrichCompletedWorkout: async (userId, workoutId, completed, replaces) => {
+      // Like the real store: only a completed workout with no activity linked yet (or still that one).
+      const idx = state.workouts.findIndex((w) => w.id === workoutId && w.userId === userId && w.status === 'completed' && (w.completed?.externalId ?? undefined) === replaces);
       if (idx === -1) return false;
       state.workouts[idx] = { ...state.workouts[idx], completed };
       return true;
     },
-    saveActivityAnalysis: async (userId, workoutId, externalId, analysis, route) => {
+    saveActivityAnalysis: async (userId, workoutId, externalId, analysis, route, series) => {
       const idx = state.workouts.findIndex((w) => w.id === workoutId && w.userId === userId && w.completed?.externalId === externalId);
       if (idx === -1) return false;
       if (route) state.routes[workoutId] = route;
+      if (series) state.series[workoutId] = series;
       state.workouts[idx] = { ...state.workouts[idx], completed: { ...state.workouts[idx].completed, ...analysis } };
       return true;
     },

@@ -6,7 +6,8 @@ import { ActionSheetIOS } from 'react-native';
 
 import WorkoutDetailScreen from '@/app/workout/[id]';
 import { addDays, todayISO } from '@/domain/dates';
-import type { Thresholds, Workout, WorkoutAnalysis, WorkoutPatch, WorkoutStep } from '@/domain/types';
+import type { ActivityDetail, Profile, Thresholds, Workout, WorkoutAnalysis, WorkoutPatch, WorkoutStep } from '@/domain/types';
+import { hillyRun } from '@/features/activity/__tests__/fixtures';
 import type { CoachVerdictModel } from '@/features/workouts/coachAdapters';
 import { HR_HINT_TEXT } from '@/features/workouts/detail/ThresholdsHint';
 import { MYWHOOSH_STORAGE_KEY, resetMyWhooshForTests, setMyWhooshEnabled } from '@/features/workouts/myWhooshSetting';
@@ -18,6 +19,9 @@ import { ME, makeWorkout } from './fixtures';
 
 let mockStoredAnalysis: WorkoutAnalysis | null = null;
 let mockRoute: string | null = null;
+let mockStreams: { data: ActivityDetail | null | undefined; error: Error | null } = { data: null, error: null };
+let mockProfile: Partial<Profile> = {};
+const mockRetryStreams = jest.fn();
 const mockAnalyze = jest.fn(async (_input: { workoutId: string; date: string; refresh?: boolean }): Promise<WorkoutAnalysis | null> => null);
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockRedirect = jest.fn((_href: string) => null);
@@ -62,7 +66,9 @@ jest.mock('@/data/queries', () => ({
   useWorkout: () => ({ ...mockWorkout, error: null, refetch: jest.fn(), isRefetching: false }),
   useJointSession: () => ({ data: null, isLoading: false, error: null }),
   useWorkoutRoute: () => ({ data: mockRoute }),
-  useProfile: () => ({ data: { thresholds: mockThresholds } }),
+  useWorkoutStreams: (_id: string, enabled: boolean) => ({ ...(enabled ? mockStreams : { data: undefined, error: null }), refetch: mockRetryStreams }),
+  useNutritionProfile: () => ({ data: null }),
+  useProfile: () => ({ data: { thresholds: mockThresholds, ...mockProfile } }),
   useRaces: () => ({ data: [] }),
   useCompleteWorkout: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
   useWorkoutAnalysis: () => ({ data: mockStoredAnalysis, isLoading: false }),
@@ -132,6 +138,8 @@ beforeEach(async () => {
   mockAuth = { session: { userId: ME, email: null }, isLoading: false };
   mockWorkout = { data: undefined, isLoading: false };
   mockRoute = null;
+  mockStreams = { data: null, error: null };
+  mockProfile = {};
   mockThresholds = { lthr: 170, runThresholdPaceSecPerKm: 270 };
   mockEasierPatch.mockReturnValue(null);
   mockVerdict.mockReturnValue(null);
@@ -443,5 +451,63 @@ describe('workout detail · analysis', () => {
     mockWorkout = { data: makeWorkout({ id: 'w1' }), isLoading: false };
     await render(<WorkoutDetailScreen />);
     expect(screen.queryByRole('button', { name: 'Analizar' })).toBeNull();
+  });
+
+  describe('the session along its time', () => {
+    const done = (over: Partial<Workout> = {}) =>
+      series({ status: 'completed', completed: { durationMin: 33, distanceM: 6000, avgHr: 150, source: 'garmin' }, externalId: 'garmin:1', ...over });
+
+    test('its series, without repeating the figures of the rows above, and who else sees the heart rate', async () => {
+      mockWorkout = { data: done(), isLoading: false };
+      mockStreams = { data: hillyRun(), error: null };
+      mockProfile = { visibility: 'full', shareHeartRate: true };
+      await render(<WorkoutDetailScreen />);
+      expect(screen.getByRole('adjustable', { name: /^Pulso: media 150/ })).toBeTruthy();
+      // The row above and the axis of the charts: no third one among the figures.
+      expect(screen.getAllByText('Distancia')).toHaveLength(2);
+      expect(screen.getByText('Desnivel', { exact: true })).toBeTruthy();
+      // The athlete's own zones say where they start.
+      expect(screen.getAllByLabelText(/^Z2, \d+–\d+: /)).toHaveLength(1);
+      await fireEvent.press(screen.getByRole('button', { name: 'Tu pulso: lo ven tus amigos. Cambiar' }));
+      expect(mockRouter.push).toHaveBeenCalledWith('/settings/profile');
+    });
+
+    test.each([
+      ['not shared', { visibility: 'full', shareHeartRate: false }],
+      ['not asked yet', { visibility: 'full' }],
+      ['a calendar that is not open', { visibility: 'summary' }],
+    ] as [string, Partial<Profile>][])('%s: only the athlete sees it', async (_name, profile) => {
+      mockWorkout = { data: done(), isLoading: false };
+      mockStreams = { data: hillyRun(), error: null };
+      mockProfile = profile;
+      await render(<WorkoutDetailScreen />);
+      expect(screen.getByText('Solo lo ves tú')).toBeTruthy();
+    });
+
+    test('a failed load says so and tries again; a planned session asks for nothing', async () => {
+      mockWorkout = { data: done(), isLoading: false };
+      mockStreams = { data: undefined, error: new Error('boom') };
+      await render(<WorkoutDetailScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(mockRetryStreams).toHaveBeenCalledTimes(1);
+
+      await screen.unmount();
+      mockWorkout = { data: series(), isLoading: false };
+      await render(<WorkoutDetailScreen />);
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    });
+
+    test('COROS: without its files the way to allow them, and nothing once they are allowed', async () => {
+      const coros = done({ externalId: 'coros:9', completed: { durationMin: 33, source: 'coros' } });
+      mockWorkout = { data: coros, isLoading: false };
+      await render(<WorkoutDetailScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Traer pulso y recorrido de COROS' }));
+      expect(mockRouter.push).toHaveBeenCalledWith('/settings/integrations');
+
+      await screen.unmount();
+      mockProfile = { corosFiles: true };
+      await render(<WorkoutDetailScreen />);
+      expect(screen.queryByText('Traer pulso y recorrido de COROS')).toBeNull();
+    });
   });
 });

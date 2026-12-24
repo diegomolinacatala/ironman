@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CredentialStore, GarminCredential } from '../garmin/credentials.ts';
 import { silentLogger } from '../log.ts';
-import { emptyState, fakeStore, fixedNow, NOW, USER, workout } from '../testing/fakes.ts';
+import { emptyState, fakeStore, fixedNow, NOW, profile, USER, workout } from '../testing/fakes.ts';
 import type { UUID } from '../types.ts';
 import { EXPIRED_MESSAGE, syncWithCredential } from './credentials.ts';
 import { APP_RETURN_URL, handleCorosHttp } from './http.ts';
 import type { CorosHttpDeps } from './http.ts';
-import { CorosApiError, createCorosMcp, toolText, unwrapText } from './mcp.ts';
+import { CorosApiError, createCorosMcp, fileIn, toolText, unwrapText } from './mcp.ts';
 import type { CorosMcp, FetchLike } from './mcp.ts';
 import {
   authorizeUrl,
@@ -215,6 +215,11 @@ function fakeMcp(overrides: Partial<Record<string, string | Error>> = {}): Coros
       if (value instanceof Error) throw value;
       if (value === undefined) throw new CorosApiError(502, `unknown tool ${name}`);
       return value;
+    },
+    async callFile(name, args) {
+      calls.push({ name, args });
+      if (overrides[name] instanceof Error) throw overrides[name];
+      return null;
     },
   };
 }
@@ -473,6 +478,54 @@ test('sync: activities with training load, wellness merged per day (source coros
   // Second run: nothing new is imported.
   const again = await syncCorosUser({ store, now: fixedNow, logger: silentLogger }, fakeMcp(), { userId: USER, timezone: TZ, days: 3 });
   assert.equal(again.activitiesImported, 0);
+});
+
+test('the activity file is found wherever the answer carries it, and nothing else is taken for one', () => {
+  const fit = Uint8Array.from([14, 0x20, 0x54, 0x08, 1, 0, 0, 0, 0x2e, 0x46, 0x49, 0x54, 0, 0, 9]);
+  const blob = btoa(String.fromCharCode(...fit));
+  assert.deepEqual(fileIn({ content: [{ type: 'text', text: '1 file' }, { type: 'resource', resource: { uri: 'x', blob } }] }), fit);
+  assert.deepEqual(fileIn({ content: [{ type: 'text', text: JSON.stringify({ files: [{ data: `data:application/octet-stream;base64,${blob}` }] }) }] }), fit);
+  assert.equal(fileIn({ content: [{ type: 'text', text: 'No FIT file available for this activity.' }] }), null);
+});
+
+test('an answer without a file is an error to try again, and says its shape but not its content', async () => {
+  const answer = { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify({ files: [{ url: 'https://coros.example/secret.fit' }] }) }] } };
+  const mcp = createCorosMcp({ resource: 'https://mcpeu.example/mcp', accessToken: 'AT', fetch: async () => new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } }) });
+  await assert.rejects(mcp.callFile('downloadActivityFitFiles', {}), (error: Error) => /files: \[\{url: string\(\d+\)\}\]/.test(error.message) && !/secret/.test(error.message));
+});
+
+test('sync: older sessions stay pending when their list comes back empty', async () => {
+  const state = emptyState();
+  state.profiles = [{ ...(state.profiles.find((p) => p.id === USER) ?? profile()), corosFiles: true }];
+  const run = (mcp: CorosMcp) => syncCorosUser({ store: fakeStore(state), now: fixedNow, logger: silentLogger }, mcp, { userId: USER, timezone: TZ, days: 3, maxFiles: 9 });
+  await run(fakeMcp());
+  const old = state.workouts.find((w) => w.sport === 'run');
+  assert.ok(old?.completed);
+  old.date = '2026-10-01';
+  old.completed = { ...old.completed, externalId: 'coros:42', streamsAt: undefined };
+  let lists = 0;
+  const mcp = fakeMcp();
+  await run({ ...mcp, callTool: async (name, args) => (name === 'querySportRecords' && (lists += 1) === 2 ? 'Service busy, please try again later.' : mcp.callTool(name, args)) });
+  assert.equal(lists, 2);
+  const after = state.workouts.find((w) => w.completed?.externalId === 'coros:42');
+  assert.equal(after?.completed?.streamsAt, undefined);
+  assert.equal(after?.completed?.streamsTries, 1);
+});
+
+test('sync: the files are only asked for with the agreement, with the sport code COROS wants, and once', async () => {
+  const state = emptyState();
+  const run = async (mcp = fakeMcp()) => {
+    await syncCorosUser({ store: fakeStore(state), now: fixedNow, logger: silentLogger }, mcp, { userId: USER, timezone: TZ, days: 3, maxFiles: 2 });
+    return mcp.calls.filter((c) => c.name === 'downloadActivityFitFiles').map((c) => c.args);
+  };
+  assert.deepEqual(await run(), [], 'not agreed yet');
+  state.profiles = [{ ...(state.profiles.find((p) => p.id === USER) ?? profile()), corosFiles: true }];
+  assert.equal((await run(fakeMcp({ downloadActivityFitFiles: new CorosApiError(429, 'quota') }))).length, 1, 'no more after the quota is spent');
+  const first = await run();
+  assert.equal(first.length, 2);
+  assert.deepEqual(first[0], { labelId: '7000000000000000001', sportType: 100 });
+  assert.equal((await run()).length, 1, 'only the one left');
+  assert.deepEqual(await run(), [], 'an activity without a file is not asked for again');
 });
 
 test('sync: a failing wellness report is skipped; an auth failure aborts', async () => {

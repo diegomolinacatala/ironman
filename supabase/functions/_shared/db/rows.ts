@@ -287,6 +287,7 @@ export function mapProfile(raw: unknown): Profile {
     athleteContext: parseAthleteContext(r.athlete_context),
     weekReliefs: weekReliefsOf(r.week_questions),
     ...(places ? { places, weekQuestions: weekendAnswersOf(r.week_questions) } : {}),
+    ...(r.coros_files === true ? { corosFiles: true } : {}),
   };
 }
 

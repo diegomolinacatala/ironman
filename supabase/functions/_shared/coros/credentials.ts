@@ -56,6 +56,8 @@ export async function markState(
 export interface SyncOptions {
   /** Days back to sync; default 28 for a connection that never synced, else 14. */
   days?: number;
+  /** Activity files to read (default MAX_PER_SYNC of garmin/analysis.ts). */
+  maxFiles?: number;
 }
 
 /**
@@ -91,7 +93,7 @@ export async function syncWithCredential(deps: CorosCredentialDeps, c: CorosCred
   try {
     const bundle = await currentBundle(deps, c);
     const mcp = createCorosMcp({ resource: bundle.endpoints.resource, accessToken: bundle.accessToken, fetch: deps.fetch });
-    const result = await syncCorosUser(deps, mcp, { userId: c.userId, timezone: tz, days });
+    const result = await syncCorosUser(deps, mcp, { userId: c.userId, timezone: tz, days, maxFiles: options.maxFiles });
     return { ok: true, result, status: await markState(deps, c, 'connected', null, deps.now().toISOString()) };
   } catch (error) {
     if (error instanceof CorosApiError && (error.status === 401 || error.status === 403)) {

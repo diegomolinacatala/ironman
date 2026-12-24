@@ -148,6 +148,10 @@ export interface CompletedData {
   hrDriftBpm?: number;
   /** When the activity file was analysed (also when it had nothing to measure). */
   analyzedAt?: ISODateTime;
+  /** When its series were built (`workout_streams`); older sessions are read again until they have it. */
+  streamsAt?: ISODateTime;
+  /** Times its file could not be read: those wait behind the rest. */
+  streamsTries?: number;
   notes?: string;
   /**
    * Who wrote the data. A session marked done by hand ('manual', no `externalId`) is completed
@@ -955,6 +959,10 @@ export interface Profile {
   thresholds: Thresholds;
   availability: Availability;
   visibility: CalendarVisibility;
+  /** Friends with «todo» also see the heart rate of my sessions; absent = not answered yet, and only a yes shares it. */
+  shareHeartRate?: boolean;
+  /** I agreed to bring the file of each COROS session (heart rate, pace, altitude and route); absent = no. */
+  corosFiles?: boolean;
   notificationPrefs: NotificationPrefs;
   timezone: string;
   /** Free text the coach should always know (diet, preferences, history). */
@@ -1148,6 +1156,8 @@ export interface FeedActivity {
   /** Planned minutes; null for an activity logged without a planned session. */
   plannedMin: number | null;
   completed: CompletedData;
+  /** The session along its time (§37); absent for a 'summary' friend or without the watch's file. */
+  detail?: ActivityDetail;
   /**
    * GPS track as an encoded polyline (`domain/route.ts`): whole for my own session, without the
    * start and the end for a 'full' friend, null otherwise (summary, indoors, no GPS).
@@ -1528,4 +1538,158 @@ export interface RacePrefs {
   cities?: WeatherPlace[];
   /** The athlete's own answer per distance: it wins over what their training says. */
   tiers?: Partial<Record<RaceTier, boolean>>;
+}
+
+// ---------------------------------------------------------------------------
+// A completed session along its time (`workout_streams`, docs/ARCHITECTURE.md §37)
+// ---------------------------------------------------------------------------
+
+/** One value per point (every `ActivityStreams.stepS` seconds of activity); null where the watch recorded none. */
+export type StreamSeries = (number | null)[];
+
+/** Seconds in Z1 … Z5. `bounds` (where Z2 … Z5 start, in the unit of the series) only reaches the athlete. */
+export interface ZoneTime {
+  seconds: number[];
+  bounds?: number[];
+}
+
+/** A stretch of the session: a split of fixed distance or a lap of the watch. */
+export interface ActivitySegment {
+  seconds: number;
+  /** Without standing still (a light, a rest at the wall); only in the splits with a stop inside. */
+  movingS?: number;
+  distanceM: number | null;
+  /** Height won minus height lost, m. */
+  elevationM?: number;
+  /** Speed on the flat for the same effort, m/s (runs with altitude). */
+  flatMps?: number;
+  powerW?: number;
+  cadence?: number;
+}
+
+/** Points of the series something runs between, to show it on the charts and the map. */
+export interface PointRange {
+  from: number;
+  to: number;
+}
+
+/** Fastest time over a distance inside the session. */
+export interface BestEffort extends Partial<PointRange> {
+  distanceM: number;
+  seconds: number;
+  /** Position among the athlete's sessions up to that day (1 = fastest) and how many of them reach the distance. */
+  rank?: number;
+  of?: number;
+}
+
+/** Best average power over a duration. */
+export interface PowerBest extends Partial<PointRange> {
+  seconds: number;
+  watts: number;
+  rank?: number;
+  of?: number;
+  /** Best of the six weeks before this session, W. */
+  recentW?: number;
+}
+
+/** A climb of the route: 35 m or more, at 3 % or more over at least 500 m. */
+export interface ActivityClimb extends PointRange {
+  distanceM: number;
+  gainM: number;
+  /** By the clock. */
+  seconds: number;
+}
+
+/** A set of a strength session as the watch recorded it. */
+export interface StrengthSet extends PointRange {
+  seconds: number;
+  /** Category of the FIT profile (0 = bench press…); absent when the watch only guesses it. */
+  exercise?: number;
+  reps?: number;
+  weightKg?: number;
+}
+
+/** Position among the athlete's sessions of that sport up to that day (1 = the most). */
+export interface SessionPlace {
+  rank: number;
+  of: number;
+}
+
+export interface ActivityTotals {
+  /** First to last reading, pauses included, s. */
+  elapsedS: number;
+  movingS?: number;
+  ascentM?: number;
+  descentM?: number;
+  minAltitudeM?: number;
+  maxAltitudeM?: number;
+  maxSpeedMps?: number;
+  flatMps?: number;
+  avgCadence?: number;
+  maxCadence?: number;
+  avgPowerW?: number;
+  maxPowerW?: number;
+  workKj?: number;
+  avgTempC?: number;
+  /** Pool swims: length of the pool, m, strokes per length and strokes + seconds per length. */
+  poolLengthM?: number;
+  strokesPerLength?: number;
+  swolf?: number;
+}
+
+/** Everything but the heart rate. Speeds in m/s, cadence in steps (run), turns (bike) or strokes (swim) per minute. */
+export interface ActivityStreams {
+  stepS: number;
+  /** Metres covered at each point. */
+  distanceM?: number[];
+  speedMps?: StreamSeries;
+  powerW?: StreamSeries;
+  cadence?: StreamSeries;
+  altitudeM?: StreamSeries;
+  tempC?: StreamSeries;
+  totals: ActivityTotals;
+  /** Every 1 km (run), 5 km (bike) or 100 m (swim); the last one is what was left. */
+  splits: ActivitySegment[];
+  laps: ActivitySegment[];
+  bests: BestEffort[];
+  powerCurve: PowerBest[];
+  climbs?: ActivityClimb[];
+  /** Only with two or more: a single one is the whole session. */
+  sets?: StrengthSet[];
+  /** By its distance, by its climb and by its biggest single climb. */
+  longest?: SessionPlace;
+  mostAscent?: SessionPlace;
+  topClimb?: SessionPlace;
+  speedZones?: ZoneTime;
+  powerZones?: ZoneTime;
+  /** Seconds in each 25 W band, from 0 W. */
+  powerBins?: number[];
+}
+
+/** Everything that comes from the heart rate, apart so that it can be left out whole (`Profile.shareHeartRate`). */
+export interface ActivityHeart {
+  bpm: StreamSeries;
+  avg: number;
+  min: number;
+  max: number;
+  zones?: ZoneTime;
+  /** Mean of each split and of each lap, in the order of `ActivityStreams`. */
+  splits: StreamSeries;
+  laps: StreamSeries;
+}
+
+/** One of the athlete's sessions over the same route (only they see it). */
+export interface SameRouteSession {
+  workoutId: UUID;
+  date: ISODate;
+  seconds: number;
+  distanceM: number;
+}
+
+/** What a session has along its time (`get_workout_streams`, `get_feed_activity`); a part it lacks, or that is not shared, is null. */
+export interface ActivityDetail {
+  streams: ActivityStreams;
+  heart: ActivityHeart | null;
+  /** Newest first, this one included; empty for a friend's session. */
+  sameRoute: SameRouteSession[];
 }

@@ -78,6 +78,8 @@ export interface SyncOptions {
   days?: number;
   /** Download the newest activity files (FIT metrics). Default true; the coach's refresh skips them to answer sooner. */
   analyze?: boolean;
+  /** Activity files to read (default MAX_PER_SYNC of analysis.ts). */
+  maxFiles?: number;
 }
 
 /** Decrypts the key, syncs and records the resulting state. Never throws for Garmin errors. */
@@ -90,7 +92,7 @@ export async function syncWithCredential(deps: CredentialSyncDeps, c: GarminCred
   }
   try {
     const apiKey = await decryptSecret(c.ciphertext, deps.keySecret, cipherContext(c.userId));
-    const result = await syncGarminUser(deps, { userId: c.userId, apiKey, timezone: tz, days, analyze: options.analyze });
+    const result = await syncGarminUser(deps, { userId: c.userId, apiKey, timezone: tz, days, analyze: options.analyze, maxFiles: options.maxFiles });
     return { ok: true, result, status: await markState(deps, c, 'connected', null, now.toISOString()) };
   } catch (error) {
     if (error instanceof GarminApiError && (error.status === 401 || error.status === 403)) {

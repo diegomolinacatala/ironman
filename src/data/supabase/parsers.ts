@@ -69,7 +69,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 const THRESHOLD_KEYS = ['ftpW', 'runThresholdPaceSecPerKm', 'swimCssSecPer100m', 'maxHr', 'lthr', 'restingHr'] as const;
 const STEP_KINDS: readonly WorkoutStepKind[] = ['warmup', 'work', 'recovery', 'cooldown', 'rest'];
 const STEP_LEGS = ['bike', 'run'] as const;
-const COMPLETED_SOURCES = ['manual', 'healthkit', 'garmin', 'claude'] as const;
+const COMPLETED_SOURCES = ['manual', 'healthkit', 'garmin', 'coros', 'claude'] as const;
 
 /** Text limits of the v4 schema (`workouts.coaching`, step cues). */
 export const COACHING_LIMITS = { objective: 200, key: 160, keys: 4, success: 200, planB: 200, cue: 200 } as const;
@@ -273,6 +273,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
   const externalId = asString(value.externalId);
   const completedAt = asString(value.completedAt);
   const analyzedAt = asString(value.analyzedAt);
+  const streamsAt = asString(value.streamsAt);
   const feel = score5(value.feel);
   return {
     ...numbers,
@@ -282,6 +283,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
     ...(externalId ? { externalId } : {}),
     ...(completedAt ? { completedAt } : {}),
     ...(analyzedAt ? { analyzedAt } : {}),
+    ...(streamsAt ? { streamsAt } : {}),
   };
 }
 

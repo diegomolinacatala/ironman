@@ -230,8 +230,8 @@ const VISIBILITY_LABELS: Record<CalendarVisibility, string> = {
 };
 
 const VISIBILITY_HELP: Record<CalendarVisibility, string> = {
-  full: 'Tus amigos ven tus entrenos con título, deporte, hora y duración.',
-  summary: 'Ven deporte, hora, duración e intensidad, pero no títulos ni notas.',
+  full: 'Ven tus entrenos con título, hora, cifras, gráficas y mapa, sin los 200 m del principio ni del final.',
+  summary: 'Ven deporte, hora, duración, distancia e intensidad, pero no títulos, mapas ni pulso.',
   busy: 'Solo ven cuándo estás ocupado, sin ningún detalle.',
 };
 

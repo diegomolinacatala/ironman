@@ -4,6 +4,7 @@
  * mutated). Persisted as JSON in AsyncStorage (`StorageKeys.demoDb`).
  */
 import type {
+  ActivityHeart,
   AppNotification,
   Briefing,
   BusyBlock,
@@ -139,6 +140,8 @@ export interface DemoDb {
   weekPlans: DemoWeekPlan[];
   /** Imported plans (Tú › Importar un plan). Optional: older stored databases have none. */
   planImports?: DemoPlanImport[];
+  /** Heart rate read from Apple Salud on this iPhone, by workout id. Optional: older stored databases have none. */
+  heartSeries?: Record<UUID, { stepS: number; heart: ActivityHeart }>;
   /** «Tu alimentación» and the weekly menus. Optional: older stored databases have none. */
   nutritionProfiles?: DemoNutritionProfile[];
   mealPlans?: DemoMealPlan[];

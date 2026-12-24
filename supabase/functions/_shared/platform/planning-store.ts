@@ -15,6 +15,7 @@ import {
   mapWeekPlan,
   mapWorkout,
 } from '../db/rows.ts';
+import { MIN_ASCENT_M } from '../planning/domain/activityStreams.ts';
 import { StoreRejectedError } from '../planning/store.ts';
 import type { CoachTurn, MetricsUpsert, PlanningStore, ProposedJointSession, RaceWrite, StoredProposal } from '../planning/store.ts';
 import { normalizeTime } from '../dates.ts';
@@ -33,7 +34,7 @@ const RECENT_ROWS = 20;
 const WORKOUT_COLS =
   'id,user_id,date,start_time,sport,title,description,duration_min,distance_m,intensity,tss,steps,status,completed,source,is_key,joint_session_id,external_id,coaching,created_at,updated_at';
 const PROFILE_COLS =
-  'id,username,display_name,sports,level,thresholds,availability,visibility,notification_prefs,timezone,coach_notes,watch_brand,training_prefs,athlete_context,week_questions,places';
+  'id,username,display_name,sports,level,thresholds,availability,visibility,notification_prefs,timezone,coach_notes,watch_brand,training_prefs,athlete_context,week_questions,places,coros_files';
 const RACE_COLS = 'id,name,date,distance,priority,location,goal,notes,prep,created_at';
 const WEEK_PLAN_COLS = 'week_start,kind,target_minutes,note,source,updated_at';
 const EVENT_COLS = 'id,kind,title,start_date,end_date,start_time,duration_min,severity,body_area,notes';
@@ -358,7 +359,7 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
       );
       return rows.length > 0;
     },
-    async enrichCompletedWorkout(userId, workoutId, completed) {
+    async enrichCompletedWorkout(userId, workoutId, completed, replaces) {
       const rows = rowsOf(
         await db
           .from('workouts')
@@ -367,13 +368,13 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
           .eq('user_id', userId)
           .eq('status', 'completed')
           // Still no activity linked: a concurrent import (Apple Salud on the phone) may have won.
-          .is('completed->>externalId', null)
+          .filter('completed->>externalId', replaces ? 'eq' : 'is', replaces ?? null)
           .select('id'),
         'enrich workout',
       );
       return rows.length > 0;
     },
-    async saveActivityAnalysis(userId, workoutId, externalId, analysis, route) {
+    async saveActivityAnalysis(userId, workoutId, externalId, analysis, route, series) {
       const found = rowsOf(
         await db.from('workouts').select('completed').eq('id', workoutId).eq('user_id', userId).eq('completed->>externalId', externalId),
         'read workout for analysis',
@@ -385,9 +386,38 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
         rowsOf(
           await db
             .from('workout_routes')
-            .upsert({ workout_id: workoutId, user_id: userId, polyline: route.polyline, shared_polyline: route.shared, updated_at: now().toISOString() })
+            .upsert({
+              workout_id: workoutId,
+              user_id: userId,
+              polyline: route.polyline,
+              shared_polyline: route.shared,
+              waypoints: route.waypoints,
+              updated_at: now().toISOString(),
+            })
             .select('workout_id'),
           'save activity route',
+        );
+      }
+      if (series) {
+        // The best efforts have their own column: ranking them must not read every series.
+        const { bests, powerCurve, ...streams } = series.streams;
+        const ascentM = streams.totals.ascentM ?? 0;
+        const climbM = Math.max(0, ...(streams.climbs ?? []).map((c) => c.gainM));
+        rowsOf(
+          await db
+            .from('workout_streams')
+            .upsert({
+              workout_id: workoutId,
+              user_id: userId,
+              source: externalId.startsWith('coros:') ? 'coros' : 'garmin',
+              external_id: externalId,
+              streams,
+              bests: [...bests, ...powerCurve, ...(ascentM >= MIN_ASCENT_M ? [{ ascentM }] : []), ...(climbM > 0 ? [{ climbM }] : [])],
+              heart: series.heart,
+              updated_at: now().toISOString(),
+            })
+            .select('workout_id'),
+          'save activity streams',
         );
       }
       const rows = rowsOf(

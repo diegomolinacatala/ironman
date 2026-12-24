@@ -160,6 +160,10 @@ onboarding. One question per screen as the `display` title, answered with one ta
 the bottom. No bar, no «Saltar», no cross, no swipe. The optional questions are only in Tú › Sobre ti, behind
 «Contestar lo que falta», with a thin progress bar and «Saltar».
 
+### Compartir el pulso (`/heart-rate`)
+Sheet, opens by itself once, on an entry in which nothing else does. Title, what friends will see, how to change it, and
+«No» / «Sí» pinned at the bottom with the same `secondary` look: a consent has no primary button. Closing it is no answer.
+
 ### Plan
 Title «Plan», segmented Semana / Temporada / Comidas (the week's menu; `features/food/MenuView.tsx`). Week row: «14-20 dic» with arrows, hours done / planned, and one
 thin bar split by sport. Then the **agenda**: seven days, day at the left, `SessionRow`s at the right, star

@@ -15,7 +15,7 @@ export default function ProfileSettingsScreen() {
             <Stack.Screen options={{ title: 'Perfil y zonas' }} />
             <ProfileForm profile={profile} />
             <Section title="Qué ven tus amigos">
-              <PrivacyCard value={profile.visibility} />
+              <PrivacyCard profile={profile} />
             </Section>
           </Screen>
         )}

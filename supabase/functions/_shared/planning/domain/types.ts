@@ -7,10 +7,16 @@
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  ActivityClimb,
+  ActivityHeart,
+  ActivitySegment,
+  ActivityStreams,
+  ActivityTotals,
   AppPurpose,
   Allergen,
   AthleteContext,
   AthleteLevel,
+  BestEffort,
   BodyArea,
   CompletedData,
   ContextHabits,
@@ -20,9 +26,11 @@ export type {
   FuelLevel,
   LifeLoad,
   Occupation,
+  PointRange,
   SportBackground,
   SportContext,
   SportGoal,
+  StrengthSet,
   TrainingTimeOfDay,
   WorkSchedule,
   IllnessAnswer,
@@ -34,6 +42,7 @@ export type {
   IntensityModel,
   ISODate,
   NumberRange,
+  PowerBest,
   PrefSport,
   Race,
   RaceDistance,
@@ -44,6 +53,7 @@ export type {
   RaceTier,
   Sport,
   StepTarget,
+  StreamSeries,
   Thresholds,
   TrainableSport,
   TrainingPrefs,
@@ -59,6 +69,7 @@ export type {
   WorkoutStatus,
   WorkoutStep,
   WorkoutStepKind,
+  ZoneTime,
 } from '../../types.ts';
 
 import type { ISODate } from '../../types.ts';
