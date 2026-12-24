@@ -20,7 +20,7 @@ De 186 elementos: **86 hechos ahora**, 28 ya estaban, 29 en parte, 35 no y 8 pas
 | Zapatillas y bici, imagen para compartir | Se pueden hacer: están en las ideas |
 | Fotos, comentarios y texto público | Los hace `feed-social` |
 
-**COROS (Nico).** Sí: el conector oficial da el fichero FIT de cada sesión (`downloadActivityFitFiles`, 50 por persona cada 24 h, solo si la persona lo acepta), y de ahí salen el pulso, el ritmo, la potencia y el recorrido igual que con Garmin. Está construido pero **sin probar con una cuenta real**: no hay ninguna aquí y COROS no documenta la forma exacta de la respuesta. Fuentes: [README](https://github.com/coroslab/COROS-MCP/blob/main/README.md), [herramientas](https://github.com/coroslab/COROS-MCP/blob/main/docs/en/tools.md), [preguntas](https://github.com/coroslab/COROS-MCP/blob/main/docs/en/faq.md).
+**COROS (Nico).** Sí: el conector oficial da el fichero FIT de cada sesión (`downloadActivityFitFiles`, 50 por persona cada 24 h, solo si la persona lo acepta: «Recorrido y gráficas» en Tú › Reloj), y de ahí salen el pulso, el ritmo, la potencia y el recorrido igual que con Garmin. Está construido pero **sin probar con una cuenta real**: no hay ninguna aquí y COROS no documenta la forma exacta de la respuesta. Fuentes: [README](https://github.com/coroslab/COROS-MCP/blob/main/README.md), [herramientas](https://github.com/coroslab/COROS-MCP/blob/main/docs/en/tools.md), [preguntas](https://github.com/coroslab/COROS-MCP/blob/main/docs/en/faq.md).
 
 **Apple Salud.** Solo el pulso, con el permiso que la app ya pide. Ritmo, potencia y recorrido piden permisos nuevos.
 
@@ -306,7 +306,7 @@ De 186 elementos: **86 hechos ahora**, 28 ya estaban, 29 en parte, 35 no y 8 pas
 2. **Antes se limpia:** quitan puntos imposibles y suavizan, con más fuerza si no hay barómetro. [15401909](https://support.strava.com/en-us/articles/15401909-elevation) (18-sep-2026)
 3. **De dónde sale la altitud:** del barómetro del reloj si lo reconocen; si no, o si se grabó con la app, de su propia base, hecha con datos barométricos de la comunidad. [15402093](https://support.strava.com/en-us/articles/15402093-elevation-on-strava-faqs) (11-sep-2026), [15401823](https://support.strava.com/en-us/articles/15401823-strava-s-elevation-basemap) (17-sep-2026)
 4. **«Corregir desnivel»** (web) cambia barómetro por esa base, y se puede deshacer. El desnivel ganado en pausa también suma. [15402093](https://support.strava.com/en-us/articles/15402093-elevation-on-strava-faqs) (11-sep-2026)
-5. **Forma sencilla de imitarlo** (propuesta mía, no de Strava): suavizar; guardar el último valle; sumar la subida cuando supere el umbral; mover el valle cuando baje más que el umbral.
+5. **Forma sencilla de imitarlo** (propuesta nuestra, no de Strava): suavizar; guardar el último valle; sumar la subida cuando supere el umbral; mover el valle cuando baje más que el umbral.
 
 ## No verificado
 

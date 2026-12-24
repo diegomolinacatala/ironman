@@ -382,7 +382,9 @@ username `u` + 8 hex chars and display_name from email local part / `raw_user_me
 | `toggle_kudos(p_event_id uuid)` | `boolean` (now kudoed?) | Event must be visible. Kept for installed builds: a kudos is the 'clap' sticker (§31). |
 | `react_to_event(p_event_id uuid, p_sticker text default null)` | `text` (sticker left, null = none) | §31. One sticker per person and event; null or the same sticker removes it. |
 | `set_workout_score(p_workout_id uuid, p_score int)` | `void` | §31. Merges `score` into `completed` of the caller's completed workout. |
-| `get_feed_activity(p_event_id uuid)` | `jsonb` | §31. A completed session of the feed with its numbers; null when not visible. `route` (§32) only for the athlete and for a `full` friend. |
+| `get_feed_activity(p_event_id uuid)` | `jsonb` | §31. A completed session of the feed with its numbers; null when not visible. `route` (§32) only for the athlete and for a `full` friend. `streams` and `heart` (§37): the same, and the heart rate only when the athlete shares it. |
+| `get_workout_streams(p_workout_id uuid)` | `jsonb` | §37. `{streams, heart, sameRoute}` of the caller's own session; null without series. |
+| `save_workout_heart(p_workout_id uuid, p_step_s int, p_heart jsonb)` | `boolean` | §37. The heart rate the iPhone reads from Apple Salud for the caller's session; never replaces what a watch file brought (false). |
 | `week_standings(p_week_start date, p_weeks int default 1)` | `table(user_id, username, display_name, avatar_url, sports, week_start, planned, completed, excused, excused_days, avg_score)` | §31. Caller + friends who are not 'busy'; counts only. |
 | `register_push_token(p_token text, p_platform text)` | `void` | Upsert, reassign token to caller. |
 | `mark_notifications_read(p_ids uuid[] default null)` | `void` | null = all. |
@@ -1276,3 +1278,36 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
   when the question is about eating (`food` topic in `coach/topics.ts`). `get_planning_context` always includes `food`. Prompts are unchanged.
 - **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
 - **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.
+
+## 37. A finished session, whole (2026-12-24)
+
+Migration `20261226000100_workout_streams.sql` (deploy it first, then the `garmin` and `coros` functions, then the app). What Strava shows and what
+we do with each item: `docs/research/06-strava-actividad.md`. Tests: `domain/__tests__/activityStreams.test.ts`,
+`_shared/garmin/{fit,garmin,route}.test.ts`, `_shared/coros/coros.test.ts`, `supabase/tests/workout-streams.test.ts`, `features/activity/__tests__`,
+`features/social/__tests__/ActivityScreen.test.tsx`.
+
+- **One builder** — `domain/activityStreams.ts` (mirrored) `buildActivityStreams({sport, file, thresholds})` turns the samples of a file into
+  `{streams, heart}`: series of ≤ 360 points, totals, zones, splits (1 km; bike 5 km; swim 100 m), the laps of the watch, best efforts,
+  best powers, climbs and gym sets. Everything that comes from the heart rate is in `heart` and nowhere else: not sharing it is leaving out one column.
+- **Rules worth knowing** — pace is distance over *moving* time, best efforts are by the clock (both as Strava). A pause is a hole longer than 5 s in
+  the samples, or the watch standing still. Pace on the flat: Minetti's cost of the slope. Climb: ≥ 500 m, ≥ 35 m up and ≥ 3 %; its category
+  is length × gradient with Strava's limits, from 80 m of height. A pool length the watch counted twice (under 0.6 × the median time) gives no best
+  effort nor strokes. A jump of altitude during a pause is no climb. A gym file with one set for the whole session has no table, and an exercise the
+  watch only guesses has no name.
+- **Garmin** — the file is now downloaded for every sport of ≥ 5 min (before: bike and run of ≥ 20), 120 days back and 4 per sync, newest first. `completed.streamsAt`
+  marks a session as read. History fills up by itself, 4 sessions per sync.
+- **COROS** — the official connector gives the FIT file of each session (`downloadActivityFitFiles`, 50 per person and 24 h) and COROS asks for it
+  to be downloaded only when the person agrees: `profiles.coros_files`, off by default, switched on by connecting and changed in Tú › Reloj › COROS
+  («Recorrido y gráficas»). The shape of the answer is not documented: the reader takes any of the usual ones, and it is **not tested against a real account**.
+- **Apple Salud** — only the heart rate, with the permission the app already has (`integrations/health/heart.ts`, `save_workout_heart`).
+- **Storage** — `workout_streams` (`streams`, `heart`, `bests`; no client access, ≤ 128 KB and ≤ 32 KB by check; up to 15 KB in real files). Places («1.ª de 12») are
+  computed on reading, among the sessions of that sport *up to that day*. `workout_routes.waypoints` (9 positions) finds the same route on other days.
+- **Privacy** — `get_feed_activity`: `summary` gets no series; `full` gets them; the heart rate (series, zones, mean, maximum, drift, decoupling) needs
+  `full` *and* `profiles.share_heart_rate` (Tú › Perfil y zonas › «Compartir mi pulso», on by default because `full` friends already saw the mean and the
+  maximum). It is checked on every read, so switching it off also covers old sessions. A friend never gets the bounds of the zones, W/kg nor the other
+  times over the route. The series plus the seconds per zone allow an estimate of the bounds: `docs/PRIVACY.md` says so.
+  **Any new place that shows heart rate to a friend must check `share_heart_rate`.**
+- **Screens** — `features/activity/ActivityBody.tsx` draws both `/activity/[id]` (friend) and `/workout/[id]` (own, `OwnActivity.tsx`): figures, map (line by
+  heart rate, pace, power, height, gradient or time; own screen), one card per series read all at once with a finger, tables that point at the map and the charts when tapped,
+  power curve and 25 W bands. Models without React: `streamModel`, `mapModel`, `tableModel`, `powerModel`, `zoneModel`.
+- **Demo** — `data/demo/streams.ts` writes a synthetic file per completed session and runs the same builder.

@@ -52,6 +52,8 @@ const middle = (r: NumberRange | null, fallback: number): number => (r ? (r.min 
 const mean = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
 
 const hills = (m: number) => 62 + 21 * Math.sin((2 * Math.PI * m) / LOOP_M) + 6 * Math.sin((6 * Math.PI * m) / LOOP_M + 1);
+/** The bike takes the same loop by the mountain: climbs of about 90 m. */
+const BIKE_HEIGHT = 2;
 const slopeAt = (m: number) => (hills(m + 10) - hills(m - 10)) / 20;
 
 /** Heart rate that follows the effort with some delay, moved so that its mean is the one of the summary. */
@@ -81,13 +83,14 @@ function landFile(w: Workout, thresholds: Thresholds, rand: () => number): Activ
     const flat = bike ? 9.2 * Math.cbrt(watts / 180) : 1000 / middle(zone.pace, 330);
     const startT = clock;
     for (const until = done + block.minutes * 60 * scale; done < until - 0.5; done += READ_S) {
-      const slope = slopeAt(metres);
+      const height = bike ? BIKE_HEIGHT : 1;
+      const slope = slopeAt(metres) * height;
       const speedMps = flat * (1 - (bike ? 7 : 3) * slope) * (0.97 + rand() * 0.06);
       samples.push({
         t: Math.round(clock),
         distanceM: metres,
         speedMps,
-        altitudeM: hills(metres),
+        altitudeM: hills(metres) * height,
         cadence: Math.round(bike ? 87 - 90 * slope + rand() * 5 : 81 + flat + rand() * 3),
         tempC: Math.round(17 + (4 * done) / total),
         ...(bike ? { powerW: Math.max(0, Math.round(watts * (1 + 7 * slope) * (0.88 + rand() * 0.24))) } : {}),

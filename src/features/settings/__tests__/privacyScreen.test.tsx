@@ -120,6 +120,12 @@ describe('Privacidad with the AI coach switched off (default)', () => {
   });
 });
 
+test('friends: the pulse of the sessions is said, and what they never see', () => {
+  const friends = privacySummary(false).flatMap((section) => section.points).find((point) => point.title === 'Tus amigos');
+  expect(friends?.text).toMatch(/El pulso de tus entrenos, si compartes «todo» y no lo apagas/);
+  expect(friends?.text).not.toMatch(/Nunca tus datos de salud/);
+});
+
 describe('privacy policy link', () => {
   test('only https URLs are used', () => {
     expect(resolvePolicyUrl(' https://roadtoironman.app/privacidad ')).toBe('https://roadtoironman.app/privacidad');

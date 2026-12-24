@@ -40,7 +40,8 @@ export function powerCurveModel({ powerCurve }: ActivityStreams): PowerCurveMode
     },
     at: powerCurve.map((p) => place(p.seconds)),
     places: powerCurve.map((p) => [durationName(p.seconds), p.recentW ? `6 semanas antes, ${p.recentW} W` : null].filter(Boolean).join(' · ')),
-    xTicks: AXIS_SECONDS.filter((s) => place(s) >= 0 && place(s) <= 1).map((s) => ({ at: place(s), label: durationName(s) })),
+    // The hours are close together on this axis: of two marks that would touch, the longer one stays.
+    xTicks: AXIS_SECONDS.filter((s, i, all) => place(s) >= 0 && place(s) <= 1 && !(place(all[i + 1]) <= 1 && place(all[i + 1]) - place(s) < 0.12)).map((s) => ({ at: place(s), label: durationName(s) })),
   };
 }
 

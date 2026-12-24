@@ -74,7 +74,7 @@ const USES: PrivacySectionContent = {
     {
       icon: 'health',
       title: 'Apple Salud, Garmin y COROS',
-      text: 'Solo con tu permiso: marcamos entrenos hechos y estimamos tu recuperación. Nunca para publicidad.',
+      text: 'Solo con tu permiso: marcamos entrenos hechos, dibujamos cada sesión (pulso, ritmo, potencia) y estimamos tu recuperación. Nunca para publicidad.',
     },
     {
       icon: 'calendarBadge',
@@ -84,7 +84,7 @@ const USES: PrivacySectionContent = {
     {
       icon: 'location',
       title: 'Mapas y tiempo',
-      text: 'El recorrido de tus entrenos con Garmin y la ciudad que elijas para el tiempo. Nunca pedimos la ubicación del iPhone.',
+      text: 'El recorrido de tus entrenos con Garmin o COROS y la ciudad que elijas para el tiempo. Nunca pedimos la ubicación del iPhone.',
     },
     { icon: 'bell', title: 'Notificaciones', text: 'El token de notificaciones de tu iPhone, para enviarte avisos.' },
   ],
@@ -93,7 +93,7 @@ const USES: PrivacySectionContent = {
 const FRIENDS_POINT: PrivacyPoint = {
   icon: 'together',
   title: 'Tus amigos',
-  text: 'Solo lo que elijas en Tú › Privacidad y datos. Nunca tus datos de salud, tus lesiones ni los títulos de tu calendario.',
+  text: 'Solo lo que elijas en Tú › Perfil y zonas. El pulso de tus entrenos, si compartes «todo» y no lo apagas. Nunca tu sueño, tu recuperación, tus lesiones ni los títulos de tu calendario.',
 };
 
 const OPERATORS_POINT: PrivacyPoint = {
@@ -123,7 +123,7 @@ const YOUR_CHOICES: PrivacySectionContent = {
     {
       icon: 'trash',
       title: 'Borrar todo',
-      text: 'En Tú › Cuenta › Eliminar cuenta eliminas tu cuenta y tus datos al momento. Las claves de Garmin se borran al desconectar.',
+      text: 'En Tú › Cuenta › Eliminar cuenta eliminas tu cuenta y tus datos al momento. Las claves de Garmin y COROS se borran al desconectar.',
     },
     {
       icon: 'mail',

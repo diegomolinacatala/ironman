@@ -1,0 +1,32 @@
+# Una actividad terminada, entera
+
+**Autor:** David con Claude Code · 24-12-2026 · rama `claude/actividad-completa-f4ecf4` desde `feat/super-mejora` (`f8b2a48`).
+
+**Petición.** Que una actividad, propia o de un amigo, enseñe como mínimo lo que enseña Strava, empezando por el pulso durante el entreno.
+
+**Resultado.** Inventario de 186 elementos de Strava con su veredicto en `docs/research/06-strava-actividad.md`. Contrato en `docs/ARCHITECTURE.md` §37.
+
+**Decisiones y por qué.**
+
+| Pregunta | Decisión | Motivo |
+| --- | --- | --- |
+| Qué se guarda | Un resumen de como mucho 360 puntos por sesión en `workout_streams`, no el fichero | Unos 15 KB como mucho en ficheros reales; el original sigue en Garmin o COROS |
+| El pulso | En su propia columna y con su interruptor, encendido de serie | Quien comparte «Todo» ya enseñaba la media y la máxima. **David puede preferirlo apagado de serie** |
+| COROS | Sí se puede: el conector oficial da el FIT. Con permiso aparte | COROS pide que la persona lo acepte |
+| Apple Salud | Solo el pulso | Ritmo, potencia y ruta piden permisos nuevos |
+| Subidas | Detectadas solas: 500 m, 35 m y 3 % como mínimo | Los segmentos de Strava necesitan a millones de personas. Las categorías sí son las suyas |
+| Series de fuerza | Tabla solo si el reloj separó las series | 36 de 37 ficheros reales traen una sola serie para toda la sesión y tres ejercicios adivinados |
+
+**Lo que enseñaron los ficheros reales.** Probado en local con 172 ficheros de Garmin (no se han copiado a ningún sitio). El reloj parte a veces un largo de 50 m en dos y daba un 100 m en 0:39; y un salto de altitud con el reloj parado parecía una subida del 12 %. Las dos cosas están corregidas y con prueba.
+
+**Comprobaciones.** Tipos, pruebas de la app, de base de datos y de funciones, y recorrido en la vista previa web (claro, oscuro y letra grande). Tres revisores independientes: lógica, privacidad e interfaz.
+
+**Sin comprobar.**
+- COROS con una cuenta real: la forma de la respuesta no está documentada.
+- En iPhone: Apple Maps con la línea de color y a pantalla completa, el gesto sobre las gráficas dentro del desplazamiento, VoiceOver y el pulso de Apple Salud.
+
+**Pendiente.**
+- Desplegar en orden: `20261226000100_workout_streams.sql`, funciones `garmin` y `coros`, app.
+- Nico (y quien ya tenga COROS conectado): activar «Recorrido y gráficas» en Tú › Reloj.
+- Elegir ideas: están en el inventario, con «serie a serie» como primera recomendación.
+- La documentación de COROS nombra ahora `queryActivitySummary` y nuestra sincronización llama a `getActivityDetail`: revisarlo.
