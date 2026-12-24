@@ -47,7 +47,7 @@ export function blockOpacity(intensity: Intensity): number {
  * sentence listing the steps.
  */
 export function StepGraph({ steps, intensity, sport, tone = 'zones', height = 48, keyTarget, testID }: StepGraphProps) {
-  const blocks = steps.length > 0 ? stepBlocks(steps, intensity, sport) : [{ key: 'whole', step: 0, intensity, weight: 1 }];
+  const blocks = steps.length > 0 ? stepBlocks(steps, intensity) : [{ key: 'whole', step: 0, intensity, weight: 1 }];
   const spoken = stepSegments(steps, intensity, sport)
     .map((segment) => segment.label)
     .filter(Boolean)
