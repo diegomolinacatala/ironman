@@ -1,6 +1,8 @@
 import { describe, expect, test } from '@jest/globals';
 
+import type { NotificationPrefs } from '@/domain/types';
 import {
+  calmPrefs,
   emptyProgress,
   isGeneratedUsername,
   nameError,
@@ -37,8 +39,10 @@ describe('resume', () => {
       step: 'plan',
       plannedWeeks: ['2026-10-26'],
       gentle: true,
+      morning: null,
     });
     // Saved by a version with the four connection steps.
+    expect(parseStoredProgress({ version: 2, step: 'connect', morning: '06:30' })?.morning).toBe('06:30');
     expect(parseStoredProgress({ version: 2, step: 'garmin', guidedSetup: true, claudeDone: true })).toEqual(emptyProgress('context'));
     expect(parseStoredProgress({ version: 1, step: 'goal' })).toBeNull();
     expect(parseStoredProgress('goal')).toBeNull();
@@ -78,4 +82,10 @@ describe('welcome', () => {
     expect(toggleSport(sports, 'swim')).toEqual(['bike']);
     expect(sports).toEqual(['swim', 'bike']);
   });
+});
+
+test('a new account gets the morning report only if they asked for it, at their time', () => {
+  const prefs = { morningSummary: true, morningTime: '07:00', eveningCheckin: true } as NotificationPrefs;
+  expect(calmPrefs(prefs, null)).toMatchObject({ morningSummary: false, morningTime: '07:00', eveningCheckin: false });
+  expect(calmPrefs(prefs, '06:30')).toMatchObject({ morningSummary: true, morningTime: '06:30', eveningCheckin: false });
 });

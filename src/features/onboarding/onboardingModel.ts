@@ -3,7 +3,7 @@
  * keeps the current step id, persists it per user (resume) and asks this module
  * where to go next/back.
  */
-import type { NotificationPrefs, Profile, ProfilePatch, TrainableSport } from '@/domain/types';
+import type { ISOTime, NotificationPrefs, Profile, ProfilePatch, TrainableSport } from '@/domain/types';
 import { usernameSchema } from '@/domain/validation';
 
 import { suggestUsername } from '../settings/format';
@@ -61,10 +61,12 @@ export interface StoredProgress {
   plannedWeeks: string[];
   /** The questions were put off before saying the level: the first plan is a beginner's. */
   gentle: boolean;
+  /** Time of the morning report asked for in «¿Qué conectamos?»; null = not asked for. */
+  morning: ISOTime | null;
 }
 
 export function emptyProgress(step: OnboardingStepId): StoredProgress {
-  return { version: PROGRESS_VERSION, step, plannedWeeks: [], gentle: false };
+  return { version: PROGRESS_VERSION, step, plannedWeeks: [], gentle: false, morning: null };
 }
 
 export function parseStoredProgress(value: unknown): StoredProgress | null {
@@ -77,6 +79,7 @@ export function parseStoredProgress(value: unknown): StoredProgress | null {
     step: isOnboardingStepId(record.step) ? record.step : 'context',
     plannedWeeks: Array.isArray(record.plannedWeeks) ? record.plannedWeeks.filter((w): w is string => typeof w === 'string') : [],
     gentle: record.gentle === true,
+    morning: typeof record.morning === 'string' ? record.morning : null,
   };
 }
 
@@ -114,9 +117,9 @@ export function welcomePatches(profile: Pick<Profile, 'displayName' | 'username'
   return displayName === profile.displayName ? [] : [{ displayName }];
 }
 
-/** A new account starts with the reminder before each session and the news of its friends. The rest is turned on in Tú. */
-export function calmPrefs(prefs: NotificationPrefs): NotificationPrefs {
-  return { ...prefs, morningSummary: false, eveningCheckin: false, weeklyPlanReminder: false, bedtimeReminder: false };
+/** A new account starts with the reminder before each session and the news of its friends, and the morning report if they asked for it. The rest is turned on in Tú. */
+export function calmPrefs(prefs: NotificationPrefs, morning: ISOTime | null): NotificationPrefs {
+  return { ...prefs, morningSummary: morning !== null, morningTime: morning ?? prefs.morningTime, eveningCheckin: false, weeklyPlanReminder: false, bedtimeReminder: false };
 }
 
 export function toggleSport(sports: readonly TrainableSport[], sport: TrainableSport): TrainableSport[] {

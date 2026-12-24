@@ -69,7 +69,7 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
     await startGuide(userId, todayISO());
     // The coach teaches the app: another account may have pushed it aside on this phone, where it says nothing.
     await removeKey(BUDDY_PLACE_STORAGE_KEY);
-    await updateProfile.mutateAsync({ onboardedAt: new Date().toISOString(), notificationPrefs: calmPrefs(profile.notificationPrefs) });
+    await updateProfile.mutateAsync({ onboardedAt: new Date().toISOString(), notificationPrefs: calmPrefs(profile.notificationPrefs, stateRef.current?.morning ?? null) });
     await progress.clear();
     haptics.success();
     router.replace('/today');
@@ -109,7 +109,7 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
     case 'context':
       return <ContextStep nav={nav} cameBack={cameBack} onLeave={(knowsLevel) => go(next, false, { gentle: !knowsLevel })} />;
     case 'connect':
-      return <ConnectStep nav={nav} profile={profile} />;
+      return <ConnectStep nav={nav} profile={profile} morning={state.morning} onMorning={(morning) => persist({ morning })} />;
     case 'plan':
       return (
         <PlanStep

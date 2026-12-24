@@ -26,6 +26,7 @@ const mockProfileStore = {
 
 /** What iOS answers, and what the app ends up with. */
 const mockDevice = { sources: ['COROS'], calendarAnswer: 'granted' as 'granted' | 'denied', alertsAnswer: 'granted' as 'granted' | 'denied' };
+const mockIntegrations: { provider: string; state: string }[] = [];
 const mockHealthConnect = jest.fn(async () => ({ activitiesFound: 12, sleepNights: 26, sources: mockDevice.sources }));
 const mockSetSelected = jest.fn(async (_ids: string[]) => undefined);
 const mockEnable = jest.fn(async () => true);
@@ -101,6 +102,7 @@ jest.mock('@/data/queries', () => {
     useWorkouts: () => query([]),
     useMetrics: () => query([]),
     useTokens: () => query([]),
+    useIntegrations: () => query(mockIntegrations),
     useCoach: () => mutation(mockCoach),
     useApplyPlanChanges: () => mutation(mockApply),
     useCreateLifeEvent: () => mutation(jest.fn()),
@@ -201,6 +203,7 @@ beforeEach(() => {
   mockState.profile = baseProfile();
   mockState.stored = {};
   mockProfileStore.listeners.clear();
+  mockIntegrations.length = 0;
   Object.assign(mockDevice, { sources: ['COROS'], calendarAnswer: 'granted', alertsAnswer: 'granted' });
 });
 
@@ -435,18 +438,21 @@ describe('¿Qué conectamos?', () => {
     mockState.stored[KEY] = { version: 2, step: 'connect' };
   });
 
-  test('a switch connects at once: the watch by Apple Salud (and says whose data it is), the calendar and the alerts', async () => {
+  test('one tap connects: the watch by Apple Salud (and says whose data it is), the calendar, the alerts and the report', async () => {
     await render(<OnboardingScreen />);
     await screen.findByRole('header', { name: '¿Qué conectamos?' });
-    await flip('Reloj');
-    // Nobody chooses a brand: Apple Salud says who wrote the data.
-    expect(await screen.findByText('COROS')).toBeTruthy();
+    await press('Apple Watch');
+    // Apple Salud says who wrote the data, whatever they tapped.
+    await waitFor(() => expect(screen.getAllByText('COROS')).toHaveLength(2));
     expect(mockUpdateProfile).toHaveBeenCalledWith({ watchBrand: 'coros' });
     await flip('Calendario');
     await waitFor(() => expect(mockSetSelected).toHaveBeenCalledWith(['work']));
     expect(mockEnable).toHaveBeenCalledTimes(1);
     await flip('Avisos');
-    await waitFor(() => expect(screen.getAllByRole('switch').map((s) => s.props.value)).toEqual([true, true, true]));
+    await waitFor(() => expect(screen.getAllByRole('switch').map((s) => s.props.value)).toEqual([true, true, false]));
+    await flip('Informe de la mañana');
+    expect(await screen.findByText('¿A qué hora te despiertas?')).toBeTruthy();
+    expect(mockState.stored[KEY]).toMatchObject({ morning: '07:30' });
     // One alarm is enough: the calendar gets none of its own.
     expect(mockAlarm).toHaveBeenCalledWith(0);
     // Which calendars are read is in sight, and each one can be left out.
@@ -468,7 +474,7 @@ describe('¿Qué conectamos?', () => {
     await screen.findByText('Sin permiso. Actívalo en Ajustes');
     expect(mockEnable).not.toHaveBeenCalled();
     await flip('Avisos');
-    expect(await screen.findAllByText('Sin permiso. Actívalo en Ajustes')).toHaveLength(2);
+    expect(await screen.findAllByText('Sin permiso. Actívalo en Ajustes')).toHaveLength(3);
     // iOS does not ask twice: from then on the switch opens Ajustes.
     await flip('Calendario');
     await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
@@ -477,15 +483,40 @@ describe('¿Qué conectamos?', () => {
     expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
   });
 
+  test('Garmin and COROS open their guide on their own page, and once linked it says so', async () => {
+    const view = await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Garmin');
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/settings/integrations'));
+    expect(mockUpdateProfile).toHaveBeenLastCalledWith({ watchBrand: 'garmin' });
+    // Opened by mistake: the other one, and nothing is connected until its guide ends.
+    await press('COROS');
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenLastCalledWith({ watchBrand: 'coros' }));
+    expect(screen.queryByText(/conectado$/)).toBeNull();
+    mockIntegrations.push({ provider: 'garmin_personal', state: 'connected' });
+    await view.rerender(<OnboardingScreen />);
+    await press('COROS');
+    expect(await screen.findByText('Garmin conectado')).toBeTruthy();
+  });
+
+  test('the report is only on with the permission: denied, it says where to change it', async () => {
+    mockDevice.alertsAnswer = 'denied';
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await flip('Informe de la mañana');
+    expect(await screen.findAllByText('Sin permiso. Actívalo en Ajustes')).toHaveLength(2);
+    expect(screen.queryByText('¿A qué hora te despiertas?')).toBeNull();
+  });
+
   test('a watch that has sent nothing yet, and one that fails, say what to do', async () => {
     mockDevice.sources = [];
     mockHealthConnect.mockRejectedValueOnce(new Error('No se pudo pedir acceso a Apple Salud.'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await render(<OnboardingScreen />);
     await screen.findByRole('header', { name: '¿Qué conectamos?' });
-    await flip('Reloj');
+    await press('Apple Watch');
     expect(await screen.findByText('No se pudo pedir acceso a Apple Salud.')).toBeTruthy();
-    await flip('Reloj');
+    await press('Apple Watch');
     expect(await screen.findByText('No llegan datos. Revisa Apple Salud en la app de tu reloj')).toBeTruthy();
     expect(mockUpdateProfile).not.toHaveBeenCalled();
     warn.mockRestore();

@@ -17,7 +17,7 @@ jest.mock(
   () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
 );
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'u1' } }), useRepository: () => ({}) }));
-jest.mock('@/data/queries', () => ({ useTokens: () => ({ data: [] }), useUpdateProfile: () => ({ mutateAsync: async () => null }) }));
+jest.mock('@/data/queries', () => ({ useTokens: () => ({ data: [] }), useIntegrations: () => ({ data: [] }), useUpdateProfile: () => ({ mutateAsync: async () => null }) }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({ useTrainingCalendar: () => ({ enabled: false, error: null }) }));
 jest.mock('@/integrations/calendar', () => ({
   getCalendarPermission: async () => 'undetermined',
@@ -57,11 +57,11 @@ async function connectWatch(): Promise<void> {
   const profile = { watchBrand: null, notificationPrefs: { reminderMinutesBefore: 30 } } as never;
   await render(
     <QueryClientProvider client={new QueryClient()}>
-      <ConnectStep nav={nav} profile={profile} />
+      <ConnectStep nav={nav} profile={profile} morning={null} onMorning={jest.fn()} />
     </QueryClientProvider>,
   );
   await pass(10);
-  await fireEvent(screen.getByRole('switch', { name: 'Reloj' }), 'valueChange', true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Apple Watch' }));
 }
 
 test('the time iOS takes to ask does not count: the plan waits for the four weeks it reads', async () => {
