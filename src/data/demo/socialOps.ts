@@ -256,7 +256,7 @@ export function reactIn(db: DemoDb, me: UUID, eventId: UUID, sticker: Sticker | 
   }, clock);
 }
 
-/** Mirrors `week_standings`: me + friends who are not 'busy', `weeks` weeks ending at `weekStart`. */
+/** Mirrors `week_standings`: me + friends who are not 'busy', `weeks` weeks ending at `weekStart`. A friend's days off never show. */
 export function weekStandingsFor(db: DemoDb, me: UUID, weekStart: ISODate, weeks: number): WeekStanding[] {
   const last = startOfWeek(weekStart);
   const starts = Array.from({ length: Math.max(1, Math.min(weeks, 26)) }, (_, i) => addDays(last, -7 * i));
@@ -267,7 +267,7 @@ export function weekStandingsFor(db: DemoDb, me: UUID, weekStart: ISODate, weeks
       const end = addDays(start, 6);
       const off = db.lifeEvents.filter((e) => e.userId === id && (e.kind === 'injury' || e.kind === 'illness') && e.startDate <= end && e.endDate >= start);
       const isOff = (date: ISODate) => off.some((e) => e.startDate <= date && date <= e.endDate);
-      const sessions = db.workouts.filter((w) => w.userId === id && w.date >= start && w.date <= end && w.sport !== 'rest' && !isUnplanned(w));
+      const sessions = db.workouts.filter((w) => w.userId === id && w.date >= start && w.date <= end && w.sport !== 'rest' && !isUnplanned(w) && (id === me || w.status === 'completed' || !isOff(w.date)));
       const scores = sessions.flatMap((w) => demoScore(db, w) ?? []);
       return [{
         profile: toPublicProfile(profile),
@@ -275,7 +275,7 @@ export function weekStandingsFor(db: DemoDb, me: UUID, weekStart: ISODate, weeks
         planned: sessions.length,
         completed: sessions.filter((w) => w.status === 'completed').length,
         excused: sessions.filter((w) => w.status !== 'completed' && isOff(w.date)).length,
-        excusedDays: Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter(isOff).length,
+        excusedDays: id === me ? Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter(isOff).length : 0,
         avgScore: scores.length > 0 ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null,
       }];
     }),
