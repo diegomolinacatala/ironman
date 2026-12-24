@@ -4,8 +4,11 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, View, type StyleProp, 
 import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
+import type { TermId } from '@/domain/glossary';
+
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
+import { InfoButton } from './InfoButton';
 import { PRESS_OPACITY, useGlidingFraction } from './motion';
 import { Text } from './Text';
 import { readableTextOn } from './color';
@@ -25,15 +28,27 @@ export function Stack({ children, gap = 'sm', style }: { children: ReactNode; ga
 export interface SectionHeaderProps {
   title: string;
   action?: { label: string; onPress: () => void };
+  /** Technical word of the title: adds its «i» (§5). */
+  info?: TermId;
 }
 
 /** Section title in sentence case (`heading`), with an optional text action in `accentInk`. */
-export function SectionHeader({ title, action }: SectionHeaderProps) {
+export function SectionHeader({ title, action, info }: SectionHeaderProps) {
+  const heading = (
+    <Text variant="heading" accessibilityRole="header" style={styles.sectionTitle}>
+      {title}
+    </Text>
+  );
   return (
     <View style={styles.sectionHeader}>
-      <Text variant="heading" accessibilityRole="header" style={styles.sectionTitle}>
-        {title}
-      </Text>
+      {info ? (
+        <Row gap="xs" style={styles.sectionTitle}>
+          {heading}
+          <InfoButton term={info} />
+        </Row>
+      ) : (
+        heading
+      )}
       {action ? (
         <Pressable
           accessibilityRole="button"
@@ -52,15 +67,17 @@ export function SectionHeader({ title, action }: SectionHeaderProps) {
 export interface SectionProps {
   title?: string;
   action?: { label: string; onPress: () => void };
+  /** Technical word of the title: adds its «i» (§5). */
+  info?: TermId;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Title (`heading`) + optional text action, 12 pt, then the content. Sections sit 32 pt apart in `Screen`. */
-export function Section({ title, action, children, style }: SectionProps) {
+export function Section({ title, action, info, children, style }: SectionProps) {
   return (
     <View style={[styles.section, style]}>
-      {title ? <SectionHeader title={title} action={action} /> : null}
+      {title ? <SectionHeader title={title} action={action} info={info} /> : null}
       {children}
     </View>
   );
@@ -273,16 +290,18 @@ export interface MetricProps {
   align?: 'left' | 'center';
   /** Colour of the number: `text` (default) or `onDeep` (white, for the session hero). */
   tone?: 'text' | 'onDeep';
+  /** Technical word of the label: adds its «i» (§5). */
+  info?: TermId;
 }
 
 const WHITE = '#FFFFFF';
 
 /** Number + unit + small label, tabular (Barlow). */
-export function Metric({ value, unit, label, size = 'large', align = 'left', tone = 'text' }: MetricProps) {
+export function Metric({ value, unit, label, size = 'large', align = 'left', tone = 'text', info }: MetricProps) {
   const center = align === 'center';
   const deep = tone === 'onDeep';
   const spoken = [value, unit, label].filter((part) => part !== undefined && part !== '').join(' ');
-  return (
+  const figure = (
     <View accessible accessibilityLabel={spoken} style={center ? styles.metricCenter : undefined}>
       <View style={styles.metricLine}>
         <Text variant={size === 'large' ? 'metric' : 'metricSmall'} style={deep ? { color: WHITE } : undefined}>
@@ -300,6 +319,13 @@ export function Metric({ value, unit, label, size = 'large', align = 'left', ton
         </Text>
       ) : null}
     </View>
+  );
+  if (!info) return figure;
+  return (
+    <Row gap="xs" style={styles.metricInfo}>
+      {figure}
+      <InfoButton term={info} />
+    </Row>
   );
 }
 
@@ -436,6 +462,7 @@ const styles = StyleSheet.create({
   rowValue: { flexShrink: 1, maxWidth: '55%', textAlign: 'right' },
   metricLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
   metricCenter: { alignItems: 'center' },
+  metricInfo: { alignItems: 'flex-end' },
   metricUnit: { fontFamily: fonts.bodyMedium },
   avatar: { alignItems: 'center', justifyContent: 'center' },
 });

@@ -4,7 +4,9 @@ import { StyleSheet } from 'react-native';
 
 import { GLOSSARY } from '@/domain/glossary';
 
+import { TextField } from '../Field';
 import { InfoButton } from '../InfoButton';
+import { Metric, Section } from '../Layout';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -27,5 +29,15 @@ describe('InfoButton', () => {
     const { width, height, margin } = StyleSheet.flatten(screen.getByRole('button', { name: 'Información sobre VFC' }).props.style);
     expect([width, height]).toEqual([44, 44]);
     expect(Number(width) + 2 * Number(margin)).toBe(16);
+  });
+
+  test.each([
+    ['Section', <Section key="s" title="VFC" info="hrv">{null}</Section>],
+    ['Metric', <Metric key="m" value="62" unit="ms" label="VFC" info="hrv" />],
+    ['TextField', <TextField key="t" label="VFC" info="hrv" />],
+  ])('%s keeps the «i» outside anything VoiceOver reads as one', async (_name, element) => {
+    await render(element);
+    const button = screen.getByRole('button', { name: 'Información sobre VFC' });
+    for (let node = button.parent; node; node = node.parent) expect(node.props.accessible).not.toBe(true);
   });
 });
