@@ -8,7 +8,7 @@ import { StatsRecovery } from '@/features/progress/StatsRecovery';
 import { StatsWeek } from '@/features/progress/StatsWeek';
 import { useHabitImpacts } from '@/features/progress/useHabitImpacts';
 import { useProgressData } from '@/features/progress/useProgressData';
-import { EmptyState, ErrorNotice, Loading, Screen } from '@/ui';
+import { EmptyState, ErrorNotice, Screen, SkeletonBlocks } from '@/ui';
 
 const TITLES = { week: 'Esta semana', form: 'Forma', recovery: 'Recuperación', habits: 'Hábitos' } as const;
 type Section = keyof typeof TITLES;
@@ -31,7 +31,7 @@ export default function StatsScreen() {
       <Screen inSheet onRefresh={data.refetch} refreshing={data.isRefetching}>
         {data.error ? <ErrorNotice message={data.error} onRetry={data.refetch} /> : null}
         {!known ? <EmptyState title="Esta sección no existe." /> : null}
-        {known && data.isLoading ? <Loading /> : null}
+        {known && data.isLoading ? <SkeletonBlocks label="Cargando tus datos" shape="chart" /> : null}
         {section === 'week' && data.volume.length > 0 ? <StatsWeek weeks={data.volume} /> : null}
         {section === 'form' && data.pmc?.hasData ? <StatsForm series={data.pmc} race={data.race} /> : null}
         {section === 'form' && data.pmc && !data.pmc.hasData ? <EmptyState title="Sin carga registrada todavía." /> : null}

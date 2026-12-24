@@ -8,7 +8,7 @@ import type { ISODate, JointSession, UUID } from '@/domain/types';
 import { useProposeJointSession } from '@/data/queries';
 import { SheetModal } from '@/features/workouts/SheetModal';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Icon, Text, haptics, space, sportIcon, useTheme } from '@/ui';
+import { Button, Icon, SportBadge, Text, haptics, space, useTheme } from '@/ui';
 
 import { draftFromFriendEntry, draftFromMyEntry, myClashes } from './dualDayModel';
 import type { JointPrefill, LaneEntry } from './types';
@@ -40,7 +40,7 @@ export interface ProposeSheetProps {
  * once. "Cambiar detalles" opens the full form instead.
  */
 export function ProposeSheet({ target, visible, friendId, friendName, today, mine, onClose, onCustomize }: ProposeSheetProps) {
-  const { colors, sport } = useTheme();
+  const { colors } = useTheme();
   const propose = useProposeJointSession();
   const [sent, setSent] = useState<JointSession | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +132,7 @@ export function ProposeSheet({ target, visible, friendId, friendName, today, min
         </View>
       }>
       <View style={styles.session}>
-        <Icon name={sportIcon(draft.sport)} size={22} color={sport(draft.sport).base} />
+        <SportBadge sport={draft.sport} size={40} />
         <View style={styles.flex}>
           <Text variant="heading">{draft.title}</Text>
           <Text variant="callout" color="textMuted">

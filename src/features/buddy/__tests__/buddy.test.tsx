@@ -23,7 +23,7 @@ import {
 import { BUDDY_PLACE_STORAGE_KEY, CoachBuddy } from '../CoachBuddy';
 
 const mockRouter = { push: jest.fn() };
-let mockPathname = '/today';
+let mockPathname = '/week';
 let mockSession: object | null = { userId: 'u1' };
 let mockWorkouts: Partial<Workout>[] = [];
 
@@ -42,7 +42,7 @@ const workout = (patch: Partial<Workout>): Workout => ({ sport: 'run', status: '
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  mockPathname = '/today';
+  mockPathname = '/week';
   mockSession = { userId: 'u1' };
   mockWorkouts = [];
   resetBuddyLookForTests();
@@ -107,10 +107,10 @@ describe('what it wears and how it looks', () => {
 });
 
 describe('CoachBuddy', () => {
-  test('hidden when signed out, in onboarding and inside the chat it opens', () => {
+  test('hidden when signed out, in onboarding, inside the chat it opens and on Hoy, which has its own', () => {
     expect(buddyHidden('/today', false)).toBe(true);
-    expect(['/', '/talk', '/sign-in', '/onboarding', '/auth/callback'].map((path) => buddyHidden(path, true))).toEqual([true, true, true, true, true]);
-    expect(['/today', '/week', '/settings/voice', '/workout/abc'].map((path) => buddyHidden(path, true))).toEqual([false, false, false, false]);
+    expect(['/', '/today', '/talk', '/sign-in', '/onboarding', '/auth/callback'].map((path) => buddyHidden(path, true))).toEqual([true, true, true, true, true, true]);
+    expect(['/together', '/week', '/settings/voice', '/workout/abc'].map((path) => buddyHidden(path, true))).toEqual([false, false, false, false]);
   });
 
   test('a tap opens the chat with the coach, dressed for today', async () => {

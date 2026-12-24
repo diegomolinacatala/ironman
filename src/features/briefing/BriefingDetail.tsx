@@ -9,11 +9,10 @@ import { useReadiness } from '@/features/checkin/useReadiness';
 import { localNight } from '@/features/morning/morningModel';
 import { watchName } from '@/features/settings/watchBrand';
 import { readinessWord } from '@/features/today/todayModel';
-import { Button, ErrorNotice, FadeInView, Metric, Screen, Text, space } from '@/ui';
+import { Button, ErrorNotice, FadeInView, Metric, Screen, SkeletonBlocks, Text, WorkSteps, space } from '@/ui';
 import { errorMessage } from '@/lib/logger';
 
 import { afterFirstSentence, dataAttribution, firstSentence, hasSleepData, noSleepNote, paragraphsOf, sleepFacts, withoutGreeting } from './briefingModel';
-import { Skeleton } from './Skeleton';
 import { useBriefingController, type BriefingController } from './useBriefingController';
 import { useBriefingPlayer, type BriefingPlayer } from './useBriefingPlayer';
 
@@ -103,15 +102,10 @@ function PlayButton({ script, player }: { script: string; player: BriefingPlayer
   return <Button label={label} icon={player.mode === 'playing' ? 'pause' : 'play'} size="lg" fullWidth onPress={() => player.toggle(script)} />;
 }
 
-function LoadingSkeleton() {
-  return (
-    <View style={styles.report}>
-      <Skeleton height={28} width="85%" />
-      <Skeleton height={28} width="50%" />
-      <Skeleton height={16} />
-      <Skeleton height={16} width="70%" />
-    </View>
-  );
+/** One request reads the watch, the plan and writes the report: every step is in progress until it answers. */
+function PreparingReport({ ctrl }: { ctrl: BriefingController }) {
+  if (ctrl.state === 'loading') return <SkeletonBlocks label="Cargando tu informe" shape="detail" />;
+  return <WorkSteps title="Preparando tu informe" job="briefing" steps={ctrl.steps.map((label) => ({ label, state: 'active' }))} />;
 }
 
 /** Full report: generates when missing, `autoplay` reads it aloud once ready. */
@@ -163,7 +157,7 @@ export function BriefingDetail({ date, autoplay }: { date: ISODate; autoplay: bo
           <ReadyContent briefing={shown} ctrl={ctrl} player={player} attribution={attribution} />
         </FadeInView>
       ) : null}
-      {state === 'loading' || state === 'generating' || state === 'empty' || state === 'connect-watch' ? <LoadingSkeleton /> : null}
+      {state === 'loading' || state === 'generating' || state === 'empty' || state === 'connect-watch' ? <PreparingReport ctrl={ctrl} /> : null}
       {state === 'error' ? <ErrorNotice message={errorMessage(ctrl.error, 'No he podido preparar tu informe.')} onRetry={ctrl.retry} /> : null}
     </Screen>
   );

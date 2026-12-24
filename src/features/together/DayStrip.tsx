@@ -63,14 +63,14 @@ function DayPill({ day, selected, friendName, onPress }: { day: CompareDay; sele
       style={({ pressed }) => [
         styles.pill,
         {
-          backgroundColor: selected ? colors.accent : pressed ? colors.surfacePressed : colors.surface,
+          backgroundColor: selected ? colors.selected : pressed ? colors.surfacePressed : colors.surface,
           opacity: day.isPast && !selected ? 0.55 : 1,
         },
       ]}>
-      <Text variant="caption" style={{ color: selected ? colors.onAccent : day.isToday ? colors.text : colors.textMuted, fontFamily: day.isToday ? fonts.bodySemibold : undefined }}>
+      <Text variant="caption" style={{ color: selected ? colors.onSelected : day.isToday ? colors.text : colors.textMuted, fontFamily: day.isToday ? fonts.bodySemibold : undefined }}>
         {weekdayInitial(weekday)}
       </Text>
-      <Text variant="metricSmall" style={{ color: selected ? colors.onAccent : colors.text, fontFamily: fonts.numeric }}>
+      <Text variant="metricSmall" style={{ color: selected ? colors.onSelected : colors.text, fontFamily: fonts.numeric }}>
         {String(dayNumber)}
       </Text>
       <View style={styles.lanes}>
@@ -78,7 +78,7 @@ function DayPill({ day, selected, friendName, onPress }: { day: CompareDay; sele
         <Dots entries={day.theirs} />
       </View>
       {day.slots.length > 0 ? (
-        <View style={[styles.together, { backgroundColor: selected ? colors.onAccent : colors.textMuted }]} />
+        <View style={[styles.together, { backgroundColor: selected ? colors.onSelected : colors.textMuted }]} />
       ) : (
         <View style={styles.togetherSpacer} />
       )}

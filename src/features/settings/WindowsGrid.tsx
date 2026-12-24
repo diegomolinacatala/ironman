@@ -91,12 +91,12 @@ function DayRow({ day, isRest, windows, onChange }: DayRowProps) {
             style={({ pressed }) => [
               styles.cell,
               {
-                backgroundColor: isOn ? colors.accent : pressed ? colors.surfacePressed : colors.surface,
-                borderColor: isOn ? colors.accent : colors.border,
+                backgroundColor: isOn ? colors.selected : pressed ? colors.surfacePressed : colors.surface,
+                borderColor: isOn ? colors.selected : colors.border,
                 borderStyle: isRest && !isOn ? 'dashed' : 'solid',
               },
             ]}>
-            {isOn ? <Icon name="check" size={16} color={colors.onAccent} weight="bold" /> : null}
+            {isOn ? <Icon name="check" size={16} color={colors.onSelected} weight="bold" /> : null}
           </Pressable>
         );
       })}

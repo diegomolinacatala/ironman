@@ -323,7 +323,7 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 
 Shared feature components (owned by **ui-plan**, importable by others — implement exactly):
 ```ts
-// src/features/workouts/SessionHero.tsx (the session as a card filled with the sport's `deep` colour)
+// src/features/workouts/SessionHero.tsx (the session as a card filled with the sport's `fill`, on its detail and the morning report)
 // src/features/workouts/SessionRow.tsx (one line in a list: glyph, title, «1 h · 2.300 m», time or check)
 // src/features/workouts/StepGraph.tsx (blocks, one per repetition: width = time, height = intensity)
 // (they replace WorkoutCard and ComplianceDot, see docs/DESIGN.md §6)
@@ -538,10 +538,11 @@ Widget deep links: `rebufo://workout/<id>`, `rebufo://today`, `rebufo://together
 
 ## 10. UI rules (all UI agents)
 
-- Direction: **calm endurance** (2026-11 rebrand) — the binding spec is `docs/DESIGN.md`. Inter
-  everywhere (`variant` `hero/display/title/heading/body/caption/metric/...`). Navy accent
-  (`colors.accent`) only for the one primary action per screen; "today", "juntos" and selection use
-  `accentSoft` + `onAccentSoft`. Sports colour-coded via `useTheme().sport(s)` / `SportBadge`.
+- Direction: **«Pastel»** (v7, 2026-12-24), the binding spec is `docs/DESIGN.md` and the why `docs/BRAND.md`.
+  Barlow Condensed for titles and numbers, Inter for the rest. Hoy, Plan and Juntos open with a coloured
+  header (`ColorScreen`). Yellow (`colors.accent`) only as a fill for the one lead thing (action, race,
+  first place); selection and today are ink (`colors.selected`). Sports colour-coded via
+  `useTheme().sport(s)` / `SportBadge`, always with ink on `sport.fill`.
   Compliance colours only for compliance, always with an icon. Light and dark are both designed.
 - Hierarchy through scale contrast (tabular metrics, sentence-case headings), intentional rhythm
   (not uniform padding), cards with sport rails, pressed states (already in primitives), haptics.
@@ -1176,7 +1177,7 @@ Migration `20261222000100_score_stickers_league.sql` (deploy before the app). Te
 - **Nota (0–100) of a session against its plan** — `domain/score.ts` `workoutScore`: half duration (full between 80 % and 120 % of the plan, 0 at 40 % / 160 %), half execution from the coach's verdict (`review.ts`: on plan 100, easier 80, nothing logged 80, harder 60). Only planned sessions; doing more is never rewarded. The athlete's own app computes it (`integrations/effects/useScoreSync.ts`, this week and the last, whenever the stored value differs) and stores it with `set_workout_score` in `completed.score`. `list_feed` adds it to `workout_completed` payloads at read time (`payload.score`), so a later RPE or re-sync updates the feed. Known limit: no nota until the athlete's app has seen the session.
 - **Stickers** — `kudos.sticker` (`clap | fire | strong | rocket | laugh | crown`), one per person and event; `list_feed` returns `my_sticker` and `reactions` (count per sticker). A fixed set: nothing to moderate. The notification stays «te ha dado kudos», on the first reaction only.
 - **Weekly league** — `week_standings` returns counts per athlete and week (planned sessions without rest days or unplanned activities, completed, `excused` = not done on a day with an injury or illness logged, `excused_days`, mean nota). `domain/score.ts` `buildLeague` turns them into: points = 50 × done/due + 35 × mean nota + 15 × min(1, done/5), where due = planned − excused; a minimum of 3 sessions to be ranked (`short` otherwise, `excused` when injured or ill: listed last, never penalised); streak of weeks with ≥ 80 % of the plan (an excused week freezes it, one miss every 4 weeks is forgiven); delta against the athlete's own previous 4 weeks; rotating awards (most constant, best execution, most improved) only when one person stands out. Everything is relative to the own plan, so a 3-session plan competes with a 9-session one. Constants: `LEAGUE`.
-- **Where it shows** — only on Mondays: `/ranking` (`app/ranking.tsx`, full-screen modal) with a podium (`features/social/Podium.tsx`, medals, revealed from third to first; `podiumOf` in `leagueModel.ts`) and, when I am not on it, my own row under it (`myPlaceLine`, never «último»). It opens by itself the first time the athlete is on Hoy on a Monday (`useMondayRanking`, once per week via `features/today/pendingFlags.ts`, after the morning ritual, needs a friend in the league), from the Monday 09:00 local notification (`weekly_ranking`, only with friends and `notificationPrefs.social`) and from a row in Juntos that exists only that day.
+- **Where it shows** — last week's podium stands in Juntos all week (`LeaguePodium`, since 2026-12-24) and opens `/ranking` (`app/ranking.tsx`, full-screen modal) with a podium (`features/social/Podium.tsx`, medals, revealed from third to first; `podiumOf` in `leagueModel.ts`) and, when I am not on it, my own row under it (`myPlaceLine`, never «último»). It opens by itself the first time the athlete is on Hoy on a Monday (`useMondayRanking`, once per week via `features/today/pendingFlags.ts`, after the morning ritual, needs a friend in the league), from the Monday 09:00 local notification (`weekly_ranking`, only with friends and `notificationPrefs.social`) and from that podium.
 - **A feed session, opened** — a completed session of the feed is tappable: my own opens `/workout/[id]`, a friend's `/activity/[id]` with the numbers of `get_feed_activity` (everything numeric in `completed` for a `full` friend, only duration, distance and nota for `summary`, never notes). The map of the route is §32. The nota also shows next to the verdict on the athlete's own session (`workoutVerdict`).
 - **Injury follow-up** — `domain/injuryCheck.ts`: every 3 days while an `injury` life event lasts, and on its last day, Hoy asks «¿Sigues con la lesión?» (`features/events/InjuryCheckCard.tsx`). «Ya estoy bien» ends it yesterday; «3 días / 1 semana / 2 semanas más» moves its end date; then `replanForEvent` runs with the updated event and opens the proposal to review (never applied by itself).
 

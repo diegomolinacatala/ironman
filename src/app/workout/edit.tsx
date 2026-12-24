@@ -14,7 +14,7 @@ import { ModalCancel, closeModal } from '@/features/workouts/ModalClose';
 import { useAthleteTargets } from '@/features/workouts/useAthleteTargets';
 import { WorkoutForm } from '@/features/workouts/WorkoutForm';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, Loading, Screen, haptics } from '@/ui';
+import { Button, EmptyState, ErrorNotice, Screen, SkeletonBlocks, haptics } from '@/ui';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -30,7 +30,7 @@ export default function WorkoutEditScreen() {
   if (id && workout.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando entreno" />
+        <SkeletonBlocks label="Cargando entreno" shape="form" />
       </Screen>
     );
   }

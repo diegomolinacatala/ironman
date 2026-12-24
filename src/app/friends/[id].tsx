@@ -25,7 +25,7 @@ import { useTogetherWeek, type TogetherWeek } from '@/features/together/useToget
 import { VisibilityNotice } from '@/features/together/VisibilityNotice';
 import { WeekSwitcher } from '@/features/together/WeekSwitcher';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, IconButton, List, Loading, Screen, Section, useSheetTarget } from '@/ui';
+import { Button, EmptyState, ErrorNotice, IconButton, List, Screen, Section, SkeletonBlocks, useSheetTarget } from '@/ui';
 
 const WEEK_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -165,7 +165,7 @@ export default function FriendWeekScreen() {
     return (
       <Screen inSheet>
         <Stack.Screen options={headerOptions} />
-        <Loading label="Cargando" />
+        <SkeletonBlocks label="Cargando" shape="detail" />
       </Screen>
     );
   }
@@ -203,7 +203,7 @@ export default function FriendWeekScreen() {
       <Stack.Screen options={headerOptions} />
       <WeekSwitcher weekStart={weekStart} today={today} onChange={(week) => router.setParams({ week })} />
       <VisibilityNotice friendName={name} visibility={data.visibility} />
-      {data.isLoading ? <Loading label={`Comparando con ${name}`} /> : null}
+      {data.isLoading ? <SkeletonBlocks label={`Comparando con ${name}`} shape="chart" /> : null}
       {data.error ? (
         <ErrorNotice message={errorMessage(data.error, `No se ha podido cargar la semana de ${name}.`)} onRetry={data.refetch} />
       ) : null}

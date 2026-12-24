@@ -87,7 +87,7 @@ function Body({ flow, today, isDemo }: { flow: PlanImportFlow; today: string; is
     case 'mapping':
       return <ColumnMappingStep table={state.table} mapping={state.mapping} error={state.error} onColumn={(index, column) => dispatch({ type: 'setColumn', index, column })} />;
     case 'reading':
-      return <ReadingStep label={state.label} />;
+      return <ReadingStep label={state.label} ready={state.ready} />;
     case 'review':
       return (
         <PlanReview plan={state.plan} start={state.start} today={today} replace={state.replace} editing={state.editing} error={state.error} dispatch={dispatch} />

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { sportLabel } from '@/domain/labels';
-import { Icon, List, ListRow, Metric, Section, Text, complianceColor, sportIcon, space, useTheme, type IconName } from '@/ui';
+import { Icon, List, ListRow, Metric, Section, SportBadge, Text, complianceColor, space, type IconName } from '@/ui';
 
 import { formatDecimal, formatPct } from './format';
 import { WeekChart } from './WeekChart';
@@ -13,7 +13,6 @@ const BAND_ICON: Record<ComplianceBand, IconName> = { done: 'check', partial: 'i
 /** Hours by week, large: tap or drag a week to read it, then what was done and how each week complied. */
 export function StatsWeek({ weeks: all }: { weeks: readonly VolumeWeek[] }) {
   const weeks = trimLeadingEmpty(all);
-  const { sport } = useTheme();
   const currentIndex = weeks.findIndex((w) => w.isCurrent);
   const [picked, setPicked] = useState<number | null>(null);
   const shown = weeks[picked ?? (currentIndex >= 0 ? currentIndex : weeks.length - 1)];
@@ -34,8 +33,7 @@ export function StatsWeek({ weeks: all }: { weeks: readonly VolumeWeek[] }) {
               {shown.bySport.map((part) => (
                 <ListRow
                   key={part.sport}
-                  icon={sportIcon(part.sport)}
-                  iconColor={sport(part.sport).base}
+                  left={<SportBadge sport={part.sport} />}
                   title={sportLabel(part.sport)}
                   value={`${formatDecimal(part.minutes / 60, 1) || '0'} h`}
                 />

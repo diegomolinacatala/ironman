@@ -9,7 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRaces, useWorkouts } from '@/data/queries';
 import { isCurrentPeriod, periodFor, periodStats, shiftPeriod, type StatsScope } from '@/domain/periodStats';
 import type { ISODate } from '@/domain/types';
-import { EmptyState, ErrorNotice, IconButton, Loading, Segmented, Text, sectionGap, space } from '@/ui';
+import { EmptyState, ErrorNotice, IconButton, Segmented, SkeletonBlocks, Text, sectionGap, space } from '@/ui';
 import { errorMessage } from '@/lib/logger';
 
 import { SCOPE_OPTIONS } from './statsModel';
@@ -66,7 +66,7 @@ export function StatsView({ today }: { today: ISODate }) {
       </View>
 
       {workouts.isError ? <ErrorNotice message={errorMessage(workouts.error)} onRetry={() => void workouts.refetch()} /> : null}
-      {workouts.isLoading ? <Loading label="Calculando tus estadísticas" /> : null}
+      {workouts.isLoading ? <SkeletonBlocks label="Calculando tus estadísticas" shape="chart" /> : null}
       {stats && !stats.hasData ? (
         <EmptyState title={current ? 'Aún no hay entrenos en este periodo.' : 'Sin entrenos en este periodo.'} />
       ) : null}

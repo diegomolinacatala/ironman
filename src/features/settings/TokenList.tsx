@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRevokeToken, useTokens } from '@/data/queries';
 import type { PersonalToken, TokenScope } from '@/domain/types';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Card, Divider, ErrorNotice, Icon, Loading, Text, haptics, space, useTheme } from '@/ui';
+import { Button, Card, Divider, ErrorNotice, Icon, SkeletonBlocks, Text, haptics, space, useTheme } from '@/ui';
 
 import { confirmAction } from './confirm';
 import { formatRelativeTime } from './format';
@@ -22,7 +22,7 @@ export function TokenList({ scope, revokeMessage, emptyText }: TokenListProps) {
   const revoke = useRevokeToken();
   const [error, setError] = useState<string | null>(null);
 
-  if (tokens.isLoading) return <Loading label="Cargando enlaces" />;
+  if (tokens.isLoading) return <SkeletonBlocks label="Cargando enlaces" count={2} />;
   if (tokens.isError) {
     return <ErrorNotice message={errorMessage(tokens.error)} onRetry={() => void tokens.refetch()} />;
   }

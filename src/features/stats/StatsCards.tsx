@@ -8,7 +8,7 @@ import { formatDayMedium } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import type { IntensitySplit, PeriodStats, StatsPeriod } from '@/domain/periodStats';
 import type { Intensity } from '@/domain/types';
-import { Icon, Metric, ProgressRing, Text, intensityColor, radius, space, useTheme } from '@/ui';
+import { Icon, Metric, ProgressRing, SportBadge, Text, intensityColor, radius, space, useTheme } from '@/ui';
 import { continuous } from '@/ui/theme';
 
 import { formatHours } from '../progress/format';
@@ -73,7 +73,7 @@ export function ConsistencyCard({ stats }: { stats: PeriodStats }) {
   return (
     <StatCard title="Días entrenados" aside={`${stats.trainedDays} de ${stats.elapsedDays}`} accessibilityLabel={spoken}>
       <View style={styles.ringRow}>
-        <ProgressRing value={share} size={88} stroke={9} color={colors.accent}>
+        <ProgressRing value={share} size={88} stroke={9} color={colors.selected}>
           <Text variant="metricSmall">{percent(share)}</Text>
         </ProgressRing>
         <View style={styles.ringFigures}>
@@ -104,7 +104,7 @@ export function DisciplinesCard({ stats }: { stats: PeriodStats }) {
       <View style={styles.rows}>
         {stats.bySport.map((s) => (
           <View key={s.sport} style={styles.sportRow}>
-            <Icon name={s.sport} size={22} color={sport(s.sport).base} />
+            <SportBadge sport={s.sport} />
             <View style={styles.sportText}>
               <Text variant="bodyStrong">{sportLabel(s.sport)}</Text>
               <Text variant="caption" color="textMuted">
@@ -165,7 +165,6 @@ function ZoneHistogram({ split }: { split: IntensitySplit }) {
 }
 
 export function IntensityCard({ stats }: { stats: PeriodStats }) {
-  const { sport } = useTheme();
   const all = stats.intensity.find((s) => s.sport === null);
   if (!all) return null;
   const splits = [all, ...stats.intensity.filter((s) => s.sport !== null)];
@@ -175,7 +174,7 @@ export function IntensityCard({ stats }: { stats: PeriodStats }) {
       {splits.map((split) => (
         <View key={split.sport ?? 'all'} style={styles.intensityBlock}>
           <View style={styles.intensityHead}>
-            {split.sport ? <Icon name={split.sport} size={18} color={sport(split.sport).base} /> : null}
+            {split.sport ? <SportBadge sport={split.sport} size={28} /> : null}
             <Text variant="bodyStrong" style={styles.flex}>
               {split.sport ? sportLabel(split.sport) : 'Todo'}
             </Text>
@@ -236,7 +235,7 @@ export function EasyRunsCard({ stats, previous }: { stats: PeriodStats; previous
 // ---------------------------------------------------------------------------
 
 export function RecordsCard({ stats }: { stats: PeriodStats }) {
-  const { sport, colors } = useTheme();
+  const { colors } = useTheme();
   if (stats.records.length === 0) return null;
   const spoken = `Récords: ${stats.records.map((r) => `${r.label}, ${r.value}, ${formatDayMedium(r.date)}`).join('; ')}.`;
   return (
@@ -244,7 +243,7 @@ export function RecordsCard({ stats }: { stats: PeriodStats }) {
       <View style={styles.recordGrid}>
         {stats.records.map((r) => (
           <View key={r.key} style={[styles.record, { backgroundColor: colors.surfaceAlt }]}>
-            <Icon name={r.sport} size={18} color={sport(r.sport).base} />
+            <SportBadge sport={r.sport} size={28} />
             <Text variant="metricSmall">{r.value}</Text>
             <Text variant="caption" color="textMuted" numberOfLines={2}>
               {`${r.label} · ${formatDayMedium(r.date)}`}

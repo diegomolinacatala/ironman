@@ -10,7 +10,10 @@ export interface PhaseTimelineProps {
   phaseName: string;
 }
 
-/** Base to Carrera as one thin bar; past phases in ink, the current one full, the rest faint. Only the current phase is named. */
+/** Ink strength on the yellow sign: done, now and still to come. */
+const PHASE_OPACITY = { past: 0.45, current: 1, next: 0.18 } as const;
+
+/** Base to Carrera as one thin bar on the race sign; the current phase in full ink. Only the current phase is named. */
 export function PhaseTimeline({ phase, phaseName }: PhaseTimelineProps) {
   const { colors } = useTheme();
   const current = timelineIndex(phase);
@@ -30,13 +33,13 @@ export function PhaseTimeline({ phase, phaseName }: PhaseTimelineProps) {
               testID={isCurrent ? 'phase-current' : undefined}
               style={[
                 styles.segment,
-                { flex: step.weight, backgroundColor: isCurrent || isPast ? colors.text : colors.surfaceAlt, opacity: isPast ? 0.4 : 1 },
+                { flex: step.weight, backgroundColor: colors.onAccent, opacity: PHASE_OPACITY[isCurrent ? 'current' : isPast ? 'past' : 'next'] },
               ]}
             />
           );
         })}
       </View>
-      <Text variant="caption" color="textMuted">
+      <Text variant="caption" color="onAccent">
         {phaseName}
       </Text>
     </View>

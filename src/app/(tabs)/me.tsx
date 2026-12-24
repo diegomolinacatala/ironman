@@ -32,9 +32,9 @@ import {
   ErrorNotice,
   List,
   ListRow,
-  Loading,
   Screen,
   Section,
+  SkeletonBlocks,
   Text,
   space,
   useAppearancePreference,
@@ -80,7 +80,7 @@ export default function MeScreen() {
   if (profile.isLoading) {
     return (
       <Screen title="Tú" contentStyle={contentStyle}>
-        <Loading label="Cargando tu perfil" />
+        <SkeletonBlocks label="Cargando tu perfil" shape="detail" />
       </Screen>
     );
   }

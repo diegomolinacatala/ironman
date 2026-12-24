@@ -1,6 +1,7 @@
 /**
- * Juntos: who do I train with? Requests and invites to answer, friends, what is coming up,
- * races in common, on Mondays the way to last week's podium, and the latest activity (§7). No folds.
+ * Juntos: who do I train with? The next quedada on the header; under it requests and invites to
+ * answer, friends, what comes after, last week's podium, races in common and the latest activity
+ * (§7). No folds.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 
@@ -9,16 +10,17 @@ import { useFeed, useFriends, useJointSessions, useNotifications, useOpenJointSe
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { FeedSection } from '@/features/social/FeedSection';
 import { FriendRequestRow } from '@/features/social/FriendRequestRow';
-import { LeagueRow } from '@/features/social/LeagueSection';
+import { LeaguePodium } from '@/features/social/LeagueSection';
 import { splitFriends } from '@/features/social/friendModel';
 import { NoFriendsState } from '@/features/social/NoFriendsState';
 import { NotificationsBell } from '@/features/social/NotificationsBell';
 import { FriendsRow, InvitesList, RacesSection, UpcomingSection, openRange, upcomingJointRange } from '@/features/together/JuntosSections';
 import { splitSessions } from '@/features/together/jointModel';
 import { openJointNew } from '@/features/together/navigation';
+import { TogetherHeader } from '@/features/together/TogetherHeader';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
-import { ErrorNotice, List, Loading, Screen, Section } from '@/ui';
+import { ColorScreen, ErrorNotice, List, Section, SkeletonBlocks } from '@/ui';
 
 const goAdd = () => router.push('/friends/add');
 
@@ -39,7 +41,12 @@ export default function TogetherScreen() {
   const invitee = picked ?? (accepted.length === 1 ? accepted[0] : undefined);
   const bottomPadding = useTabBottomPadding();
   const hasFriends = accepted.length > 0;
-  const hasInvites = splitSessions(joint.data, myId, today).invites.length > 0;
+  const { invites, upcoming } = splitSessions(joint.data, myId, today);
+  const hasInvites = invites.length > 0;
+  const next = upcoming[0] ?? null;
+  // With no quedada ahead the header itself offers to propose one; if they failed to load, «Próximas» does.
+  const headerProposes = !next && !joint.error;
+  const propose = () => openJointNew(invitee ? { friendId: invitee.profile.id } : {});
 
   const onRefresh = () => {
     void friends.refetch();
@@ -50,13 +57,19 @@ export default function TogetherScreen() {
   };
 
   return (
-    <Screen
+    <ColorScreen
       title="Juntos"
+      tone="run"
       headerRight={<NotificationsBell />}
+      header={
+        hasFriends && joint.data && (next || headerProposes) ? (
+          <TogetherHeader next={next} myId={myId} today={today} onPropose={propose} isQuiet={hasInvites || incoming.length > 0} />
+        ) : null
+      }
       onRefresh={onRefresh}
       refreshing={friends.isRefetching || feed.isRefetching || joint.isRefetching}
       contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
-      {friends.isLoading ? <Loading label="Cargando amigos" /> : null}
+      {friends.isLoading ? <SkeletonBlocks label="Cargando amigos" /> : null}
       {friends.error ? (
         <ErrorNotice
           message={errorMessage(friends.error, 'No se han podido cargar tus amigos.')}
@@ -86,15 +99,11 @@ export default function TogetherScreen() {
         </Section>
       ) : null}
       {hasFriends ? (
-        <UpcomingSection
-          myId={myId}
-          today={today}
-          onPropose={() => openJointNew(invitee ? { friendId: invitee.profile.id } : {})}
-        />
+        <UpcomingSection myId={myId} today={today} leadId={next?.id ?? null} onPropose={headerProposes ? undefined : propose} />
       ) : null}
+      {hasFriends ? <LeaguePodium today={today} myId={myId} /> : null}
       {hasFriends ? <RacesSection today={today} /> : null}
-      {hasFriends ? <LeagueRow today={today} /> : null}
       {hasFriends ? <FeedSection myId={myId} today={today} /> : null}
-    </Screen>
+    </ColorScreen>
   );
 }

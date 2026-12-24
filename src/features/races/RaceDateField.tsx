@@ -3,7 +3,8 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { formatDayLong, parseISODate, toISODate } from '@/domain/dates';
 import type { ISODate } from '@/domain/types';
-import { Text, TextField, fonts, radius, space, useTheme } from '@/ui';
+import { TypedDateField } from '@/features/workouts/DateField';
+import { Text, fonts, radius, space, useTheme } from '@/ui';
 
 export interface RaceDateFieldProps {
   value: ISODate;
@@ -12,7 +13,7 @@ export interface RaceDateFieldProps {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** iOS: native compact date picker. Web/other: typed YYYY-MM-DD. */
+/** iOS: native compact date picker. Web/other: typed. */
 export function RaceDateField({ value, onChange }: RaceDateFieldProps) {
   const { colors, isDark } = useTheme();
   const valid = DATE_RE.test(value);
@@ -33,7 +34,7 @@ export function RaceDateField({ value, onChange }: RaceDateFieldProps) {
             display="compact"
             locale="es-ES"
             themeVariant={isDark ? 'dark' : 'light'}
-            accentColor={colors.accent}
+            accentColor={colors.accentInk}
             onValueChange={(_event, date) => onChange(toISODate(date))}
             accessibilityLabel="Fecha de la carrera"
           />
@@ -42,19 +43,8 @@ export function RaceDateField({ value, onChange }: RaceDateFieldProps) {
     );
   }
 
-  return (
-    <TextField
-      label="Fecha"
-      value={value}
-      onChangeText={(text) => onChange(text.trim())}
-      placeholder="AAAA-MM-DD"
-      autoCapitalize="none"
-      autoCorrect={false}
-      maxLength={10}
-      hint={valid ? formatDayLong(value) : 'Formato AAAA-MM-DD, por ejemplo 2027-05-16'}
-      accessibilityLabel="Fecha de la carrera"
-    />
-  );
+  // Text it cannot read reaches the form, which refuses to save it: the old date must not go in its place.
+  return <TypedDateField label="Fecha" value={value} onChange={onChange} guess="next" keepUnreadable accessibilityLabel="Fecha de la carrera" />;
 }
 
 const styles = StyleSheet.create({

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ISODate, UUID } from '@/domain/types';
 import { useFeed, useProfile } from '@/data/queries';
 import { errorMessage } from '@/lib/logger';
-import { ErrorNotice, List, Loading, Section, Text } from '@/ui';
+import { ErrorNotice, List, Section, SkeletonBlocks, Text } from '@/ui';
 
 import { FeedItemRow } from './FeedItemRow';
 
@@ -20,7 +20,7 @@ export function FeedSection({ myId, today }: { myId: UUID | null; today: ISODate
   const more = !expanded && items.length > VISIBLE ? { label: 'Ver más', onPress: () => setExpanded(true) } : undefined;
   return (
     <Section title="Actividad" action={more}>
-      {feed.isLoading ? <Loading label="Cargando actividad" /> : null}
+      {feed.isLoading ? <SkeletonBlocks label="Cargando actividad" /> : null}
       {feed.error ? (
         <ErrorNotice message={errorMessage(feed.error, 'No se ha podido cargar la actividad.')} onRetry={() => void feed.refetch()} />
       ) : null}

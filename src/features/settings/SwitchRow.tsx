@@ -16,12 +16,15 @@ export interface SwitchRowProps {
   children?: ReactNode;
 }
 
-/** A list row with a title and a switch. Lives inside a `List`: it brings its own padding. */
+/** White in both schemes, as the native iOS thumb. */
+const THUMB = '#FFFFFF';
+
+/** A list row with a title and a switch (green when on, as in iOS). Lives inside a `List`: it brings its own padding. */
 export function SwitchRow({ icon, title, subtitle, value, onChange, disabled, children }: SwitchRowProps) {
   const { colors } = useTheme();
   // iOS keeps its native white thumb; react-native-web ignores thumbColor for "on" and uses its own props.
-  const thumbColor = Platform.OS === 'ios' ? undefined : value ? colors.onAccent : colors.surface;
-  const webColors = Platform.OS === 'web' ? { activeThumbColor: colors.onAccent, activeTrackColor: colors.accent } : {};
+  const thumbColor = Platform.OS === 'ios' ? undefined : THUMB;
+  const webColors = Platform.OS === 'web' ? { activeThumbColor: THUMB, activeTrackColor: colors.success } : {};
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
@@ -42,7 +45,7 @@ export function SwitchRow({ icon, title, subtitle, value, onChange, disabled, ch
             haptics.tap();
             onChange(next);
           }}
-          trackColor={{ false: colors.borderStrong, true: colors.accent }}
+          trackColor={{ false: colors.borderStrong, true: colors.success }}
           thumbColor={thumbColor}
           ios_backgroundColor={colors.borderStrong}
           {...webColors}

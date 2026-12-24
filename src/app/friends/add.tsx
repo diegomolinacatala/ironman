@@ -16,7 +16,7 @@ import { UsernameCard } from '@/features/social/UsernameCard';
 import { FormScreen } from '@/features/workouts/FormScreen';
 import { ModalCancel } from '@/features/workouts/ModalClose';
 import { errorMessage } from '@/lib/logger';
-import { ErrorNotice, List, Loading, Section, Text, TextField, space } from '@/ui';
+import { ErrorNotice, List, Section, SkeletonBlocks, Text, TextField, space } from '@/ui';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_QUERY = 2;
@@ -27,14 +27,8 @@ function SearchResults({ query }: { query: string }) {
   const search = useProfileSearch(query);
   const trimmed = query.trim().replace(/^@/, '');
 
-  if (trimmed.length < MIN_QUERY) {
-    return (
-      <Text variant="callout" color="textMuted">
-        Mínimo {MIN_QUERY} letras
-      </Text>
-    );
-  }
-  if (search.isLoading) return <Loading label="Buscando" />;
+  if (trimmed.length < MIN_QUERY) return null;
+  if (search.isLoading) return <SkeletonBlocks label="Buscando" count={2} />;
   if (search.error) {
     return <ErrorNotice message={errorMessage(search.error, 'No se ha podido buscar.')} onRetry={() => void search.refetch()} />;
   }
@@ -78,7 +72,7 @@ export default function AddFriendScreen() {
           returnKeyType="search"
           accessibilityLabel="Buscar amigos por usuario o nombre"
         />
-        {debounced === searchTerm ? <SearchResults query={debounced} /> : <Loading label="Buscando" />}
+        {debounced === searchTerm ? <SearchResults query={debounced} /> : <SkeletonBlocks label="Buscando" count={2} />}
       </View>
 
       {friends.error ? (
@@ -104,7 +98,7 @@ export default function AddFriendScreen() {
           </List>
         </Section>
       ) : null}
-      {profile.isLoading ? <Loading /> : null}
+      {profile.isLoading ? <SkeletonBlocks label="Cargando tu usuario" count={1} /> : null}
       {profile.data ? <UsernameCard username={profile.data.username} /> : null}
       {profile.error ? (
         <ErrorNotice message={errorMessage(profile.error, 'No se ha podido cargar tu perfil.')} onRetry={() => void profile.refetch()} />

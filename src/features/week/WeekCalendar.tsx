@@ -7,7 +7,7 @@ import { lifeEventLabel } from '@/domain/labels';
 import type { ISODate, JointSession, LifeEvent, Workout } from '@/domain/types';
 import { lifeEventIcon } from '@/features/events/kinds';
 import { displayDurationMin, workoutA11yLabel } from '@/features/workouts/format';
-import { Icon, Text, fonts, radius, readableTextOn, space, useTheme } from '@/ui';
+import { Icon, Text, fonts, radius, space, useTheme } from '@/ui';
 
 import {
   clock,
@@ -162,11 +162,11 @@ function DayHead({ day, initial, today }: { day: CalendarDayInput; initial: stri
   ].join('. ');
   return (
     <View style={styles.dayHead} accessible accessibilityLabel={label} testID={isToday ? 'day-today' : undefined}>
-      <Text variant="caption" color={isToday ? 'accentInk' : 'textMuted'}>
+      <Text variant="caption" color={isToday ? 'text' : 'textMuted'}>
         {initial}
       </Text>
-      <View style={[styles.dateBadge, isToday && { backgroundColor: colors.accent }]}>
-        <Text variant="callout" style={[styles.dateText, { color: isToday ? colors.onAccent : isPast ? colors.textMuted : colors.text }]}>
+      <View style={[styles.dateBadge, isToday && { backgroundColor: colors.selected }]}>
+        <Text variant="callout" style={[styles.dateText, { color: isToday ? colors.onSelected : isPast ? colors.textMuted : colors.text }]}>
           {String(Number(day.date.slice(8, 10)))}
         </Text>
       </View>
@@ -194,7 +194,6 @@ interface SessionBlockProps {
 
 function SessionBlock({ block, top, height, columnWidth, isKey, isPast, partnerName, onLongPress }: SessionBlockProps) {
   const theme = useTheme();
-  const { colors } = theme;
   const { workout: w } = block;
   const sport = theme.sport(w.sport);
   const laneWidth = columnWidth / block.lanes;
@@ -202,7 +201,8 @@ function SessionBlock({ block, top, height, columnWidth, isKey, isPast, partnerN
   const skipped = w.status === 'skipped';
   const done = w.status === 'completed';
   const missed = isPast && w.status === 'planned';
-  const ink = readableTextOn(sport.base);
+  // A skipped session steps back to a tint: fading the fill would sink its ink at night.
+  const ink = skipped ? theme.colors.textMuted : theme.colors.onFill;
   const showTitle = width >= TITLE_MIN_WIDTH && height >= 40;
   // Real duration (a session crossing midnight is clipped on the grid, not in what we say).
   const minutes = displayDurationMin(w);
@@ -228,9 +228,9 @@ function SessionBlock({ block, top, height, columnWidth, isKey, isPast, partnerN
           height,
           left: block.lane * laneWidth + 1.5,
           width,
-          backgroundColor: sport.base,
-          borderColor: sport.base,
-          opacity: skipped ? 0.4 : pressed ? 0.75 : 1,
+          backgroundColor: skipped ? sport.tint : sport.fill,
+          borderColor: sport.deep,
+          opacity: pressed ? 0.75 : 1,
         },
         block.estimated ? styles.estimated : isKey ? styles.keyBorder : null,
       ]}>
@@ -256,6 +256,8 @@ function SessionBlock({ block, top, height, columnWidth, isKey, isPast, partnerN
 function UntimedPill({ workout: w, isKey, partnerName, onLongPress }: { workout: Workout; isKey: boolean; partnerName: string | null; onLongPress: () => void }) {
   const theme = useTheme();
   const sport = theme.sport(w.sport);
+  const skipped = w.status === 'skipped';
+  const ink = skipped ? theme.colors.textMuted : theme.colors.onFill;
   return (
     <Pressable
       accessibilityRole="button"
@@ -264,10 +266,10 @@ function UntimedPill({ workout: w, isKey, partnerName, onLongPress }: { workout:
       onLongPress={onLongPress}
       style={({ pressed }) => [
         styles.pill,
-        { backgroundColor: sport.base, opacity: w.status === 'skipped' ? 0.4 : pressed ? 0.75 : 1 },
+        { backgroundColor: skipped ? sport.tint : sport.fill, opacity: pressed ? 0.75 : 1 },
       ]}>
-      <Icon name={w.sport} size={12} color={readableTextOn(sport.base)} />
-      {isKey ? <Icon name="star" size={9} color={readableTextOn(sport.base)} weight="bold" /> : null}
+      <Icon name={w.sport} size={12} color={ink} />
+      {isKey ? <Icon name="star" size={9} color={ink} weight="bold" /> : null}
     </Pressable>
   );
 }

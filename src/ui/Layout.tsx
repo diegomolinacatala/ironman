@@ -267,31 +267,30 @@ export interface MetricProps {
   label?: string;
   size?: 'large' | 'small';
   align?: 'left' | 'center';
-  /** Colour of the number: `text` (default) or `onDeep` (white, for the session hero). */
-  tone?: 'text' | 'onDeep';
+  /** Colour of the number: `text` (default) or `onFill` (ink, for a card filled with the sport colour). */
+  tone?: 'text' | 'onFill';
 }
 
-const WHITE = '#FFFFFF';
-
-/** Number + unit + small label, tabular (Barlow). */
+/** Number + unit + small label, tabular (Barlow Condensed). */
 export function Metric({ value, unit, label, size = 'large', align = 'left', tone = 'text' }: MetricProps) {
   const center = align === 'center';
-  const deep = tone === 'onDeep';
+  const { colors } = useTheme();
+  const onFill = tone === 'onFill' ? { color: colors.onFill } : undefined;
   const spoken = [value, unit, label].filter((part) => part !== undefined && part !== '').join(' ');
   return (
     <View accessible accessibilityLabel={spoken} style={center ? styles.metricCenter : undefined}>
       <View style={styles.metricLine}>
-        <Text variant={size === 'large' ? 'metric' : 'metricSmall'} style={deep ? { color: WHITE } : undefined}>
+        <Text variant={size === 'large' ? 'metric' : 'metricSmall'} style={onFill}>
           {value}
         </Text>
         {unit ? (
-          <Text variant="callout" color="textMuted" style={[styles.metricUnit, deep && { color: WHITE, opacity: 0.8 }]}>
+          <Text variant="callout" color="textMuted" style={[styles.metricUnit, onFill]}>
             {unit}
           </Text>
         ) : null}
       </View>
       {label ? (
-        <Text variant="caption" color="textMuted" style={deep ? { color: WHITE, opacity: 0.8 } : undefined}>
+        <Text variant="caption" color="textMuted" style={onFill}>
           {label}
         </Text>
       ) : null}
@@ -312,12 +311,12 @@ export function Avatar({ name, size = 36, color }: { name: string; size?: number
       accessibilityLabel={name}
       style={[
         styles.avatar,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? colors.accentSoft },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? colors.avatar },
       ]}>
       <Text
         variant="bodyStrong"
         maxFontSizeMultiplier={1}
-        style={{ color: color ? readableTextOn(color) : colors.onAccentSoft, fontSize: size * 0.4, lineHeight: size * 0.5 }}>
+        style={{ color: color ? readableTextOn(color) : colors.text, fontSize: size * 0.4, lineHeight: size * 0.5 }}>
         {initials || '?'}
       </Text>
     </View>
@@ -347,7 +346,7 @@ export function ProgressBar({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}
       style={{ height, borderRadius: height / 2, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
       <Animated.View
-        style={[{ width: '100%', height, borderRadius: height / 2, backgroundColor: color ?? colors.accent, transformOrigin: 'left' }, fill]}
+        style={[{ width: '100%', height, borderRadius: height / 2, backgroundColor: color ?? colors.selected, transformOrigin: 'left' }, fill]}
       />
     </View>
   );
@@ -378,7 +377,7 @@ export function ProgressRing({
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={color ?? colors.accent}
+          stroke={color ?? colors.selected}
           strokeWidth={stroke}
           fill="none"
           strokeDasharray={`${c} ${c}`}

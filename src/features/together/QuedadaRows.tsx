@@ -6,9 +6,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useJoinJointSession, useRespondJointSession } from '@/data/queries';
 import { formatDayLabel, formatDuration } from '@/domain/dates';
 import type { ISODate, JointSession, UUID } from '@/domain/types';
+import { showNotice } from '@/features/social/confirm';
 import { firstName } from '@/features/social/friendModel';
 import { errorMessage, logger } from '@/lib/logger';
-import { Avatar, Button, Icon, Text, haptics, space, sportIcon, useTheme } from '@/ui';
+import { Avatar, Button, SportBadge, Text, haptics, space } from '@/ui';
 
 import { isPendingInviteForMe, otherParticipants } from './jointModel';
 
@@ -31,7 +32,6 @@ interface BodyProps {
 }
 
 function RowBody({ session, second, right, label }: BodyProps) {
-  const { sport } = useTheme();
   return (
     <View style={styles.row}>
       <Pressable
@@ -42,7 +42,7 @@ function RowBody({ session, second, right, label }: BodyProps) {
           openSession(session.id);
         }}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-        <Icon name={sportIcon(session.sport)} size={22} color={sport(session.sport).base} />
+        <SportBadge sport={session.sport} />
         <View style={styles.text}>
           <Text variant="body" numberOfLines={2}>
             {session.title}
@@ -57,49 +57,33 @@ function RowBody({ session, second, right, label }: BodyProps) {
   );
 }
 
-function answerError(e: unknown): string {
-  logger.warn('joint answer failed', e);
-  return errorMessage(e, 'No se ha podido responder.');
-}
-
 /** Invite waiting for my answer: «No» and «Aceptar» at the right. */
 export function InviteRow({ session, myId, today }: { session: JointSession; myId: UUID | null; today: ISODate }) {
   const respond = useRespondJointSession();
-  const [pending, setPending] = useState<'accept' | 'decline' | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const organizer = otherParticipants(session, myId).find((p) => p.userId === session.organizerId);
   const answer = async (accept: boolean) => {
-    setPending(accept ? 'accept' : 'decline');
-    setError(null);
     try {
       await respond.mutateAsync({ id: session.id, accept });
       if (accept) haptics.success();
     } catch (e) {
-      setError(answerError(e));
-    } finally {
-      setPending(null);
+      logger.warn('joint answer failed', e);
+      // The invite left at once and has come back: a notice, because this copy of the row is gone.
+      showNotice('No se ha podido responder', errorMessage(e));
     }
   };
   const second = [whenLine(session, today), organizer ? firstName(organizer.displayName) : null].filter(Boolean).join(' · ');
   return (
-    <View>
-      <RowBody
-        session={session}
-        second={second}
-        label={`Invitación: ${session.title}, ${second}`}
-        right={
-          <View style={styles.actions}>
-            <Button label="No" variant="secondary" size="sm" onPress={() => void answer(false)} loading={pending === 'decline'} disabled={pending !== null} />
-            <Button label="Aceptar" size="sm" onPress={() => void answer(true)} loading={pending === 'accept'} disabled={pending !== null} />
-          </View>
-        }
-      />
-      {error ? (
-        <Text variant="caption" color="danger" accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-    </View>
+    <RowBody
+      session={session}
+      second={second}
+      label={`Invitación: ${session.title}, ${second}`}
+      right={
+        <View style={styles.actions}>
+          <Button label="No" variant="secondary" size="sm" onPress={() => void answer(false)} disabled={respond.isPending} />
+          <Button label="Aceptar" size="sm" onPress={() => void answer(true)} disabled={respond.isPending} />
+        </View>
+      }
+    />
   );
 }
 
@@ -116,12 +100,16 @@ function Faces({ session, myId }: { session: JointSession; myId: UUID | null }) 
   );
 }
 
+/** Nobody has said yes yet to a quedada that is not waiting for my own answer. */
+export function isUnconfirmed(session: JointSession, myId: UUID | null): boolean {
+  return session.status === 'proposed' && !isPendingInviteForMe(session, myId);
+}
+
 /** Upcoming quedada: sport glyph, title, day and time with who comes, faces at the right. */
 export function UpcomingRow({ session, myId, today }: { session: JointSession; myId: UUID | null; today: ISODate }) {
   const others = otherParticipants(session, myId).filter((p) => p.status !== 'declined');
   const who = others.map((p) => firstName(p.displayName)).join(', ');
-  const pendingMine = session.status === 'proposed' && !isPendingInviteForMe(session, myId);
-  const second = [whenLine(session, today), who || 'Solo tú', pendingMine ? 'sin confirmar' : null].filter(Boolean).join(' · ');
+  const second = [whenLine(session, today), who || 'Solo tú', isUnconfirmed(session, myId) ? 'sin confirmar' : null].filter(Boolean).join(' · ');
   return <RowBody session={session} second={second} label={`${session.title}, ${second}`} right={<Faces session={session} myId={myId} />} />;
 }
 

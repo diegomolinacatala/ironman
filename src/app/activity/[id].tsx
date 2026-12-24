@@ -8,7 +8,7 @@ import { activityStats, planLine } from '@/features/social/activityModel';
 import { RouteMap } from '@/features/workouts/RouteMap';
 import { errorMessage } from '@/lib/logger';
 import { useToday } from '@/lib/useToday';
-import { EmptyState, ErrorNotice, Loading, Metric, Screen, Text, space } from '@/ui';
+import { EmptyState, ErrorNotice, Metric, Screen, SkeletonBlocks, Text, space } from '@/ui';
 
 /**
  * /activity/[id]: a friend's completed session, opened from the feed, with every number they
@@ -23,7 +23,7 @@ export default function ActivityScreen() {
   if (query.isLoading) {
     return (
       <Screen scroll={false}>
-        <Loading label="Cargando actividad" />
+        <SkeletonBlocks label="Cargando actividad" shape="detail" />
       </Screen>
     );
   }

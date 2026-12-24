@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useProfile } from '@/data/queries';
 import type { Profile } from '@/domain/types';
 import { errorMessage } from '@/lib/logger';
-import { EmptyState, ErrorNotice, Loading, Screen } from '@/ui';
+import { EmptyState, ErrorNotice, Screen, SkeletonBlocks } from '@/ui';
 
 /**
  * Loads the profile and renders the loading / error / empty states for
@@ -14,7 +14,7 @@ export function ProfileGate({ children }: { children: (profile: Profile) => Reac
   if (profile.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando" />
+        <SkeletonBlocks label="Cargando" shape="form" />
       </Screen>
     );
   }

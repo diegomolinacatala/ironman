@@ -9,6 +9,8 @@ type ColorToken =
   | 'accentInk'
   | 'onAccent'
   | 'onAccentSoft'
+  | 'onSelected'
+  | 'onFill'
   | 'inverseText'
   | 'success'
   | 'warning'

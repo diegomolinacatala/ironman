@@ -15,8 +15,8 @@ export default function TabsLayout() {
   return (
     <NativeTabs
       backgroundColor={colors.bg}
-      tintColor={colors.accent}
-      labelStyle={{ selected: { color: colors.accent } }}
+      tintColor={colors.navActive}
+      labelStyle={{ selected: { color: colors.navActive } }}
       minimizeBehavior="never">
       <NativeTabs.Trigger name="together">
         <NativeTabs.Trigger.Label>Juntos</NativeTabs.Trigger.Label>

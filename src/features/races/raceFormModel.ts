@@ -36,6 +36,11 @@ export function formPrep(state: Pick<RaceFormState, 'priority' | 'prep'>): RaceP
   return racePrepOf(state);
 }
 
+/** The preparation recommended for a B/C race: what the plan does when nothing is chosen. */
+export function recommendedPrep(priority: RacePriority): RacePrep | null {
+  return racePrepOf({ priority, prep: null });
+}
+
 export function prepHint(prep: RacePrep): string {
   return PREP_OPTIONS.find((o) => o.value === prep)?.hint ?? '';
 }

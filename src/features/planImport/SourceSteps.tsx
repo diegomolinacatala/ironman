@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { planColumnLabel, PLAN_COLUMNS } from '@/domain/planImportTable';
 import type { ColumnMapping, PlanColumn, TableParse } from '@/domain/planImportTable';
-import { Card, Chip, ErrorNotice, Loading, Stack, Text, TextField, space } from '@/ui';
+import { Card, Chip, ErrorNotice, Stack, Text, TextField, WorkSteps, space } from '@/ui';
 
 export function PasteTextStep({ text, error, onText }: { text: string; error: string | null; onText: (text: string) => void }) {
   return (
@@ -60,8 +60,17 @@ export function GarminInfo() {
   );
 }
 
-export function ReadingStep({ label }: { label: string }) {
-  return <Loading label={label} />;
+export function ReadingStep({ label, ready }: { label: string; ready: string | null }) {
+  return (
+    <WorkSteps
+      title={label}
+      job="planImport"
+      steps={[
+        ready ? { label: ready, state: 'done' } : { label: 'Descargar el calendario', state: 'active' },
+        { label: 'Buscar las sesiones', state: ready ? 'active' : 'pending' },
+      ]}
+    />
+  );
 }
 
 const PREVIEW_ROWS = 3;

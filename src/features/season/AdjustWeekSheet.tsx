@@ -5,7 +5,7 @@ import type { SeasonWeek } from '@/domain/season';
 import type { WeekPlanKind } from '@/domain/types';
 import { FormLabel } from '@/features/workouts/FormLabel';
 import { SheetModal } from '@/features/workouts/SheetModal';
-import { Button, ErrorNotice, Icon, Segmented, Stepper, Text, TextField, haptics, radius, space, useTheme } from '@/ui';
+import { Button, ErrorNotice, Icon, RecommendedTag, Segmented, Stepper, Text, TextField, haptics, radius, space, useTheme } from '@/ui';
 
 import {
   ADJUST_OPTIONS,
@@ -14,6 +14,7 @@ import {
   NOTE_MAX,
   autoMinutes,
   initialAdjustForm,
+  recommendedKind,
   stepMinutes,
   toWeekPlanDraft,
   type AdjustContext,
@@ -101,7 +102,7 @@ function AdjustWeekModal({ visible, week, context, onClose }: AdjustWeekModalPro
 
   return (
     <SheetModal visible={visible} onClose={close} overline={weekCaption(week)} title="Ajustar semana" footer={footer}>
-      <KindOptions value={form.kind} minutes={form.hoursMode === 'auto' ? minutesByKind : null} onChange={(kind) => update({ kind })} />
+      <KindOptions value={form.kind} recommended={recommendedKind(week)} minutes={form.hoursMode === 'auto' ? minutesByKind : null} onChange={(kind) => update({ kind })} />
       <HoursField form={form} auto={minutesByKind[form.kind]} onChange={update} />
       <TextField
         label="Nota (opcional)"
@@ -119,12 +120,14 @@ function AdjustWeekModal({ visible, week, context, onClose }: AdjustWeekModalPro
 
 interface KindOptionsProps {
   value: WeekPlanKind;
+  /** What the season gives this week; null once the athlete has changed it. */
+  recommended: WeekPlanKind | null;
   /** Hours the plan gives each option; null while the athlete sets the hours. */
   minutes: Record<WeekPlanKind, number> | null;
   onChange: (kind: WeekPlanKind) => void;
 }
 
-function KindOptions({ value, minutes, onChange }: KindOptionsProps) {
+function KindOptions({ value, recommended, minutes, onChange }: KindOptionsProps) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Tipo de semana" style={styles.options}>
       {ADJUST_OPTIONS.map((option) => (
@@ -132,6 +135,7 @@ function KindOptions({ value, minutes, onChange }: KindOptionsProps) {
           key={option.kind}
           option={option}
           selected={option.kind === value}
+          recommended={option.kind === recommended}
           minutes={minutes ? minutes[option.kind] : null}
           onPress={() => onChange(option.kind)}
         />
@@ -143,18 +147,19 @@ function KindOptions({ value, minutes, onChange }: KindOptionsProps) {
 interface KindOptionProps {
   option: AdjustOption;
   selected: boolean;
+  recommended: boolean;
   minutes: number | null;
   onPress: () => void;
 }
 
-function KindOption({ option, selected, minutes, onPress }: KindOptionProps) {
+function KindOption({ option, selected, recommended, minutes, onPress }: KindOptionProps) {
   const { colors } = useTheme();
   const spoken = minutes === null ? option.label : `${option.label}, ${spokenHours(minutes)}`;
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={`${spoken}. ${option.help}`}
+      accessibilityLabel={`${spoken}. ${option.help}${recommended ? ' Recomendado.' : ''}`}
       onPress={() => {
         haptics.tap();
         onPress();
@@ -163,6 +168,7 @@ function KindOption({ option, selected, minutes, onPress }: KindOptionProps) {
       <Text variant={selected ? 'bodyStrong' : 'body'} style={styles.optionText}>
         {option.label}
       </Text>
+      {recommended ? <RecommendedTag /> : null}
       {minutes !== null ? (
         <Text variant="callout" color="textMuted" style={styles.tabular}>
           {formatSeasonHours(minutes)}

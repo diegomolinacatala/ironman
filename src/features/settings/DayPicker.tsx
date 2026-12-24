@@ -15,15 +15,15 @@ export interface DayPickerProps {
   onToggle: (day: Weekday) => void;
   /** Days shown disabled (e.g. the rest day for long sessions). */
   disabledDays?: readonly Weekday[];
-  /** Selected colour (defaults to the accent; e.g. the swim colour for pool days). */
+  /** Selected colour (defaults to `selected`; e.g. the swim colour for pool days). */
   color?: string;
 }
 
 /** Seven round toggles, one per weekday (Mon → Sun). */
 export function DayPicker({ label, hint, selected, onToggle, disabledDays = [], color }: DayPickerProps) {
   const { colors } = useTheme();
-  const activeBg = color ?? colors.accent;
-  const activeFg = color ? readableTextOn(color) : colors.onAccent;
+  const activeBg = color ?? colors.selected;
+  const activeFg = color ? readableTextOn(color) : colors.onSelected;
   return (
     <View style={styles.wrap}>
       <FormLabel>{label}</FormLabel>

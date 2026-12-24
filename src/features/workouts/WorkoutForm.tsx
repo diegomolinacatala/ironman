@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatDuration } from '@/domain/dates';
 import { targetSummary } from '@/domain/prescription';
 import type { RaceDistance, Thresholds } from '@/domain/types';
-import { Chip, Stepper, Text, TextField, space } from '@/ui';
+import { Chip, Disclosure, Stepper, Text, TextField, space } from '@/ui';
 
 import { DateField, TimeField } from './DateField';
-import { distanceUnit } from './draft';
+import { distanceTypingError, distanceUnit, parseDistanceInput } from './draft';
 import { applyTemplate, changeSport, type WorkoutFormState } from './form';
 import { FormLabel } from './FormLabel';
 import { IntensityPicker, SportPicker } from './pickers';
@@ -43,6 +43,8 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
   const isRest = state.sport === 'rest';
   const hasDistance = !isRest && state.sport !== 'strength' && state.sport !== 'mobility';
   const unit = distanceUnit(state.sport);
+  // Only on opening: a template adds steps, but the form must not jump under the finger.
+  const [hasDetails] = useState(() => state.isKey || state.description.trim().length > 0 || state.steps.length > 0);
 
   return (
     <View style={styles.root}>
@@ -94,6 +96,8 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
                   onChangeText={(distance) => set('distance', distance)}
                   keyboardType="decimal-pad"
                   placeholder={unit === 'm' ? '2000' : '10'}
+                  error={distanceTypingError(state.distance, state.sport)}
+                  valid={parseDistanceInput(state.distance, state.sport) !== null}
                 />
               </View>
             ) : null}
@@ -102,28 +106,29 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
             <IntensityPicker value={state.intensity} onChange={(i) => set('intensity', i)} />
             <TargetPreview state={state} thresholds={thresholds} raceDistance={raceDistance} />
           </Section>
-          <View style={styles.chipsWrap}>
-            <Chip label="Sesión clave" selected={state.isKey} onPress={() => set('isKey', !state.isKey)} />
-          </View>
         </>
       )}
-      <TextField
-        label="Notas"
-        value={state.description}
-        onChangeText={(d) => set('description', d)}
-        multiline
-      />
-      {isRest ? null : (
-        <StepsEditor
-          steps={state.steps}
-          onChange={(steps) => set('steps', steps)}
-          intensity={state.intensity}
-          plannedMin={state.durationMin}
-          sport={state.sport}
-          thresholds={thresholds}
-          raceDistance={raceDistance}
-        />
-      )}
+      <Disclosure title="Más" defaultOpen={hasDetails}>
+        <View style={styles.more}>
+          {isRest ? null : (
+            <View style={styles.chipsWrap}>
+              <Chip label="Sesión clave" selected={state.isKey} onPress={() => set('isKey', !state.isKey)} />
+            </View>
+          )}
+          <TextField label="Notas" value={state.description} onChangeText={(d) => set('description', d)} multiline />
+          {isRest ? null : (
+            <StepsEditor
+              steps={state.steps}
+              onChange={(steps) => set('steps', steps)}
+              intensity={state.intensity}
+              plannedMin={state.durationMin}
+              sport={state.sport}
+              thresholds={thresholds}
+              raceDistance={raceDistance}
+            />
+          )}
+        </View>
+      </Disclosure>
     </View>
   );
 }
@@ -138,6 +143,7 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  more: { gap: space.lg },
   root: { gap: space.xl },
   section: { gap: space.sm },
   chips: { gap: space.sm },

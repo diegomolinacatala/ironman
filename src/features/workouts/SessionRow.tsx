@@ -5,7 +5,7 @@ import { formatDistance, formatDuration, formatTime, todayISO } from '@/domain/d
 import { complianceLabel } from '@/domain/labels';
 import { complianceOf } from '@/domain/load';
 import type { Workout } from '@/domain/types';
-import { Icon, PRESS_OPACITY, Text, complianceColor, haptics, radius, space, sportIcon, useTheme } from '@/ui';
+import { Icon, PRESS_OPACITY, SportBadge, Text, complianceColor, haptics, radius, space, useTheme } from '@/ui';
 
 import { displayDistanceM, displayDurationMin, workoutA11yLabel } from './format';
 
@@ -38,9 +38,7 @@ export function sessionDataLine(workout: Workout): string {
  * check once done. Skipped sessions are struck through, missed ones say so.
  */
 export function SessionRow({ workout, onPress, onLongPress, partnerName, trailing, isKey, compact }: SessionRowProps) {
-  const theme = useTheme();
-  const { colors } = theme;
-  const sport = theme.sport(workout.sport);
+  const { colors } = useTheme();
   const compliance = complianceOf(workout, todayISO());
   const done = workout.status === 'completed';
   const skipped = workout.status === 'skipped';
@@ -66,7 +64,7 @@ export function SessionRow({ workout, onPress, onLongPress, partnerName, trailin
   const label = workoutA11yLabel(workout, { partnerName, compliance: complianceLabel(compliance) });
   const body = (
     <>
-      <Icon name={sportIcon(workout.sport)} size={22} color={sport.base} />
+      <SportBadge sport={workout.sport} size={compact ? 34 : 40} />
       <View style={styles.text}>
         <View style={styles.titleLine}>
           <Text variant="bodyStrong" numberOfLines={compact ? 1 : 2} style={[styles.title, skipped && styles.struck]}>

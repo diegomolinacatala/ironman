@@ -68,8 +68,8 @@ function AgendaDay({ date, index, data, onLongPressWorkout }: AgendaDayProps) {
         <Text variant="caption" color={isToday ? 'text' : 'textMuted'}>
           {WEEKDAY_INITIALS[index] ?? ''}
         </Text>
-        <View style={[styles.number, empty && styles.numberSmall, isToday && { backgroundColor: colors.accent }]} testID={isToday ? 'day-today' : undefined}>
-          <Text variant="callout" style={[styles.numberText, { color: isToday ? colors.onAccent : colors.text }]}>
+        <View style={[styles.number, empty && styles.numberSmall, isToday && { backgroundColor: colors.selected }]} testID={isToday ? 'day-today' : undefined}>
+          <Text variant="callout" style={[styles.numberText, { color: isToday ? colors.onSelected : colors.text }]}>
             {number}
           </Text>
         </View>

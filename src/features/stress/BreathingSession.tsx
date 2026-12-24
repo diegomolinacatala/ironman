@@ -14,7 +14,7 @@ const TICK_MS = 1000;
 
 /** The one place with continuous motion: grows while inhaling, shrinks while exhaling. */
 function BreathCircle({ phase, phaseLeft, active }: { phase: BreathPhase; phaseLeft: number; active: boolean }) {
-  const { colors } = useTheme();
+  const { sport } = useTheme();
   const reduced = useReducedMotion();
   const scale = useSharedValue(SMALL);
   // Read when the animation (re)starts only: after a pause it continues over what is left of the phase, not over a whole one.
@@ -38,7 +38,8 @@ function BreathCircle({ phase, phaseLeft, active }: { phase: BreathPhase; phaseL
   const still = { transform: [{ scale: 0.75 }] };
   return (
     <View style={styles.circleBox} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Animated.View style={[styles.circle, { backgroundColor: colors.accent }, reduced ? still : animated]} testID="breath-circle" />
+      {/* Water blue: the calm hue of the palette; yellow is for acting. */}
+      <Animated.View style={[styles.circle, { backgroundColor: sport('swim').fill }, reduced ? still : animated]} testID="breath-circle" />
     </View>
   );
 }

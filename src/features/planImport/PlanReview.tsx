@@ -7,7 +7,7 @@ import type { ImportedPlan, ImportedSession } from '@/domain/planImport';
 import { INTENSITIES } from '@/domain/types';
 import type { Intensity, ISODate, Sport, Weekday } from '@/domain/types';
 import { SwitchRow } from '@/features/settings/SwitchRow';
-import { Button, Chip, Disclosure, ErrorNotice, Icon, IconButton, List, ListRow, Stack, Stepper, Tag, Text, TextField, space, sportIcon, useTheme } from '@/ui';
+import { Button, Chip, Disclosure, ErrorNotice, Icon, IconButton, ListRow, SportBadge, Stack, Stepper, Tag, Text, TextField, space, useTheme } from '@/ui';
 
 import type { PlanImportAction } from './planImportFlow';
 
@@ -100,13 +100,11 @@ function SessionEditor({ session, dispatch }: { session: ImportedSession; dispat
 }
 
 function SessionRow({ session, open, dispatch }: { session: ImportedSession; open: boolean; dispatch: (a: PlanImportAction) => void }) {
-  const theme = useTheme();
-  const { colors } = theme;
+  const { colors } = useTheme();
   return (
     <View>
       <ListRow
-        icon={sportIcon(session.sport)}
-        iconColor={theme.sport(session.sport).base}
+        left={<SportBadge sport={session.sport} />}
         title={session.title}
         subtitle={sessionLine(session)}
         right={session.confidence === 'low' ? <Tag label="Revisar" color={colors.warning} icon="warning" /> : undefined}

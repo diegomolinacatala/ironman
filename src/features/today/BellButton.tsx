@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { IconButton, Text, readableTextOn, useTheme } from '@/ui';
+import { IconButton, Text, useTheme } from '@/ui';
 
-/** Bell with unread badge → /notifications. */
+/** Bell with unread badge → /notifications, on the coloured header of Hoy and Juntos. */
 export function BellButton({ unread }: { unread: number }) {
   const { colors } = useTheme();
   const label = unread > 0 ? `Avisos, ${unread} sin leer` : 'Avisos';
   return (
     <View>
-      <IconButton icon="bell" variant="filled" size={44} accessibilityLabel={label} onPress={() => router.push('/notifications')} />
+      <IconButton icon="bell" variant="glass" size={44} accessibilityLabel={label} onPress={() => router.push('/notifications')} />
       {unread > 0 ? (
-        <View style={[styles.badge, { backgroundColor: colors.danger, borderColor: colors.bg }]}>
-          <Text variant="caption" style={[styles.badgeText, { color: readableTextOn(colors.danger) }]} allowFontScaling={false}>
+        <View style={[styles.badge, { backgroundColor: colors.selected, borderColor: 'transparent' }]}>
+          <Text variant="caption" style={[styles.badgeText, { color: colors.onSelected }]} allowFontScaling={false}>
             {unread > 9 ? '9+' : String(unread)}
           </Text>
         </View>

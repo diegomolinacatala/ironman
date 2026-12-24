@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatDayLabel, formatDuration } from '@/domain/dates';
 import type { ISODate } from '@/domain/types';
-import { Button, Icon, Text, space, sportIcon, useTheme } from '@/ui';
+import { Button, SportBadge, Text, space } from '@/ui';
 
 import type { Opportunity } from './types';
 
@@ -14,7 +14,6 @@ export interface OpportunityRowProps {
 
 /** One shared chance to train together: sport glyph, title, day and time, «Proponer» at the right. */
 export function OpportunityRow({ opportunity, today, onPropose }: OpportunityRowProps) {
-  const { sport } = useTheme();
   const meta = [
     formatDayLabel(opportunity.date, today),
     opportunity.start,
@@ -25,7 +24,7 @@ export function OpportunityRow({ opportunity, today, onPropose }: OpportunityRow
   return (
     <View style={styles.row}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${opportunity.title}, ${meta}. ${opportunity.reason}`} onPress={onPropose} style={styles.main}>
-        <Icon name={sportIcon(opportunity.sport)} size={22} color={sport(opportunity.sport).base} />
+        <SportBadge sport={opportunity.sport} />
         <View style={styles.text}>
           <Text variant="body" numberOfLines={1}>
             {opportunity.title}

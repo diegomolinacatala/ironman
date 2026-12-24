@@ -7,21 +7,29 @@ import { onlineManager, useMutation, useQuery, useQueryClient, type QueryClient,
 import { useCallback, useEffect } from 'react';
 
 import type {
+  AppNotification,
   BusyBlockDraft,
   CheckinDraft,
   CoachRequest,
   CompletedData,
   DailyCheckin,
   DateRange,
+  FeedItem,
+  Friend,
   FriendWeekItem,
   ISODate,
+  JointComment,
+  JointSession,
   JointSessionDraft,
   JointSessionPatch,
   LifeEventDraft,
   MealAnalysisInput,
   MetricsDraft,
   NutritionDraft,
+  NutritionLog,
   PlanChange,
+  PlanProposal,
+  Profile,
   ProfilePatch,
   ProposalDraft,
   ProposalStatus,
@@ -37,6 +45,7 @@ import type {
 } from '@/domain/types';
 
 import type { PlanImportDraft, PlanParseInput } from '@/domain/planImport';
+import { measureWait } from '@/lib/waitTimes';
 
 import { useAuth, useRepository } from './context';
 import { checkinKey, completeKey, getOfflineItems, removeOfflineKey, useOfflineItems, type OfflineItem } from './offline/offlineQueue';
@@ -44,75 +53,27 @@ import { assertCheckinDraft } from './demo/validation';
 import { validateCompleted } from './demo/workoutOps';
 import { checkinOf, completedWorkout, isRetryableError, saveOrQueue } from './offline/offlineSync';
 import { withPendingCheckins, withPendingCompletion, withPendingCompletions } from './offline/pendingOverlay';
+import {
+  addComment,
+  changeWorkout,
+  markRead,
+  patchedWorkout,
+  pendingId,
+  pendingNutrition,
+  placeWorkout,
+  reactToFeed,
+  removeById,
+  removeFriendship,
+  reopenedWorkout,
+  respondFriend,
+  respondJointSession,
+  skippedWorkout,
+} from './optimistic';
+import { editList, editOne, endFlight, startFlight, useOptimisticMutation, type CacheEdit } from './optimisticMutation';
+import { qk, rootsOf, useInvalidate } from './queryKeys';
 import type { ChangeTopic } from './repository';
 
-// ---------------------------------------------------------------------------
-// Query keys
-// ---------------------------------------------------------------------------
-
-export const qk = {
-  profile: ['profile'] as const,
-  workouts: (r: DateRange) => ['workouts', r.from, r.to] as const,
-  workout: (id: UUID) => ['workout', id] as const,
-  workoutAnalysis: (id: UUID) => ['workout_analysis', id] as const,
-  races: ['races'] as const,
-  lifeEvents: (r: DateRange) => ['life_events', r.from, r.to] as const,
-  busyBlocks: (r: DateRange) => ['busy_blocks', r.from, r.to] as const,
-  checkins: (r: DateRange) => ['checkins', r.from, r.to] as const,
-  metrics: (r: DateRange) => ['metrics', r.from, r.to] as const,
-  nutrition: (r: DateRange) => ['nutrition', r.from, r.to] as const,
-  profileSearch: (q: string) => ['profile_search', q] as const,
-  friends: ['friends'] as const,
-  friendWeek: (friendId: UUID, r: DateRange) => ['friend_week', friendId, r.from, r.to] as const,
-  jointSessions: (r: DateRange) => ['joint_sessions', r.from, r.to] as const,
-  jointSession: (id: UUID) => ['joint_session', id] as const,
-  openJointSessions: (r: DateRange) => ['open_joint_sessions', r.from, r.to] as const,
-  jointComments: (id: UUID) => ['joint_comments', id] as const,
-  friendRaces: ['friend_races'] as const,
-  feed: ['feed'] as const,
-  weekStandings: (weekStart: ISODate, weeks: number) => ['week_standings', weekStart, weeks] as const,
-  notifications: ['notifications'] as const,
-  proposals: (status?: ProposalStatus) => ['proposals', status ?? 'all'] as const,
-  proposal: (id: UUID) => ['proposal', id] as const,
-  tokens: ['tokens'] as const,
-  integrations: ['integrations'] as const,
-  briefing: (date: ISODate) => ['briefing', date] as const,
-  weekPlans: (r: DateRange) => ['week_plans', r.from, r.to] as const,
-  /** Keyed by the city's coordinates: a new city is a new forecast. */
-  weather: (place: string) => ['weather', place] as const,
-  planImports: ['plan_imports'] as const,
-};
-
-/** Root keys invalidated for each change topic. */
-const TOPIC_KEYS: Record<ChangeTopic, readonly string[]> = {
-  workouts: ['workouts', 'workout', 'workout_analysis', 'friend_week', 'feed', 'week_standings'],
-  races: ['races', 'friend_races'],
-  life_events: ['life_events', 'week_standings'],
-  busy_blocks: ['busy_blocks', 'friend_week'],
-  checkins: ['checkins'],
-  metrics: ['metrics'],
-  nutrition: ['nutrition'],
-  friends: ['friends', 'friend_week', 'profile_search', 'feed', 'open_joint_sessions', 'friend_races', 'week_standings'],
-  joint_sessions: ['joint_sessions', 'joint_session', 'workouts', 'workout', 'friend_week', 'open_joint_sessions', 'joint_comments'],
-  feed: ['feed'],
-  notifications: ['notifications', 'joint_comments', 'open_joint_sessions'],
-  proposals: ['proposals', 'proposal'],
-  profile: ['profile'],
-  integrations: ['integrations'],
-  briefings: ['briefing'],
-  week_plans: ['week_plans'],
-  plan_imports: ['plan_imports'],
-};
-
-function useInvalidate() {
-  const client = useQueryClient();
-  return (topics: readonly ChangeTopic[]) =>
-    Promise.all(
-      topics.flatMap((topic) =>
-        TOPIC_KEYS[topic].map((root) => client.invalidateQueries({ queryKey: [root] as QueryKey })),
-      ),
-    );
-}
+export { qk, rootsOf } from './queryKeys';
 
 /** Mutation helper that invalidates the given topics on success. */
 function useRepoMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>, topics: readonly ChangeTopic[]) {
@@ -133,6 +94,14 @@ function usePendingOffline(): { userId: UUID | null; items: readonly OfflineItem
   return { userId, items: useOfflineItems(userId) };
 }
 
+/** What a session becomes, everywhere it is shown. */
+function workoutEdits(id: UUID, change: (w: Workout) => Workout): CacheEdit[] {
+  return [
+    editList<Workout>('workouts', (list) => changeWorkout(list, id, change)),
+    editOne<Workout>(qk.workout(id), change),
+  ];
+}
+
 /** The session as the screens last saw it (base of an optimistic «Hecho»). */
 function cachedWorkout(client: QueryClient, id: UUID): Workout | null {
   const detail = client.getQueryData<Workout | null>(qk.workout(id));
@@ -146,11 +115,6 @@ function cachedWorkout(client: QueryClient, id: UUID): Workout | null {
 
 /** Realtime bursts (a Garmin sync writes N workouts) are gathered this long before refetching. */
 export const REALTIME_BATCH_MS = 300;
-
-/** Root query keys of a set of topics, each once. */
-export function rootsOf(topics: Iterable<ChangeTopic>): string[] {
-  return [...new Set([...topics].flatMap((topic) => TOPIC_KEYS[topic]))];
-}
 
 /**
  * Collects change topics and flushes their roots once per window: N events on
@@ -205,7 +169,25 @@ export function useProfile() {
 
 export function useUpdateProfile() {
   const repo = useRepository();
-  return useRepoMutation((patch: ProfilePatch) => repo.upsertMyProfile(patch), ['profile']);
+  return useOptimisticMutation({
+    mutationFn: (patch: ProfilePatch) => repo.upsertMyProfile(patch),
+    topics: ['profile'],
+    edits: (patch) => {
+      const instant = instantProfilePatch(patch);
+      return instant ? [editOne<Profile>(qk.profile, (profile) => ({ ...profile, ...instant }))] : [];
+    },
+  });
+}
+
+/**
+ * Profile fields shown at once. The rest wait for the server: they open doors (`onboardedAt`), re-plan
+ * (`weekQuestions`) or their screens already show the choice themselves (notifications, visibility, watch).
+ */
+const INSTANT_PROFILE_FIELDS = ['athleteContext', 'coachNotes'] as const satisfies readonly (keyof ProfilePatch)[];
+
+export function instantProfilePatch(patch: ProfilePatch): ProfilePatch | null {
+  const isInstant = (key: string) => (INSTANT_PROFILE_FIELDS as readonly string[]).includes(key);
+  return Object.keys(patch).length > 0 && Object.keys(patch).every(isInstant) ? patch : null;
 }
 
 export function useUsernameAvailable(username: string) {
@@ -258,14 +240,31 @@ export function useCreateWorkout() {
 
 export function useUpdateWorkout() {
   const repo = useRepository();
-  return useRepoMutation(({ id, patch }: { id: UUID; patch: WorkoutPatch }) => repo.updateWorkout(id, patch), [
-    'workouts',
-  ]);
+  const client = useQueryClient();
+  return useOptimisticMutation({
+    mutationFn: ({ id, patch }: { id: UUID; patch: WorkoutPatch }) => repo.updateWorkout(id, patch),
+    topics: ['workouts'],
+    edits: ({ id, patch }) => {
+      const base = cachedWorkout(client, id);
+      if (!base) return [];
+      const next = patchedWorkout(base, patch);
+      return [
+        // Moved to another day: it leaves one week and appears in the other.
+        editList<Workout>('workouts', (list, [, from, to]) => placeWorkout(list, next, { from: String(from), to: String(to) })),
+        editOne<Workout>(qk.workout(id), () => next),
+      ];
+    },
+  });
 }
 
 export function useDeleteWorkout() {
   const repo = useRepository();
-  return useRepoMutation((id: UUID) => repo.deleteWorkout(id), ['workouts', 'joint_sessions']);
+  return useOptimisticMutation({
+    mutationFn: (id: UUID) => repo.deleteWorkout(id),
+    topics: ['workouts', 'joint_sessions'],
+    // Only the lists: the detail screen is still open while it closes.
+    edits: (id) => [editList<Workout>('workouts', (list) => removeById(list, id))],
+  });
 }
 
 /**
@@ -277,10 +276,24 @@ export function useCompleteWorkout() {
   const repo = useRepository();
   const client = useQueryClient();
   const userId = useAuth().session?.userId ?? null;
-  const invalidate = useInvalidate();
+  const isWaiting = (id: UUID) => userId !== null && getOfflineItems(userId).some((item) => item.key === completeKey(id));
   return useMutation({
     // Runs offline too: the mutation itself decides between sending and keeping it on the phone.
     networkMode: 'always',
+    // Shown as done at once; undone if the server refuses it.
+    onMutate: ({ id, data }) => startFlight(client, ['workouts', 'feed'], workoutEdits(id, (w) => completedWorkout(w, data))),
+    onError: (_error, _vars, flight) => {
+      if (!flight) return;
+      flight.undo();
+      void endFlight(client, flight);
+    },
+    onSuccess: (_result, { id }, flight) => {
+      if (!isWaiting(id)) return endFlight(client, flight);
+      // Waiting on the phone: from here the offline queue shows it as done, and stops if the server refuses it later.
+      flight.undo();
+      void endFlight(client, flight);
+      return undefined;
+    },
     mutationFn: async ({ id, data, workout }: { id: UUID; data: CompletedData; workout?: Workout }) => {
       const base = workout ?? cachedWorkout(client, id);
       const outcome = await saveOrQueue({
@@ -292,7 +305,6 @@ export function useCompleteWorkout() {
         optimistic: () => (base ? completedWorkout(base, data) : null),
         isOnline: () => onlineManager.isOnline(),
       });
-      if (!outcome.queued) await invalidate(['workouts', 'feed']);
       return outcome.result;
     },
   });
@@ -300,16 +312,18 @@ export function useCompleteWorkout() {
 
 export function useSkipWorkout() {
   const repo = useRepository();
-  return useRepoMutation(({ id, reason }: { id: UUID; reason?: string }) => repo.skipWorkout(id, reason), [
-    'workouts',
-  ]);
+  return useOptimisticMutation({
+    mutationFn: ({ id, reason }: { id: UUID; reason?: string }) => repo.skipWorkout(id, reason),
+    topics: ['workouts'],
+    edits: ({ id }) => workoutEdits(id, skippedWorkout),
+  });
 }
 
 export function useResetWorkout() {
   const repo = useRepository();
   const client = useQueryClient();
   const userId = useAuth().session?.userId ?? null;
-  return useRepoMutation(async (id: UUID) => {
+  const reopen = async (id: UUID): Promise<Workout> => {
     try {
       const reopened = await repo.resetWorkout(id);
       // «Reabrir» also undoes a «Hecho» still waiting on the phone: only once the server has reopened it.
@@ -321,9 +335,10 @@ export function useResetWorkout() {
       const base = cachedWorkout(client, id);
       if (!userId || !waiting || !base || !isRetryableError(error)) throw error;
       await removeOfflineKey(userId, completeKey(id));
-      return { ...base, status: 'planned', completed: null } satisfies Workout;
+      return reopenedWorkout(base);
     }
-  }, ['workouts', 'feed']);
+  };
+  return useOptimisticMutation({ mutationFn: reopen, topics: ['workouts', 'feed'], edits: (id) => workoutEdits(id, reopenedWorkout) });
 }
 
 export function useApplyPlanChanges() {
@@ -537,18 +552,32 @@ export function useNutrition(range: DateRange) {
 
 export function useCreateNutrition() {
   const repo = useRepository();
-  return useRepoMutation((draft: NutritionDraft) => repo.createNutrition(draft), ['nutrition']);
+  const userId = useAuth().session?.userId ?? '';
+  return useOptimisticMutation({
+    mutationFn: (draft: NutritionDraft) => repo.createNutrition(draft),
+    topics: ['nutrition'],
+    edits: (draft) => {
+      const log = pendingNutrition(draft, pendingId(), userId, new Date().toISOString());
+      return [
+        editList<NutritionLog>('nutrition', (list, [, from, to]) => (draft.date >= String(from) && draft.date <= String(to) ? [...list, log] : list)),
+      ];
+    },
+  });
 }
 
 export function useDeleteNutrition() {
   const repo = useRepository();
-  return useRepoMutation((id: UUID) => repo.deleteNutrition(id), ['nutrition']);
+  return useOptimisticMutation({
+    mutationFn: (id: UUID) => repo.deleteNutrition(id),
+    topics: ['nutrition'],
+    edits: (id) => [editList<NutritionLog>('nutrition', (list) => removeById(list, id))],
+  });
 }
 
 /** Photo/description → estimated meal. Does not save anything: confirm, then `useCreateNutrition`. */
 export function useAnalyzeMeal() {
   const repo = useRepository();
-  return useMutation({ mutationFn: (input: MealAnalysisInput) => repo.analyzeMeal(input) });
+  return useMutation({ mutationFn: (input: MealAnalysisInput) => measureWait('meal', () => repo.analyzeMeal(input)) });
 }
 
 // ---------------------------------------------------------------------------
@@ -570,7 +599,7 @@ export function useGenerateBriefing() {
   const client = useQueryClient();
   return useMutation({
     mutationKey: GENERATE_BRIEFING_KEY,
-    mutationFn: ({ date, refresh }: { date: ISODate; refresh?: boolean }) => repo.generateBriefing(date, { refresh }),
+    mutationFn: ({ date, refresh }: { date: ISODate; refresh?: boolean }) => measureWait('briefing', () => repo.generateBriefing(date, { refresh })),
     onSuccess: (briefing) => {
       client.setQueryData(qk.briefing(briefing.date), briefing);
       void client.invalidateQueries({ queryKey: ['metrics'] });
@@ -606,16 +635,20 @@ export function useSendFriendRequest() {
 
 export function useRespondFriendRequest() {
   const repo = useRepository();
-  return useRepoMutation(
-    ({ friendshipId, accept }: { friendshipId: UUID; accept: boolean }) =>
-      repo.respondFriendRequest(friendshipId, accept),
-    ['friends', 'notifications'],
-  );
+  return useOptimisticMutation({
+    mutationFn: ({ friendshipId, accept }: { friendshipId: UUID; accept: boolean }) => repo.respondFriendRequest(friendshipId, accept),
+    topics: ['friends', 'notifications'],
+    edits: ({ friendshipId, accept }) => [editList<Friend>('friends', (list) => respondFriend(list, friendshipId, accept))],
+  });
 }
 
 export function useRemoveFriend() {
   const repo = useRepository();
-  return useRepoMutation((friendshipId: UUID) => repo.removeFriend(friendshipId), ['friends']);
+  return useOptimisticMutation({
+    mutationFn: (friendshipId: UUID) => repo.removeFriend(friendshipId),
+    topics: ['friends'],
+    edits: (friendshipId) => [editList<Friend>('friends', (list) => removeFriendship(list, friendshipId))],
+  });
 }
 
 export function useBlockUser() {
@@ -684,10 +717,16 @@ export function useProposeJointSession() {
 
 export function useRespondJointSession() {
   const repo = useRepository();
-  return useRepoMutation(
-    ({ id, accept }: { id: UUID; accept: boolean }) => repo.respondJointSession(id, accept),
-    ['joint_sessions', 'workouts', 'notifications'],
-  );
+  const userId = useAuth().session?.userId ?? null;
+  return useOptimisticMutation({
+    mutationFn: ({ id, accept }: { id: UUID; accept: boolean }) => repo.respondJointSession(id, accept),
+    topics: ['joint_sessions', 'workouts', 'notifications'],
+    edits: ({ id, accept }) => {
+      if (!userId) return [];
+      const answer = (s: JointSession) => (s.id === id ? respondJointSession(s, userId, accept) : s);
+      return [editList<JointSession>('joint_sessions', (list) => list.map(answer)), editOne<JointSession>(qk.jointSession(id), answer)];
+    },
+  });
 }
 
 export function useCancelJointSession() {
@@ -728,10 +767,18 @@ export function useJointComments(sessionId: UUID | undefined) {
 
 export function useAddJointComment() {
   const repo = useRepository();
-  return useRepoMutation(
-    ({ sessionId, body }: { sessionId: UUID; body: string }) => repo.addJointComment(sessionId, body),
-    ['joint_sessions'],
-  );
+  const client = useQueryClient();
+  const userId = useAuth().session?.userId ?? null;
+  return useOptimisticMutation({
+    mutationFn: ({ sessionId, body }: { sessionId: UUID; body: string }) => repo.addJointComment(sessionId, body),
+    topics: ['joint_sessions'],
+    edits: ({ sessionId, body }) => {
+      if (!userId) return [];
+      const displayName = client.getQueryData<Profile | null>(qk.profile)?.displayName ?? '';
+      const comment = { id: pendingId(), sessionId, userId, displayName, body, now: new Date().toISOString() };
+      return [editList<JointComment>('joint_comments', (list, [, id]) => (id === sessionId ? addComment(list, comment) : list))];
+    },
+  });
 }
 
 export function useFriendRaces() {
@@ -762,10 +809,11 @@ export function useSetWorkoutScore() {
 
 export function useReactToFeedItem() {
   const repo = useRepository();
-  return useRepoMutation(
-    ({ id, sticker }: { id: UUID; sticker: Sticker | null }) => repo.reactToFeedItem(id, sticker),
-    ['feed'],
-  );
+  return useOptimisticMutation({
+    mutationFn: ({ id, sticker }: { id: UUID; sticker: Sticker | null }) => repo.reactToFeedItem(id, sticker),
+    topics: ['feed'],
+    edits: ({ id, sticker }) => [editList<FeedItem>('feed', (list) => reactToFeed(list, id, sticker))],
+  });
 }
 
 /** Raw counts of the weekly league: `weeks` weeks ending with the week of `weekStart`. */
@@ -793,7 +841,11 @@ export function useNotifications(limit = 50) {
 
 export function useMarkNotificationsRead() {
   const repo = useRepository();
-  return useRepoMutation((ids: UUID[] | 'all') => repo.markNotificationsRead(ids), ['notifications']);
+  return useOptimisticMutation({
+    mutationFn: (ids: UUID[] | 'all') => repo.markNotificationsRead(ids),
+    topics: ['notifications'],
+    edits: (ids) => [editList<AppNotification>('notifications', (list) => markRead(list, ids, new Date().toISOString()))],
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -825,17 +877,26 @@ export function useCreateProposal() {
 
 export function useSetProposalStatus() {
   const repo = useRepository();
-  return useRepoMutation(
-    ({ id, status }: { id: UUID; status: ProposalStatus }) => repo.setProposalStatus(id, status),
-    ['proposals'],
-  );
+  return useOptimisticMutation({
+    mutationFn: ({ id, status }: { id: UUID; status: ProposalStatus }) => repo.setProposalStatus(id, status),
+    topics: ['proposals'],
+    // Only the lists: the review screen still shows the proposal while it closes.
+    edits: ({ id, status }) => [
+      editList<PlanProposal>('proposals', (list, [, shown]) =>
+        shown === 'all' || shown === status ? list.map((p) => (p.id === id ? { ...p, status } : p)) : removeById(list, id),
+      ),
+    ],
+  });
 }
 
 /** Calls the AI coach; resulting proposal (if any) lands in the proposals cache. */
 export function useCoach() {
   const repo = useRepository();
   // The coach may also save preferences (profile.coachNotes) and log an imprevisto.
-  return useRepoMutation((request: CoachRequest) => repo.requestCoach(request), ['proposals', 'profile', 'life_events']);
+  return useRepoMutation(
+    (request: CoachRequest) => measureWait(request.mode === 'plan_week' ? 'plan' : 'coach', () => repo.requestCoach(request)),
+    ['proposals', 'profile', 'life_events'],
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -948,7 +1009,7 @@ export function usePlanImports() {
 /** AI read of a photo, PDF or pasted text (nothing is stored until the athlete applies it). */
 export function useParsePlanImport() {
   const repo = useRepository();
-  return useMutation({ mutationFn: (input: PlanParseInput) => repo.parsePlanImport(input) });
+  return useMutation({ mutationFn: (input: PlanParseInput) => measureWait('planImport', () => repo.parsePlanImport(input)) });
 }
 
 export function useApplyPlanImport() {

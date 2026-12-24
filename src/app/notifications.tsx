@@ -17,7 +17,7 @@ import { showNotice } from '@/features/social/confirm';
 import { groupNotifications, isTabPath, notificationHref, unreadCount, withoutPending } from '@/features/social/notificationModel';
 import { NotificationRow } from '@/features/social/NotificationRow';
 import { errorMessage, logger } from '@/lib/logger';
-import { EmptyState, ErrorNotice, List, Loading, Screen, Section, radius, space, useTheme } from '@/ui';
+import { EmptyState, ErrorNotice, List, Screen, Section, SkeletonBlocks, radius, space, useTheme } from '@/ui';
 
 export default function NotificationsScreen() {
   const notifications = useNotifications();
@@ -55,7 +55,7 @@ export default function NotificationsScreen() {
 
   return (
     <Screen inSheet onRefresh={() => void notifications.refetch()} refreshing={notifications.isRefetching}>
-      {notifications.isLoading ? <Loading label="Cargando avisos" /> : null}
+      {notifications.isLoading ? <SkeletonBlocks label="Cargando avisos" /> : null}
       {notifications.error ? (
         <ErrorNotice
           message={errorMessage(notifications.error, 'No se han podido cargar los avisos.')}
@@ -69,7 +69,7 @@ export default function NotificationsScreen() {
             <View style={[styles.pending, { backgroundColor: colors.surface }]}>
               {pending.items.map((item, index) => (
                 <View key={item.key} style={index > 0 ? [styles.divider, { borderTopColor: colors.border }] : null}>
-                  <PendingBlock item={item} state={pending} today={data.today} />
+                  <PendingBlock item={item} state={pending} today={data.today} isLead={index === 0} />
                 </View>
               ))}
             </View>

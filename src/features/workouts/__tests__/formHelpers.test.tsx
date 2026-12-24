@@ -2,12 +2,12 @@ import { describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import { TypedDateField } from '../DateField';
 import { FormFooter } from '../FormFooter';
 import { footerClearance } from '../FormScreen';
-import { PatternTextField } from '../PatternTextField';
 import { keyboardOverlap } from '../useKeyboardInset';
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null, DateTimePickerAndroid: { open: jest.fn() } }));
 
 describe('keyboardOverlap', () => {
   test('is the covered part of the view minus the home-indicator inset', () => {
@@ -46,27 +46,58 @@ describe('FormFooter', () => {
   });
 });
 
-describe('PatternTextField (web date/time fields)', () => {
+describe('TypedDateField (web date fields)', () => {
   test('follows a value changed by the parent ("Hasta" moved by "Desde")', async () => {
     const onChange = jest.fn();
-    const view = await render(<PatternTextField label="Hasta" value="2026-10-27" onChange={onChange} pattern={DATE_RE} placeholder="AAAA-MM-DD" />);
-    expect(screen.getByDisplayValue('2026-10-27')).toBeTruthy();
-    await view.rerender(<PatternTextField label="Hasta" value="2026-10-30" onChange={onChange} pattern={DATE_RE} placeholder="AAAA-MM-DD" />);
-    expect(screen.getByDisplayValue('2026-10-30')).toBeTruthy();
+    const view = await render(<TypedDateField label="Hasta" value="2026-10-27" onChange={onChange} />);
+    expect(screen.getByDisplayValue('27/10/2026')).toBeTruthy();
+    await view.rerender(<TypedDateField label="Hasta" value="2026-10-30" onChange={onChange} />);
+    expect(screen.getByDisplayValue('30/10/2026')).toBeTruthy();
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  test('reports only valid text and reverts invalid text on blur', async () => {
+  test('takes a date written with words and tidies it on leaving the field', async () => {
     const onChange = jest.fn();
-    await render(<PatternTextField label="Desde" value="2026-10-27" onChange={onChange} pattern={DATE_RE} placeholder="AAAA-MM-DD" />);
+    await render(<TypedDateField label="Desde" value="2026-10-27" onChange={onChange} />);
     const input = screen.getByLabelText('Desde');
-    await fireEvent.changeText(input, '2026-10-3');
-    expect(screen.getByText('Formato AAAA-MM-DD')).toBeTruthy();
+    await fireEvent.changeText(input, '16 de mayo de 2027');
+    expect(onChange).toHaveBeenLastCalledWith('2027-05-16');
+    await fireEvent(input, 'blur');
+    expect(screen.getByDisplayValue('16/5/2027')).toBeTruthy();
+  });
+
+  test('says when it cannot read the text and goes back to the saved date on blur', async () => {
+    const onChange = jest.fn();
+    await render(<TypedDateField label="Desde" value="2026-10-27" onChange={onChange} />);
+    const input = screen.getByLabelText('Desde');
+    await fireEvent.changeText(input, '45/13');
+    // Not while they are still writing.
+    expect(screen.queryByText(/No lo entiendo/)).toBeNull();
+    expect(await screen.findByText('No lo entiendo. Prueba con 16/5/2027')).toBeTruthy();
     expect(onChange).not.toHaveBeenCalled();
     await fireEvent(input, 'blur');
-    expect(screen.getByDisplayValue('2026-10-27')).toBeTruthy();
-    expect(screen.queryByText('Formato AAAA-MM-DD')).toBeNull();
-    await fireEvent.changeText(input, '2026-10-31');
-    expect(onChange).toHaveBeenCalledWith('2026-10-31');
+    expect(screen.getByDisplayValue('27/10/2026')).toBeTruthy();
+    expect(screen.queryByText(/No lo entiendo/)).toBeNull();
+  });
+
+  test('a date half written does not reach the form', async () => {
+    const onChange = jest.fn();
+    await render(<TypedDateField label="Desde" value="2026-10-27" onChange={onChange} />);
+    const input = screen.getByLabelText('Desde');
+    for (const text of ['28', '28/1', '28/12', '28/12/20', '28/12/202']) await fireEvent.changeText(input, text);
+    expect(onChange).not.toHaveBeenCalled();
+    await fireEvent.changeText(input, '28/12/2026');
+    expect(onChange).toHaveBeenCalledWith('2026-12-28');
+  });
+
+  test('when the form checks it, what it cannot read is passed on instead of the old date', async () => {
+    const onChange = jest.fn();
+    await render(<TypedDateField label="Fecha" value="2026-10-27" onChange={onChange} keepUnreadable />);
+    const input = screen.getByLabelText('Fecha');
+    await fireEvent.changeText(input, '45/13');
+    // Before leaving the field: saving with the keyboard still open must fail too.
+    expect(onChange).toHaveBeenLastCalledWith('45/13');
+    await fireEvent(input, 'blur');
+    expect(screen.getByDisplayValue('45/13')).toBeTruthy();
   });
 });

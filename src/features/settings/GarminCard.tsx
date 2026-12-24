@@ -5,7 +5,7 @@ import { useAuth } from '@/data/context';
 import { useDisconnectGarmin, useIntegrations, useSyncGarmin } from '@/data/queries';
 import { todayISO } from '@/domain/dates';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, ErrorNotice, Icon, Loading, Text, haptics, space, useTheme } from '@/ui';
+import { Button, ErrorNotice, Icon, SkeletonBlocks, Text, haptics, space, useTheme } from '@/ui';
 
 import { DEMO_GARMIN_KEY } from '../onboarding/connectModel';
 import { GarminGuide, GarminPastePanel } from '../onboarding/garmin/GarminParts';
@@ -28,7 +28,7 @@ export function GarminCard() {
   return (
     <IntegrationCard title="Garmin" status={view}>
       {garmin.checking ? (
-        <Loading label="Comprobando conexión" />
+        <SkeletonBlocks label="Comprobando conexión" count={1} />
       ) : integrations.isError ? (
         <ErrorNotice message={errorMessage(integrations.error)} onRetry={() => void integrations.refetch()} />
       ) : (

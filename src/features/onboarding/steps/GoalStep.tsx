@@ -8,7 +8,7 @@ import { TRAINABLE_SPORTS, type Profile, type Race } from '@/domain/types';
 import { DistancePicker } from '@/features/races/DistancePicker';
 import { RaceDateField } from '@/features/races/RaceDateField';
 import { errorMessage, logger } from '@/lib/logger';
-import { Chip, ErrorNotice, Loading, Segmented, Text, TextField, haptics, space } from '@/ui';
+import { Chip, ErrorNotice, Segmented, SkeletonBlocks, Text, TextField, haptics, space } from '@/ui';
 
 import {
   goalError,
@@ -36,7 +36,7 @@ export function GoalStep(props: GoalStepProps) {
   if (races.isLoading) {
     return (
       <StepLayout nav={props.nav} primary={{ label: 'Crear plan', onPress: () => undefined, disabled: true }}>
-        <Loading label="Buscando tu carrera" />
+        <SkeletonBlocks label="Buscando tu carrera" shape="form" />
       </StepLayout>
     );
   }

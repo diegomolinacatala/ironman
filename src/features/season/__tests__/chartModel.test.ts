@@ -27,8 +27,13 @@ function week(overrides: Partial<SeasonWeek>): SeasonWeek {
 
 describe('season chart model', () => {
   test('names a phase under the first week of each run', () => {
-    const weeks = [week({ phase: 'base' }), week({ phase: 'base' }), week({ phase: 'build' }), week({ phase: 'taper' }), week({ phase: 'build' })];
-    expect(phaseStartLabels(weeks)).toEqual(['Base', null, 'Construcción', 'Afinamiento', 'Construcción']);
+    const weeks = [week({ phase: 'base' }), week({ phase: 'base' }), week({ phase: 'build' }), week({ phase: 'build' })];
+    expect(phaseStartLabels(weeks)).toEqual(['Base', null, 'Construcción', null]);
+  });
+
+  test('a run too short for its name goes unnamed, so names never overlap', () => {
+    const weeks = [week({ phase: 'base' }), week({ phase: 'base' }), week({ phase: 'recovery' }), week({ phase: 'race_week' }), week({ phase: 'build' })];
+    expect(phaseStartLabels(weeks)).toEqual(['Base', null, null, null, 'Construcción']);
   });
 
   test('selects the current week first, else the first one', () => {

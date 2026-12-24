@@ -15,9 +15,9 @@ import JointSessionScreen from '@/app/joint/[id]';
 import JointNewScreen from '@/app/joint/new';
 import { AuthContext, RepositoryContext } from '@/data/context';
 import type { Repository } from '@/data/repository';
-import { addDays, todayISO, weekdayOf } from '@/domain/dates';
+import { addDays, startOfWeek, todayISO, weekdayOf } from '@/domain/dates';
 import { weekdayLabel } from '@/domain/labels';
-import type { JointSession, JointSessionDraft, Profile } from '@/domain/types';
+import type { JointSession, JointSessionDraft, Profile, WeekStanding } from '@/domain/types';
 import * as confirm from '@/features/social/confirm';
 
 import { ALEX, feedItem, friend, friendItem, jointSession, ME, notification, participant, workout } from './fixtures';
@@ -102,7 +102,7 @@ function makeRepo() {
     listFriendRaces: jest.fn(async () => []),
     listFeed: jest.fn(async () => [feedItem()]),
     reactToFeedItem: jest.fn(async () => undefined),
-    listWeekStandings: jest.fn(async () => []),
+    listWeekStandings: jest.fn(async (): Promise<WeekStanding[]> => []),
     setWorkoutScore: jest.fn(async () => undefined),
     getFeedActivity: jest.fn(async () => null),
     listNotifications: jest.fn(async () => [notification({ data: { url: '/joint/j-invite' }, createdAt: new Date().toISOString() })]),
@@ -158,7 +158,57 @@ describe('Juntos', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/friends/[id]', params: { id: ALEX } });
   });
 
+  test('the next quedada goes on the header, opens on tap and is not repeated below', async () => {
+    const accepted = [participant({ userId: ALEX, displayName: 'Álex García', status: 'accepted' }), participant({ userId: ME, status: 'accepted' })];
+    const mine = (id: string, title: string, days: number) => jointSession({ id, title, date: addDays(today, days), status: 'confirmed', participants: accepted });
+    repo.listJointSessions.mockResolvedValue([mine('j-late', 'Nado en el lago', 9), mine('j-next', '80 km en bici', 2)]);
+    await render(<TogetherScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('button', { name: /^Próxima quedada: 80 km en bici.*con Álex/ }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/joint/j-next');
+    expect(screen.getAllByText('80 km en bici')).toHaveLength(1);
+    expect(screen.getByText('Nado en el lago')).toBeTruthy();
+  });
+
+  test('a next quedada nobody has accepted says «sin confirmar»', async () => {
+    repo.listJointSessions.mockResolvedValue([
+      jointSession({
+        id: 'j-next', title: 'Rodaje', organizerId: ME, date: addDays(today, 2), status: 'proposed',
+        participants: [participant({ userId: ME, status: 'accepted' }), participant({ userId: ALEX, displayName: 'Álex', status: 'invited' })],
+      }),
+    ]);
+    await render(<TogetherScreen />, { wrapper: Providers });
+    expect(await screen.findByRole('button', { name: /^Próxima quedada: Rodaje.*sin confirmar/ })).toBeTruthy();
+  });
+
+  test('if the quedadas fail to load there is still a way to propose one', async () => {
+    repo.listJointSessions.mockRejectedValue(new Error('Sin conexión'));
+    await render(<TogetherScreen />, { wrapper: Providers });
+    expect(await screen.findByText('Próximas')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Proponer' })).toHaveLength(1);
+    expect(screen.queryByText('Nada más previsto')).toBeNull();
+  });
+
+  test('last week’s podium stands on Juntos any day, and opens the whole ranking', async () => {
+    const lastWeek = addDays(startOfWeek(today), -7);
+    const standing = (id: string, displayName: string, avgScore: number): WeekStanding => ({
+      profile: { id, username: displayName.toLowerCase(), displayName, avatarUrl: null, sports: [] },
+      weekStart: lastWeek,
+      planned: 5,
+      completed: 5,
+      excused: 0,
+      excusedDays: 0,
+      avgScore,
+    });
+    repo.listWeekStandings.mockResolvedValue([standing(ALEX, 'Álex', 90), standing(ME, 'Diego', 70)]);
+    await render(<TogetherScreen />, { wrapper: Providers });
+    expect(await screen.findByLabelText(/^1\.º puesto: Álex/)).toBeTruthy();
+    expect(screen.getByLabelText(/^2\.º puesto: Tú/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/ranking');
+  });
+
   test('sections are sentence case and ordered: friends, upcoming, activity', async () => {
+    repo.listOpenJointSessions.mockResolvedValue([jointSession({ id: 'j-open', date: tomorrow, participants: [participant({ userId: ALEX, displayName: 'Álex' })] })]);
     await render(<TogetherScreen />, { wrapper: Providers });
     await screen.findByText('Álex completó Rodaje Z2');
     const headers = screen.getAllByRole('header').map((h) => {

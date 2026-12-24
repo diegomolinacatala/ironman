@@ -3,11 +3,11 @@
  * Families: systemSmall, accessoryCircular, accessoryInline.
  *
  * Every branch's root sets `containerBackground` (iOS 17+ shows the "Please
- * adopt containerBackground API" placeholder otherwise): paper on the home
+ * adopt containerBackground API" placeholder otherwise): the sign on the home
  * screen, clear on the lock screen so vibrant rendering stays intact.
  *
  * Isolated widget runtime: everything is declared inside the function. Colours MIRROR
- * `src/ui/theme.ts` (bg / text / textMuted, accent navy — sky in dark — for the week gauge).
+ * `src/ui/theme.ts` (the race is the same yellow sign as in the app; without a race, bg / text / textMuted).
  */
 import { AccessoryWidgetBackground, Gauge, HStack, Image, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
@@ -42,10 +42,12 @@ export interface RaceWidgetProps {
 const RaceWidget = (props: RaceWidgetProps, environment: WidgetEnvironment) => {
   'widget';
   const dark = environment.colorScheme === 'dark';
-  const ink = dark ? '#F5F5F7' : '#0B0C0E';
-  const paper = dark ? '#000000' : '#F5F5F7';
-  const muted = dark ? '#A1A5AE' : '#5A5E68';
-  const accent = dark ? '#F5F5F7' : '#0B0C0E';
+  const ink = dark ? '#F3F5FA' : '#12141C';
+  const paper = dark ? '#0E1016' : '#F5F6FA';
+  const muted = dark ? '#A8AFC0' : '#50576A';
+  // The race is a road sign: yellow with ink in both schemes, like the race card of Progreso.
+  const signal = '#FFD566';
+  const onSignal = '#12141C';
   // `!= null`: null props are dropped before reaching the widget (see plist.ts), so they arrive missing.
   const hasRace = props.raceName != null && props.daysToRace != null;
   const days = props.daysToRace ?? 0;
@@ -87,7 +89,7 @@ const RaceWidget = (props: RaceWidgetProps, environment: WidgetEnvironment) => {
       <VStack alignment="leading" spacing={4} modifiers={[containerBackground(paper, 'widget'), widgetURL(url)]}>
         <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(muted)]}>Cuenta atrás</Text>
         <Spacer />
-        <Image systemName="flag.checkered" size={22} color={accent} />
+        <Image systemName="flag.checkered" size={22} color={ink} />
         <Text modifiers={[font({ size: 15, weight: 'bold' }), foregroundStyle(ink)]}>Sin carrera a la vista</Text>
         <Text modifiers={[font({ size: 12 }), foregroundStyle(muted), lineLimit(2)]}>Añade tu próximo objetivo</Text>
       </VStack>
@@ -95,28 +97,28 @@ const RaceWidget = (props: RaceWidgetProps, environment: WidgetEnvironment) => {
   }
 
   return (
-    <VStack alignment="leading" spacing={2} modifiers={[containerBackground(paper, 'widget'), widgetURL(url)]}>
-      <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(muted)]}>Cuenta atrás</Text>
+    <VStack alignment="leading" spacing={2} modifiers={[containerBackground(signal, 'widget'), widgetURL(url)]}>
+      <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(onSignal)]}>Cuenta atrás</Text>
       <HStack alignment="lastTextBaseline" spacing={4}>
-        <Text modifiers={[font({ size: 42, weight: 'bold' }), foregroundStyle(ink), minimumScaleFactor(0.5), lineLimit(1)]}>
+        <Text modifiers={[font({ size: 42, weight: 'bold' }), foregroundStyle(onSignal), minimumScaleFactor(0.5), lineLimit(1)]}>
           {daysText}
         </Text>
-        {days === 0 ? null : <Text modifiers={[font({ size: 14, weight: 'semibold' }), foregroundStyle(muted)]}>{unit}</Text>}
+        {days === 0 ? null : <Text modifiers={[font({ size: 14, weight: 'semibold' }), foregroundStyle(onSignal)]}>{unit}</Text>}
       </HStack>
-      <Text modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(ink), lineLimit(2)]}>{props.raceName ?? ''}</Text>
-      <Text modifiers={[font({ size: 11 }), foregroundStyle(muted), lineLimit(1)]}>{`${props.distanceLabel} · ${props.raceDateLabel}`}</Text>
+      <Text modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(onSignal), lineLimit(2)]}>{props.raceName ?? ''}</Text>
+      <Text modifiers={[font({ size: 11 }), foregroundStyle(onSignal), lineLimit(1)]}>{`${props.distanceLabel} · ${props.raceDateLabel}`}</Text>
       <Spacer />
       <HStack spacing={8}>
         <Gauge
           value={Math.max(0, Math.min(100, props.weekPercent))}
           min={0}
           max={100}
-          modifiers={[gaugeStyle('circularCapacity'), tint(accent)]}
-          currentValueLabel={<Text modifiers={[font({ size: 12, weight: 'semibold' })]}>{`${props.weekPercent}`}</Text>}
+          modifiers={[gaugeStyle('circularCapacity'), tint(onSignal)]}
+          currentValueLabel={<Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(onSignal)]}>{`${props.weekPercent}`}</Text>}
         />
         <VStack alignment="leading" spacing={0}>
-          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(muted)]}>Semana</Text>
-          <Text modifiers={[font({ size: 11 }), foregroundStyle(ink), lineLimit(2)]}>{props.weekLabel}</Text>
+          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(onSignal)]}>Semana</Text>
+          <Text modifiers={[font({ size: 11 }), foregroundStyle(onSignal), lineLimit(2)]}>{props.weekLabel}</Text>
         </VStack>
       </HStack>
     </VStack>

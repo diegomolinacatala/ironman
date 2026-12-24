@@ -3,13 +3,12 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import type { ISODate } from '@/domain/types';
+import { formatTypedDate, parseTypedDate } from '@/lib/typedInput';
 import { Button, Text, TextField, radius, space, useTheme } from '@/ui';
 
 import { FormLabel } from './FormLabel';
 
 import { formatDateShort } from './format';
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -24,10 +23,6 @@ function fromISO(date: ISODate): Date {
   return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12);
 }
 
-function isRealDate(text: string): boolean {
-  return ISO_DATE_RE.test(text) && toISO(fromISO(text)) === text;
-}
-
 export interface DateFieldProps {
   label: string;
   value: ISODate | null;
@@ -37,7 +32,7 @@ export interface DateFieldProps {
 }
 
 /**
- * Date input: native compact picker on iOS, typed "AAAA-MM-DD" field elsewhere
+ * Date input: native compact picker on iOS, a typed field elsewhere
  * (web demo, Android) since the community picker has no web implementation.
  */
 export function DateField({ label, value, onChange, minimumDate, error }: DateFieldProps) {
@@ -89,21 +84,25 @@ function IosDateField({ label, value, onChange, minimumDate, error }: DateFieldP
 }
 
 function TextDateField({ label, value, onChange, error }: Omit<DateFieldProps, 'minimumDate'>) {
-  const [text, setText] = useState(value ?? '');
-  const localError = text && !isRealDate(text) ? 'Usa el formato AAAA-MM-DD, p. ej. 2027-05-16' : null;
+  const [text, setText] = useState(value ? formatTypedDate(value) : '');
+  const parsed = parseTypedDate(text, toISO(new Date()));
+  const localError = text.trim() && !parsed ? 'No lo entiendo. Prueba con 16/5/2027' : null;
   return (
     <TextField
       label={label}
       value={text}
-      placeholder="AAAA-MM-DD"
-      keyboardType="numbers-and-punctuation"
+      placeholder="16/5/2027"
+      autoCapitalize="none"
       autoCorrect={false}
-      maxLength={10}
       error={localError ?? error ?? null}
-      hint={value ? formatDateShort(value) : undefined}
+      hint={parsed ? formatDateShort(parsed) : undefined}
+      valid={parsed !== null}
       onChangeText={(next) => {
         setText(next);
-        onChange(isRealDate(next) ? next : null);
+        onChange(parseTypedDate(next, toISO(new Date())));
+      }}
+      onBlur={() => {
+        if (parsed) setText(formatTypedDate(parsed));
       }}
     />
   );

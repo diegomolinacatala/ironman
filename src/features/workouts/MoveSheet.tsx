@@ -105,11 +105,11 @@ function DayCell({ date, today, current, sports, disabled, onSelect }: DayCellPr
         haptics.tap();
         onSelect(date);
       }}
-      style={({ pressed }) => [styles.cell, { backgroundColor: current ? colors.accent : pressed ? colors.surfacePressed : colors.surfaceAlt }]}>
-      <Text variant="caption" style={{ color: current ? colors.onAccent : colors.textMuted }}>
+      style={({ pressed }) => [styles.cell, { backgroundColor: current ? colors.selected : pressed ? colors.surfacePressed : colors.surfaceAlt }]}>
+      <Text variant="caption" style={{ color: current ? colors.onSelected : colors.textMuted }}>
         {WEEKDAY_INITIALS[weekday]}
       </Text>
-      <Text variant="callout" style={[styles.number, { color: current ? colors.onAccent : colors.text }]}>
+      <Text variant="callout" style={[styles.number, { color: current ? colors.onSelected : colors.text }]}>
         {Number(date.slice(8, 10))}
       </Text>
       <View style={styles.dots}>

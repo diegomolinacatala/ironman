@@ -85,9 +85,9 @@ describe('briefingCardState', () => {
 
 describe('briefingSteps', () => {
   test('mentions the watch only when connected', () => {
-    expect(briefingSteps('garmin', true)[0]).toBe('Leyendo tu Garmin…');
-    expect(briefingSteps('coros', true)[0]).toBe('Leyendo tu COROS…');
-    expect(briefingSteps('coros', false)).toEqual(['Mirando tu plan de hoy…', 'Escribiendo tu informe…']);
+    expect(briefingSteps('garmin', true)[0]).toBe('Leer tu Garmin');
+    expect(briefingSteps('coros', true)[0]).toBe('Leer tu COROS');
+    expect(briefingSteps('coros', false)).toEqual(['Mirar tu plan de hoy', 'Escribir tu informe']);
   });
 });
 

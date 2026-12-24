@@ -243,7 +243,7 @@ describe('Hoy · Garmin without a recent sync', () => {
 });
 
 describe('Hoy · the session', () => {
-  test('two sessions on the same day are both full cards, earliest first', async () => {
+  test('the first session to do goes on the header and the rest in the list, each with its menu', async () => {
     mockData = data({
       todayWorkouts: [
         makeWorkout({ id: 'run', title: 'Rodaje 8 km Z2', startTime: '17:00', durationMin: 48 }),
@@ -256,10 +256,27 @@ describe('Hoy · the session', () => {
     expect(screen.getAllByRole('button', { name: 'Más opciones' })).toHaveLength(2);
   });
 
-  test('the hero opens the session detail', async () => {
+  test('«Ver entreno» opens the session detail', async () => {
     mockData = data({ todayWorkouts: [coachedSeries()] });
     await render(<TodayScreen />);
     expect(screen.getByText('Series 3×8')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver entreno' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/workout/h');
+  });
+
+  test('a finished day says «Hecho» on the header and offers nothing to start', async () => {
+    mockData = data({ todayWorkouts: [makeWorkout({ id: 'h', title: 'Rodaje suave', status: 'completed' })] });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Rodaje suave')).toBeTruthy();
+    expect(screen.getByText('Hecho')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ver entreno' })).toBeNull();
+  });
+
+  test('while it loads the header says so instead of «Descanso»', async () => {
+    mockData = data({ isLoading: true });
+    await render(<TodayScreen />);
+    expect(screen.getByLabelText('Cargando el día')).toBeTruthy();
+    expect(screen.queryByText('Descanso')).toBeNull();
   });
 
   test('the menu offers Hecho, Más fácil, Mover and Saltar, and applies the easier version', async () => {
@@ -309,6 +326,8 @@ describe('Hoy', () => {
     await fireEvent.press(screen.getByLabelText(/^lunes 19/));
     expect(screen.getByText('Natación técnica')).toBeTruthy();
     expect(screen.queryByText('línea de disposición')).toBeNull();
+    // The title follows the day on screen.
+    expect(screen.getAllByText('Lunes 19', { includeHiddenElements: true }).length).toBeGreaterThan(0);
   });
 
   test('shows only the first pending thing with «N más» linking to Avisos', async () => {
@@ -323,6 +342,13 @@ describe('Hoy', () => {
     expect(screen.queryByText('pendiente proposal')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: '2 más' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/notifications');
+  });
+
+  test('a failed refresh keeps the day that is already known', async () => {
+    mockData = data({ error: new Error('Sin conexión'), todayWorkouts: [makeWorkout({ id: 'h', title: 'Rodaje suave' })] });
+    await render(<TodayScreen />);
+    expect(screen.getByText('Rodaje suave')).toBeTruthy();
+    expect(screen.getByText('Reintentar')).toBeTruthy();
   });
 
   test('shows an error with retry', async () => {

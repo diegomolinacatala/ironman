@@ -2,15 +2,23 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { formatDayLong, parseISODate, toISODate } from '@/domain/dates';
+import { formatDayLong, parseISODate, toISODate, todayISO } from '@/domain/dates';
 import type { ISODate, ISOTime } from '@/domain/types';
+import {
+  describeTypedDate,
+  formatTypedDate,
+  isCompleteDate,
+  isCompleteTime,
+  parseTypedDate,
+  parseTypedTime,
+  type YearGuess,
+} from '@/lib/typedInput';
 import { Chip, Icon, Text, radius, space, useTheme } from '@/ui';
 
 import { FormLabel } from './FormLabel';
-import { PatternTextField } from './PatternTextField';
+import { TypedField, type TypedFieldProps } from './TypedField';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DEFAULT_TIME: ISOTime = '18:00';
 
 function pad(n: number): string {
@@ -34,9 +42,29 @@ export interface DateFieldProps {
   onChange: (value: ISODate) => void;
 }
 
-/** Date input: native compact picker on iOS, dialog on Android, YYYY-MM-DD text on web. */
+export interface TypedDateFieldProps extends DateFieldProps, Pick<TypedFieldProps<ISODate>, 'keepUnreadable' | 'accessibilityLabel'> {
+  /** Which year a date without one belongs to (default: the nearest). */
+  guess?: YearGuess;
+}
+
+/** Typed date in any usual form («16/5/2027», «16 de mayo»); says the day it understood. */
+export function TypedDateField({ guess = 'nearest', ...field }: TypedDateFieldProps) {
+  const today = todayISO();
+  return (
+    <TypedField
+      {...field}
+      parse={(text) => parseTypedDate(text, today, guess)}
+      isComplete={isCompleteDate}
+      format={(date) => (DATE_RE.test(date) ? formatTypedDate(date) : date)}
+      describe={(date) => describeTypedDate(date, today)}
+      placeholder="16/5/2027"
+    />
+  );
+}
+
+/** Date input: native compact picker on iOS, dialog on Android, typed on web. */
 export function DateField({ label, value, onChange }: DateFieldProps) {
-  if (Platform.OS === 'web') return <PatternTextField label={label} value={value} onChange={onChange} pattern={DATE_RE} placeholder="AAAA-MM-DD" />;
+  if (Platform.OS === 'web') return <TypedDateField label={label} value={value} onChange={onChange} />;
   const date = DATE_RE.test(value) ? parseISODate(value) : new Date();
   return (
     <NativeRow label={label} text={DATE_RE.test(value) ? formatDayLong(value) : 'Elegir fecha'}>
@@ -85,7 +113,7 @@ export function TimeField({ label, value: rawValue, onChange, optional = true }:
   return (
     <View style={styles.field}>
       {Platform.OS === 'web' ? (
-        <PatternTextField label={label} value={value} onChange={onChange} pattern={TIME_RE} placeholder="HH:MM" />
+        <TypedField label={label} value={value} onChange={onChange} parse={parseTypedTime} isComplete={isCompleteTime} format={(time) => time} placeholder="18:30" />
       ) : (
         <NativeRow label={label} text={value}>
           {Platform.OS === 'ios' ? (

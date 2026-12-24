@@ -4,7 +4,7 @@ import { formatDuration } from '@/domain/dates';
 import { fuelingHint } from '@/domain/fueling';
 import { intensityLabel } from '@/domain/labels';
 import type { Workout } from '@/domain/types';
-import { List, ListRow, Sheet, Text, fonts, sportIcon, space, useSheetTarget, useTheme } from '@/ui';
+import { List, ListRow, Sheet, SportBadge, Text, fonts, space, useSheetTarget } from '@/ui';
 
 function TipLine({ label, text }: { label: string; text: string }) {
   return (
@@ -25,7 +25,6 @@ function hintOf(workout: Workout) {
 
 /** The day's sessions as rows with their carbs per hour; a tap opens before, during and after. */
 export function FuelingTips({ workouts }: { workouts: readonly Workout[] }) {
-  const { sport } = useTheme();
   const sheet = useSheetTarget<Workout>();
   const hint = sheet.value ? hintOf(sheet.value) : null;
   return (
@@ -36,8 +35,7 @@ export function FuelingTips({ workouts }: { workouts: readonly Workout[] }) {
           return (
             <ListRow
               key={w.id}
-              icon={sportIcon(w.sport)}
-              iconColor={sport(w.sport).base}
+              left={<SportBadge sport={w.sport} />}
               title={w.title}
               subtitle={`${formatDuration(w.durationMin)} · ${intensityLabel(w.intensity)}`}
               value={carbs != null && carbs > 0 ? `${carbs} g/h` : 'Agua'}

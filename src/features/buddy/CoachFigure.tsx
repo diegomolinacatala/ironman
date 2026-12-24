@@ -2,13 +2,13 @@ import { View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
 import type { Sport } from '@/domain/types';
-import { useTheme } from '@/ui';
+import { brand, sportColor, useTheme } from '@/ui';
 
 import { HAIR_COLORS, SKIN_TONES, gearFor, type BuddyGear, type BuddyLook } from './buddyModel';
 
+const INK = brand.ink;
 /** Everything is drawn on a 64 × 64 grid. Big head, small body. */
 const GRID = '0 0 64 64';
-const INK = '#0B0C0E';
 const EYE_Y = 25;
 const HEAD = 'M27 7 H37 A14 14 0 0 1 51 21 V25 A14 14 0 0 1 37 39 H27 A14 14 0 0 1 13 25 V21 A14 14 0 0 1 27 7 Z';
 const FRINGE = 'M12.5 22 V21 A14.5 14.5 0 0 1 27 6.5 H37 A14.5 14.5 0 0 1 51.5 21 V22 Q43 13.5 32 15.5 Q21 13.5 12.5 22 Z';
@@ -37,7 +37,7 @@ interface GearProps {
   gear: BuddyGear;
   /** Sport colour (kit). */
   kit: string;
-  /** Ink (light) or near-white (dark) for the coach's own cap. */
+  /** Road-sign yellow and its pressed shade for the coach's own cap. */
   accent: string;
   accentDark: string;
   /** Readable on the bubble in both schemes (dumbbell). */
@@ -98,15 +98,19 @@ export interface CoachFigureProps {
   sport: Sport;
   look: BuddyLook;
   size: number;
+  /** On a header of the sport's own colour the kit is yellow (violet swimsuit), or it would vanish. */
+  onColor?: boolean;
 }
 
 /**
  * The coach as a big-headed figure dressed for today's sport. Decorative: whoever places it
  * gives it a label. It never moves by itself (docs/DESIGN.md §4).
  */
-export function CoachFigure({ sport, look, size }: CoachFigureProps) {
+export function CoachFigure({ sport, look, size, onColor = false }: CoachFigureProps) {
   const theme = useTheme();
-  const { base: kit, deep } = theme.sport(sport);
+  const tones = theme.sport(sport);
+  const kit = onColor ? brand.signal : tones.base;
+  const deep = onColor ? sportColor.bike.fill : tones.deep;
   const gear = gearFor(sport);
   const skin = (SKIN_TONES[look.skin] ?? SKIN_TONES[0]).color;
   const hair = (HAIR_COLORS[look.hairColor] ?? HAIR_COLORS[0]).color;

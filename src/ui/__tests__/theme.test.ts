@@ -11,7 +11,7 @@ const SCHEMES = [
   ['dark', true],
 ] as const;
 
-describe('theme contract v5', () => {
+describe('theme contract v7', () => {
   test.each(SCHEMES)('white on every sport `deep` reaches 4.5:1 (%s)', (_name, isDark) => {
     const theme = makeTheme(isDark);
     for (const sport of SPORTS) {
@@ -30,9 +30,10 @@ describe('theme contract v5', () => {
     expect(contrastRatio(colors.textMuted, colors.surfaceAlt)).toBeGreaterThanOrEqual(4.5);
   });
 
-  test('sport() returns base, tint and deep', () => {
-    expect(makeTheme(false).sport('swim')).toEqual({ base: '#2F80C9', tint: '#E1ECF8', deep: '#1F5F9E' });
-    expect(makeTheme(true).sport('swim').tint).toBe('#132536');
+  test('sport() returns every tone; in dark the marks use the vivid fill', () => {
+    const { swim } = sportColor;
+    expect(makeTheme(false).sport('swim')).toEqual({ base: swim.base, fill: swim.fill, lane: swim.lane, tint: swim.tint, deep: swim.deep });
+    expect(makeTheme(true).sport('swim')).toMatchObject({ base: swim.fill, tint: swim.tintDark });
   });
 
   test('the overline variant looks like caption', () => {
@@ -40,10 +41,10 @@ describe('theme contract v5', () => {
   });
 
   test('type scale follows §3', () => {
-    expect(typeStyles.hero).toMatchObject({ fontSize: 56, lineHeight: 58, fontFamily: 'Barlow_700Bold' });
-    expect(typeStyles.display).toMatchObject({ fontSize: 34, lineHeight: 38 });
-    expect(typeStyles.title).toMatchObject({ fontSize: 24, lineHeight: 28, fontFamily: 'Barlow_600SemiBold' });
-    expect(typeStyles.metric).toMatchObject({ fontSize: 34, lineHeight: 38 });
-    expect(typeStyles.metricSmall).toMatchObject({ fontSize: 22, lineHeight: 26 });
+    expect(typeStyles.hero).toMatchObject({ fontSize: 72, lineHeight: 78, fontFamily: 'BarlowCondensed_700Bold' });
+    expect(typeStyles.display).toMatchObject({ fontSize: 38, lineHeight: 44 });
+    expect(typeStyles.title).toMatchObject({ fontSize: 27, lineHeight: 32, fontFamily: 'BarlowCondensed_600SemiBold' });
+    expect(typeStyles.metric).toMatchObject({ fontSize: 40, lineHeight: 44 });
+    expect(typeStyles.metricSmall).toMatchObject({ fontSize: 26, lineHeight: 30 });
   });
 });

@@ -5,7 +5,6 @@ import { Text, haptics, radius, space, useTheme } from '@/ui';
 
 import { stripDayLabel, stripDays, type StripDay } from './stripModel';
 
-const DAY_NUMBER = 32;
 const DOT = 6;
 
 export interface WeekStripProps {
@@ -16,7 +15,10 @@ export interface WeekStripProps {
   onSelect: (date: ISODate) => void;
 }
 
-/** Seven days, Monday to Sunday: letter, number and up to three sport dots (filled = done). */
+/**
+ * Seven days, Monday to Sunday: letter, number and up to three sport dots (filled = done). The day
+ * on screen is an ink pill; today keeps a grey one while another day is chosen.
+ */
 export function WeekStrip({ workouts, weekStart, today, selected, onSelect }: WeekStripProps) {
   const days = stripDays(workouts, weekStart, today);
   return (
@@ -40,28 +42,23 @@ function DayCell({ day, selected, onPress }: { day: StripDay; selected: boolean;
         haptics.tap();
         onPress();
       }}
-      style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
-      <Text variant="caption" color={day.isToday ? 'text' : 'textFaint'}>
+      style={({ pressed }) => [
+        styles.cell,
+        { backgroundColor: selected ? colors.selected : day.isToday ? colors.surfaceAlt : 'transparent' },
+        pressed && styles.pressed,
+      ]}>
+      <Text variant="caption" style={{ color: selected ? colors.onSelected : colors.textMuted }}>
         {day.letter}
       </Text>
-      <View
-        style={[
-          styles.number,
-          selected ? { backgroundColor: colors.accent } : day.isToday ? { borderWidth: 1.5, borderColor: colors.accent } : null,
-        ]}>
-        <Text variant="bodyStrong" style={{ color: selected ? colors.onAccent : colors.text }}>
-          {day.number}
-        </Text>
-      </View>
+      <Text variant="metricSmall" style={[styles.number, { color: selected ? colors.onSelected : colors.text }]}>
+        {day.number}
+      </Text>
       <View style={styles.dots}>
         {day.dots.map((dot, index) => {
-          const color = theme.sport(dot.sport).base;
-          return (
-            <View
-              key={index}
-              style={[styles.dot, dot.done ? { backgroundColor: color } : { borderWidth: 1.5, borderColor: color }]}
-            />
-          );
+          const tones = theme.sport(dot.sport);
+          // On the ink pill the pastel reads; on paper the strong tone. At night it is the other way round.
+          const color = selected ? (theme.isDark ? tones.deep : tones.fill) : tones.base;
+          return <View key={index} style={[styles.dot, dot.done ? { backgroundColor: color } : { borderWidth: 1.5, borderColor: color }]} />;
         })}
       </View>
     </Pressable>
@@ -70,9 +67,9 @@ function DayCell({ day, selected, onPress }: { day: StripDay; selected: boolean;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  cell: { flex: 1, alignItems: 'center', gap: space.xs, minHeight: 44 },
+  cell: { flex: 1, alignItems: 'center', minHeight: 64, paddingVertical: space.sm, borderRadius: radius.lg, borderCurve: 'continuous' },
   pressed: { opacity: 0.6 },
-  number: { width: DAY_NUMBER, height: DAY_NUMBER, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  dots: { flexDirection: 'row', gap: 3, height: DOT, alignItems: 'center' },
+  number: { fontSize: 21, lineHeight: 25 },
+  dots: { flexDirection: 'row', gap: 3, height: DOT, alignItems: 'center', marginTop: 2 },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
 });

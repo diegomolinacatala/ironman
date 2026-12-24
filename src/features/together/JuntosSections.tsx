@@ -64,35 +64,45 @@ export function FriendsRow({ friends, onAdd }: { friends: readonly Friend[]; onA
   );
 }
 
-interface UpcomingProps {
+interface SessionsProps {
   myId: UUID | null;
   today: ISODate;
-  onPropose?: () => void;
 }
 
-/** Invites first (they carry their own answer), then upcoming quedadas and friends' open ones. */
-export function InvitesList({ myId, today }: Omit<UpcomingProps, 'onPropose'>) {
+/** Invites first: they carry their own answer. */
+export function InvitesList({ myId, today }: SessionsProps) {
   const sessions = useJointSessions(upcomingJointRange(today));
   const { invites } = splitSessions(sessions.data, myId, today);
   return invites.map((s) => <InviteRow key={s.id} session={s} myId={myId} today={today} />);
 }
 
-export function UpcomingSection({ myId, today, onPropose }: UpcomingProps) {
+interface UpcomingProps extends SessionsProps {
+  /** The quedada on the header, which is not repeated here; null when there is none. */
+  leadId: UUID | null;
+  /** Left out while the header itself offers to propose one. */
+  onPropose?: () => void;
+}
+
+/** The quedadas after the next one, and friends' open ones. Nothing to list and nothing to offer: nothing here. */
+export function UpcomingSection({ myId, today, leadId, onPropose }: UpcomingProps) {
   const sessions = useJointSessions(upcomingJointRange(today));
   const open = useOpenJointSessions(openRange(today));
   const { upcoming } = splitSessions(sessions.data, myId, today);
+  const later = upcoming.filter((s) => s.id !== leadId);
   const mineIds = new Set(upcoming.map((s) => s.id));
   const openOnes = (open.data ?? []).filter((s) => !mineIds.has(s.id) && s.date >= today);
-  const empty = upcoming.length === 0 && openOnes.length === 0;
+  const empty = later.length === 0 && openOnes.length === 0;
+  if (empty && !onPropose) return null;
   return (
     <Section title="Próximas" action={onPropose ? { label: 'Proponer', onPress: onPropose } : undefined}>
-      {empty ? (
+      {empty && leadId ? (
         <Text variant="callout" color="textMuted">
-          Nada previsto
+          Nada más previsto
         </Text>
-      ) : (
+      ) : null}
+      {empty ? null : (
         <List>
-          {upcoming.map((s) => (
+          {later.map((s) => (
             <UpcomingRow key={s.id} session={s} myId={myId} today={today} />
           ))}
           {openOnes.map((s) => (

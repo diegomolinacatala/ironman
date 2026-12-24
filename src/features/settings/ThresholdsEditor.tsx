@@ -8,6 +8,7 @@ import { Card, Divider, Segmented, Text, TextField, space } from '@/ui';
 import {
   ZONE_PREVIEW_SPORTS,
   parseThresholdInputs,
+  tidyThreshold,
   zonePreviewNote,
   zonePreviewRows,
   type ThresholdInputs,
@@ -39,7 +40,7 @@ const FIELDS: readonly FieldSpec[] = [
     sport: 'run',
     label: 'Ritmo umbral carrera (min/km)',
     placeholder: '4:30',
-    hint: 'El ritmo de un 10K a tope, aprox. Formato mm:ss. En tu reloj (Garmin o COROS): ritmo umbral.',
+    hint: 'El ritmo de un 10K a tope, aprox. En tu reloj (Garmin o COROS): ritmo umbral.',
     numeric: false,
   },
   {
@@ -47,7 +48,7 @@ const FIELDS: readonly FieldSpec[] = [
     sport: 'swim',
     label: 'CSS natación (min/100 m)',
     placeholder: '1:45',
-    hint: 'Ritmo crítico: test de 400 m y 200 m. Formato mm:ss.',
+    hint: 'Ritmo crítico: test de 400 m y 200 m.',
     numeric: false,
   },
   {
@@ -76,6 +77,8 @@ const FIELDS: readonly FieldSpec[] = [
   },
 ];
 
+/** Room for the unit («4:30 min/km»), which is read and dropped. */
+const MAX_LENGTH = 14;
 
 export interface ThresholdsEditorProps {
   value: ThresholdInputs;
@@ -96,10 +99,12 @@ export function ThresholdsEditor({ value, onChange }: ThresholdsEditorProps) {
               placeholder={field.placeholder}
               keyboardType={field.numeric ? 'number-pad' : 'numbers-and-punctuation'}
               autoCorrect={false}
-              maxLength={field.numeric ? 4 : 5}
+              maxLength={MAX_LENGTH}
               error={errors[field.key] ?? null}
+              valid={value[field.key].trim().length > 0}
               hint={field.hint}
               onChangeText={(text) => onChange({ ...value, [field.key]: text })}
+              onBlur={() => onChange({ ...value, [field.key]: tidyThreshold(field.key, value[field.key]) })}
             />
           </View>
         </View>

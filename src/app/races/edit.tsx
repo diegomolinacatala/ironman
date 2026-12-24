@@ -10,7 +10,7 @@ import { changesSeason } from '@/features/races/raceFormModel';
 import { SEASON_HREF } from '@/features/season/links';
 import { ModalCancel, leaveTo } from '@/features/workouts/ModalClose';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, Loading, Screen, haptics } from '@/ui';
+import { Button, EmptyState, ErrorNotice, Screen, SkeletonBlocks, haptics } from '@/ui';
 
 function close(): void {
   leaveTo('/races');
@@ -55,7 +55,7 @@ export default function RaceEditScreen() {
   if (id && races.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando la carrera…" />
+        <SkeletonBlocks label="Cargando la carrera" shape="form" />
       </Screen>
     );
   }

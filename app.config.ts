@@ -12,6 +12,11 @@ const APP_NAME = 'RoadTo';
 const BUNDLE_ID = process.env.APP_BUNDLE_ID ?? 'io.github.diegomolinacatala.ironman';
 const APP_GROUP = `group.${BUNDLE_ID}`;
 const SCHEME = 'roadtoironman';
+/** `bg` in src/ui/theme.ts (light, dark), so the splash turns into the app without a flash. */
+const SPLASH_LIGHT = '#F5F6FA';
+const SPLASH_DARK = '#0E1016';
+/** `sportColor.bike.deep`: white on it reads in the Android tray. */
+const NOTIFICATION_COLOR = '#5A3BC0';
 /**
  * Shared by expo-speech-recognition and expo-image-picker: both plugins write
  * NSMicrophoneUsageDescription, and `false` in the later one DELETES the key (build 6 was
@@ -66,8 +71,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#F6F5F1',
-        dark: { backgroundColor: '#0E1116' },
+        backgroundColor: SPLASH_LIGHT,
+        dark: { backgroundColor: SPLASH_DARK },
         image: './assets/images/splash-icon.png',
         imageWidth: 120,
       },
@@ -80,7 +85,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     '@react-native-community/datetimepicker',
     'expo-sharing',
     // TestFlight/App Store builds talk to the production APNs gateway.
-    ['expo-notifications', { color: '#121826', mode: 'production' }],
+    ['expo-notifications', { color: NOTIFICATION_COLOR, mode: 'production' }],
     [
       'expo-calendar',
       {

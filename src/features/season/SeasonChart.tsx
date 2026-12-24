@@ -52,7 +52,7 @@ export function SeasonChart({ weeks, selected, onSelect }: SeasonChartProps) {
                 </View>
                 <View style={styles.marker}>
                   {week.isCurrent ? (
-                    <View style={[styles.today, { backgroundColor: colors.accent }]} />
+                    <View style={[styles.today, { backgroundColor: colors.selected }]} />
                   ) : week.race ? (
                     <Icon name="flag" size={12} color={colors.text} />
                   ) : null}

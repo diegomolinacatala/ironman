@@ -10,7 +10,7 @@ import { Button, Text, space } from '@/ui';
 import { ADD_RACE_FROM_PLAN_HREF } from './links';
 import { capitalize, raceCountdown } from './seasonModel';
 
-/** Race and days on top of Temporada, or the way to add a race. */
+/** On the header of Temporada: how long to the race, or the way to add one. */
 export function SeasonRace({ season, today }: { season: SeasonOverview; today: ISODate }) {
   const race = season.targetRace;
   if (!race) {
@@ -18,7 +18,7 @@ export function SeasonRace({ season, today }: { season: SeasonOverview; today: I
       <View style={styles.root}>
         <Text variant="title">Sin carrera a la vista</Text>
         <View style={styles.action}>
-          <Button label="Añadir carrera" variant="secondary" onPress={() => router.push(ADD_RACE_FROM_PLAN_HREF)} />
+          <Button label="Añadir carrera" variant="glass" onPress={() => router.push(ADD_RACE_FROM_PLAN_HREF)} />
         </View>
       </View>
     );
@@ -28,15 +28,19 @@ export function SeasonRace({ season, today }: { season: SeasonOverview; today: I
   const day = capitalize(formatDayLong(race.date));
   const when = race.name.includes(label) ? day : `${day} · ${label}`;
   return (
-    <View accessible accessibilityLabel={`${cd.spoken} para ${race.name}. ${when}.`} style={styles.root}>
+    <View style={styles.root} accessible accessibilityLabel={`${cd.spoken} para ${race.name}. ${when}.`}>
       <View style={styles.baseline}>
-        <Text variant="hero">{cd.value}</Text>
-        <Text variant="title" color="textMuted">
+        <Text variant="hero">
+          {cd.value}
+        </Text>
+        <Text variant="title">
           {cd.unit}
         </Text>
       </View>
-      <Text variant="heading">{race.name}</Text>
-      <Text variant="caption" color="textMuted">
+      <Text variant="heading">
+        {race.name}
+      </Text>
+      <Text variant="caption">
         {when}
       </Text>
     </View>

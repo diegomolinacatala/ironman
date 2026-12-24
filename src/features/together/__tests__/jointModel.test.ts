@@ -6,6 +6,7 @@ import {
   myParticipant,
   otherParticipants,
   participantStatusCopy,
+  recentPlaces,
   sessionStatusCopy,
   sessionTimeLabel,
   splitSessions,
@@ -73,5 +74,23 @@ describe('splitSessions', () => {
 
   test('handles missing data', () => {
     expect(splitSessions(undefined, ME, TODAY)).toEqual({ invites: [], upcoming: [] });
+  });
+});
+
+describe('recentPlaces', () => {
+  test('the latest first, each once, without cancelled ones or empty places', () => {
+    const sessions = [
+      jointSession({ id: '1', date: '2026-10-01', location: 'Pista de atletismo' }),
+      jointSession({ id: '2', date: '2026-10-20', location: ' Puerto ' }),
+      jointSession({ id: '3', date: '2026-10-10', location: 'puerto' }),
+      jointSession({ id: '4', date: '2026-10-22', location: 'Piscina', status: 'cancelled' }),
+      jointSession({ id: '5', date: '2026-10-23', location: null }),
+    ];
+    expect(recentPlaces(sessions)).toEqual(['Puerto', 'Pista de atletismo']);
+  });
+
+  test('no more than four', () => {
+    const sessions = [1, 2, 3, 4, 5, 6].map((n) => jointSession({ id: String(n), date: `2026-10-0${n}`, location: `Lugar ${n}` }));
+    expect(recentPlaces(sessions)).toHaveLength(4);
   });
 });

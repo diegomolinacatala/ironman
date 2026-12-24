@@ -24,8 +24,8 @@ export function UserBubble({ text, channel }: { text: string; channel: TalkChann
       <View
         accessible
         accessibilityLabel={`Tú${channel === 'voice' ? ' (voz)' : ''}: ${text}`}
-        style={[styles.userBubble, { backgroundColor: colors.accent }]}>
-        <Text variant="body" color="onAccent">
+        style={[styles.userBubble, { backgroundColor: colors.selected }]}>
+        <Text variant="body" color="onSelected">
           {text}
         </Text>
       </View>

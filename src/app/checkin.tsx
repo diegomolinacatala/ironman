@@ -7,7 +7,7 @@ import { useCheckins, useMetrics, useProfile } from '@/data/queries';
 import { checkinToForm } from '@/features/checkin/checkinForm';
 import { CheckinEditor } from '@/features/checkin/CheckinEditor';
 import { errorMessage } from '@/lib/logger';
-import { ErrorNotice, Loading, Screen } from '@/ui';
+import { ErrorNotice, Screen, SkeletonBlocks } from '@/ui';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Last night plus the 28 nights of the illness baseline (domain/illness.ts). */
@@ -25,7 +25,7 @@ export default function CheckinScreen() {
   if (checkins.isLoading || metrics.isLoading || profile.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando" />
+        <SkeletonBlocks label="Cargando" shape="form" />
       </Screen>
     );
   }

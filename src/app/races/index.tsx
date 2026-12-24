@@ -11,7 +11,7 @@ import { splitRaces } from '@/features/races/raceModel';
 import { predictedFinish, racePlanView, recentRidesRange, ridePoints } from '@/features/races/racePlanModel';
 import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, List, Loading, Screen, Section } from '@/ui';
+import { Button, EmptyState, ErrorNotice, List, Screen, Section, SkeletonBlocks } from '@/ui';
 
 /** Carreras: the next one big, the day plan of the A race, the other races as rows. */
 export default function RacesScreen() {
@@ -43,7 +43,7 @@ export default function RacesScreen() {
       onRefresh={() => void races.refetch()}
       refreshing={races.isRefetching}
       footer={<Button label="Añadir carrera" size="lg" fullWidth onPress={add} />}>
-      {races.isLoading ? <Loading label="Cargando carreras…" /> : null}
+      {races.isLoading ? <SkeletonBlocks label="Cargando carreras" /> : null}
       {races.error ? (
         <ErrorNotice message={errorMessage(races.error, 'No se han podido cargar tus carreras.')} onRetry={() => void races.refetch()} />
       ) : null}

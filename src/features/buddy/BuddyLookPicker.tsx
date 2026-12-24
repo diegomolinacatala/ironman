@@ -35,7 +35,7 @@ function Swatches({ title, options, selected, onSelect }: SwatchesProps) {
             accessibilityLabel={option.label}
             accessibilityState={{ checked: index === selected }}
             onPress={() => onSelect(index)}
-            style={[styles.swatch, { backgroundColor: option.color, borderColor: index === selected ? colors.accent : colors.borderStrong }, index === selected && styles.chosen]}>
+            style={[styles.swatch, { backgroundColor: option.color, borderColor: index === selected ? colors.selected : colors.borderStrong }, index === selected && styles.chosen]}>
             {index === selected ? <Icon name="check" size={iconSize.md} color={readableTextOn(option.color)} /> : null}
           </Pressable>
         ))}

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '@/data/context';
 import { useDisconnectCoros, useIntegrations, useStartCorosConnect, useSyncCoros } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, ErrorNotice, Loading, Text, haptics, space } from '@/ui';
+import { Button, ErrorNotice, SkeletonBlocks, Text, haptics, space } from '@/ui';
 
 import { confirmAction } from './confirm';
 import { COROS_RETURN_URL, corosConnection, corosDirectView, corosReturnMessage } from './corosDirectModel';
@@ -92,7 +92,7 @@ export function CorosDirectCard({ returnUrl }: { returnUrl?: string | null }) {
         sueño, VFC, pulso en reposo y recuperación. Sin Apple Salud ni Claude.
       </Text>
       {integrations.isLoading ? (
-        <Loading label="Comprobando conexión" />
+        <SkeletonBlocks label="Comprobando conexión" count={1} />
       ) : integrations.isError ? (
         <ErrorNotice message={errorMessage(integrations.error)} onRetry={() => void integrations.refetch()} />
       ) : (

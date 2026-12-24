@@ -1,14 +1,16 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { useWeekStandings } from '@/data/queries';
 import { weekdayOf } from '@/domain/dates';
 import { buildLeague, type LeagueEntry } from '@/domain/score';
-import type { ISODate } from '@/domain/types';
+import type { ISODate, UUID } from '@/domain/types';
 import { setPendingFlags, usePendingFlags } from '@/features/today/pendingFlags';
-import { List, ListRow } from '@/ui';
+import { Card, Section, space } from '@/ui';
 
-import { LEAGUE_ROUTE, LEAGUE_WEEKS, leagueWeek } from './leagueModel';
+import { LEAGUE_ROUTE, LEAGUE_WEEKS, leagueWeek, podiumOf } from './leagueModel';
+import { Podium } from './Podium';
 
 /** Last week's league among me and my friends (empty while loading or on a backend without it). */
 export function useLeague(today: ISODate): LeagueEntry[] {
@@ -47,13 +49,22 @@ export function useMondayRanking(today: ISODate): void {
   }, [due, week]);
 }
 
-/** Juntos, Mondays only: the way back to the podium once it has been closed. */
-export function LeagueRow({ today }: { today: ISODate }) {
+/** Juntos: last week's podium, standing still. The whole ranking is one tap away. */
+export function LeaguePodium({ today, myId }: { today: ISODate; myId: UUID | null }) {
   const entries = useLeague(today);
-  if (!onToday(entries, today)) return null;
+  const { steps } = podiumOf(entries, myId);
+  if (entries.length < 2 || steps.length === 0) return null;
   return (
-    <List>
-      <ListRow icon="trophy" title="Ranking de la semana" subtitle="Cómo quedó la semana pasada" onPress={() => router.push(LEAGUE_ROUTE)} showChevron />
-    </List>
+    <Section title="Ranking de la semana" action={{ label: 'Ver', onPress: () => router.push(LEAGUE_ROUTE) }}>
+      <Card padding={0}>
+        <View style={styles.podium}>
+          <Podium steps={steps} myId={myId} isCompact />
+        </View>
+      </Card>
+    </Section>
   );
 }
+
+const styles = StyleSheet.create({
+  podium: { paddingHorizontal: space.lg, paddingTop: space.lg },
+});

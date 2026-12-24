@@ -30,13 +30,17 @@ const NUMBER_TEXT = /^\d+(?:[.,]\d+)?$/;
 /** «2.500» / «2,500»: metres with a thousands separator. */
 const THOUSANDS_TEXT = /^\d{1,3}(?:[.,]\d{3})+$/;
 
+/** «10 km», «2500m»: a unit written by the athlete wins over the field's. */
+const WITH_UNIT = /^(.*\d)(km|m)\.?$/i;
+
 /**
- * Text field value → metres (accepts "21,1" or "21.1"; in metres also "2.500"). Null when empty or
- * not a distance: ask `distanceInputError` to tell the two apart.
+ * Text field value → metres (accepts "21,1", "21.1", "10 km", "2500 m"; in metres also "2.500").
+ * Null when empty or not a distance: ask `distanceInputError` to tell the two apart.
  */
 export function parseDistanceInput(text: string, sport: Sport): number | null {
-  const unit = distanceUnit(sport);
-  let normalized = text.replace(/\s/g, '');
+  const typed = WITH_UNIT.exec(text.replace(/\s/g, ''));
+  const unit = typed?.[2]?.toLowerCase() ?? distanceUnit(sport);
+  let normalized = typed?.[1] ?? text.replace(/\s/g, '');
   if (unit === 'm' && THOUSANDS_TEXT.test(normalized)) normalized = normalized.replace(/[.,]/g, '');
   if (!NUMBER_TEXT.test(normalized)) return null;
   const value = Number.parseFloat(normalized.replace(',', '.'));
@@ -48,6 +52,11 @@ export function parseDistanceInput(text: string, sport: Sport): number | null {
 export function distanceInputError(text: string, sport: Sport): string | null {
   if (!text.trim()) return null;
   return parseDistanceInput(text, sport) === null ? 'La distancia no es un número válido.' : null;
+}
+
+/** The same while still typing: «21,» is on its way to «21,1», not a mistake. */
+export function distanceTypingError(text: string, sport: Sport): string | null {
+  return distanceInputError(text.trim().replace(/[.,]$/, ''), sport);
 }
 
 /** Metres of the field; a field left as it was filled keeps the stored metres (the text is rounded to 100 m). */

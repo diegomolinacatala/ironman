@@ -80,10 +80,10 @@ const BriefingWidget = (props: BriefingWidgetProps, environment: WidgetEnvironme
 
   // systemSmall
   const dark = environment.colorScheme === 'dark';
-  const ink = dark ? '#F5F5F7' : '#0B0C0E';
-  const paper = dark ? '#000000' : '#F5F5F7';
-  const muted = dark ? '#A1A5AE' : '#5A5E68';
-  const accentInk = dark ? '#8DB2FF' : '#2459C4';
+  const ink = dark ? '#F3F5FA' : '#12141C';
+  const paper = dark ? '#0E1016' : '#F5F6FA';
+  const muted = dark ? '#A8AFC0' : '#50576A';
+  const accentInk = dark ? '#A3B6FF' : '#2B49D1';
   return (
     <VStack alignment="leading" spacing={4} modifiers={[containerBackground(paper, 'widget'), widgetURL(url)]}>
       <Image systemName="sunrise.fill" size={22} color={accentInk} />

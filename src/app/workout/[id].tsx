@@ -25,7 +25,7 @@ import { SessionHero } from '@/features/workouts/SessionHero';
 import { useAthleteTargets } from '@/features/workouts/useAthleteTargets';
 import { useWorkoutActions, type WorkoutActions } from '@/features/workouts/useWorkoutActions';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, useSheetTarget } from '@/ui';
+import { Button, EmptyState, ErrorNotice, IconButton, Screen, SkeletonBlocks, useSheetTarget } from '@/ui';
 
 export default function WorkoutDetailScreen() {
   const { id, analyze } = useLocalSearchParams<{ id: string; analyze?: string }>();
@@ -37,7 +37,7 @@ export default function WorkoutDetailScreen() {
   if (auth.isLoading || workout.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando entreno" />
+        <SkeletonBlocks label="Cargando entreno" shape="detail" />
       </Screen>
     );
   }

@@ -1,7 +1,8 @@
 /** Colour helpers for primitives that render text/icons on caller-provided fills. */
 
 const WHITE = '#FFFFFF';
-const INK = '#121826';
+/** The one ink of the brand: text on paper, on yellow and on every sport fill. */
+export const INK = '#12141C';
 
 function channel(value: number): number {
   const c = value / 255;
@@ -24,6 +25,18 @@ export function contrastRatio(a: string, b: string): number {
   if (la === null || lb === null) return 1;
   const [hi, lo] = la > lb ? [la, lb] : [lb, la];
   return (hi + 0.05) / (lo + 0.05);
+}
+
+/** `top` at `alpha` (0–1) painted over `bottom`, as an opaque `#RRGGBB`. Both must be `#RRGGBB`. */
+export function blend(top: string, bottom: string, alpha: number): string {
+  const channels = [1, 3, 5].map((at) => {
+    const over = parseInt(top.slice(at, at + 2), 16);
+    const under = parseInt(bottom.slice(at, at + 2), 16);
+    return Math.round(over * alpha + under * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${channels.join('')}`.toUpperCase();
 }
 
 /**

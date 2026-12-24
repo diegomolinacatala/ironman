@@ -3,7 +3,7 @@ import { describe, expect, test } from '@jest/globals';
 import type { AppNotification, DailyCheckin } from '@/domain/types';
 import { ALEX, ME, makeSession, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
-import { checkinFor, organizerName, pendingInvites, planForToday, todayHeadline, unreadCount, workoutsOn } from '../selectors';
+import { checkinFor, headerSession, organizerName, pendingInvites, todayHeadline, unreadCount, workoutsOn } from '../selectors';
 
 const TODAY = '2026-10-25';
 
@@ -15,40 +15,32 @@ describe('todayHeadline', () => {
   });
 });
 
-describe('planForToday', () => {
-  test('hero is the first planned training session by start time', () => {
+describe('headerSession', () => {
+  test('leads with the first training session still to do, by start time', () => {
     const list = [
       makeWorkout({ id: 'swim', sport: 'swim', startTime: '19:00' }),
       makeWorkout({ id: 'run', startTime: '07:30', status: 'completed' }),
       makeWorkout({ id: 'gym', sport: 'strength', startTime: '13:00' }),
       makeWorkout({ id: 'tomorrow', date: '2026-10-26' }),
     ];
-    const plan = planForToday(list, TODAY);
-    expect(plan.hero?.id).toBe('gym');
-    expect(plan.others.map((w) => w.id)).toEqual(['run', 'swim']);
-    expect(plan.isRestDay).toBe(false);
-    expect(plan.allDone).toBe(false);
+    const { lead, others } = headerSession(list, TODAY);
+    expect(lead?.id).toBe('gym');
+    expect(others.map((w) => w.id)).toEqual(['run', 'swim']);
   });
 
-  test('rest-only days are rest days', () => {
-    const plan = planForToday([makeWorkout({ sport: 'rest', durationMin: 0 })], TODAY);
-    expect(plan.hero).toBeNull();
-    expect(plan.isRestDay).toBe(true);
-    expect(plan.allDone).toBe(false);
+  test('with nothing left to do, the last session of the day leads', () => {
+    const list = [
+      makeWorkout({ id: 'a', startTime: '07:00', status: 'completed' }),
+      makeWorkout({ id: 'b', startTime: '19:00', status: 'skipped' }),
+    ];
+    const { lead, others } = headerSession(list, TODAY);
+    expect(lead?.id).toBe('b');
+    expect(others.map((w) => w.id)).toEqual(['a']);
   });
 
-  test('all done when every session is completed or skipped', () => {
-    const plan = planForToday(
-      [makeWorkout({ id: 'a', status: 'completed' }), makeWorkout({ id: 'b', status: 'skipped' })],
-      TODAY,
-    );
-    expect(plan.hero).toBeNull();
-    expect(plan.allDone).toBe(true);
-    expect(plan.others).toHaveLength(2);
-  });
-
-  test('empty day is a rest day', () => {
-    expect(planForToday([], TODAY).isRestDay).toBe(true);
+  test('a day of rest, or an empty one, has no lead', () => {
+    expect(headerSession([makeWorkout({ sport: 'rest', durationMin: 0 })], TODAY)).toEqual({ lead: null, others: [] });
+    expect(headerSession([], TODAY)).toEqual({ lead: null, others: [] });
   });
 
   test('does not mutate the input list', () => {

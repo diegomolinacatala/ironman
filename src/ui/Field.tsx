@@ -10,6 +10,7 @@ import { readableTextOn } from './color';
 import { complianceColor, continuous, fonts, radius, space, useTheme } from './theme';
 
 const SEGMENT_PAD = 3;
+const CHECK_SIZE = 18;
 
 /** Sentence-case label above a form control (not an uppercase overline). */
 function FieldLabel({ children }: { children: string }) {
@@ -24,41 +25,52 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label?: string;
   hint?: string;
   error?: string | null;
+  /** What was typed is right: a green check inside the field, while typing (rule 4, §10). */
+  valid?: boolean;
 }
 
-export function TextField({ label, hint, error, multiline, onFocus, onBlur, accessibilityLabel, ...rest }: TextFieldProps) {
+export function TextField({ label, hint, error, valid = false, multiline, onFocus, onBlur, accessibilityLabel, ...rest }: TextFieldProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
+  const isValid = valid && !error;
   return (
     <View style={styles.field}>
       {label ? <FieldLabel>{label}</FieldLabel> : null}
-      <TextInput
-        placeholderTextColor={colors.textFaint}
-        selectionColor={colors.accentInk}
-        {...rest}
-        multiline={multiline}
-        accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityHint={rest.accessibilityHint ?? (error || hint || undefined)}
-        onFocus={(e) => {
-          setFocused(true);
-          onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setFocused(false);
-          onBlur?.(e);
-        }}
-        style={[
-          styles.input,
-          multiline && styles.multiline,
-          {
-            color: colors.text,
-            backgroundColor: colors.surface,
-            borderColor: error ? colors.danger : focused ? colors.accentInk : colors.borderStrong,
-          },
-        ]}
-      />
+      <View>
+        <TextInput
+          placeholderTextColor={colors.textFaint}
+          selectionColor={colors.accentInk}
+          {...rest}
+          multiline={multiline}
+          accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityHint={rest.accessibilityHint ?? (error || hint || undefined)}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          style={[
+            styles.input,
+            multiline && styles.multiline,
+            isValid && styles.withCheck,
+            {
+              color: colors.text,
+              backgroundColor: colors.surface,
+              borderColor: error ? colors.danger : focused ? colors.accentInk : colors.borderStrong,
+            },
+          ]}
+        />
+        {isValid ? (
+          <View style={styles.check} pointerEvents="none" accessible accessibilityLabel="Correcto">
+            <Icon name="checkCircle" size={CHECK_SIZE} color={colors.success} />
+          </View>
+        ) : null}
+      </View>
       {error ? (
-        <Text variant="caption" color="danger">
+        <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : hint ? (
@@ -75,9 +87,11 @@ export interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel?: string;
+  /** `glass`: on a coloured header. */
+  tone?: 'plain' | 'glass';
 }
 
-export function Segmented<T extends string>({ options, value, onChange, accessibilityLabel }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ options, value, onChange, accessibilityLabel, tone = 'plain' }: SegmentedProps<T>) {
   const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
   const count = Math.max(1, options.length);
@@ -91,14 +105,16 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
   useEffect(() => {
     track.value = width / count;
   }, [width, count, track]);
+  const isGlass = tone === 'glass';
+  const thumbColor = isDark ? (isGlass ? colors.glassPressed : colors.borderStrong) : colors.surface;
   const thumb = useAnimatedStyle(() => ({ width: track.value, transform: [{ translateX: slot.value * track.value }] }));
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width - SEGMENT_PAD * 2)}
-      style={[styles.segmented, { backgroundColor: colors.surfaceAlt }]}>
-      {width > 0 ? <Animated.View pointerEvents="none" style={[styles.thumb, { backgroundColor: isDark ? colors.borderStrong : colors.surface }, thumb]} /> : null}
+      style={[styles.segmented, { backgroundColor: isGlass ? colors.glass : colors.surfaceAlt }]}>
+      {width > 0 ? <Animated.View pointerEvents="none" style={[styles.thumb, { backgroundColor: thumbColor }, thumb]} /> : null}
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -115,7 +131,7 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
             style={styles.segment}>
             <Text
               variant="caption"
-              color={selected ? 'text' : 'textMuted'}
+              color={selected || isGlass ? 'text' : 'textMuted'}
               style={[styles.segmentLabel, selected && styles.segmentSelected]}>
               {option.label}
             </Text>
@@ -230,6 +246,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 16,
   },
+  withCheck: { paddingRight: space.md * 2 + CHECK_SIZE },
+  check: { position: 'absolute', right: space.md, top: 0, height: 48, justifyContent: 'center' },
   multiline: { minHeight: 96, textAlignVertical: 'top', paddingTop: space.md },
   segmented: { flexDirection: 'row', borderRadius: radius.md, ...continuous, padding: SEGMENT_PAD },
   thumb: { position: 'absolute', top: SEGMENT_PAD, bottom: SEGMENT_PAD, left: SEGMENT_PAD, borderRadius: radius.md - 2, ...continuous },

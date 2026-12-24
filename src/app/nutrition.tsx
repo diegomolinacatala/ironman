@@ -2,7 +2,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useCreateNutrition, useDeleteNutrition, useNutrition, useWorkouts } from '@/data/queries';
-import { todayISO } from '@/domain/dates';
+import { addDays, todayISO } from '@/domain/dates';
 import type { ISODate, NutritionDraft, NutritionLog, UUID } from '@/domain/types';
 import { confirmAction } from '@/features/coach/confirm';
 import { DaySwitcher } from '@/features/nutrition/DaySwitcher';
@@ -10,10 +10,10 @@ import { DayTotalsBar } from '@/features/nutrition/DayTotalsBar';
 import { FuelingTips } from '@/features/nutrition/FuelingTips';
 import { MealGroup } from '@/features/nutrition/MealGroup';
 import { NutritionEntryForm } from '@/features/nutrition/NutritionEntryForm';
-import { dayTotals, fuelingSessions, groupBySlot } from '@/features/nutrition/nutritionModel';
+import { RECENT_MEALS_DAYS, dayTotals, fuelingSessions, groupBySlot } from '@/features/nutrition/nutritionModel';
 import { deleteMealPhoto } from '@/integrations/camera/mealPhoto';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, Section, Sheet, useSheetTarget } from '@/ui';
+import { Button, EmptyState, ErrorNotice, IconButton, Screen, Section, Sheet, SkeletonBlocks, useSheetTarget } from '@/ui';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -28,6 +28,7 @@ export default function NutritionScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const range = { from: date, to: date };
   const logs = useNutrition(range);
+  const history = useNutrition({ from: addDays(today, -RECENT_MEALS_DAYS), to: today });
   const workouts = useWorkouts(range);
   const create = useCreateNutrition();
   const remove = useDeleteNutrition();
@@ -84,7 +85,7 @@ export default function NutritionScreen() {
       />
       <Screen inSheet onRefresh={() => void logs.refetch()} refreshing={logs.isRefetching}>
         <DaySwitcher date={date} today={today} onChange={changeDate} />
-        {logs.isLoading ? <Loading label="Cargando el registro…" /> : null}
+        {logs.isLoading ? <SkeletonBlocks label="Cargando el registro" /> : null}
         {logs.error ? (
           <ErrorNotice message={errorMessage(logs.error, 'No se ha podido cargar el registro.')} onRetry={() => void logs.refetch()} />
         ) : null}
@@ -112,7 +113,7 @@ export default function NutritionScreen() {
       </Sheet>
       <Sheet visible={adding} onClose={() => setAdding(false)} title="Añadir comida">
         <Button label="Foto" icon="camera" variant="secondary" fullWidth onPress={openCamera} />
-        <NutritionEntryForm key={date} date={date} saving={create.isPending} onSubmit={add} />
+        <NutritionEntryForm key={date} date={date} history={history.data ?? []} saving={create.isPending} onSubmit={add} />
       </Sheet>
     </>
   );

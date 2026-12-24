@@ -6,11 +6,11 @@
  * `?edit=<id>`: the organizer changes an existing quedada (invitees stay as they are).
  */
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useFriends, useJointSession, useProposeJointSession, useUpdateJointSession } from '@/data/queries';
-import { formatDuration, todayISO } from '@/domain/dates';
+import { useFriends, useJointSession, useJointSessions, useProposeJointSession, useUpdateJointSession } from '@/data/queries';
+import { addDays, formatDuration, todayISO } from '@/domain/dates';
 import type { Friend, ISODate, JointSession, Sport, UUID } from '@/domain/types';
 import { splitFriends } from '@/features/social/friendModel';
 import { ConflictPreview } from '@/features/together/ConflictPreview';
@@ -27,12 +27,13 @@ import {
   validateJointForm,
   type JointForm,
 } from '@/features/together/jointForm';
+import { RECENT_PLACES_DAYS, recentPlaces } from '@/features/together/jointModel';
 import { FieldLabel, FriendChips, IntensityChips, SportChips, TimeInput } from '@/features/together/JointFormFields';
 import { FormFooter } from '@/features/workouts/FormFooter';
 import { FormScreen } from '@/features/workouts/FormScreen';
 import { ModalCancel } from '@/features/workouts/ModalClose';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Chip, Disclosure, EmptyState, ErrorNotice, Loading, Screen, Stepper, Tag, TextField, haptics, space, useTheme } from '@/ui';
+import { Button, Chip, Disclosure, EmptyState, ErrorNotice, Screen, SkeletonBlocks, Stepper, Tag, TextField, haptics, space, useTheme } from '@/ui';
 
 function toggle(ids: readonly UUID[], id: UUID): UUID[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
@@ -73,6 +74,20 @@ function submitLabel(editing: boolean, isOpen: boolean, invitees: number): strin
   if (editing) return 'Guardar';
   if (invitees === 0 && isOpen) return 'Abrir';
   return 'Proponer';
+}
+
+/** Before writing: where we have already met, or are going to. */
+function RecentPlaces({ today, onPick }: { today: ISODate; onPick: (place: string) => void }) {
+  const range = useMemo(() => ({ from: addDays(today, -RECENT_PLACES_DAYS), to: addDays(today, RECENT_PLACES_DAYS) }), [today]);
+  const places = recentPlaces(useJointSessions(range).data ?? []);
+  if (places.length === 0) return null;
+  return (
+    <View style={styles.places} accessibilityLabel="Lugares recientes">
+      {places.map((place) => (
+        <Chip key={place} label={place} onPress={() => onPick(place)} />
+      ))}
+    </View>
+  );
 }
 
 interface JointNewFormProps {
@@ -149,6 +164,7 @@ function JointNewForm({ friends, initial, today, editing = null }: JointNewFormP
         placeholder="Lugar"
         accessibilityLabel="Lugar"
       />
+      {form.location.trim() ? null : <RecentPlaces today={today} onPick={(location) => update({ location })} />}
       <TextField
         value={form.notes}
         maxLength={JOINT_LIMITS.notesMax}
@@ -192,7 +208,7 @@ export default function JointNewScreen() {
   if (friends.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando amigos" />
+        <SkeletonBlocks label="Cargando amigos" shape="form" />
       </Screen>
     );
   }
@@ -226,7 +242,7 @@ function JointEdit({ id, friends, today }: { id: UUID; friends: readonly Friend[
   if (query.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando quedada" />
+        <SkeletonBlocks label="Cargando quedada" shape="form" />
       </Screen>
     );
   }
@@ -245,6 +261,7 @@ function JointEdit({ id, friends, today }: { id: UUID; friends: readonly Friend[
 }
 
 const styles = StyleSheet.create({
+  places: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   group: { gap: space.sm },
   linked: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
 });

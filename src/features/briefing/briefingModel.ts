@@ -61,14 +61,11 @@ export function briefingCardState(input: BriefingCardInput): BriefingCardState {
   return 'empty';
 }
 
-const PLAN_STEPS = ['Mirando tu plan de hoy…', 'Escribiendo tu informe…'] as const;
+const PLAN_STEPS = ['Mirar tu plan de hoy', 'Escribir tu informe'] as const;
 
-/** Friendly progress copy while the briefing is being prepared (rotates every few seconds). */
-export const BRIEFING_STEPS = ['Leyendo tu Garmin…', ...PLAN_STEPS] as const;
-
-/** Progress steps for this athlete ("Leyendo tu Garmin…" / "Leyendo tu COROS…" only when connected). */
+/** What preparing the report means for this athlete (the watch only when it is connected). */
 export function briefingSteps(brand: WatchBrand, watchConnected: boolean): readonly string[] {
-  return watchConnected ? [`Leyendo tu ${watchName(brand)}…`, ...PLAN_STEPS] : PLAN_STEPS;
+  return watchConnected ? [`Leer tu ${watchName(brand)}`, ...PLAN_STEPS] : PLAN_STEPS;
 }
 
 // ---------------------------------------------------------------------------

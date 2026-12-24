@@ -3,15 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { formatDayLabel, formatDuration } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import type { ISODate, JointSession } from '@/domain/types';
-import { Icon, Text, radius, space, sportIcon, useTheme } from '@/ui';
+import { Icon, Lanes, Text, radius, space, sportIcon, useTheme } from '@/ui';
 
 import { sessionStatusCopy, sessionTimeLabel } from './jointModel';
 
-const WHITE = '#FFFFFF';
-
-/** Quedada hero: `sport.deep` fill, white content. Sport and day, title in `display`, length and place. */
+/** Quedada hero: `sport.fill` with the lanes on it, ink content. Sport and day, title in `display`, length and place. */
 export function JointHero({ session, today }: { session: JointSession; today: ISODate }) {
-  const { sport } = useTheme();
+  const { colors, sport } = useTheme();
+  const tones = sport(session.sport);
   const status = session.status === 'confirmed' ? null : sessionStatusCopy(session.status).label;
   const top = [sportLabel(session.sport), formatDayLabel(session.date, today), session.startTime].filter(Boolean).join(' · ');
   const line = [
@@ -22,26 +21,27 @@ export function JointHero({ session, today }: { session: JointSession; today: IS
     .filter(Boolean)
     .join(' · ');
   return (
-    <View style={[styles.hero, { backgroundColor: sport(session.sport).deep }]} accessible accessibilityLabel={`${session.title}. ${top}. ${line}`}>
+    <View style={[styles.hero, { backgroundColor: tones.fill }]} accessible accessibilityLabel={`${session.title}. ${top}. ${line}`}>
+      <Lanes color={tones.lane} />
       <View style={styles.top}>
-        <Icon name={sportIcon(session.sport)} size={22} color={WHITE} />
-        <Text variant="callout" style={styles.white} numberOfLines={1}>
+        <Icon name={sportIcon(session.sport)} size={22} color={colors.onFill} />
+        <Text variant="callout" color="onFill" style={styles.shrink} numberOfLines={1}>
           {top}
         </Text>
         {status ? (
-          <Text variant="caption" style={styles.white}>
+          <Text variant="caption" color="onFill">
             {status}
           </Text>
         ) : null}
       </View>
-      <Text variant="display" style={styles.white}>
+      <Text variant="display" color="onFill">
         {session.title}
       </Text>
-      <Text variant="callout" style={[styles.white, styles.soft]}>
+      <Text variant="callout" color="onFill">
         {line}
       </Text>
       {session.notes ? (
-        <Text variant="callout" style={[styles.white, styles.soft]}>
+        <Text variant="callout" color="onFill">
           {session.notes}
         </Text>
       ) : null}
@@ -50,8 +50,7 @@ export function JointHero({ session, today }: { session: JointSession; today: IS
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: radius.xl, padding: space.xl, gap: space.md, borderCurve: 'continuous' },
+  hero: { borderRadius: radius.xl, padding: space.xl, gap: space.md, borderCurve: 'continuous', overflow: 'hidden' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  white: { color: WHITE, flexShrink: 1 },
-  soft: { opacity: 0.85 },
+  shrink: { flexShrink: 1 },
 });

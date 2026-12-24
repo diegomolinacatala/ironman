@@ -86,7 +86,7 @@ export function StepLayout({ nav, busy = false, primary, secondary, title, child
   );
 }
 
-/** Segmented bar: done and current steps in the brand colour, the rest as hairline tracks. */
+/** Segmented bar: done and current steps in ink, the rest as hairline tracks. */
 function Progress({ index, total }: { index: number; total: number }) {
   const { colors } = useTheme();
   return (
@@ -100,7 +100,7 @@ function Progress({ index, total }: { index: number; total: number }) {
         {Array.from({ length: total }, (_, i) => (
           <View
             key={i}
-            style={[styles.segment, { backgroundColor: i <= index ? colors.accent : colors.border }]}
+            style={[styles.segment, { backgroundColor: i <= index ? colors.selected : colors.border }]}
           />
         ))}
       </View>

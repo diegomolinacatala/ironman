@@ -20,7 +20,7 @@ const steps = [
 
 describe('StepGraph', () => {
   test('is one image with a sentence listing the steps', async () => {
-    await render(<StepGraph steps={steps} intensity="threshold" sport="run" tone="onDeep" />);
+    await render(<StepGraph steps={steps} intensity="threshold" sport="run" tone="onFill" />);
     const graph = screen.getByRole('image');
     expect(graph.props.accessibilityLabel).toMatch(/^Estructura: /);
     expect(graph.props.accessibilityLabel).toContain(';');

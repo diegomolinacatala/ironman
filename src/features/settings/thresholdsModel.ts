@@ -4,6 +4,7 @@
  */
 import type { Intensity, Thresholds } from '@/domain/types';
 import { athleteZones, formatHrRange, formatPaceRange, formatPowerRange, formatRpe, type ZoneRow } from '@/domain/zones';
+import { parseTypedInteger } from '@/lib/typedInput';
 
 export type ThresholdKey = 'ftpW' | 'runPace' | 'swimCss' | 'maxHr' | 'lthr' | 'restingHr';
 
@@ -29,13 +30,17 @@ const RULES: Record<ThresholdKey, NumberRule> = {
   restingHr: { min: 25, max: 120, message: 'FC en reposo entre 25 y 120 ppm' },
 };
 
+/** «4:30/km», «4:30 min/km»: the unit is ours to know, not theirs to leave out. */
+const PACE_UNIT = /\s*(?:min)?\s*(?:\/\s*(?:km|100\s*m?))?$/i;
+
 /**
- * "4:30" → 270 seconds. Accepts "4:30", "4.30", "4,30", "4'30" and plain minutes "5".
+ * "4:30" → 270 seconds. Accepts "4:30", "4.30", "4,30", "4'30\"", "4 30", "430", "4:30/km" and plain minutes "5".
  * One digit after "," or "." is a decimal minute ("4,5" = 4:30); one digit after ":" or "'" is
  * ambiguous ("4:5") and rejected. Returns null if invalid.
  */
 export function parsePace(input: string): number | null {
-  const match = /^(\d{1,2})(?:([:.'’,])(\d{1,2}))?$/.exec(input.trim());
+  const text = input.trim().replace(PACE_UNIT, '').replace(/["”″]$/, '');
+  const match = /^(\d{1,2})(?:([:.'’′,\s])(\d{1,2}))?['’′]?$/.exec(text) ?? /^(\d{1,2})()(\d{2})$/.exec(text);
   if (!match) return null;
   const minutes = Number(match[1]);
   const fraction = match[3];
@@ -53,12 +58,6 @@ export function formatPace(totalSeconds: number): string {
   const minutes = Math.floor(safe / 60);
   const seconds = safe % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
-}
-
-function parseInteger(input: string): number | null {
-  const text = input.trim();
-  if (!/^\d{1,4}$/.test(text)) return null;
-  return Number(text);
 }
 
 function numberInput(n: number | undefined): string {
@@ -97,13 +96,20 @@ const FIELD_OF: Record<ThresholdKey, keyof Thresholds> = {
 
 function parseField(key: ThresholdKey, raw: string): { value: number | null; error: string | null } {
   if (!raw.trim()) return { value: null, error: null };
-  const parsed = IS_PACE[key] ? parsePace(raw) : parseInteger(raw);
+  const parsed = IS_PACE[key] ? parsePace(raw) : parseTypedInteger(raw);
   const rule = RULES[key];
   if (parsed === null) {
-    return { value: null, error: IS_PACE[key] ? 'Usa el formato mm:ss, p. ej. 4:45' : 'Escribe solo números' };
+    return { value: null, error: IS_PACE[key] ? 'No lo entiendo. Prueba con 4:45' : 'Escribe un número' };
   }
   if (parsed < rule.min || parsed > rule.max) return { value: null, error: rule.message };
   return { value: parsed, error: null };
+}
+
+/** The value as the app writes it («430» → «4:30», «250 W» → «250»); what it cannot read stays as typed. */
+export function tidyThreshold(key: ThresholdKey, raw: string): string {
+  const { value } = parseField(key, raw);
+  if (value === null) return raw;
+  return IS_PACE[key] ? formatPace(value) : String(value);
 }
 
 export interface ParsedThresholds {

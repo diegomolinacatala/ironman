@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import type { PlanProposal } from '@/domain/types';
-import { Button, EmptyState, ErrorNotice, Loading, Screen, Section, Text, radius, space, useTheme } from '@/ui';
+import { Button, EmptyState, ErrorNotice, Screen, Section, SkeletonBlocks, Text, radius, space, useTheme } from '@/ui';
 import { usePlanWeek } from '@/features/week/usePlanWeek';
 import { WeekReliefFor } from '@/features/week/WeekReliefCard';
 import type { WeekData } from '@/features/week/useWeekData';
@@ -105,7 +105,7 @@ export function ProposalReview({ proposal }: { proposal: PlanProposal }) {
       <Section
         title="Cambios"
         action={readOnly ? undefined : { label: allOn ? 'Quitar todos' : 'Marcar todos', onPress: () => review.setAll(!allOn) }}>
-        {review.isLoadingWeek ? <Loading label="Cargando tu semana…" /> : null}
+        {review.isLoadingWeek ? <SkeletonBlocks label="Cargando tu semana" /> : null}
         {proposal.changes.length === 0 ? <EmptyState title="Sin cambios" /> : null}
         <View style={[styles.list, { backgroundColor: colors.surface }]}>
         {review.rows.map((row) => {

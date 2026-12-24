@@ -4,7 +4,7 @@ import { formatDistance, formatDuration, formatTime, todayISO } from '@/domain/d
 import { complianceLabel, intensityLabel, sportLabel } from '@/domain/labels';
 import { complianceOf } from '@/domain/load';
 import type { Workout } from '@/domain/types';
-import { Card, Icon, Metric, Text, radius, space, sportIcon, useTheme } from '@/ui';
+import { Card, Icon, Lanes, Metric, Text, radius, space, sportIcon, useTheme } from '@/ui';
 
 import { displayDistanceM, displayDurationMin, showsIntensityZone, workoutA11yLabel } from './format';
 import { StepGraph } from './StepGraph';
@@ -25,17 +25,17 @@ export interface SessionHeroProps {
   trailing?: React.ReactNode;
 }
 
-const WHITE = '#FFFFFF';
 const DETAIL_GRAPH = 88;
 const CARD_GRAPH = 48;
 
 /**
- * The one filled surface of a screen: `sport.deep`, radius 24, white content. Sport and time,
- * the title in `display`, the step graph in white and duration / distance / zone.
+ * The filled surface of a screen: `sport.fill` with the three lanes of the mark drawn on it, ink
+ * content. Sport and time, the title in `display`, the step graph and duration / distance / zone.
  */
 export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card', note, onMore, trailing }: SessionHeroProps) {
   const theme = useTheme();
   const sport = theme.sport(workout.sport);
+  const ink = theme.colors.onFill;
   const compliance = complianceOf(workout, todayISO());
   const done = workout.status === 'completed';
   const skipped = workout.status === 'skipped';
@@ -52,38 +52,38 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
   const content = (
     <View style={styles.inner}>
       <View style={styles.top}>
-        <Icon name={sportIcon(workout.sport)} size={22} color={WHITE} />
-        <Text variant="callout" style={styles.topText} numberOfLines={1}>
+        <Icon name={sportIcon(workout.sport)} size={22} color={ink} />
+        <Text variant="callout" color="onFill" style={styles.topText} numberOfLines={1}>
           {top}
         </Text>
         {trailing ??
           (status ? (
             <View style={styles.status}>
-              {done ? <Icon name="check" size={12} color={WHITE} weight="bold" /> : null}
-              <Text variant="caption" style={styles.white}>
+              {done ? <Icon name="check" size={12} color={ink} weight="bold" /> : null}
+              <Text variant="caption" color="onFill">
                 {status}
               </Text>
             </View>
           ) : key ? (
-            <Icon name="star" size={14} color={WHITE} />
+            <Icon name="star" size={14} color={ink} />
           ) : null)}
         {onMore ? <View style={styles.moreSlot} /> : null}
       </View>
-      <Text variant="display" numberOfLines={3} style={[styles.white, detail && styles.detailTitle, skipped && styles.struck]}>
+      <Text variant="display" color="onFill" numberOfLines={3} style={[detail && styles.detailTitle, skipped && styles.struck]}>
         {workout.title}
       </Text>
       {rest ? null : (
         <>
-          <StepGraph steps={workout.steps} intensity={workout.intensity} sport={workout.sport} tone="onDeep" height={detail ? DETAIL_GRAPH : CARD_GRAPH} />
+          <StepGraph steps={workout.steps} intensity={workout.intensity} sport={workout.sport} tone="onFill" height={detail ? DETAIL_GRAPH : CARD_GRAPH} />
           <View style={styles.metrics}>
-            <Metric tone="onDeep" size="small" value={formatDuration(displayDurationMin(workout))} />
-            {distance != null && distance > 0 ? <Metric tone="onDeep" size="small" value={formatDistance(distance, workout.sport)} /> : null}
-            {showsIntensityZone(workout.sport) ? <Metric tone="onDeep" size="small" value={intensityLabel(workout.intensity)} /> : null}
+            <Metric tone="onFill" size="small" value={formatDuration(displayDurationMin(workout))} />
+            {distance != null && distance > 0 ? <Metric tone="onFill" size="small" value={formatDistance(distance, workout.sport)} /> : null}
+            {showsIntensityZone(workout.sport) ? <Metric tone="onFill" size="small" value={intensityLabel(workout.intensity)} /> : null}
           </View>
         </>
       )}
       {note ? (
-        <Text variant="caption" style={[styles.white, styles.note]}>
+        <Text variant="caption" color="onFill">
           {note}
         </Text>
       ) : null}
@@ -93,11 +93,12 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
   const card = (
     <Card
       variant="tinted"
-      tint={sport.deep}
+      tint={sport.fill}
       padding={0}
       onPress={onPress}
       accessibilityLabel={label}
       style={[styles.hero, skipped && styles.skipped]}>
+      <Lanes color={sport.lane} />
       {content}
     </Card>
   );
@@ -107,7 +108,7 @@ export function SessionHero({ workout, onPress, partnerName, isKey, size = 'card
     <View>
       {card}
       <Pressable accessibilityRole="button" accessibilityLabel="Más opciones" onPress={onMore} style={({ pressed }) => [styles.more, pressed && styles.pressedMore]}>
-        <Icon name="more" size={22} color={WHITE} />
+        <Icon name="more" size={22} color={ink} />
       </Pressable>
     </View>
   );
@@ -118,13 +119,11 @@ const styles = StyleSheet.create({
   skipped: { opacity: 0.75 },
   inner: { padding: space.xl - 4, gap: space.lg },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  topText: { flex: 1, color: WHITE },
-  white: { color: WHITE },
+  topText: { flex: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  detailTitle: { fontSize: 40, lineHeight: 44 },
+  detailTitle: { fontSize: 46, lineHeight: 52 },
   struck: { textDecorationLine: 'line-through' },
   metrics: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xl },
-  note: { opacity: 0.85 },
   moreSlot: { width: 22 },
   more: { position: 'absolute', top: 9, right: 9, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pressedMore: { opacity: 0.6 },

@@ -74,7 +74,7 @@ describe('contrast of the voice-coach pairs', () => {
 describe('bubbles and blocks', () => {
   test('your bubble is ink, not a tint', async () => {
     await render(<UserBubble text="me duele el tobillo" channel="text" />);
-    expect(styleOf(screen.getByLabelText('Tú: me duele el tobillo')).backgroundColor).toBe(light.accent);
+    expect(styleOf(screen.getByLabelText('Tú: me duele el tobillo')).backgroundColor).toBe(light.selected);
   });
 
   test('«Invitar» is primary on its own and secondary when a proposal holds the primary action', async () => {

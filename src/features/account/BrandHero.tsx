@@ -1,35 +1,29 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 
-import { Text, brand, radius, space } from '@/ui';
+import { Lanes, Text, radius, space, sportColor } from '@/ui';
 
 import { BrandMark } from './BrandMark';
 
-/**
- * The hero is ink in both schemes, so its colours come from `brand`, not from the scheme:
- * paper text (16:1 on ink).
- */
-const HERO = {
-  bg: brand.ink,
-  text: brand.paper,
-} as const;
-
-const MARK_SIZE = 48;
+const MARK_SIZE = 64;
+/** Room above the mark so the lanes read as a road. */
+const SKY = 72;
 
 export interface BrandHeroProps {
   /** Safe-area top inset (the hero bleeds under the status bar). */
   topInset: number;
 }
 
-/** Sign-in hero: ink panel with the mark and the wordmark. */
+/** Sign-in hero: water blue in both schemes, the lanes, the three-colour mark on its tile and the name in ink. */
 export function BrandHero({ topInset }: BrandHeroProps) {
   return (
-    <View testID="brand-hero" style={[styles.hero, { backgroundColor: HERO.bg, paddingTop: topInset + space.xl }]}>
-      {/* Light status bar over the ink panel, also in light mode (restored when the hero unmounts). */}
-      <StatusBar style="light" />
+    <View testID="brand-hero" style={[styles.hero, { backgroundColor: sportColor.swim.fill, paddingTop: topInset + SKY }]}>
+      <Lanes color={sportColor.swim.lane} />
+      {/* Dark status bar over the pastel panel, also in dark mode (restored when the hero unmounts). */}
+      <StatusBar style="dark" />
       <View style={styles.inner}>
         <BrandMark size={MARK_SIZE} />
-        <Text variant="display" accessibilityRole="header" maxFontSizeMultiplier={1.2} style={{ color: HERO.text }}>
+        <Text variant="hero" color="onFill" accessibilityRole="header" maxFontSizeMultiplier={1.2}>
           RoadTo
         </Text>
       </View>
@@ -43,6 +37,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.xl,
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
+    overflow: 'hidden',
   },
   inner: { width: '100%', maxWidth: 528, alignSelf: 'center', gap: space.md },
 });

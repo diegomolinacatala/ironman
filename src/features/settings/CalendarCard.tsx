@@ -139,8 +139,8 @@ export function CalendarList({ calendars: all, selectedIds, onToggle }: Calendar
                 {cal.source}
               </Text>
             </View>
-            <View style={[styles.box, { borderColor: checked ? colors.accent : colors.borderStrong, backgroundColor: checked ? colors.accent : 'transparent' }]}>
-              {checked ? <Icon name="check" size={12} color={colors.onAccent} weight="bold" /> : null}
+            <View style={[styles.box, { borderColor: checked ? colors.selected : colors.borderStrong, backgroundColor: checked ? colors.selected : 'transparent' }]}>
+              {checked ? <Icon name="check" size={12} color={colors.onSelected} weight="bold" /> : null}
             </View>
           </Pressable>
         );

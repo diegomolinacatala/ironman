@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { FIRST_HEALTH_IMPORT_DAYS, useHealthIntegration, type HealthIntegration, type HealthSyncResult } from '@/integrations/hooks';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, ErrorNotice, Icon, Loading, Text, haptics, space, useTheme } from '@/ui';
+import { Button, ErrorNotice, Icon, SkeletonBlocks, Text, haptics, space, useTheme } from '@/ui';
 
 import { NumberedSteps } from '../onboarding/GuideParts';
 import { confirmAction } from './confirm';
@@ -78,7 +78,7 @@ function CorosBody({ view, health, onConnect, onSync, onError }: CorosBodyProps)
         </Text>
       );
     case 'checking':
-      return <Loading label="Comprobando Apple Salud" />;
+      return <SkeletonBlocks label="Comprobando Apple Salud" count={1} />;
     case 'off':
       return (
         <View style={styles.panel}>

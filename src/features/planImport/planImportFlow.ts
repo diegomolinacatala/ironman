@@ -20,7 +20,7 @@ export type PlanImportState =
   | { step: 'feed'; url: string; error: string | null }
   | { step: 'garmin' }
   | { step: 'mapping'; table: TableParse; mapping: ColumnMapping; source: Extract<PlanImportSource, 'csv' | 'xlsx'>; title: string; error: string | null }
-  | { step: 'reading'; label: string; prev: BeforeReading }
+  | { step: 'reading'; label: string; ready: string | null; prev: BeforeReading }
   | { step: 'review'; plan: ImportedPlan; start: ISODate; replace: boolean; editing: string | null; error: string | null };
 
 export type PlanImportAction =
@@ -30,7 +30,8 @@ export type PlanImportAction =
   | { type: 'feed' }
   | { type: 'setUrl'; url: string }
   | { type: 'garmin' }
-  | { type: 'reading'; label: string }
+  /** `ready`: what is already on the phone («Foto lista»); without it, it is still downloading. */
+  | { type: 'reading'; label: string; ready?: string }
   | { type: 'failed'; error: string }
   | { type: 'mapping'; table: TableParse; source: 'csv' | 'xlsx'; title: string }
   | { type: 'setColumn'; index: number; column: PlanColumn }
@@ -61,7 +62,7 @@ export function planImportReducer(state: PlanImportState, action: PlanImportActi
       return { step: 'garmin' };
     case 'reading': {
       const prev: BeforeReading = state.step === 'text' || state.step === 'feed' || state.step === 'choose' ? state : { step: 'choose', error: null };
-      return { step: 'reading', label: action.label, prev };
+      return { step: 'reading', label: action.label, ready: action.ready ?? null, prev };
     }
     case 'failed':
       if (state.step === 'reading') return { ...state.prev, error: action.error };

@@ -13,6 +13,8 @@ import { maxWeekMinutes, volumeSummary, type VolumeWeek } from './volumeModel';
 const TOP = 22;
 const LABEL_ROOM = 20;
 const OUTLINE_PAD = 3;
+/** The other weeks step back but keep their sport recognisable. */
+const PAST_OPACITY = 0.6;
 
 export interface WeekChartProps {
   weeks: readonly VolumeWeek[];
@@ -80,7 +82,7 @@ export function WeekChart({ weeks, height = 150, interactive = false, onSelect }
                     width={barW}
                     height={Math.max(s.h, 0.5)}
                     fill={sport(s.sport).base}
-                    opacity={isOn ? 1 : 0.45}
+                    opacity={isOn ? 1 : PAST_OPACITY}
                   />
                 ))}
                 {isOn && peak > 0 ? (

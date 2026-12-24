@@ -36,18 +36,18 @@ export function DayChips({ value, today, onChange, days = 21 }: DayChipsProps) {
             style={({ pressed }) => [
               styles.chip,
               {
-                backgroundColor: selected ? colors.accent : pressed ? colors.surfacePressed : colors.surface,
-                borderColor: selected ? colors.accent : colors.borderStrong,
+                backgroundColor: selected ? colors.selected : pressed ? colors.surfacePressed : colors.surface,
+                borderColor: selected ? colors.selected : colors.borderStrong,
                 transform: [{ scale: pressed ? 0.98 : 1 }],
               },
             ]}>
-            <Text variant="caption" style={[styles.weekday, { color: selected ? colors.onAccent : colors.textMuted }]}>
+            <Text variant="caption" style={[styles.weekday, { color: selected ? colors.onSelected : colors.textMuted }]}>
               {weekdayShort(weekdayOf(date))}
             </Text>
-            <Text variant="metricSmall" style={{ color: selected ? colors.onAccent : colors.text }}>
+            <Text variant="metricSmall" style={{ color: selected ? colors.onSelected : colors.text }}>
               {Number(date.slice(8, 10))}
             </Text>
-            <View style={[styles.todayDot, { backgroundColor: isToday ? (selected ? colors.onAccent : colors.accentInk) : 'transparent' }]} />
+            <View style={[styles.todayDot, { backgroundColor: isToday ? (selected ? colors.onSelected : colors.accentInk) : 'transparent' }]} />
           </Pressable>
         );
       })}

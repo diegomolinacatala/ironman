@@ -1,7 +1,7 @@
 /** Composer of a quedada: return key and button must not post the same message twice. */
 import { describe, expect, jest, test } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { AuthContext, RepositoryContext } from '@/data/context';
@@ -45,5 +45,29 @@ describe('JointComments composer', () => {
     await fireEvent(input, 'submitEditing');
     await fireEvent(input, 'submitEditing');
     expect(repo.addJointComment).toHaveBeenCalledTimes(1);
+  });
+
+  test('the message is in the list at once, marked as on its way, and the field is free', async () => {
+    const repo = makeRepo(() => new Promise(() => undefined));
+    await render(<JointComments sessionId="j1" myId={ME} canWrite />, { wrapper: wrap(repo) });
+    const input = await screen.findByLabelText('Escribe un mensaje');
+    await waitFor(() => expect(repo.listJointComments).toHaveBeenCalled());
+    await fireEvent.changeText(input, '¿Llevo geles?');
+    await fireEvent(input, 'submitEditing');
+    expect(await screen.findByText('¿Llevo geles?')).toBeTruthy();
+    expect(screen.getByText('Enviando…')).toBeTruthy();
+    expect(screen.getByLabelText('Escribe un mensaje').props.value).toBe('');
+  });
+
+  test('if it is not sent the text comes back to the field with the reason', async () => {
+    const repo = makeRepo(async () => {
+      throw new Error('Sin conexión.');
+    });
+    await render(<JointComments sessionId="j1" myId={ME} canWrite />, { wrapper: wrap(repo) });
+    const input = await screen.findByLabelText('Escribe un mensaje');
+    await fireEvent.changeText(input, '¿Llevo geles?');
+    await fireEvent(input, 'submitEditing');
+    expect(await screen.findByDisplayValue('¿Llevo geles?')).toBeTruthy();
+    expect(screen.queryByText('Enviando…')).toBeNull();
   });
 });

@@ -51,10 +51,10 @@ describe('Button', () => {
     expect(buttonPalette('danger', dark).fg).toBe(dark.danger);
   });
 
-  test('uses radius md and the spec heights', async () => {
+  test('is a pill with the spec heights', async () => {
     await render(<Button label="Guardar" onPress={() => {}} size="lg" />);
     const style = StyleSheet.flatten(screen.getByRole('button', { name: 'Guardar' }).props.style);
-    expect(style.borderRadius).toBe(12);
+    expect(style.borderRadius).toBe(999);
     expect(style.minHeight).toBe(52);
   });
 
@@ -69,17 +69,17 @@ describe('Button', () => {
 });
 
 describe('Chip and Tag', () => {
-  test('selected chips use the accent fill and report selection', async () => {
+  test('selected chips are ink (yellow is only for the action) and report selection', async () => {
     await render(<Chip label="Z2" selected onPress={() => {}} />);
     const chip = screen.getByRole('button', { name: 'Z2' });
     expect(chip.props.accessibilityState).toMatchObject({ selected: true });
-    expect(StyleSheet.flatten(chip.props.style).backgroundColor).toBe(light.accent);
+    expect(StyleSheet.flatten(chip.props.style).backgroundColor).toBe(light.selected);
   });
 
   test('an identity colour renders as a dot, not as the selected fill', async () => {
     await render(<Chip label="Umbral" color="#B85C9A" selected onPress={() => {}} />);
     expect(screen.getByTestId('chip-dot')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Umbral' }).props.style).backgroundColor).toBe(light.accent);
+    expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Umbral' }).props.style).backgroundColor).toBe(light.selected);
   });
 
   test('tags keep their label text and use radius sm', async () => {

@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { diffDays } from '@/domain/dates';
 import type { ISODate, Race } from '@/domain/types';
 import { raceShortName } from '@/features/races/raceModel';
-import { Icon, Text, haptics, space, useTheme } from '@/ui';
+import { RaceSign } from '@/features/races/RaceSign';
+import { Icon, List, ListRow, Text, iconSize, space, useTheme } from '@/ui';
 
 export interface RaceLineProps {
   race: Race | null;
@@ -13,40 +14,50 @@ export interface RaceLineProps {
   predicted?: string | null;
 }
 
-/** «168 días para Valencia» and the predicted time, or «Añade una carrera». Opens Carreras. */
+/** Big figure and the words after it: «168» «días para Valencia», «Hoy» «Valencia». */
+export function raceSign(race: Pick<Race, 'name' | 'date'>, today: ISODate): { figure: string; rest: string } {
+  const days = Math.max(0, diffDays(race.date, today));
+  const place = raceShortName(race.name);
+  if (days === 0) return { figure: 'Hoy', rest: place };
+  return { figure: String(days), rest: `${days === 1 ? 'día' : 'días'} para ${place}` };
+}
+
+/** The race sign with the days left and the predicted time. Opens Carreras. */
 export function RaceLine({ race, today, predicted = null }: RaceLineProps) {
   const { colors } = useTheme();
-  const days = race ? diffDays(race.date, today) : null;
-  const when = days == null ? null : days === 0 ? 'Hoy' : days === 1 ? '1 día' : `${days} días`;
-  const title = race ? (days === 0 ? raceShortName(race.name) : `${when} para ${raceShortName(race.name)}`) : 'Añade una carrera';
-  const spoken = [title, predicted ? `Previsión ${predicted}` : null].filter(Boolean).join('. ');
+  if (!race) {
+    return (
+      <List>
+        <ListRow title="Añade una carrera" icon="flag" onPress={() => router.push('/races/edit')} />
+      </List>
+    );
+  }
+  const { figure, rest } = raceSign(race, today);
+  const forecast = predicted ? `Previsión ${predicted}` : null;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
-      onPress={() => {
-        haptics.tap();
-        router.push(race ? '/races' : '/races/edit');
-      }}
-      style={({ pressed }) => [styles.line, pressed && styles.pressed]}>
-      <View style={styles.text}>
-        <Text variant="bodyStrong" numberOfLines={2}>
-          {title}
-        </Text>
-        {predicted ? (
-          <Text variant="callout" color="textMuted" style={styles.numbers}>
-            {`Previsión ${predicted}`}
+    <RaceSign onPress={() => router.push('/races')} accessibilityLabel={[`${figure} ${rest}`, forecast].filter(Boolean).join('. ')}>
+      <View style={styles.row}>
+        <View style={styles.text}>
+          <Text variant="hero" color="onAccent">
+            {figure}
           </Text>
-        ) : null}
+          <Text variant="title" color="onAccent" numberOfLines={2}>
+            {rest}
+          </Text>
+          {forecast ? (
+            <Text variant="callout" color="onAccent" style={styles.numbers}>
+              {forecast}
+            </Text>
+          ) : null}
+        </View>
+        <Icon name="chevronRight" size={iconSize.sm} color={colors.onAccent} />
       </View>
-      <Icon name={race ? 'chevronRight' : 'add'} size={race ? 14 : 18} color={colors.textFaint} />
-    </Pressable>
+    </RaceSign>
   );
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
-  pressed: { opacity: 0.6 },
-  text: { flex: 1, gap: space.xxs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  text: { flex: 1 },
   numbers: { fontVariant: ['tabular-nums'] },
 });

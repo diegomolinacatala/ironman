@@ -63,7 +63,7 @@ function Body({ flow, voice, onMic }: { flow: MealFlow; voice: VoiceInput; onMic
     case 'describe':
       return <DescribeMeal text={state.text} voice={voice} onText={(text) => dispatch({ type: 'text', text })} onMic={onMic} />;
     case 'analyzing':
-      return <AnalyzingState />;
+      return <AnalyzingState hasPhoto={Boolean(state.photo)} />;
     case 'review':
       return (
         <MealResultForm

@@ -3,11 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ISODate } from '@/domain/types';
 import { useBriefing } from '@/data/queries';
-import { Skeleton } from '@/features/briefing/Skeleton';
 import { ReadinessRing } from '@/features/checkin/ReadinessRing';
 import { useReadiness } from '@/features/checkin/useReadiness';
 import { MORNING_ROUTE } from '@/features/morning/useMorningRitual';
-import { Button, FadeInView, Text, haptics, radius, space } from '@/ui';
+import { Button, FadeInView, Skeleton, Text, haptics, radius, space } from '@/ui';
 
 import { headlineForHoy, readinessWord } from './todayModel';
 

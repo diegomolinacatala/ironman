@@ -24,7 +24,7 @@ import { useZoneReviewSnooze } from '@/features/progress/zoneReviewSnooze';
 import { recoverySummary } from '@/features/progress/recoveryModel';
 import { ThresholdSuggestions } from '@/features/thresholds/ThresholdSuggestions';
 import { useToday } from '@/lib/useToday';
-import { ErrorNotice, List, ListRow, Loading, Screen, Segmented } from '@/ui';
+import { ErrorNotice, List, ListRow, Screen, Segmented, SkeletonBlocks } from '@/ui';
 
 const open = (section: 'week' | 'form' | 'recovery' | 'habits') => () => router.push(`/stats/${section}`);
 
@@ -82,7 +82,7 @@ export default function ProgressScreen() {
       {view === 'stats' ? null : (
         <>
           {data.error ? <ErrorNotice message={data.error} onRetry={data.refetch} /> : null}
-          {data.isLoading ? <Loading label="Cargando tu actividad…" /> : null}
+          {data.isLoading ? <SkeletonBlocks label="Cargando tu actividad" shape="chart" /> : null}
           {data.racesLoaded ? <RaceLine race={data.race} today={today} predicted={data.predicted} /> : null}
           <ThresholdSuggestions today={today} fallback={zoneLine} />
 

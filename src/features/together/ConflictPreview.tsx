@@ -10,7 +10,7 @@ import type { DateRange, Friend, ISODate, ISOTime, Sport, UUID, Workout } from '
 import { useBusyBlocks, useFriendWeek, useProfile, useWorkouts } from '@/data/queries';
 import { firstName } from '@/features/social/friendModel';
 import { errorMessage, logger } from '@/lib/logger';
-import { Icon, Loading, Text, space, useTheme, type IconName } from '@/ui';
+import { Icon, SkeletonBlocks, Text, space, useTheme, type IconName } from '@/ui';
 
 import { futureSlots } from './compareModel';
 import {
@@ -111,7 +111,7 @@ function daySlots(date: ISODate, mine: MineContext, friendItems: Parameters<type
 function FriendDay({ friend, props, mine }: { friend: Friend; props: ConflictPreviewProps; mine: MineContext }) {
   const week = useFriendWeek(friend.profile.id, mine.range);
   const name = firstName(friend.profile.displayName);
-  if (week.isLoading) return <Loading label={`Mirando la agenda de ${name}`} />;
+  if (week.isLoading) return <SkeletonBlocks label={`Mirando la agenda de ${name}`} count={1} />;
   if (week.error) {
     return <Line tone="info" text={errorMessage(week.error, `No se ha podido ver la agenda de ${name}.`)} />;
   }
@@ -159,7 +159,7 @@ export function ConflictPreview(props: ConflictPreviewProps) {
 
   return (
     <View style={styles.root}>
-      {loading ? <Loading /> : <ReportLine report={report} who={{ isMe: true, name: 'Tú' }} timed={Boolean(props.startTime)} sport={props.sport} />}
+      {loading ? <SkeletonBlocks label="Mirando tu agenda" count={1} /> : <ReportLine report={report} who={{ isMe: true, name: 'Tú' }} timed={Boolean(props.startTime)} sport={props.sport} />}
       {props.invitees.map((friend) => (
         <FriendDay key={friend.friendshipId} friend={friend} props={props} mine={mine} />
       ))}

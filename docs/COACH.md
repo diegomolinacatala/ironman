@@ -185,7 +185,7 @@ Claude con el plan Pro de cada uno es el cerebro largo; la app, el corto. Compar
 - Las líneas de la propuesta empiezan por la acción: «Quitar Rodaje de vuelta 35' · jue 17», «Pasar Rodillo suave · mié 16 → vie 18», «Añadir…», «Cambiar…».
 - «Claude» en la cabecera lleva la conversación: última pregunta del atleta y la indicación de leer `get_coach_conversation`.
 - Cuando la IA no responde (límite diario, caída) o la petición es larga, se ofrece «Preguntárselo a Claude» con la pregunta ya escrita. El motor de reglas solo propone cambios si está seguro; si no, lo dice y ofrece Claude y «Reintentar». Nunca una respuesta genérica que no contesta a lo preguntado.
-- Las reglas de `docs/DESIGN.md` v5 siguen mandando: sin texto explicativo, sin iconos de «IA», sin muelles.
+- Las reglas de `docs/DESIGN.md` siguen mandando: sin texto explicativo, sin iconos de «IA», sin muelles.
 
 ## 7. Banco de pruebas (sesión «pruebas»)
 

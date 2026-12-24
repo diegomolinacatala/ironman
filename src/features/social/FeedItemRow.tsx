@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { STICKERS, type FeedItem, type ISODate, type Sticker, type UUID } from '@/domain/types';
 import { useReactToFeedItem } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
-import { Avatar, Icon, Text, fonts, haptics, radius, space, sportIcon, useTheme } from '@/ui';
+import { Avatar, Icon, SportBadge, Text, fonts, haptics, radius, space, useTheme } from '@/ui';
 
 import { showNotice } from './confirm';
 import { describeFeedItem, feedScore } from './feedText';
@@ -52,9 +52,10 @@ function StickerRow({ item, onDone }: { item: FeedItem; onDone: () => void }) {
   const react = useReactToFeedItem();
   const choose = async (sticker: Sticker) => {
     haptics.tap();
+    // Shown at once and the row closes: the server confirms behind.
+    onDone();
     try {
       await react.mutateAsync({ id: item.id, sticker });
-      onDone();
     } catch (e) {
       logger.warn('react to feed item failed', e);
       showNotice('No se ha podido guardar', errorMessage(e));
@@ -69,8 +70,7 @@ function StickerRow({ item, onDone }: { item: FeedItem; onDone: () => void }) {
             key={sticker}
             accessibilityRole="button"
             accessibilityLabel={selected ? `Quitar ${STICKER_LABEL[sticker]}` : STICKER_LABEL[sticker]}
-            accessibilityState={{ selected, disabled: react.isPending }}
-            disabled={react.isPending}
+            accessibilityState={{ selected }}
             onPress={() => void choose(sticker)}
             style={({ pressed }) => [styles.sticker, (selected || pressed) && { backgroundColor: colors.surfacePressed }]}>
             <Text variant="title">{STICKER_EMOJI[sticker]}</Text>
@@ -85,7 +85,6 @@ export function FeedItemRow({ item, myId, today, myName = null }: FeedItemRowPro
   const text = describeFeedItem(item, myId, today, myName);
   const isMine = myId !== null && item.actor.id === myId;
   const when = relativeTime(item.createdAt);
-  const { sport } = useTheme();
   const [open, setOpen] = useState(false);
   const summary = reactionSummary(item.reactions);
   const score = feedScore(item);
@@ -122,7 +121,7 @@ export function FeedItemRow({ item, myId, today, myName = null }: FeedItemRowPro
               </Text>
             </View>
           ) : null}
-          {text.sport ? <Icon name={sportIcon(text.sport)} size={20} color={sport(text.sport).base} /> : null}
+          {text.sport ? <SportBadge sport={text.sport} size={28} /> : null}
           <ReactionButton item={item} isMine={isMine} open={open} onPress={() => setOpen((v) => !v)} />
         </View>
       </View>

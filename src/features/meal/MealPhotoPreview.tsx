@@ -1,7 +1,7 @@
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet } from 'react-native';
 
 import type { MealPhoto } from '@/integrations/camera/mealPhoto';
-import { Loading, radius, space, useTheme } from '@/ui';
+import { WorkSteps, radius, useTheme } from '@/ui';
 
 const MAX_RATIO = 4 / 3;
 const MIN_RATIO = 3 / 4;
@@ -20,25 +20,21 @@ export function MealPhotoPreview({ photo }: { photo: MealPhoto }) {
   );
 }
 
-/** Static blocks where the result will appear; the spinner only shows after 300 ms. */
-export function AnalyzingState() {
-  const { colors } = useTheme();
-  const block = { backgroundColor: colors.surfaceAlt };
+/** The estimate is one request: the photo is ready, the food and its numbers are on their way. */
+export function AnalyzingState({ hasPhoto }: { hasPhoto: boolean }) {
   return (
-    <View style={styles.analyzing}>
-      <Loading label="Analizando" />
-      <View style={styles.macros}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={[styles.macro, block]} />
-        ))}
-      </View>
-    </View>
+    <WorkSteps
+      title="Analizando tu comida"
+      job="meal"
+      steps={[
+        { label: hasPhoto ? 'Foto lista' : 'Descripción lista', state: 'done' },
+        { label: 'Reconocer los alimentos', state: 'active' },
+        { label: 'Calcular calorías y macros', state: 'active' },
+      ]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   photo: { width: '100%', maxHeight: 320, borderRadius: radius.lg },
-  analyzing: { gap: space.md },
-  macros: { flexDirection: 'row', gap: space.sm },
-  macro: { flex: 1, height: 64, borderRadius: radius.md },
 });

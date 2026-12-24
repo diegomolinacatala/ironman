@@ -85,3 +85,16 @@ export function splitSessions(sessions: readonly JointSession[] | undefined, myI
     upcoming: visible.filter((s) => !isPendingInviteForMe(s, myId)),
   };
 }
+
+/** How far, back and ahead, the places of other quedadas are looked up. */
+export const RECENT_PLACES_DAYS = 90;
+const MAX_RECENT_PLACES = 4;
+
+/** Places of my quedadas, the latest first and each once: to tap instead of write. */
+export function recentPlaces(sessions: readonly JointSession[]): string[] {
+  const places = [...sessions]
+    .filter((s) => s.status !== 'cancelled')
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .flatMap((s) => (s.location?.trim() ? [s.location.trim()] : []));
+  return places.filter((place, i) => places.findIndex((other) => other.toLowerCase() === place.toLowerCase()) === i).slice(0, MAX_RECENT_PLACES);
+}

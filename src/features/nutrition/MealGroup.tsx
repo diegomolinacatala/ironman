@@ -1,5 +1,6 @@
 import { Image, StyleSheet } from 'react-native';
 
+import { isPendingId } from '@/data/optimistic';
 import { mealLabel } from '@/domain/labels';
 import type { NutritionLog, UUID } from '@/domain/types';
 import { formatDecimal } from '@/features/progress/format';
@@ -52,9 +53,10 @@ export function MealGroup({ group, onOpen }: MealGroupProps) {
           <ListRow
             key={log.id}
             title={log.description}
-            subtitle={macrosText(log)}
+            subtitle={isPendingId(log.id) ? 'Guardando…' : macrosText(log)}
             left={<MealThumb id={log.id} />}
-            onPress={() => onOpen(log)}
+            // Without its real id it can be neither opened nor deleted yet.
+            onPress={isPendingId(log.id) ? undefined : () => onOpen(log)}
           />
         ))}
       </List>

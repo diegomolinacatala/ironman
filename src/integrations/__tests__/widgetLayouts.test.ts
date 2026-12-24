@@ -199,7 +199,7 @@ describe('widget branding mirrors the app theme', () => {
   const { makeTheme, sportColor } = require('@/ui/theme') as typeof import('@/ui/theme');
   const themeValues = [makeTheme(false), makeTheme(true)].flatMap((t) => Object.values(t.colors));
   const allowed = new Set(
-    [...themeValues, ...Object.values(sportColor).map((s) => s.base)]
+    [...themeValues, ...Object.values(sportColor).flatMap((s) => [s.base, s.fill])]
       .filter((v): v is string => typeof v === 'string' && v.startsWith('#'))
       .map((v) => v.toUpperCase()),
   );
@@ -221,14 +221,14 @@ describe('widget branding mirrors the app theme', () => {
     expect(source).not.toMatch(/italic\(|kerning\(|toUpperCase\(/);
   });
 
-  test('the "Hoy" pill of the Today widget uses the soft brand tint in both schemes', () => {
+  test('the "Hoy" pill of the Today widget is the road-sign yellow in both schemes', () => {
     const layout = loadLayout('../widgets/TodayWidget');
     for (const isDark of [false, true]) {
       const { colors } = makeTheme(isDark);
       const root = layout(todayVariants[0], { widgetFamily: 'systemSmall', colorScheme: isDark ? 'dark' : 'light' });
       const json = JSON.stringify(root);
-      expect(json).toContain(colors.accentSoft);
-      expect(json).toContain(colors.onAccentSoft);
+      expect(json).toContain(colors.accent);
+      expect(json).toContain(colors.onAccent);
       expect(containerBackgroundOf(root)?.args[0]).toBe(colors.bg);
     }
   });

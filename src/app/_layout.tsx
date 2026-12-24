@@ -1,4 +1,4 @@
-import { Barlow_600SemiBold, Barlow_700Bold } from '@expo-google-fonts/barlow';
+import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from '@expo-google-fonts/barlow-condensed';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -43,7 +43,7 @@ function RootNavigator() {
 
   return (
     <ThemeProvider
-      value={{ ...navTheme, colors: { ...navTheme.colors, background: colors.bg, card: colors.bg, text: colors.text, border: colors.border, primary: colors.accent } }}>
+      value={{ ...navTheme, colors: { ...navTheme.colors, background: colors.bg, card: colors.bg, text: colors.text, border: colors.border, primary: colors.accentInk } }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
@@ -112,8 +112,8 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
-    Barlow_600SemiBold,
-    Barlow_700Bold,
+    BarlowCondensed_600SemiBold,
+    BarlowCondensed_700Bold,
   });
   // The stored light/dark choice is applied before the first frame (no flash of the other scheme).
   const [appearanceReady, setAppearanceReady] = useState(false);

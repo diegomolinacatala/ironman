@@ -7,7 +7,7 @@ import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-
 
 import type { DayCell, EasyRunPoint, StatsScope, TimelineBucket } from '@/domain/periodStats';
 import { weekdayOf } from '@/domain/dates';
-import { Text, fonts, radius, space, useTheme } from '@/ui';
+import { Text, blend, contrastRatio, fonts, radius, space, useTheme } from '@/ui';
 
 import { useChartWidth } from '../progress/useChartWidth';
 import { formatHours } from '../progress/format';
@@ -144,13 +144,17 @@ function cellOpacity(minutes: number, max: number): number {
  * A trained day takes the colour of its main sport, stronger the longer it trained.
  */
 export function DayGrid({ days, scope }: { days: readonly DayCell[]; scope: StatsScope }) {
-  const { colors, sport, isDark } = useTheme();
+  const { colors, sport } = useTheme();
   const { width, onLayout } = useChartWidth();
   const max = Math.max(1, ...days.map((d) => d.minutes));
-  const fill = (d: DayCell) => (d.sport ? sport(d.sport).base : colors.surfaceAlt);
+  const fill = (d: DayCell) => (d.sport ? sport(d.sport).fill : colors.surfaceAlt);
   const opacity = (d: DayCell) => (d.future ? 0.45 : d.sport ? cellOpacity(d.minutes, max) : 1);
-  // White on a strong sport colour; on a pale one (a short day) the ink text reads better.
-  const dayTextColor = (d: DayCell) => (!d.sport || d.future ? colors.textMuted : opacity(d) >= 0.7 || isDark ? '#FFFFFF' : colors.text);
+  // A long day is a strong fill and a short one a faint wash: ink or the scheme text, whichever reads better on it.
+  const dayTextColor = (d: DayCell) => {
+    if (!d.sport || d.future) return colors.textMuted;
+    const cell = blend(fill(d), colors.surfaceAlt, opacity(d));
+    return contrastRatio(colors.onFill, cell) >= contrastRatio(colors.text, cell) ? colors.onFill : colors.text;
+  };
 
   if (scope === 'year') {
     const offset = days.length > 0 ? weekdayOf(days[0].date) : 0;
@@ -276,7 +280,6 @@ const styles = StyleSheet.create({
   },
   gridCellBig: { borderRadius: radius.md },
   double: {
-    color: '#FFFFFF',
     fontFamily: fonts.bodySemibold,
     fontSize: 10,
     lineHeight: 12,

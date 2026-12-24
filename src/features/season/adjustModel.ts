@@ -62,6 +62,12 @@ export function stepMinutes(minutes: number): number {
   return clampMinutes(Math.round(minutes / MINUTES_STEP) * MINUTES_STEP);
 }
 
+/** The kind of week the season itself gives; null once the athlete has set their own. */
+export function recommendedKind(week: SeasonWeek): WeekPlanKind | null {
+  if (week.plan) return null;
+  return isPlanKind(week.kind) ? week.kind : 'load';
+}
+
 /** The week's override when it has one; else its current kind (a normal load week for taper/race…). */
 export function initialAdjustForm(week: SeasonWeek): AdjustForm {
   const plan = week.plan;
@@ -73,7 +79,7 @@ export function initialAdjustForm(week: SeasonWeek): AdjustForm {
       note: plan.note ?? '',
     };
   }
-  return { kind: isPlanKind(week.kind) ? week.kind : 'load', hoursMode: 'auto', minutes: stepMinutes(week.targetMinutes), note: '' };
+  return { kind: recommendedKind(week) ?? 'load', hoursMode: 'auto', minutes: stepMinutes(week.targetMinutes), note: '' };
 }
 
 export function toWeekPlanDraft(form: AdjustForm, weekStart: ISODate): WeekPlanDraft {

@@ -28,7 +28,7 @@ const NAV = { step: PLAN_STEP, index: ONBOARDING_STEPS.length - 1, total: ONBOAR
 const onFinish = jest.fn(async () => undefined);
 
 function generation(overrides: Partial<PlanGeneration> = {}): PlanGeneration {
-  return { phase: 'done', summary: ['4 sesiones en los próximos días · 4 h 30 min en total'], error: null, retry: jest.fn(), ...overrides };
+  return { phase: 'done', steps: [], summary: ['4 sesiones en los próximos días · 4 h 30 min en total'], error: null, retry: jest.fn(), ...overrides };
 }
 
 async function renderStep() {
@@ -43,9 +43,21 @@ beforeEach(() => {
 
 describe('PlanStep', () => {
   test('while the plan is prepared it shows the work in progress and no finish button', async () => {
-    mockGeneration = generation({ phase: 'working', summary: [] });
+    mockGeneration = generation({
+      phase: 'working',
+      summary: [],
+      steps: [
+        { label: 'Tus datos, guardados', state: 'done' },
+        { label: 'Planificar esta semana', state: 'active' },
+        { label: 'Planificar la semana que viene', state: 'pending' },
+      ],
+    });
     await renderStep();
-    expect(screen.getByLabelText('Organizando tus sesiones')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Preparando tu plan' })).toBeTruthy();
+    expect(screen.getByText(/^Quedan unos \d+ s$/)).toBeTruthy();
+    expect(screen.getByLabelText('Tus datos, guardados: hecho')).toBeTruthy();
+    expect(screen.getByLabelText('Planificar esta semana: en marcha')).toBeTruthy();
+    expect(screen.getByLabelText('Planificar la semana que viene: pendiente')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Empezar' })).toBeNull();
   });
 

@@ -8,7 +8,7 @@ import { HealthCard } from '@/features/settings/HealthCard';
 import { KeyboardAvoider } from '@/features/settings/KeyboardAvoider';
 import { useWatchBrand } from '@/features/settings/useWatchBrand';
 import { WatchBrandPicker } from '@/features/settings/WatchBrandPicker';
-import { Loading, Screen } from '@/ui';
+import { Screen, SkeletonBlocks } from '@/ui';
 
 /** Tú › Reloj: Garmin or COROS, and Apple Salud. */
 export default function IntegrationsScreen() {
@@ -23,7 +23,7 @@ export default function IntegrationsScreen() {
     return (
       <Screen inSheet>
         <Stack.Screen options={{ title: 'Reloj' }} />
-        <Loading label="Cargando tus conexiones" />
+        <SkeletonBlocks label="Cargando tus conexiones" />
       </Screen>
     );
   }

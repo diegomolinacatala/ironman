@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Icon, Text, haptics, space, sportIcon, useTheme } from '@/ui';
+import { Icon, SportBadge, Text, haptics, space, useTheme } from '@/ui';
 
 import { changeSides } from './changeLine';
 import { ChangeDetails, hasDetails, isUrgentWarning } from './ChangeDetails';
@@ -25,8 +25,8 @@ function Check({ checked }: { checked: boolean }) {
   const { colors } = useTheme();
   return (
     <View
-      style={[styles.check, { borderColor: checked ? colors.accent : colors.borderStrong, backgroundColor: checked ? colors.accent : 'transparent' }]}>
-      {checked ? <Icon name="check" size={14} color={colors.onAccent} weight="bold" /> : null}
+      style={[styles.check, { borderColor: checked ? colors.selected : colors.borderStrong, backgroundColor: checked ? colors.selected : 'transparent' }]}>
+      {checked ? <Icon name="check" size={14} color={colors.onSelected} weight="bold" /> : null}
     </View>
   );
 }
@@ -93,7 +93,7 @@ function RowMain({ label, checked, onToggle, children }: { label: string; checke
 
 /** One change: sport glyph, title, what it is now and what it becomes, the reason in one sentence. */
 export function ChangeRow({ row, checked, onToggle, error, skipped = false, applied = false }: ChangeRowProps) {
-  const { colors, sport } = useTheme();
+  const { colors } = useTheme();
   const { before, after } = changeSides(row);
   const faded = checked === false || skipped || applied ? { opacity: 0.55 } : null;
   const state = skipped ? 'No aplicado' : applied ? 'Ya aplicado' : null;
@@ -101,7 +101,7 @@ export function ChangeRow({ row, checked, onToggle, error, skipped = false, appl
     <View style={faded}>
       <RowMain label={rowLabel(row, skipped, applied)} checked={checked} onToggle={onToggle}>
         {checked !== undefined ? <Check checked={checked} /> : null}
-        {row.sport ? <Icon name={sportIcon(row.sport)} size={22} color={sport(row.sport).base} /> : <View style={styles.noGlyph} />}
+        {row.sport ? <SportBadge sport={row.sport} /> : <View style={styles.noGlyph} />}
         <View style={styles.body}>
           <Text variant="bodyStrong" numberOfLines={2}>
             {state ? `${row.title} · ${state}` : row.title}
@@ -135,6 +135,9 @@ export function ChangeRow({ row, checked, onToggle, error, skipped = false, appl
   );
 }
 
+/** Side of `SportBadge` in a list: the details line up under the text. */
+const BADGE = 32;
+
 const styles = StyleSheet.create({
   main: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg },
   body: { flex: 1, gap: 3 },
@@ -142,7 +145,7 @@ const styles = StyleSheet.create({
   sideLabel: { width: 64 },
   flex: { flex: 1 },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  noGlyph: { width: 22 },
-  details: { paddingLeft: space.lg + 22 + space.md, paddingRight: space.lg, marginTop: -space.sm, paddingBottom: space.sm },
+  noGlyph: { width: BADGE },
+  details: { paddingLeft: space.lg + BADGE + space.md, paddingRight: space.lg, marginTop: -space.sm, paddingBottom: space.sm },
   rule: { height: StyleSheet.hairlineWidth, marginLeft: space.lg },
 });

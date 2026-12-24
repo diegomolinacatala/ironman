@@ -14,7 +14,7 @@ import { FormFooter } from '@/features/workouts/FormFooter';
 import { FormScreen } from '@/features/workouts/FormScreen';
 import { ModalCancel, closeModal } from '@/features/workouts/ModalClose';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, Loading, Screen, SectionHeader, Stack as UIStack } from '@/ui';
+import { Button, EmptyState, ErrorNotice, Screen, SectionHeader, SkeletonBlocks, Stack as UIStack } from '@/ui';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Lookup window when editing without a date hint (no getLifeEvent in the repository). */
@@ -41,7 +41,7 @@ export default function EventEditScreen() {
   if (events.isLoading && (id || !kindGiven)) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando imprevisto" />
+        <SkeletonBlocks label="Cargando imprevisto" shape="form" />
       </Screen>
     );
   }

@@ -4,11 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import type { ISODate, Race, RaceDraft, RacePrep, RacePriority } from '@/domain/types';
 import { FormFooter } from '@/features/workouts/FormFooter';
 import { FormScreen } from '@/features/workouts/FormScreen';
-import { Button, Disclosure, Segmented, Text, TextField, fonts, space } from '@/ui';
+import { Button, Disclosure, RecommendedTag, Segmented, Text, TextField, fonts, space } from '@/ui';
 
 import { DistancePicker } from './DistancePicker';
 import { RaceDateField } from './RaceDateField';
-import { PREP_OPTIONS, defaultRaceName, formPrep, initialRaceForm, prepHint, validateRaceForm, type RaceFormState } from './raceFormModel';
+import { PREP_OPTIONS, defaultRaceName, formPrep, initialRaceForm, prepHint, recommendedPrep, validateRaceForm, type RaceFormState } from './raceFormModel';
 import { PRIORITIES, PRIORITY_INFO } from './raceModel';
 
 export interface RaceFormProps {
@@ -22,6 +22,9 @@ export interface RaceFormProps {
   /** No race yet: this one defaults to A (the season goal). */
   isFirstRace?: boolean;
 }
+
+/** Room for the tag, so the form does not move when it comes and goes. */
+const LABEL_ROW_HEIGHT = 24;
 
 /** Create / edit race form (modal body). */
 export function RaceForm({ race, today, saving, deleting, error, onSave, onDelete, isFirstRace = false }: RaceFormProps) {
@@ -90,9 +93,12 @@ export function RaceForm({ race, today, saving, deleting, error, onSave, onDelet
       </View>
       {prep !== null ? (
         <View style={styles.field}>
-          <Text variant="caption" color="textMuted" style={styles.label}>
-            ¿Cómo la preparas?
-          </Text>
+          <View style={styles.labelRow}>
+            <Text variant="caption" color="textMuted" style={styles.label}>
+              ¿Cómo la preparas?
+            </Text>
+            {prep === recommendedPrep(form.priority) ? <RecommendedTag /> : null}
+          </View>
           <Segmented<RacePrep>
             accessibilityLabel="Cómo preparas la carrera"
             options={PREP_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
@@ -148,5 +154,6 @@ const styles = StyleSheet.create({
   content: { gap: space.xl },
   field: { gap: space.xs },
   label: { fontFamily: fonts.bodySemibold },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: LABEL_ROW_HEIGHT },
   details: { gap: space.xl },
 });

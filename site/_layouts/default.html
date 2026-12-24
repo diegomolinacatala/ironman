@@ -7,24 +7,24 @@
   <meta name="description" content="RoadTo: planifica tu triatlón y entrena con tus amigos.">
   <link rel="icon" href="{{ '/icon.png' | relative_url }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600;700&display=swap">
   <style>
-    :root { --bg: #F6F5F1; --surface: #FFFFFF; --text: #14181F; --muted: #5B6472; --line: #E3E1DA; --accent: #121826; --accent-ink: #2459C4; }
+    :root { --bg: #F5F6FA; --surface: #FFFFFF; --text: #12141C; --muted: #50576A; --line: #E6E8F0; --head: #93C6FD; --ink: #12141C; --accent-ink: #2B49D1; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #0E1116; --surface: #161A21; --text: #ECEEF2; --muted: #9AA3B2; --line: #262C36; --accent: #8FB0E8; --accent-ink: #A9C3F0; }
+      :root { --bg: #0E1016; --surface: #1A1D27; --text: #F3F5FA; --muted: #A8AFC0; --line: #2A2E3A; --accent-ink: #A3B6FF; }
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 Inter, system-ui, -apple-system, sans-serif; }
-    header { background: #121826; color: #fff; }
+    header { background: var(--head); color: var(--ink); }
     .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
     header .wrap { display: flex; align-items: center; gap: 12px; padding-top: 18px; padding-bottom: 18px; }
     header img { width: 36px; height: 36px; border-radius: 9px; }
-    header a { color: #fff; text-decoration: none; font-weight: 700; letter-spacing: -0.01em; }
+    header a { color: var(--ink); text-decoration: none; font: 700 26px/1 "Barlow Condensed", Inter, sans-serif; }
     nav { margin-left: auto; display: flex; gap: 16px; font-size: 14px; }
-    nav a { font-weight: 600; opacity: .85; }
-    nav a:hover, nav a:focus-visible { opacity: 1; text-decoration: underline; }
+    header nav a { font: 600 14px/1.4 Inter, system-ui, sans-serif; }
+    nav a:hover, nav a:focus-visible { text-decoration: underline; }
     main { padding: 32px 0 48px; }
-    h1 { font-size: clamp(1.7rem, 1.2rem + 2vw, 2.4rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 16px; }
+    h1 { font: 700 clamp(2.1rem, 1.5rem + 2.4vw, 3rem)/1.1 "Barlow Condensed", Inter, sans-serif; margin: 0 0 16px; }
     h2 { font-size: 1.2rem; margin: 32px 0 8px; }
     a { color: var(--accent-ink); }
     .table-scroll, table { display: block; overflow-x: auto; }

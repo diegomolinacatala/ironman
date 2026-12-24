@@ -1,8 +1,7 @@
 /**
  * One pending friend request as a compact row: incoming → «Aceptar» / «No», outgoing → «Cancelar».
- * Each row owns its mutation so loading states are local. Tapping the name opens block / report.
+ * The answer shows at once (the row moves or leaves). Tapping the name opens block / report.
  */
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Friend } from '@/domain/types';
@@ -10,32 +9,28 @@ import { useRemoveFriend, useRespondFriendRequest } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
 import { Avatar, Button, Text, haptics, space } from '@/ui';
 
-import { showActionMenu } from './confirm';
+import { showActionMenu, showNotice } from './confirm';
 import { useModeration } from './useModeration';
 
-type Busy = 'accept' | 'decline' | 'cancel' | null;
+type RequestAction = 'accept' | 'decline' | 'cancel';
 
 export function FriendRequestRow({ friend }: { friend: Friend }) {
   const respond = useRespondFriendRequest();
   const remove = useRemoveFriend();
-  const [busy, setBusy] = useState<Busy>(null);
-  const [error, setError] = useState<string | null>(null);
+  const isBusy = respond.isPending || remove.isPending;
   const incoming = friend.direction === 'incoming';
   const moderation = useModeration();
   const target = { userId: friend.profile.id, displayName: friend.profile.displayName };
 
-  const run = async (kind: Exclude<Busy, null>) => {
-    setBusy(kind);
-    setError(null);
+  const run = async (kind: RequestAction) => {
     try {
       if (kind === 'cancel') await remove.mutateAsync(friend.friendshipId);
       else await respond.mutateAsync({ friendshipId: friend.friendshipId, accept: kind === 'accept' });
       if (kind === 'accept') haptics.success();
     } catch (e) {
       logger.warn('friend request action failed', e);
-      setError(errorMessage(e, 'No se ha podido completar la acción.'));
-    } finally {
-      setBusy(null);
+      // The row left at once and has come back: a notice, because this copy of it is gone.
+      showNotice('No se ha podido guardar', errorMessage(e, 'No se ha podido completar la acción.'));
     }
   };
 
@@ -60,18 +55,13 @@ export function FriendRequestRow({ friend }: { friend: Friend }) {
         </Pressable>
         {incoming ? (
           <>
-            <Button label="No" variant="secondary" size="sm" onPress={() => void run('decline')} loading={busy === 'decline'} disabled={busy !== null} />
-            <Button label="Aceptar" size="sm" onPress={() => void run('accept')} loading={busy === 'accept'} disabled={busy !== null} />
+            <Button label="No" variant="secondary" size="sm" onPress={() => void run('decline')} disabled={isBusy} />
+            <Button label="Aceptar" size="sm" onPress={() => void run('accept')} disabled={isBusy} />
           </>
         ) : (
-          <Button label="Cancelar" variant="ghost" size="sm" onPress={() => void run('cancel')} loading={busy === 'cancel'} />
+          <Button label="Cancelar" variant="ghost" size="sm" onPress={() => void run('cancel')} disabled={isBusy} />
         )}
       </View>
-      {error ? (
-        <Text variant="caption" color="danger" accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
     </View>
   );
 }

@@ -4,11 +4,12 @@ import { Segmented } from '@/ui';
 
 import { PLAN_VIEW_OPTIONS, type PlanView } from './weekModel';
 
-/** "Semana | Temporada" under the Plan title; the choice lives in the URL (`?view=`), so links and back work. */
+/** "Semana | Temporada" on the header of Plan; the choice lives in the URL (`?view=`), so links and back work. */
 export function PlanViewSwitch({ value }: { value: PlanView }) {
   return (
     <Segmented<PlanView>
       accessibilityLabel="Vista del plan"
+      tone="glass"
       options={PLAN_VIEW_OPTIONS}
       value={value}
       onChange={(view) => {

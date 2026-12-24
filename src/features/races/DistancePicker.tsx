@@ -33,17 +33,17 @@ function DistanceTile({ distance, selected, onPress }: TileProps) {
       style={({ pressed }) => [
         styles.tile,
         {
-          backgroundColor: selected ? colors.accent : pressed ? colors.surfacePressed : colors.surface,
+          backgroundColor: selected ? colors.selected : pressed ? colors.surfacePressed : colors.surface,
         },
       ]}>
       <View style={styles.titleRow}>
-        <Text variant="bodyStrong" style={[styles.flex, { color: selected ? colors.onAccent : colors.text }]}>
+        <Text variant="bodyStrong" style={[styles.flex, { color: selected ? colors.onSelected : colors.text }]}>
           {raceDistanceLabel(distance)}
         </Text>
-        {selected ? <Icon name="check" size={16} color={colors.onAccent} /> : null}
+        {selected ? <Icon name="check" size={16} color={colors.onSelected} /> : null}
       </View>
       {detail ? (
-        <Text variant="caption" style={{ color: selected ? colors.onAccent : colors.textMuted }} numberOfLines={1}>
+        <Text variant="caption" style={{ color: selected ? colors.onSelected : colors.textMuted }} numberOfLines={1}>
           {detail}
         </Text>
       ) : null}

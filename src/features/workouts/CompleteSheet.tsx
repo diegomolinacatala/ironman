@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatDuration } from '@/domain/dates';
 import type { CompletedData, RaceDistance, Score5, Workout } from '@/domain/types';
 import { formatRpe, sessionRpe } from '@/domain/zones';
+import { completedWorkout } from '@/data/offline/offlineSync';
 import { useCompleteWorkout } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
 import { Button, Chip, Disclosure, ErrorNotice, Stepper, Text, TextField, fonts, haptics, radius, space, useTheme } from '@/ui';
 
+import { notify } from './confirm';
 import { distanceFromField, distanceInputError, distanceUnit, formatDistanceInput } from './draft';
 import { FEEL_OPTIONS, feelLabel } from './feel';
 import { FormLabel } from './FormLabel';
@@ -45,6 +47,10 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
   const [notes, setNotes] = useState('');
   // Once saved, the sheet offers the analysis instead of closing at once.
   const [saved, setSaved] = useState<Workout | null>(null);
+  const isOpen = useRef(visible);
+  useEffect(() => {
+    isOpen.current = visible;
+  }, [visible]);
   const unit = distanceUnit(workout.sport);
   const plannedRange = workout.sport === 'rest' ? null : sessionRpe(workout, { raceDistance });
   const plannedRpe = plannedRange ? formatRpe(plannedRange) : null;
@@ -66,18 +72,26 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
       source: 'manual',
       completedAt: new Date().toISOString(),
     };
+    // Done at once; the server confirms behind (rule 7). If it refuses, the form comes back as it was.
+    setSaved(completedWorkout(workout, data));
+    haptics.success();
     try {
       // Without connection it is kept on the phone and resolves as done (a notice says it will be sent).
       const done = await complete.mutateAsync({ id: workout.id, data, workout });
-      haptics.success();
       onDone?.(done);
       setSaved(done);
     } catch (error) {
       logger.warn('complete workout failed', error);
+      haptics.warning();
+      setSaved(null);
+      // Already closed: the form's own message would not be seen.
+      if (!isOpen.current) notify('No se ha guardado el entreno', errorMessage(error));
     }
   };
 
-  if (saved) return <AnalyzeOffer workout={saved} visible={visible} onClose={onClose} onAnalyze={onAnalyze ?? openAnalysis} />;
+  if (saved) {
+    return <AnalyzeOffer workout={saved} saving={complete.isPending} visible={visible} onClose={onClose} onAnalyze={onAnalyze ?? openAnalysis} />;
+  }
 
   return (
     <SheetModal
@@ -132,12 +146,14 @@ function openAnalysis(workout: Workout): void {
 
 interface AnalyzeOfferProps {
   workout: Workout;
+  /** Still on its way to the server: the analysis needs it there. */
+  saving: boolean;
   visible: boolean;
   onClose: () => void;
   onAnalyze: (workout: Workout) => void;
 }
 
-function AnalyzeOffer({ workout, visible, onClose, onAnalyze }: AnalyzeOfferProps) {
+function AnalyzeOffer({ workout, saving, visible, onClose, onAnalyze }: AnalyzeOfferProps) {
   const analyze = () => {
     onClose();
     onAnalyze(workout);
@@ -150,7 +166,7 @@ function AnalyzeOffer({ workout, visible, onClose, onAnalyze }: AnalyzeOfferProp
       title="Hecho"
       footer={
         <View style={styles.footer}>
-          <Button label="Analizar" onPress={analyze} fullWidth size="lg" />
+          <Button label="Analizar" onPress={analyze} loading={saving} loadingLabel="Guardando…" fullWidth size="lg" />
           <Button label="Cerrar" variant="ghost" onPress={onClose} fullWidth />
         </View>
       }>
@@ -192,8 +208,8 @@ export function RpePicker({ value, onChange, planned }: RpePickerProps) {
                 haptics.tap();
                 onChange(n);
               }}
-              style={[styles.pill, { backgroundColor: selected ? colors.accent : colors.surfaceAlt }]}>
-              <Text variant="callout" style={[styles.pillText, { color: selected ? colors.onAccent : colors.text }]}>
+              style={[styles.pill, { backgroundColor: selected ? colors.selected : colors.surfaceAlt }]}>
+              <Text variant="callout" style={[styles.pillText, { color: selected ? colors.onSelected : colors.text }]}>
                 {n}
               </Text>
             </Pressable>

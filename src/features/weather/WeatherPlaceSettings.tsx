@@ -6,7 +6,7 @@ import { useProfile, useSearchWeatherPlaces, useUpdateProfile } from '@/data/que
 import type { WeatherPlaceOption } from '@/domain/types';
 import { confirmAction } from '@/features/settings/confirm';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Card, Divider, ErrorNotice, ListRow, Loading, Text, TextField, haptics, space } from '@/ui';
+import { Button, Card, Divider, ErrorNotice, ListRow, SkeletonBlocks, Text, TextField, haptics, space } from '@/ui';
 
 import { WeatherCredit } from './WeatherCredit';
 
@@ -80,7 +80,7 @@ export function WeatherPlaceSettings() {
     if (ok) await update.mutateAsync({ weatherPlace: null }).catch((error: unknown) => logger.warn('weather place clear failed', error));
   };
 
-  if (profile.isLoading) return <Loading label="Cargando tu perfil" />;
+  if (profile.isLoading) return <SkeletonBlocks label="Cargando tu ciudad" shape="form" count={1} />;
 
   return (
     <View style={styles.wrap}>

@@ -78,7 +78,7 @@ function LiveField({ transcript, level }: { transcript: string; level: number })
         {transcript || 'Te escucho'}
       </Text>
       <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>
-        <View style={[styles.level, { backgroundColor: colors.accent, width: `${pct}%` }]} />
+        <View style={[styles.level, { backgroundColor: colors.selected, width: `${pct}%` }]} />
       </View>
     </View>
   );

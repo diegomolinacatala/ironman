@@ -14,7 +14,7 @@ export interface StepCardProps {
 
 const BADGE = 32;
 
-/** Numbered guide step: a calm number badge (soft accent; accent + check when done). */
+/** Numbered guide step: a calm number badge (soft yellow; ink + check when done). */
 export function StepCard({ number, title, children, done = false }: StepCardProps) {
   const { colors } = useTheme();
   return (
@@ -23,9 +23,9 @@ export function StepCard({ number, title, children, done = false }: StepCardProp
         {number != null || done ? (
         <View
           accessibilityLabel={number == null ? 'Hecho' : done ? `Paso ${number}, hecho` : `Paso ${number}`}
-          style={[styles.badge, { backgroundColor: done ? colors.accent : colors.accentSoft }]}>
+          style={[styles.badge, { backgroundColor: done ? colors.selected : colors.accentSoft }]}>
           {done ? (
-            <Icon name="check" size={16} color={colors.onAccent} weight="bold" />
+            <Icon name="check" size={16} color={colors.onSelected} weight="bold" />
           ) : (
             <Text variant="bodyStrong" style={{ color: colors.onAccentSoft }} maxFontSizeMultiplier={1.2}>
               {number}

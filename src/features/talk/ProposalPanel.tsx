@@ -9,7 +9,7 @@ import { changeLine } from '@/features/coach/changeLine';
 import { changeCountLabel } from '@/features/coach/labels';
 import { buildDiffRows, proposalSpan } from '@/features/coach/proposalDiff';
 import { usePrescriptionContext } from '@/features/coach/usePrescriptionContext';
-import { Button, ErrorNotice, Icon, Text, sportIcon, useTheme } from '@/ui';
+import { Button, ErrorNotice, SportBadge, Text } from '@/ui';
 
 import { checkLines } from './checkLine';
 import { BlockLine, ProposalBlock } from './ProposalBlock';
@@ -27,7 +27,6 @@ export interface ProposalPanelProps {
 
 /** What changes in the plan, a line each, with «Aplicar» and «Ver». */
 export function ProposalPanel({ proposal, decision, check }: ProposalPanelProps) {
-  const { sport } = useTheme();
   // Plan proposals may cover two weeks, and a change may move a session from the week before.
   const range = useMemo(() => proposalSpan(proposal), [proposal]);
   const workouts = useWorkouts(range);
@@ -67,7 +66,7 @@ export function ProposalPanel({ proposal, decision, check }: ProposalPanelProps)
         <BlockLine
           key={row.index}
           first={i === 0}
-          glyph={row.sport ? <Icon name={sportIcon(row.sport)} size={20} color={sport(row.sport).base} /> : undefined}>
+          glyph={row.sport ? <SportBadge sport={row.sport} size={28} /> : undefined}>
           <Text variant="callout">{changeLine(row)}</Text>
         </BlockLine>
       ))}

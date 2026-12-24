@@ -5,13 +5,14 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { isPendingId } from '@/data/optimistic';
 import { useAddJointComment, useJointComments } from '@/data/queries';
 import type { JointComment, UUID } from '@/domain/types';
 import { showActionMenu } from '@/features/social/confirm';
 import { relativeTime } from '@/features/social/relativeTime';
 import { useModeration } from '@/features/social/useModeration';
 import { errorMessage, logger } from '@/lib/logger';
-import { ErrorNotice, IconButton, Loading, Section, Text, TextField, haptics, radius, space, useTheme } from '@/ui';
+import { ErrorNotice, IconButton, Section, SkeletonBlocks, Text, TextField, haptics, radius, space, useTheme } from '@/ui';
 
 export const COMMENT_MAX = 500;
 
@@ -42,15 +43,20 @@ function CommentRow({ comment, isMe, now, onMore }: CommentRowProps) {
       accessibilityHint={onMore ? 'Mantén pulsado para denunciar o bloquear' : undefined}
       accessibilityActions={onMore ? [{ name: 'longpress', label: 'Denunciar o bloquear' }] : undefined}
       onAccessibilityAction={onMore ? () => onMore() : undefined}>
-      <View style={[styles.bubble, { backgroundColor: isMe ? colors.accent : colors.surface }]}>
+      <View style={[styles.bubble, { backgroundColor: isMe ? colors.selected : colors.surface }]}>
         {isMe ? null : (
           <Text variant="caption" color="textMuted">
             {comment.displayName} · {relativeTime(comment.createdAt, now)}
           </Text>
         )}
-        <Text variant="body" style={isMe ? { color: colors.onAccent } : undefined}>
+        <Text variant="body" style={isMe ? { color: colors.onSelected } : undefined}>
           {comment.body}
         </Text>
+        {isPendingId(comment.id) ? (
+          <Text variant="caption" style={{ color: colors.onSelected }}>
+            Enviando…
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -70,12 +76,14 @@ export function JointComments({ sessionId, myId, canWrite, now = new Date() }: J
     if (!text || sending.current) return;
     sending.current = true;
     setError(null);
+    // The bubble is already in the list: the field is free for the next message.
+    setDraft('');
+    haptics.tap();
     try {
       await add.mutateAsync({ sessionId, body: text });
-      haptics.tap();
-      setDraft('');
     } catch (e) {
       logger.warn('joint comment failed', e);
+      setDraft((current) => current || text);
       setError(errorMessage(e, 'No se ha podido enviar el mensaje.'));
     } finally {
       sending.current = false;
@@ -85,7 +93,7 @@ export function JointComments({ sessionId, myId, canWrite, now = new Date() }: J
   const list = comments.data ?? [];
   return (
     <Section title="Mensajes">
-      {comments.isLoading ? <Loading label="Cargando mensajes" /> : null}
+      {comments.isLoading ? <SkeletonBlocks label="Cargando mensajes" shape="messages" /> : null}
       {comments.error ? (
         <ErrorNotice message={errorMessage(comments.error, 'No se han podido cargar los mensajes.')} onRetry={() => void comments.refetch()} />
       ) : null}

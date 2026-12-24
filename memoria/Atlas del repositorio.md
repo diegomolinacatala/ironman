@@ -20,6 +20,7 @@
 - `docs/ARCHITECTURE.md`. Contratos por capa e historial técnico, incluidos incidentes de arranque.
 - `docs/V2.md` y `docs/V4.md`. Evolución del coach de bolsillo, briefings, comida, voz, temporadas y soporte COROS. Los repartos de trabajo históricos se refieren a aquellas entregas.
 - `docs/DESIGN.md`. Sistema visual, navegación, interacción, contraste y movimiento.
+- `docs/BRAND.md`. Por qué la marca es amarilla: teoría del color, medidas, alternativas, riesgos y fuentes.
 - `docs/SETUP.md` y `supabase/functions/README.md`. Puesta en marcha de servicios y contratos de las funciones.
 - `docs/APP_STORE.md`, `docs/PRIVACY.md` y `docs/TERMS.md`. Operación de la tienda y textos públicos. El registro de ajustes de App Review también se puede seguir en Git.
 

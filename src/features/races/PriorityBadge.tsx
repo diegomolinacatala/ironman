@@ -5,7 +5,7 @@ import { Text, fonts, useTheme } from '@/ui';
 
 import { PRIORITY_INFO } from './raceModel';
 
-/** A/B/C letter: A inked, B soft, C bare. */
+/** A/B/C letter: A on the race yellow, B soft, C bare. */
 export function PriorityBadge({ priority, size = 28 }: { priority: RacePriority; size?: number }) {
   const { colors } = useTheme();
   const palette =

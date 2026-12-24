@@ -3,14 +3,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApplyPlanChanges, useCoach } from '@/data/queries';
 import type { ISODate, PlanChange } from '@/domain/types';
 import { errorMessage, logger } from '@/lib/logger';
-import { haptics } from '@/ui';
+import { haptics, type WorkStep } from '@/ui';
 
-import { planSummary, weeksToPlan } from './planSummary';
+import { planSteps, planSummary, weeksToPlan } from './planSummary';
 
 export type PlanPhase = 'working' | 'done' | 'error';
 
 export interface PlanGeneration {
   phase: PlanPhase;
+  /** One step per week, ticked when its sessions are saved. */
+  steps: readonly WorkStep[];
   summary: string[];
   error: string | null;
   retry: () => void;
@@ -38,6 +40,7 @@ export function usePlanGeneration(today: ISODate, { plannedWeeks, onWeekPlanned 
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
   const done = useRef(new Set<ISODate>(plannedWeeks));
+  const [readyWeeks, setReadyWeeks] = useState<readonly ISODate[]>(plannedWeeks);
   // Changes applied in this session, across retries, for the summary.
   const applied = useRef<PlanChange[]>([]);
 
@@ -51,6 +54,7 @@ export function usePlanGeneration(today: ISODate, { plannedWeeks, onWeekPlanned 
         applied.current = [...applied.current, ...proposal.changes.filter((_, i) => !failed.has(i))];
       }
       done.current.add(weekStart);
+      setReadyWeeks([...done.current]);
       onWeekPlanned(weekStart);
     },
     [coach, apply, onWeekPlanned],
@@ -80,5 +84,5 @@ export function usePlanGeneration(today: ISODate, { plannedWeeks, onWeekPlanned 
     void run();
   }, [run]);
 
-  return { phase, summary, error, retry: () => void run() };
+  return { phase, steps: planSteps(today, readyWeeks), summary, error, retry: () => void run() };
 }

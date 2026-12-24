@@ -4,7 +4,7 @@ import { useProposal } from '@/data/queries';
 import { HeaderCloseButton } from '@/features/coach/HeaderCloseButton';
 import { ProposalReview, closeModal } from '@/features/coach/ProposalReview';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, Loading, Screen } from '@/ui';
+import { Button, EmptyState, ErrorNotice, Screen, SkeletonBlocks } from '@/ui';
 
 /** Modal header with a "Cerrar" button: reviewing later must not require a swipe or a discard. */
 function Header() {
@@ -26,7 +26,7 @@ function ProposalBody({ proposal }: { proposal: ReturnType<typeof useProposal> }
   if (proposal.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando la propuesta…" />
+        <SkeletonBlocks label="Cargando la propuesta" shape="detail" />
       </Screen>
     );
   }

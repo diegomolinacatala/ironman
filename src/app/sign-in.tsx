@@ -11,6 +11,7 @@ import { DemoBanner } from '@/features/account/DemoBanner';
 import { isPlausibleEmail } from '@/features/settings/format';
 import { TERMS_URL, openPrivacyPolicy } from '@/features/settings/privacyPolicy';
 import { logger } from '@/lib/logger';
+import { cleanEmail } from '@/lib/typedInput';
 import { Button, ErrorNotice, Text, TextField, haptics, space, useTheme } from '@/ui';
 
 const DEMO_EMAIL = 'demo@roadto.app';
@@ -30,7 +31,7 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const trimmed = email.trim().toLowerCase();
+  const trimmed = cleanEmail(email);
   const showEmail = !appleAvailable || choseEmail || email.length > 0;
   const emailError = emailBlurred && email.length > 0 && !isPlausibleEmail(trimmed) ? 'Revisa el email' : null;
 
@@ -102,7 +103,10 @@ export default function SignInScreen() {
               label="Email"
               value={email}
               onChangeText={setEmail}
-              onBlur={() => setEmailBlurred(true)}
+              onBlur={() => {
+                setEmailBlurred(true);
+                setEmail(trimmed);
+              }}
               autoFocus={choseEmail}
               placeholder="tu@email.com"
               keyboardType="email-address"
@@ -112,6 +116,7 @@ export default function SignInScreen() {
               textContentType="emailAddress"
               returnKeyType="send"
               error={emailError}
+              valid={isPlausibleEmail(trimmed)}
               onSubmitEditing={() => {
                 if (isPlausibleEmail(trimmed)) void sendCode();
               }}

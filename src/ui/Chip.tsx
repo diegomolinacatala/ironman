@@ -17,7 +17,7 @@ export interface ChipProps {
   icon?: IconName;
   /**
    * Identity colour of the option (e.g. an intensity zone). Shown as a small dot (or tints the
-   * icon); the selected state still uses the brand accent so every chip group reads the same.
+   * icon); the selected state is always `selected` so every chip group reads the same.
    */
   color?: string;
   disabled?: boolean;
@@ -29,14 +29,14 @@ const DOT = 8;
 /**
  * Selectable pill used for options, filters and quick picks.
  *
- * Selection convention (app-wide): selected chips are an `accent` fill with `onAccent` content —
- * the same treatment as the primary button, so "chosen" always looks the same. Unselected chips
+ * Selection convention (app-wide): selected chips are a `selected` (ink) fill with `onSelected` content, so
+ * "chosen" always looks the same and never competes with the yellow action. Unselected chips
  * are `surfaceAlt` without border.
  */
 export function Chip({ label, selected = false, onPress, icon, color, disabled }: ChipProps) {
   const { colors } = useTheme();
-  const fg = selected ? colors.onAccent : colors.text;
-  const iconColor = selected ? colors.onAccent : (color ?? colors.textMuted);
+  const fg = selected ? colors.onSelected : colors.text;
+  const iconColor = selected ? colors.onSelected : (color ?? colors.textMuted);
   const press = usePressMotion(PRESS_SCALE.chip);
   const pressed = press.pressed && !disabled && Boolean(onPress);
   return (
@@ -56,8 +56,8 @@ export function Chip({ label, selected = false, onPress, icon, color, disabled }
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? (pressed ? colors.accentPressed : colors.accent) : pressed ? colors.surfacePressed : colors.surfaceAlt,
-                    opacity: disabled ? 0.45 : 1,
+          backgroundColor: selected ? (pressed ? colors.selectedPressed : colors.selected) : pressed ? colors.surfacePressed : colors.surfaceAlt,
+          opacity: disabled ? 0.45 : 1,
         },
         press.animatedStyle,
       ]}>
@@ -66,7 +66,7 @@ export function Chip({ label, selected = false, onPress, icon, color, disabled }
       ) : color ? (
         <View
           testID="chip-dot"
-          style={[styles.dot, { backgroundColor: color, borderColor: selected ? colors.onAccent : 'transparent' }]}
+          style={[styles.dot, { backgroundColor: color, borderColor: selected ? colors.onSelected : 'transparent' }]}
         />
       ) : null}
       <Text variant="caption" style={[styles.label, { color: fg }]}>

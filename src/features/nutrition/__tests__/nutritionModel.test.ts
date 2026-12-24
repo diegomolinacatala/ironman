@@ -7,9 +7,11 @@ import {
   dayTotals,
   defaultSlot,
   emptyNutritionForm,
+  formFromMeal,
   fuelingSessions,
   groupBySlot,
   parseOptionalNumber,
+  recentMeals,
   validateNutritionForm,
 } from '../nutritionModel';
 
@@ -82,6 +84,27 @@ describe('nutritionModel', () => {
     const bad = validateNutritionForm({ ...emptyNutritionForm('lunch'), description: 'Pan', fatG: 'mucho' }, DATE);
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.error).toBe('Grasa: escribe un número, por ejemplo 45.');
+  });
+
+  test('macros may carry their unit', () => {
+    expect(parseOptionalNumber('45 g')).toBe(45);
+    expect(parseOptionalNumber('1.250 kcal')).toBe(1250);
+  });
+
+  test('recent meals: the most repeated of the slot first, each once, with its latest macros', () => {
+    const logs = [
+      log({ id: 'a1', description: 'Avena', kcal: 400, createdAt: '2026-10-20T07:00:00.000Z' }),
+      log({ id: 'a2', description: 'avena ', kcal: 450, createdAt: '2026-10-22T07:00:00.000Z' }),
+      log({ id: 't', description: 'Tostada', createdAt: '2026-10-24T07:00:00.000Z' }),
+      log({ id: 'p', meal: 'lunch', description: 'Pasta', createdAt: '2026-10-24T13:00:00.000Z' }),
+    ];
+    expect(recentMeals(logs, 'breakfast').map((m) => m.id)).toEqual(['a2', 't']);
+    expect(recentMeals(logs, 'dinner')).toEqual([]);
+  });
+
+  test('a recent meal fills the form as if it had been typed', () => {
+    const form = formFromMeal('breakfast', log({ description: 'Avena', kcal: 450, carbsG: 60.5 }));
+    expect(form).toEqual({ ...emptyNutritionForm('breakfast'), description: 'Avena', kcal: '450', carbsG: '60,5' });
   });
 
   test('fueling sessions: key first, then longest; skips rest/mobility/skipped and other days', () => {

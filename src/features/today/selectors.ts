@@ -30,27 +30,17 @@ export function workoutsOn(workouts: readonly Workout[], date: ISODate): Workout
   return workouts.filter((w) => w.date === date).sort(byStartTime);
 }
 
-export interface TodayPlan {
-  /** Next session still to do today (null when none). */
-  hero: Workout | null;
-  /** The rest of today's sessions (done, skipped or later). */
+export interface HeaderSession {
+  /** The session on the header: the next one to do, else the last one of the day; null on a rest day. */
+  lead: Workout | null;
+  /** The other sessions of the day, in time order. */
   others: Workout[];
-  /** True when today only has rest (or nothing). */
-  isRestDay: boolean;
-  /** True when every non-rest session of today is completed or skipped. */
-  allDone: boolean;
 }
 
-export function planForToday(workouts: readonly Workout[], today: ISODate): TodayPlan {
-  const todays = workoutsOn(workouts, today);
-  const training = todays.filter((w) => w.sport !== 'rest');
-  const hero = training.find((w) => w.status === 'planned') ?? null;
-  return {
-    hero,
-    others: todays.filter((w) => w.id !== hero?.id),
-    isRestDay: training.length === 0,
-    allDone: training.length > 0 && hero == null,
-  };
+export function headerSession(workouts: readonly Workout[], date: ISODate): HeaderSession {
+  const training = workoutsOn(workouts, date).filter((w) => w.sport !== 'rest');
+  const lead = training.find((w) => w.status === 'planned') ?? training[training.length - 1] ?? null;
+  return { lead, others: training.filter((w) => w.id !== lead?.id) };
 }
 
 /** Quedadas where I am invited and have not answered yet (not cancelled, not past). */

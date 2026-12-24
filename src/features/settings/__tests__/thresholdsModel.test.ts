@@ -9,6 +9,7 @@ import {
   parsePace,
   parseThresholdInputs,
   thresholdsToInputs,
+  tidyThreshold,
   zonePreviewNote,
   zonePreviewRows,
 } from '../thresholdsModel';
@@ -19,6 +20,21 @@ describe('thresholdsModel', () => {
     expect(parsePace('4.05')).toBe(245);
     expect(parsePace("1'45")).toBe(105);
     expect(parsePace('5')).toBe(300);
+  });
+
+  test('parsePace takes the unit, a space or nothing between minutes and seconds', () => {
+    expect(parsePace('430')).toBe(270);
+    expect(parsePace('4 30')).toBe(270);
+    expect(parsePace('4:30/km')).toBe(270);
+    expect(parsePace('4:30 min/km')).toBe(270);
+    expect(parsePace('1:45 /100 m')).toBe(105);
+    expect(parsePace('475')).toBeNull();
+  });
+
+  test('tidyThreshold leaves the value as the app writes it, and what it cannot read as it was', () => {
+    expect(tidyThreshold('ftpW', '250 W')).toBe('250');
+    expect(tidyThreshold('runPace', '430')).toBe('4:30');
+    expect(tidyThreshold('ftpW', 'mucho')).toBe('mucho');
   });
 
   test('parsePace reads one digit after a comma or dot as a decimal minute', () => {
@@ -77,8 +93,8 @@ describe('thresholdsModel', () => {
     const parsed = parseThresholdInputs({ ...EMPTY_THRESHOLD_INPUTS, ftpW: '20', runPace: 'rápido', maxHr: '19x' });
     expect(parsed.isValid).toBe(false);
     expect(parsed.errors.ftpW).toMatch(/FTP/);
-    expect(parsed.errors.runPace).toMatch(/mm:ss/);
-    expect(parsed.errors.maxHr).toMatch(/números/);
+    expect(parsed.errors.runPace).toMatch(/Prueba con 4:45/);
+    expect(parsed.errors.maxHr).toMatch(/Escribe un número/);
     expect(parsed.thresholds).toEqual({});
   });
 

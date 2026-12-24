@@ -6,6 +6,8 @@ import { addDays, formatDayLabel, formatDuration, startOfWeek, weekdayOf } from 
 import { sportLabel } from '@/domain/labels';
 import type { ISODate, PlanChange, Sport, WorkoutDraft } from '@/domain/types';
 
+import type { WorkStep } from '@/ui';
+
 import { joinEs } from './connectModel';
 
 /** Friday or later: so few days are left that next week is planned too. */
@@ -15,6 +17,21 @@ const LATE_WEEKDAY = 4;
 export function weeksToPlan(today: ISODate): ISODate[] {
   const monday = startOfWeek(today);
   return weekdayOf(today) >= LATE_WEEKDAY ? [monday, addDays(monday, 7)] : [monday];
+}
+
+const WEEK_LABELS = ['Planificar esta semana', 'Planificar la semana que viene'] as const;
+
+/** What preparing the first plan consists of: a week is ticked once its sessions are saved. */
+export function planSteps(today: ISODate, readyWeeks: readonly ISODate[]): WorkStep[] {
+  const weeks = weeksToPlan(today);
+  const current = weeks.find((week) => !readyWeeks.includes(week));
+  return [
+    { label: 'Tus datos, guardados', state: 'done' },
+    ...weeks.map((week, i): WorkStep => ({
+      label: WEEK_LABELS[i] ?? WEEK_LABELS[0],
+      state: readyWeeks.includes(week) ? 'done' : week === current ? 'active' : 'pending',
+    })),
+  ];
 }
 
 function addedWorkouts(changes: readonly PlanChange[], today: ISODate): WorkoutDraft[] {

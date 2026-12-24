@@ -5,7 +5,7 @@ import type { SeasonWeek } from '@/domain/season';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
 import { PlanViewSwitch } from '@/features/week/PlanViewSwitch';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, Loading, Screen, Section } from '@/ui';
+import { Button, ColorScreen, EmptyState, ErrorNotice, Section, SkeletonBlocks } from '@/ui';
 
 import { AdjustWeekSheet, type AdjustRequest } from './AdjustWeekSheet';
 import { initialWeekIndex } from './chartModel';
@@ -36,15 +36,21 @@ export function SeasonView() {
   };
 
   return (
-    <Screen
+    <ColorScreen
       title="Plan"
+      tone="bike"
+      header={
+        <>
+          <PlanViewSwitch value="general" />
+          {data.season ? <SeasonRace season={data.season} today={data.today} /> : null}
+        </>
+      }
       onRefresh={() => void data.refresh()}
       refreshing={data.isRefreshing}
       contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
-      <PlanViewSwitch value="general" />
       <SeasonBody data={data} onAdjust={openAdjust} />
       <AdjustWeekSheet request={adjust} context={data.adjustContext} onClose={() => setAdjust(null)} />
-    </Screen>
+    </ColorScreen>
   );
 }
 
@@ -55,7 +61,7 @@ function openWeek(week: SeasonWeek): void {
 function SeasonBody({ data, onAdjust }: { data: SeasonData; onAdjust: (week: SeasonWeek) => void }) {
   const { season } = data;
   const [picked, setPicked] = useState<number | null>(null);
-  if (data.isLoading && !season) return <Loading label="Cargando la temporada" />;
+  if (data.isLoading && !season) return <SkeletonBlocks label="Cargando la temporada" shape="chart" />;
   const error = data.error ? (
     <ErrorNotice message={errorMessage(data.error, 'No hemos podido cargar tu plan general.')} onRetry={() => void data.refresh()} />
   ) : null;
@@ -68,7 +74,6 @@ function SeasonBody({ data, onAdjust }: { data: SeasonData; onAdjust: (week: Sea
   return (
     <>
       {error}
-      <SeasonRace season={season} today={data.today} />
       <SeasonChart weeks={season.weeks} selected={selected} onSelect={setPicked} />
       {week ? (
         <SeasonWeekDetail week={week} keySessions={data.keySessions[week.weekStart] ?? NO_KEY_SESSIONS} onOpen={openWeek} onAdjust={onAdjust} />

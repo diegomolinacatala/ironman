@@ -18,7 +18,7 @@ import { openJointNew, openWorkout, returnToTogether } from '@/features/together
 import { ParticipantsRow } from '@/features/together/ParticipantsRow';
 import { useJointActions, type JointActions } from '@/features/together/useJointActions';
 import { errorMessage } from '@/lib/logger';
-import { Button, EmptyState, ErrorNotice, IconButton, Loading, Screen, Section, space } from '@/ui';
+import { Button, EmptyState, ErrorNotice, IconButton, Screen, Section, SkeletonBlocks, space } from '@/ui';
 
 function menuActions(session: JointSession, myId: UUID | null, today: string, actions: JointActions): MenuAction[] {
   const me = myParticipant(session, myId);
@@ -100,7 +100,7 @@ export default function JointSessionScreen() {
   if (query.isLoading) {
     return (
       <Screen inSheet>
-        <Loading label="Cargando quedada" />
+        <SkeletonBlocks label="Cargando quedada" shape="detail" />
       </Screen>
     );
   }

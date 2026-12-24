@@ -22,11 +22,16 @@ export interface PendingBlockProps {
   today: string;
   /** «N más»: a quiet last line of the block that opens the rest. */
   more?: QuestionLink | null;
+  /**
+   * The first of the list carries the yellow button; the rest of the «open it» rows stay quiet, so
+   * yellow points at one thing. Rows answered on the spot (yes / no) keep their own yes in yellow.
+   */
+  isLead?: boolean;
 }
 
 /** One pending thing as a single compact block with its own actions (no card inside a card). */
-export function PendingBlock({ item, state, today, more = null }: PendingBlockProps) {
-  const card = renderCard(item, state, today, more);
+export function PendingBlock({ item, state, today, more = null, isLead = true }: PendingBlockProps) {
+  const card = renderCard(item, state, today, more, isLead ? 'primary' : 'secondary');
   if (item.kind === 'invite' || item.kind === 'proposal' || item.kind === 'injury' || item.kind === 'context' || !more) return card;
   // Blocks owned by other features cannot hold the link inside: it follows right under them.
   return (
@@ -37,7 +42,9 @@ export function PendingBlock({ item, state, today, more = null }: PendingBlockPr
   );
 }
 
-function renderCard(item: PendingItem, state: PendingState, today: string, more: QuestionLink | null) {
+type ActionVariant = 'primary' | 'secondary';
+
+function renderCard(item: PendingItem, state: PendingState, today: string, more: QuestionLink | null, variant: ActionVariant) {
   switch (item.kind) {
     case 'invite': {
       const { session } = item;
@@ -48,7 +55,7 @@ function renderCard(item: PendingItem, state: PendingState, today: string, more:
           title={`${organizerName(session)} te invita`}
           detail={`${session.title} · ${formatDayLabel(session.date, today)}${time ? `, ${time}` : ''}`}
           link={more}
-          action={<Button label="Ver" size="sm" onPress={() => router.push(`/joint/${session.id}`)} />}
+          action={<Button label="Ver" size="sm" variant={variant} onPress={() => router.push(`/joint/${session.id}`)} />}
         />
       );
     }
@@ -62,7 +69,7 @@ function renderCard(item: PendingItem, state: PendingState, today: string, more:
           detail={n === 1 ? '1 cambio' : `${n} cambios`}
           titleLines={2}
           link={more}
-          action={<Button label="Revisar" size="sm" onPress={() => router.push(`/proposal/${proposal.id}`)} />}
+          action={<Button label="Revisar" size="sm" variant={variant} onPress={() => router.push(`/proposal/${proposal.id}`)} />}
         />
       );
     }
@@ -75,13 +82,12 @@ function renderCard(item: PendingItem, state: PendingState, today: string, more:
     case 'question':
       return <>{state.question?.node ?? null}</>;
     case 'context':
-      return <ContextBlock more={more} />;
+      return <ContextBlock more={more} variant={variant} />;
   }
 }
 
-
 /** «Tu contexto»: the guided interview, until it is finished or closed. */
-function ContextBlock({ more }: { more: QuestionLink | null }) {
+function ContextBlock({ more, variant }: { more: QuestionLink | null; variant: ActionVariant }) {
   const profile = useProfile().data;
   const update = useUpdateProfile();
   if (!profile) return null;
@@ -95,7 +101,7 @@ function ContextBlock({ more }: { more: QuestionLink | null }) {
       detail={started ? `${done.done} de ${done.total} preguntas` : '3 min'}
       dismissLabel="Ahora no"
       link={more}
-      action={<Button label={started ? 'Seguir' : 'Empezar'} size="sm" onPress={() => router.push('/settings/context')} />}
+      action={<Button label={started ? 'Seguir' : 'Empezar'} size="sm" variant={variant} onPress={() => router.push('/settings/context')} />}
       onDismiss={() => void update.mutateAsync({ athleteContext: { ...ctx, promptDismissed: true } }).catch(() => undefined)}
     />
   );

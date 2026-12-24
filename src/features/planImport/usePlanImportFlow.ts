@@ -56,7 +56,7 @@ export function usePlanImportFlow(today: string): PlanImportFlow {
     try {
       const base64 = await pickPlanPhoto(source);
       if (!base64) return;
-      dispatch({ type: 'reading', label: 'Leyendo la foto del plan…' });
+      dispatch({ type: 'reading', label: 'Leyendo la foto del plan', ready: 'Foto lista' });
       show(await parse.mutateAsync({ kind: 'image', imageBase64: base64 }));
     } catch (error) {
       fail(error, 'No he podido leer la foto.');
@@ -67,7 +67,7 @@ export function usePlanImportFlow(today: string): PlanImportFlow {
     try {
       const file = await pickPlanFile(['pdf']);
       if (!file) return;
-      dispatch({ type: 'reading', label: 'Leyendo el PDF…' });
+      dispatch({ type: 'reading', label: 'Leyendo el PDF', ready: 'PDF abierto' });
       const plan = await parse.mutateAsync({ kind: 'pdf', pdfBase64: await readPlanFileBase64(file) });
       show(plan.title.startsWith('Plan del PDF') ? { ...plan, title: titleFromName(file.name) || plan.title } : plan);
     } catch (error) {
@@ -94,7 +94,7 @@ export function usePlanImportFlow(today: string): PlanImportFlow {
   const readText = async () => {
     if (state.step !== 'text') return;
     try {
-      dispatch({ type: 'reading', label: 'Leyendo tu plan…' });
+      dispatch({ type: 'reading', label: 'Leyendo tu plan', ready: 'Texto recibido' });
       show(await parse.mutateAsync({ kind: 'text', text: state.text }));
     } catch (error) {
       fail(error, 'No he podido leer el texto.');
@@ -109,7 +109,7 @@ export function usePlanImportFlow(today: string): PlanImportFlow {
       return;
     }
     try {
-      dispatch({ type: 'reading', label: 'Descargando tu calendario…' });
+      dispatch({ type: 'reading', label: 'Leyendo tu calendario' });
       show(icalToPlan(await fetchCalendarFeed(url)));
     } catch (error) {
       fail(error, 'No he podido leer el calendario.');

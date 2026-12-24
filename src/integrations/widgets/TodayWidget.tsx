@@ -5,9 +5,9 @@
  * references to module-scope values — every colour/helper lives inside the
  * function. Data arrives only through props (see `widgets/props.ts`).
  *
- * Colours MIRROR `src/ui/theme.ts` ("calm endurance"): bg / text / textMuted / border,
- * accent (ink) for the week progress, accentSoft + onAccentSoft for "Hoy",
- * accentInk for quedadas, success for done and `sportColor[*].base` for sports. The widget
+ * Colours MIRROR `src/ui/theme.ts` (v7 «Pastel»): bg / text / textMuted / border,
+ * selected (ink) for the week progress, accent + onAccent (yellow) for "Hoy",
+ * accentInk for quedadas, success for done and `sport().base` of each scheme for sports. The widget
  * can't import them: keep both in sync (guarded by widgetLayouts.test.ts).
  */
 import {
@@ -88,24 +88,24 @@ export interface TodayWidgetProps {
 const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) => {
   'widget';
   const dark = environment.colorScheme === 'dark';
-  const ink = dark ? '#F5F5F7' : '#0B0C0E';
-  const paper = dark ? '#000000' : '#F5F5F7';
-  const muted = dark ? '#A1A5AE' : '#5A5E68';
-  const faint = dark ? '#24262B' : '#E3E3E8';
-  const accent = dark ? '#F5F5F7' : '#0B0C0E';
-  const accentInk = dark ? '#8DB2FF' : '#2459C4';
-  const accentSoft = dark ? '#1E2025' : '#ECECEF';
-  const onAccentSoft = dark ? '#F5F5F7' : '#0B0C0E';
-  const success = dark ? '#3DBE7C' : '#187A47';
+  const ink = dark ? '#F3F5FA' : '#12141C';
+  const paper = dark ? '#0E1016' : '#F5F6FA';
+  const muted = dark ? '#A8AFC0' : '#50576A';
+  const faint = dark ? '#2A2E3A' : '#E6E8F0';
+  const selected = dark ? '#F3F5FA' : '#12141C';
+  const accentInk = dark ? '#A3B6FF' : '#2B49D1';
+  const accent = '#FFD566';
+  const onAccent = '#12141C';
+  const success = dark ? '#43D08E' : '#0F7544';
   const sportColors: Record<string, string> = {
-    swim: '#2F80C9',
-    bike: '#7B61D1',
-    run: '#12928C',
-    brick: '#B0529F',
-    strength: '#5D6776',
-    mobility: '#A27B4A',
-    other: '#C95A87',
-    rest: '#9AA1AB',
+    swim: dark ? '#8CC3FC' : '#1C5CB0',
+    bike: dark ? '#A382E9' : '#8F6AF0',
+    run: dark ? '#89EFCA' : '#0F9A70',
+    brick: dark ? '#F7B98A' : '#BF6420',
+    strength: dark ? '#E1897E' : '#CF5443',
+    mobility: dark ? '#D8C6A6' : '#8C7040',
+    other: dark ? '#F2A9D4' : '#C0428C',
+    rest: dark ? '#CDD2DC' : '#7E8492',
   };
   const sportSymbols: Record<string, SymbolName> = {
     swim: 'figure.pool.swim',
@@ -134,9 +134,9 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
     <Text
       modifiers={[
         font({ size: 12, weight: 'semibold' }),
-        foregroundStyle(onAccentSoft),
+        foregroundStyle(onAccent),
         padding({ horizontal: 7, vertical: 2 }),
-        background(accentSoft),
+        background(accent),
         cornerRadius(7),
       ]}>
       Hoy
@@ -205,9 +205,9 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
         <Text
           modifiers={[
             font({ size: 11, weight: d.isToday ? 'bold' : 'medium' }),
-            foregroundStyle(d.isToday ? onAccentSoft : muted),
+            foregroundStyle(d.isToday ? onAccent : muted),
             frame({ width: 22, height: 22 }),
-            background(d.isToday ? accentSoft : paper),
+            background(d.isToday ? accent : paper),
             cornerRadius(11),
           ]}>
           {d.letter}
@@ -238,7 +238,7 @@ const TodayWidget = (props: TodayWidgetProps, environment: WidgetEnvironment) =>
         {list(props.tomorrow, 2, 'Día de descanso')}
         <Spacer />
         <HStack spacing={0}>{props.week.map(weekDay)}</HStack>
-        <ProgressView value={props.weekPercent / 100} modifiers={[tint(accent)]} />
+        <ProgressView value={props.weekPercent / 100} modifiers={[tint(selected)]} />
         <Text modifiers={[font({ size: 11 }), foregroundStyle(muted), lineLimit(1)]}>{props.weekSummary}</Text>
       </VStack>
     );

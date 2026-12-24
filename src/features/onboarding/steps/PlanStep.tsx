@@ -5,8 +5,9 @@ import { useWorkouts } from '@/data/queries';
 import { addDays, formatDayLabel, startOfWeek, todayISO } from '@/domain/dates';
 import { SessionRow } from '@/features/workouts/SessionRow';
 import { errorMessage, logger } from '@/lib/logger';
-import { ErrorNotice, List, Loading, Section, Text, haptics, space } from '@/ui';
+import { ErrorNotice, List, Section, Text, WorkSteps, haptics, space } from '@/ui';
 
+import { weeksToPlan } from '../planSummary';
 import { StepLayout, type StepAction, type StepNav } from '../StepLayout';
 import { usePlanGeneration, type PlanGeneration } from '../usePlanGeneration';
 
@@ -51,6 +52,9 @@ export function PlanStep({ nav, plannedWeeks, onWeekPlanned, onFinish }: PlanSte
       busy
       primary={primaryFor(plan, finishing, finish)}
       secondary={secondaryFor(plan.phase, isSlow, finishing, finish)}>
+      {plan.phase === 'working' ? (
+        <WorkSteps title="Preparando tu plan" job="plan" steps={plan.steps} runs={weeksToPlan(today).length} />
+      ) : null}
       <PlannedWeek today={today} phase={plan.phase} summary={plan.summary} />
       {plan.phase === 'error' ? <ErrorNotice message={plan.error ?? 'No hemos podido preparar tu plan.'} /> : null}
       {finishError ? <ErrorNotice message={finishError} /> : null}
@@ -67,7 +71,7 @@ function PlannedWeek({ today, phase, summary }: { today: string; phase: PlanGene
     <>
       {days.map((day) => (
         <Section key={day} title={formatDayLabel(day, today)}>
-          <List inset={50}>
+          <List inset={60}>
             {sessions
               .filter((w) => w.date === day)
               .map((workout) => (
@@ -78,7 +82,6 @@ function PlannedWeek({ today, phase, summary }: { today: string; phase: PlanGene
           </List>
         </Section>
       ))}
-      {phase === 'working' ? <Loading label="Organizando tus sesiones" /> : null}
       {phase === 'done' && sessions.length === 0 ? (
         <Text variant="callout" color="textMuted">
           {summary[0] ?? 'Tu semana está lista.'}
