@@ -920,9 +920,9 @@ drop trigger if exists activity_comments_filter on public.activity_comments;
 create trigger activity_comments_filter
   before insert on public.activity_comments
   for each row execute function private.reject_offensive();
-drop trigger if exists joint_comments_filter on public.joint_comments;
-create trigger joint_comments_filter
-  before insert on public.joint_comments
+drop trigger if exists joint_session_comments_filter on public.joint_session_comments;
+create trigger joint_session_comments_filter
+  before insert on public.joint_session_comments
   for each row execute function private.reject_offensive();
 
 -- At most 5 comments a minute per person and 300 per post. The author, whoever trained with them,

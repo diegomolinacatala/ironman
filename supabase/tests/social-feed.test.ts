@@ -23,6 +23,7 @@ interface Social {
   reactions: Reaction[];
   comments: number;
   lastComment: { displayName: string; body: string } | null;
+  muted: boolean;
 }
 
 interface Post {
@@ -33,6 +34,7 @@ interface Post {
   payload: Record<string, unknown>;
   startTime: string | null;
   route: string | null;
+  photos: { id: string; userId: string; displayName: string }[];
   sessions: ({ eventId: string; displayName: string; workoutId: string; route: string | null; distanceM?: number } & Record<string, unknown>)[] | null;
   social: Social;
 }
@@ -40,6 +42,7 @@ interface Post {
 interface Comment {
   id: string;
   displayName: string;
+  username: string;
   body: string;
   likes: number;
   liked: boolean;
@@ -183,7 +186,7 @@ describe('social feed', () => {
     const save = async (mark: string) =>
       (await t.asUser<{ id: string }>(alex, `select public.save_reaction_photo('strong', $1) as id`, [jpeg(mark)]))[0]?.id ?? '';
     const image = async (user: string, photo: string) =>
-      (await t.asUser<{ i: string | null }>(user, 'select public.get_reaction_photo($1) as i', [photo]))[0]?.i ?? null;
+      (await t.asUser<{ i: string | null }>(user, 'select public.get_feed_photo($1) as i', [photo]))[0]?.i ?? null;
 
     const first = await save('uno');
     const reacted = await social(alex, 'public.set_event_reaction($1, null, $2)', [id, first]);
@@ -195,7 +198,7 @@ describe('social feed', () => {
     const second = await save('dos');
     assert.equal((await post(diego, id))?.social.reactions[0]?.photoId, second);
     assert.equal(await image(diego, first), null);
-    assert.equal((await t.admin('select 1 from public.reaction_photos where user_id = $1', [alex])).length, 1, 'the old photo is gone');
+    assert.equal((await t.admin('select 1 from public.feed_photos where user_id = $1', [alex])).length, 1, 'the old photo is gone');
     const [mine] = await t.asUser<{ list: { id: string; sticker: string; image: string }[] }>(alex, 'select public.my_reaction_photos() as list');
     assert.deepEqual(mine?.list, [{ id: second, sticker: 'strong', image: jpeg('dos') }]);
 
@@ -207,7 +210,7 @@ describe('social feed', () => {
 
   test('an instant photo lasts as long as its reaction, at most 30 days', async () => {
     const id = await eventOf(await complete(diego, 'Tirada'));
-    const photos = () => t.admin<{ id: string }>(`select id from public.reaction_photos where kind = 'instant'`);
+    const photos = () => t.admin<{ id: string }>(`select id from public.feed_photos where kind = 'instant'`);
     await clearNotes();
     const now = await social(alex, 'public.set_event_reaction($1, null, null, $2)', [id, jpeg('ahora')]);
     const photo = now.reactions[0]?.photoId ?? '';
@@ -225,9 +228,9 @@ describe('social feed', () => {
     assert.deepEqual(await photos(), []);
 
     await social(alex, 'public.set_event_reaction($1, null, null, $2)', [id, jpeg('vieja')]);
-    await t.admin(`update public.reaction_photos set created_at = now() - interval '31 days' where kind = 'instant'`);
+    await t.admin(`update public.feed_photos set created_at = now() - interval '31 days' where kind = 'instant'`);
     assert.equal((await post(diego, id))?.social.reactions[0]?.photoId, null, 'expired: not served even before the purge');
-    assert.equal((await t.admin<{ n: number }>('select private.purge_reaction_photos() as n'))[0]?.n, 1);
+    assert.equal((await t.admin<{ n: number }>('select private.purge_feed_photos() as n'))[0]?.n, 1);
 
     // Un-completing the session takes its post, and the photo with it.
     await social(alex, 'public.set_event_reaction($1, null, null, $2)', [id, jpeg('última')]);
@@ -243,11 +246,11 @@ describe('social feed', () => {
       await assert.rejects(t.asUser(alex, `select public.save_reaction_photo('clap', $1)`, [image]), pgError({ hint: 'validation' }));
     }
     await t.admin(
-      `insert into public.reaction_photos (user_id, kind, sticker, image) select $1, 'instant', 'clap', '\\xffd8ff'::bytea || convert_to(repeat('x', 200), 'UTF8') from generate_series(1, 30)`,
+      `insert into public.feed_photos (user_id, kind, sticker, image) select $1, 'instant', 'clap', '\\xffd8ff'::bytea || convert_to(repeat('x', 200), 'UTF8') from generate_series(1, 30)`,
       [alex],
     );
     await assert.rejects(social(alex, 'public.set_event_reaction($1, null, null, $2)', [id, jpeg('una más')]), pgError({ hint: 'rate_limited' }));
-    await t.admin('delete from public.reaction_photos');
+    await t.admin('delete from public.feed_photos');
   });
 
   test('a reported photo disappears for everyone at once and waits for its review', async () => {
@@ -263,10 +266,10 @@ describe('social feed', () => {
     // Its author cannot destroy it before the review.
     await social(alex, 'public.set_event_reaction($1)', [id]);
     await assert.rejects(t.asUser(alex, 'select public.delete_reaction_photo($1)', [photo]), pgError({ hint: 'not_found' }));
-    assert.equal((await t.admin('select 1 from public.reaction_photos where id = $1', [photo])).length, 1);
-    await t.admin(`update public.reaction_photos set hidden_at = now() - interval '31 days'`);
-    await t.admin('select private.purge_reaction_photos()');
-    assert.deepEqual(await t.admin('select 1 from public.reaction_photos'), []);
+    assert.equal((await t.admin('select 1 from public.feed_photos where id = $1', [photo])).length, 1);
+    await t.admin(`update public.feed_photos set hidden_at = now() - interval '31 days'`);
+    await t.admin('select private.purge_feed_photos()');
+    assert.deepEqual(await t.admin('select 1 from public.feed_photos'), []);
   });
 
   test('comments: author and earlier commenters hear, each deletes their own, the author any', async () => {
@@ -370,7 +373,123 @@ describe('social feed', () => {
 
     await clearNotes();
     await t.asUser(nico, `select public.add_event_comment($1, 'Vaya par')`, [shared?.id]);
+    // Álex is no friend of Nico's, but trained: likes and comments on the shared post reach them too.
     assert.deepEqual((await notes(alex)).map((n) => n.title), ['Nico ha comentado vuestra quedada']);
+    await clearNotes();
+    await social(nico, 'public.like_event($1, true)', [shared?.id]);
+    for (const user of [diego, alex]) assert.deepEqual((await notes(user)).map((n) => n.title), ['A Nico le gusta vuestra quedada']);
+    // Who trained may react too, and only the others hear it.
+    await social(diego, `public.set_event_reaction($1, 'fire')`, [shared?.id]);
+    assert.equal((await notes(diego)).length, 1);
+    assert.deepEqual((await notes(alex)).map((n) => n.title), ['Diego y 1 más han reaccionado a vuestra quedada']);
+
+    // Each one adds a photo; Nico only gets the one of who he knows.
+    for (const user of [diego, alex]) await t.asUser(user, 'select public.set_post_photo($1, $2)', [shared?.id, jpeg(user)]);
+    assert.deepEqual((await post(alex, shared?.id ?? ''))?.photos.map((p) => p.displayName), ['Diego', 'Álex']);
+    assert.deepEqual((await post(nico, shared?.id ?? ''))?.photos.map((p) => p.displayName), ['Diego']);
+    await assert.rejects(t.asUser(nico, 'select public.set_post_photo($1, $2)', [shared?.id, jpeg('nico')]), pgError({ hint: 'forbidden' }));
+
+    // One track gives away where everybody was: no map unless they all share everything.
+    await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline)
+      select id, user_id, 'ENTERA', 'RECORTADA' from public.workouts where joint_session_id = $1`, [session?.id]);
+    const routes = async () => (await post(nico, shared?.id ?? ''))?.sessions?.map((s) => s.route);
+    assert.deepEqual(await routes(), ['RECORTADA']);
+    await t.admin(`update public.profiles set visibility = 'summary' where id = $1`, [alex]);
+    assert.deepEqual(await routes(), [null]);
+    await t.admin(`update public.profiles set visibility = 'full' where id = $1`, [alex]);
+  });
+
+  test('the photo of a session: mine only, one per post, up to 200 KB, gone with the post unless reported', async () => {
+    const id = await eventOf(await complete(diego, 'Con foto'));
+    const put = (user: string, image: string | null) => t.asUser(user, 'select public.set_post_photo($1, $2)', [id, image]);
+    const image = async (user: string, photo?: string) =>
+      (await t.asUser<{ i: string | null }>(user, 'select public.get_feed_photo($1) as i', [photo]))[0]?.i ?? null;
+    await assert.rejects(put(alex, jpeg('ajena')), pgError({ hint: 'forbidden' }));
+    await assert.rejects(put(stranger, jpeg('ajena')), pgError({ hint: 'not_found' }));
+    await assert.rejects(put(diego, jpeg('enorme', 200_001)), pgError({ hint: 'validation' }));
+    await put(diego, jpeg('una', 120_000));
+    await put(diego, jpeg('dos', 120_000));
+    const photo = (await post(alex, id))?.photos[0]?.id;
+    assert.equal((await post(alex, id))?.photos.length, 1);
+    assert.equal(await image(alex, photo), jpeg('dos', 120_000));
+    assert.equal(await image(stranger, photo), null);
+    await t.admin(`update public.profiles set visibility = 'busy' where id = $1`, [diego]);
+    assert.equal(await image(alex, photo), null, 'nobody sees the photo of a post they cannot see');
+    await t.admin(`update public.profiles set visibility = 'full' where id = $1`, [diego]);
+
+    await put(diego, null);
+    assert.deepEqual((await post(alex, id))?.photos, []);
+    await put(diego, jpeg('tres'));
+    const reported = (await post(alex, id))?.photos[0]?.id;
+    await t.asUser(alex, `select public.report_user($1, 'other', 'photo', $2)`, [diego, reported]);
+    assert.deepEqual((await post(diego, id))?.photos, []);
+    await put(diego, jpeg('cuatro'));
+    await t.asUser(diego, 'select public.delete_feed_post($1)', [id]);
+    assert.deepEqual(await t.admin(`select id from public.feed_photos where kind = 'post' and user_id = $1 and event_id is null`, [diego]), [{ id: reported }]);
+    await t.admin('delete from public.feed_photos');
+  });
+
+  test('several reactions make one notification, and a muted post none', async () => {
+    const id = await eventOf(await complete(diego, 'Popular'));
+    await clearNotes();
+    await social(alex, 'public.like_event($1, true)', [id]);
+    await social(nico, `public.set_event_reaction($1, 'fire')`, [id]);
+    assert.deepEqual((await notes(diego)).map((n) => [n.title, n.body, n.data['fromUserId']]), [['Nico y 1 más han reaccionado a tu entreno', 'Popular', nico]]);
+    // Once read, taking the like back and giving it again says nothing new.
+    await t.admin('update public.notifications set read_at = now()');
+    await social(alex, 'public.like_event($1, false)', [id]);
+    await social(alex, 'public.like_event($1, true)', [id]);
+    assert.equal((await notes(diego)).length, 1);
+
+    await clearNotes();
+    await t.asUser(diego, 'select public.set_post_muted($1, true)', [id]);
+    assert.equal((await post(diego, id))?.social.muted, true);
+    await t.admin(`update public.activity_comments set created_at = created_at - interval '1 hour'`);
+    await t.asUser(alex, `select public.add_event_comment($1, 'Hola')`, [id]);
+    assert.deepEqual(await notes(diego), []);
+    await t.asUser(diego, 'select public.set_post_muted($1, false)', [id]);
+
+    // Only the author takes someone else's reaction off.
+    await assert.rejects(social(alex, 'public.delete_post_reaction($1, $2)', [id, nico]), pgError({ hint: 'forbidden' }));
+    assert.deepEqual((await social(diego, 'public.delete_post_reaction($1, $2)', [id, nico])).reactions, []);
+  });
+
+  test('a mention reaches who can see the post, and slurs never get posted', async () => {
+    const id = await eventOf(await complete(diego, 'Menciones'));
+    await t.admin(`update public.activity_comments set created_at = created_at - interval '1 hour'`);
+    await clearNotes();
+    const names = Object.fromEntries((await t.admin<{ id: string; username: string }>('select id, username from public.profiles')).map((p) => [p.id, p.username]));
+    const add = async (user: string, body: string) =>
+      (await t.asUser<{ c: Comment }>(user, 'select public.add_event_comment($1, $2) as c', [id, body]))[0]?.c;
+    assert.equal((await add(nico, `Díselo a @${names[alex]}. Y a @${names[stranger]}`))?.username, names[nico]);
+    assert.deepEqual((await notes(alex)).map((n) => n.title), ['Nico te ha mencionado en un comentario']);
+    assert.deepEqual((await notes(diego)).map((n) => n.title), ['Nico ha comentado tu entreno']);
+    assert.deepEqual(await notes(stranger), []);
+
+    for (const body of ['Eres un SUBNORMAL', 'Vaya maricón', 'matate ya']) await assert.rejects(add(alex, body), pgError({ hint: 'validation' }));
+    for (const body of ['De puta madre, cabrón', 'Me matáis de risa']) assert.ok(await add(alex, body));
+  });
+
+  test('a sport I keep out of the feed is not posted by itself, but I can post one', async () => {
+    await t.asUser(diego, `select public.set_hidden_sports(array['strength'])`);
+    assert.deepEqual((await t.asUser<{ s: string[] }>(diego, 'select public.my_hidden_sports() as s'))[0]?.s, ['strength']);
+    await assert.rejects(t.asUser(diego, `select public.set_hidden_sports(array['ajedrez'])`), pgError({ hint: 'validation' }));
+    const gym = await complete(diego, 'Pesas', 'strength');
+    assert.equal(await eventOf(gym), '');
+    assert.notEqual(await eventOf(await complete(diego, 'Correr sí')), '');
+    const publish = async (user: string) => (await t.asUser<{ p: Post }>(user, 'select public.publish_workout($1) as p', [gym]))[0]?.p;
+    await assert.rejects(publish(alex), pgError({ hint: 'not_found' }));
+    const first = await publish(diego);
+    assert.equal(first?.payload['title'], 'Pesas');
+    assert.equal((await publish(diego))?.id, first?.id, 'twice is still one post');
+    await t.asUser(diego, `select public.set_hidden_sports('{}')`);
+  });
+
+  test('a race has its post, found by the race', async () => {
+    const [race] = await t.asUser<{ id: string }>(alex, `insert into public.races (name, date, distance, priority) values ('Valencia', $1, 'half', 'A') returning id`, [isoDay(0)]);
+    const of = async (user: string) => (await t.asUser<{ p: Post | null }>(user, 'select public.get_feed_post(null, null, $1) as p', [race?.id]))[0]?.p ?? null;
+    assert.deepEqual([(await of(diego))?.type, (await of(diego))?.payload['name']], ['race_added', 'Valencia']);
+    assert.equal(await of(nico), null);
   });
 
   test('a post of mine can leave the feed; the session stays', async () => {
@@ -392,13 +511,13 @@ describe('social feed', () => {
     await social(nico, 'public.set_event_reaction($1, null, null, $2)', [id, jpeg('adiós')]);
     await t.asUser(nico, `select public.add_event_comment($1, 'Me voy')`, [id]);
     await t.asUser(nico, 'select public.set_friend_muted($1, true)', [diego]);
-    const tables = ['activity_likes', 'reaction_photos', 'activity_comments', 'activity_comment_likes', 'feed_mutes'];
+    const tables = ['activity_likes', 'feed_photos', 'activity_comments', 'activity_comment_likes', 'feed_mutes', 'post_mutes', 'feed_prefs'];
     for (const table of tables) {
       await assert.rejects(t.asUser(nico, `select * from public.${table}`), pgError({ code: '42501' }));
       await assert.rejects(t.asUser(nico, `delete from public.${table}`), pgError({ code: '42501' }));
     }
     await t.admin('delete from auth.users where id = $1', [nico]);
-    for (const table of ['activity_likes', 'reaction_photos', 'activity_comments', 'feed_mutes']) {
+    for (const table of ['activity_likes', 'feed_photos', 'activity_comments', 'feed_mutes']) {
       assert.deepEqual(await t.admin(`select 1 from public.${table} where user_id = $1`, [nico]), [], table);
     }
   });
