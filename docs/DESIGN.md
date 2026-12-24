@@ -65,7 +65,9 @@ mobility `#7C5A2E`, other `#A33C68`, rest `#5B616B`.
 - **No borders on cards.** `surface` on `bg` is enough separation. Hairlines only between list rows and
   on inputs. No shadows.
 - **No icon tiles** (glyph inside a rounded square) and no icon before a card title. Glyphs sit bare,
-  22 pt, only in list rows of Tú, in buttons and for sports.
+  22 pt, only in list rows of Tú, in buttons and for sports. The exception is what to eat and drink (2026-12-24):
+  the six drawings of `FuelIcon`, one ink, 18 pt on a session and 24 in its detail. They say what to carry, never
+  decorate, and no other glyph sits next to them.
 - The `sparkles` icon is banned. The coach is a speech bubble or a mic.
 - A bordered, boxed card inside a card is a bug.
 
@@ -113,9 +115,11 @@ Every rule here exists because the athlete noticed its absence.
 | `Sheet` | the only bottom sheet |
 | `Button` | `primary` ink, `secondary` `surfaceAlt` without border, `ghost` text link |
 | `Segmented` | `surfaceAlt` track, `surface` thumb that slides 200 ms |
-| `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport and time, title in `display`, step graph in white, duration / distance / zone |
+| `SessionHero` (`features/workouts`) | card filled with `sport.deep`: sport, time and the star of a key session; at the right what to eat and drink (`FuelStrip`), under them when it does not fit; title in `display`, step graph in white, duration / distance / zone |
 | `SessionRow` (`features/workouts`) | sport glyph in `base`, title, «1 h · 2.300 m», at the right the time, or a check when done |
 | `StepGraph` (`features/workouts`) | blocks: width = time, height = intensity. Tones: `onDeep` (white at 35-100 %), `zones`. At most one small figure above the main set (pace or watts), only when the session is about speed: never on Z1-Z2, hills or strength |
+| `FuelStrip` (`features/workouts`) | what to eat and drink before, during and after, in that order with a hairline between them. A number when there is more than one («gel 2»). Nothing on a session that asks for nothing. VoiceOver reads one sentence; a tap opens `FuelDetail` |
+| `FuelDetail` (`features/workouts`) | one row per icon: when, what, how much and a plate this athlete can eat |
 
 ## 7. Screens
 
@@ -127,6 +131,7 @@ Bell at the right. Then, in order:
 2. **Readiness line** (only today): ring 44 + one word («Listo», «Normal», «Cansado») + the report's
    headline on one or two lines → `/briefing`. Without check-in: «¿Cómo has dormido?» + button «Responder» → `/morning`.
 3. **Sessions of the chosen day**: every session as its own `SessionHero`, in time order (earliest on top); the weather line only on the next pending one.
+   Top right, the icons of what to eat and drink before, during and after; tap = the amounts, in a sheet. An easy short session has none.
    Rest day: the word «Descanso» in `title` and nothing else.
 4. **One pending thing** (`pending.ts`, one ranked list: invite, plan proposal, plan relief, adapt nudge,
    weekly questions, ride companion): the first one only, with its one or two actions, and
@@ -160,8 +165,8 @@ Temporada: race and days on top, the volume chart by weeks coloured by phase, ta
 
 ### Workout
 Hero (same `SessionHero`, larger graph) that continues from the card tapped. Steps as a readable list with
-targets. Objective in one sentence, keys as a short list. Done: plan vs done in numbers, the coach's first
-sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
+targets. Objective in one sentence, keys as a short list. «Nutrición»: `FuelDetail`, open, only when the session asks for something.
+Done: plan vs done in numbers, the coach's first sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
 
 ### Juntos
 Invites and requests as compact rows with «Aceptar» / «No». Friends as a row of avatars (add = «+»), tap → both

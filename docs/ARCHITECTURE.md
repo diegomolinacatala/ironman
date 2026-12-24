@@ -225,7 +225,9 @@ findOpportunities(input: { range: DateRange; myWorkouts: Workout[]; friendItems:
 ```
 
 ### `fueling.ts`
-`fuelingHint(w: { sport; durationMin; intensity }): { before: string; during: string | null; after: string; carbsPerHour: number | null }` (general guidance, not medical advice).
+`workoutFuel(w: Workout, day: { profile; hours; races; sessions }, now?): FuelItem[]`: what to eat and drink before, during and after a
+session, `[]` when it asks for nothing (§44). `sessionFuel` is the same from a sport, a duration and an intensity; `fuelSentence` reads it aloud.
+`intakeSchedule` / `fuelingScheduleText`: the race plan's g/h as minutes. General guidance, not medical advice.
 
 ### `matching.ts`
 `matchActivity(activity: { date; sport; durationMin; startTime?: ISOTime | null }, planned: Workout[]): Workout | null`
@@ -1276,3 +1278,23 @@ Migration `20261224000100_nutrition.sql` (deploy before the functions and the ap
   when the question is about eating (`food` topic in `coach/topics.ts`). `get_planning_context` always includes `food`. Prompts are unchanged.
 - **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
 - **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.
+
+## 44. What to eat and drink, at a glance (2026-12-24)
+
+No migration, no server, no AI: everything is worked out on the phone from what the app already has. Tests:
+`domain/__tests__/fueling.test.ts`, `features/workouts/__tests__/SessionPieces.test.tsx` and the ones of Hoy, `/workout/[id]` and `/nutrition`.
+
+- **The rules** — `domain/fueling.ts`, with the figures and where each comes from in `docs/research/02-reglas-entrenamiento.md` §12.1.
+  `sessionFuel` turns sport, minutes, intensity and start time into `FuelItem[]`: one icon each, with `when`, `what`, `how` and an example plate.
+  The count on the icon is the number of minutes in the schedule, so card and detail cannot disagree. An empty list draws nothing.
+- **What a day adds** — `workoutFuel`: heat of the hours of the session (`sessionHeat`, only with a city) or indoors; a previous session that is still
+  on (no meal in the middle of it) and a demanding one within 8 h (refuel sooner). On race day the amounts belong to the race plan (`domain/racePlan.ts`)
+  and the icons only remind what to carry. Once the session is done only the recovery is left, for two hours; missed or skipped, nothing.
+- **Diet, allergies and tastes** — `FUEL_FOODS` (gel, guava) and the example plates go through `canEatFood`, the same filter as the recipes. If the athlete
+  cannot have a gel it is guava, or the other way round; if neither, the carbs go in the bottle. A plate needs one food of every group or it is not shown.
+  Until `useNutritionProfile` answers there are no icons, and if it fails there are amounts but no foods: never one that could carry an allergen.
+- **The icons** — `features/workouts/FuelIcon.tsx`: six 24 × 24 paths of one ink. The colour comes from outside (white on the sport, `text` elsewhere). To add one:
+  its name in `FuelIconName`, its path in `GLYPHS` and the rule that returns it.
+- **On the card** — `SessionHero` takes `fuel={{ items, onPress }}`. The button is a sibling laid over the strip, not a child: a button inside the card's button
+  does not exist for VoiceOver. `useSessionFuel.tsx` gives the items and the sheet to Hoy, `/workout/[id]` and `/nutrition`.
+- **The clock** — `lib/useNow.ts` keeps the time in state (new on coming back to the app and every ten minutes). A `new Date()` in render would be frozen by the React Compiler.

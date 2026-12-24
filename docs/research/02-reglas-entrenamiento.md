@@ -890,19 +890,37 @@ Reglas adicionales [H]:
 
 Base: posicionamiento conjunto ACSM/AND/DC de 2016 (Thomas, Erdman & Burke, *MSSE* 48(3):543-568). Recuperación con 1.0-1.2 g/kg/h de hidratos durante las primeras horas y 0.25-0.3 g/kg de proteína ([resumen](https://www.myhealthcareer.com.au/dietetics/joint-position-statement-sport-nutritions); [ISSN nutrient timing](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5596471/)). Hidratos durante el ejercicio: 30-60 g/h en sesiones de 1-3 h, y hasta 90 g/h (mezcla de glucosa y fructosa) en más de 2.5-3 h. La evidencia de 2024-2026 apoya hasta 120 g/h en deportistas entrenados que han entrenado el intestino. Un único tipo de azúcar se absorbe a ≈ 60 g/h como máximo, y en triatletas de larga distancia el malestar gastrointestinal es muy frecuente ([Universidad de Birmingham 2026](https://www.birmingham.ac.uk/news/2026/fuelling-endurance-sport-the-carbohydrate-conundrum); [revisión de 2026](https://www.fisiologiadelejercicio.com/wp-content/uploads/2026/03/From-Metabolism-to-Medals.pdf); [TrainRight](https://trainright.com/how-many-carbohydrates-per-hour-on-the-bike/)). [C hasta 90 g/h; E para 90-120 g/h]
 
-### 12.1 Por sesión (se muestra en la tarjeta de la sesión)
+### 12.1 Por sesión (los iconos de la tarjeta y su detalle)
 
-| Sesión | Antes | Durante | Después | Etiqueta |
+Revisada el 24-12-2026, al pasar de textos a iconos. Es lo que hace `src/domain/fueling.ts`. **Suave** es Z1-Z2; **dura**, Z3 o más, ritmo de carrera o transición (bici y carrera seguidas).
+
+| Icono | Suave | Dura | Cuánto | De dónde sale |
 |---|---|---|---|---|
-| < 60' EASY | Comida normal; en ayunas también vale si te sienta bien (solo EASY) | Agua | Comida normal | [C/H] |
-| < 60' QUALITY | Algo de hidratos 1-2 h antes (≈ 1 g/kg, por ejemplo tostada con miel o un plátano) | Agua (enjuague con bebida de hidratos opcional) | Comida con hidratos y 20-40 g de proteína en 1-2 h | [C] |
-| 60-90' | 1-2 g/kg de hidratos 1-3 h antes | 0-30 g/h + 400-800 ml/h de líquido según el calor | Comida normal con proteína | [C/H] |
-| 90'-2.5 h | 1-4 g/kg 1-4 h antes | **30-60 g/h** | Si hay otra sesión en < 8 h: 1.0-1.2 g/kg/h durante 4 h + 0.3 g/kg de proteína. Si no, comida normal en 1-2 h | [C] |
-| > 2.5 h (bici larga, brick largo) | 1-4 g/kg 1-4 h antes | **60-90 g/h** (glucosa + fructosa). Hasta 90-120 g/h solo si ya lo has entrenado | Igual que arriba | [C]/[E] |
-| Simulación de carrera (build y peak) | Igual que el día de carrera | **Practicar el plan de carrera** (marcas, cantidades, horarios) | — | [C] |
-| 36-48 h antes de un 70.3 o IM | Carga de hidratos: 10-12 g/kg/día | — | — | [C] |
+| Comida antes | desde 75' | desde 45' | 1 g/kg de hidratos 90' antes. Desde 150', 2 g/kg 2 h antes | 1-4 g/kg entre 1 y 4 h antes de más de 60', con poca grasa y fibra [C] (1). Desde qué minuto se avisa y con cuánta antelación [H] |
+| Algo ligero antes | igual | igual | 25 g 30' antes | Si la comida cayera antes de las 06:30 o dentro de otra sesión [H] |
+| Gel o guayaba | desde 90', uno cada 45' | desde 60', uno cada 30' | 25 g cada uno. Ninguno en los últimos 15' | 30-60 g/h entre 1 y 2,5 h, hasta 90 g/h en más [C] (1); menos si el esfuerzo es suave, y sirven igual gel, bebida o sólido con poca grasa y fibra [C] (2). El intervalo [H] |
+| Agua | desde 90' | desde 90' | 500 ml/h | 0,4-0,8 l/h [C] (1). Desde qué minuto [H] |
+| Electrolitos | desde 120' | desde 120' | 500 ml/h con 300-600 mg/h de sodio. Desde 150', bebida isotónica: 30 g/h de hidratos más | Sodio en más de 2 h o si se suda mucho [C] (1) (3); la cifra [H], ver §12.3 |
+| Con calor (25 °C o más a alguna hora de la sesión) o en rodillo o cinta | agua desde 45', electrolitos desde 60' | igual | 700 ml/h | En deportes de resistencia se sudan de media 1,28 l/h, medidos a 25-29 °C [E] (4), y en rodillo sin ventilador se suda más [E] (5). 700 ml/h es el tope para no beber de más [E] (6). El corte de 25 °C [H] |
+| Recuperación | desde 90' | desde 45' | 0,3 g/kg de proteína con hidratos en 2 h | 0,25-0,3 g/kg o 15-25 g en las dos primeras horas [C] (1) |
+| Otra sesión exigente en menos de 8 h | | | 1 g/kg/h de hidratos, 4 h como mucho | 1-1,2 g/kg/h las cuatro primeras horas [C] (1) |
 
-Fórmula de la pista: `carbsPerHour = durationMin < 60 ? 0 : durationMin < 90 ? '0-30' : durationMin <= 150 ? '30-60' : '60-90'`. Con `cls ∈ {QUALITY, BRICK}` y duración ≥ 75', se sube un tramo.
+Lo que sale en g/h de hidratos, con la bebida incluida (lo comprueba `fueling.test.ts`):
+
+| Duración | Suave | Dura |
+|---|---|---|
+| 60-89' | 0 | 20-40 |
+| 90-149' | 14-29 | 29-44 |
+| Desde 150' | 53-62 | 67-78, con glucosa y fructosa |
+
+Con calor son 10 g/h más desde 150', porque se bebe más. Un solo azúcar se aprovecha hasta unos 60 g/h: por eso en las duras de 150' o más los geles llevan dos (2).
+
+- **Fuerza** (desde 30'): solo la recuperación. **Movilidad y descanso**: nada. **Nadar**: en el agua no se come, así que las tomas van como en una sesión suave aunque sean series.
+- **Gel o guayaba**: gel si se corre, se nada o se va fuerte; guayaba en bici suave, donde se puede masticar [H]. 35 g de dulce de guayaba llevan los 25 g de hidratos de un gel (etiquetas: 61 a 75 g por 100 g). Si uno no se puede comer sale el otro; si ninguno, los hidratos van en la bebida.
+- **Día de carrera**: los iconos solo recuerdan qué llevar. Las cantidades son las del plan de carrera (`src/domain/racePlan.ts`), y nada nuevo ese día [C].
+- **36-48 h antes de un 70.3 o IM**: carga de hidratos, 10-12 g/kg/día [C] (`src/domain/nutritionTargets.ts`).
+
+(1) [ACSM, Academy of Nutrition and Dietetics y Dietitians of Canada, 2016](https://pubmed.ncbi.nlm.nih.gov/26917108/). (2) [Jeukendrup, 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4008807/); sólidos en bici, [Pfeiffer, 2010](https://etheses.bham.ac.uk/id/eprint/1091/). (3) Consenso del COI, citado en [Casa y otros, 2019](https://doi.org/10.1123/ijsnem.2018-0374). (4) [Barnes y otros, 2019](https://pubmed.ncbi.nlm.nih.gov/31230518/); la temperatura, en (6). (5) [Tesis de la Universidad de Utah](https://collections.lib.utah.edu/details?id=1431639) y [estudio con ventilador en sala](https://scholars.georgiasouthern.edu/en/publications/fan-cooling-improves-submaximal-exercise-capacity-in-an-indoor-th/), leídos solo en resumen. (6) [Armstrong, 2021](https://www.mdpi.com/2072-6643/13/3/887). Etiquetas de guayaba: [Antojitos](https://world.openfoodfacts.org/product/7707129900206/antojitos-guava-paste-bocadillo-de-guayaba) y [Conchita](https://world.openfoodfacts.org/product/8500000010150).
 
 ### 12.2 Diario (orientativo, en g/kg/día) [C]
 
