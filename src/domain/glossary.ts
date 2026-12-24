@@ -46,7 +46,7 @@ export const GLOSSARY = {
   },
   rpe: {
     title: 'Esfuerzo (RPE)',
-    text: 'Es lo duro que se te ha hecho el entreno entero, del 1, un paseo, al 10, al límite. Completa lo que dice el reloj, porque también recoge el calor, el sueño o el estrés. Si no hay datos del reloj, la app calcula con él la carga de la sesión.',
+    text: 'Es lo duro que se hace el entreno entero, del 1, un paseo, al 10, al límite. Completa lo que dice el reloj, porque también recoge el calor, el sueño o el estrés. Si no hay datos del reloj, la app calcula con él la carga de la sesión.',
   },
   intensityModel: {
     title: 'Polarizado y piramidal',
@@ -56,7 +56,7 @@ export const GLOSSARY = {
   // Load and form
   load: {
     title: 'Carga',
-    text: 'Resume en un número lo que te exige un entreno: junta duración e intensidad, y una hora al máximo que puedes sostener son 100. Con ella se comparan semanas distintas aunque tengan las mismas horas. Subirla poco a poco le da tiempo al cuerpo a adaptarse.',
+    text: 'Resume en un número lo que exige un entreno: junta duración e intensidad, y una hora al máximo que puedes sostener son 100. Con ella se comparan semanas distintas aunque tengan las mismas horas. Subirla poco a poco le da tiempo al cuerpo a adaptarse.',
   },
   fitness: {
     title: 'Forma física',
@@ -134,7 +134,7 @@ export const GLOSSARY = {
   },
   score: {
     title: 'Nota',
-    text: 'Dice de 0 a 100 cuánto se parece lo que has hecho a lo previsto: la mitad por la duración y la mitad por la intensidad. Pasarse también resta, porque un día suave hecho fuerte te quita fuerzas para el siguiente. No mide lo rápido que eres.',
+    text: 'Dice de 0 a 100 cuánto se parece lo hecho a lo previsto: la mitad por la duración y la mitad por la intensidad. Pasarse también resta, porque un día suave hecho fuerte quita fuerzas para el siguiente. No mide quién es más rápido.',
   },
   league: {
     title: 'Puntos del ranking',
@@ -163,26 +163,26 @@ export const GLOSSARY = {
     text: 'Es la parte de la sal que pierdes al sudar. Conviene reponerlo en esfuerzos de más de dos horas, con calor o si sudas mucho; en los cortos no hace falta. No compensa beber de más: pasarse mucho de agua también es peligroso.',
   },
 
-  // Watch data of one activity
+  // Watch data of one activity: also read on a friend's, so nothing says «tu»
   avgHr: {
     title: 'FC media',
-    text: 'Son las pulsaciones por minuto de media en toda la sesión. Dicen si fuiste en la zona prevista y, frente a sesiones parecidas, si el mismo ritmo te cuesta menos que antes. El calor y el cansancio las suben.',
+    text: 'Son las pulsaciones por minuto de media en toda la sesión. Dicen si se fue en la zona prevista y, frente a sesiones parecidas, si el mismo ritmo cuesta menos que antes. El calor y el cansancio las suben.',
   },
   normalizedPower: {
     title: 'Potencia normalizada',
-    text: 'Es la potencia constante que te habría cansado lo mismo que la salida real, con sus cuestas, acelerones y paradas. Por eso casi siempre sale más alta que la media. Cuanto más se parecen las dos, más regular has ido.',
+    text: 'Es la potencia constante que habría cansado lo mismo que la salida real, con sus cuestas, acelerones y paradas. Por eso casi siempre sale más alta que la media. Cuanto más se parecen las dos, más regular fue el esfuerzo.',
   },
   best20: {
     title: 'Mejores 20 minutos',
-    text: 'Es la potencia media más alta que has sostenido 20 minutos seguidos en esta salida. Si fueron a tope, tu FTP suele rondar el 95 % de ese dato: sirve para saber si toca actualizarlo.',
+    text: 'Es la potencia media más alta sostenida durante 20 minutos seguidos en esta salida. Si fueron a tope, el FTP suele rondar el 95 % de ese dato: sirve para saber si toca actualizarlo.',
   },
   decoupling: {
     title: 'Desacople',
-    text: 'Compara la segunda mitad de la sesión con la primera: cuánto más te late el corazón para ir al mismo ritmo o a los mismos vatios. En una sesión larga y suave, menos de un 5 % suele indicar buena resistencia. El calor y beber poco también lo suben.',
+    text: 'Compara la segunda mitad de la sesión con la primera: cuánto más late el corazón para ir al mismo ritmo o a los mismos vatios. En una sesión larga y suave, menos de un 5 % suele indicar buena resistencia. El calor y beber poco también lo suben.',
   },
   efficiency: {
     title: 'Eficiencia',
-    text: 'Compara lo rápido que fuiste con las pulsaciones que te costó, frente a tus sesiones suaves parecidas. Si mejora, vas más deprisa con el mismo pulso, que suele ser señal de más resistencia. Mira la tendencia: el calor y las cuestas también cuentan.',
+    text: 'Compara lo rápido que se fue con las pulsaciones que costó, frente a otras sesiones suaves parecidas. Si mejora, se va más deprisa con el mismo pulso, que suele ser señal de más resistencia. Mira la tendencia: el calor y las cuestas también cuentan.',
   },
 } satisfies Record<string, GlossaryEntry>;
 
