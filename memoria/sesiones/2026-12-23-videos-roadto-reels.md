@@ -52,4 +52,5 @@ A David no le gustó la muestra de siete. «El quinto del grupo», en 3D, con gi
 - **Nombre y logo definitivos:** RoadTo y la T de tres calles.
 - **Si cambian en la app** los avisos del tiempo, la comparación de semanas, el podio, la foto del plato o Temporada, hay que repetir sus capturas y esos vídeos.
 - **Comprobaciones:** `npm test`, 170 de 170, y cada vídeo revisado con un programa y mirado en una hoja de fotogramas. **Sin comprobar:** nadie los ha escuchado enteros.
-- **Pendiente:** la opinión de David. A los que gusten se les pone la voz de ElevenLabs, y se sigue con los 150 de `investigacion/originales.md`.
+- **Por la tarde, diez más.** A David le gustaron las nueve. Pidió alternar historias para todo el público con vídeos técnicos, y varias de Navidad y enero. Son la 10 a la 19, en la misma rama. Solo dos enseñan la app: «Propósitos anónimos» y «Dos de enero».
+- **Pendiente:** la opinión de David sobre estas diez, y su aviso para ponerles la voz de ElevenLabs. El enlace para instalar la app tiene que estar en el perfil antes de subir las que la enseñan.
