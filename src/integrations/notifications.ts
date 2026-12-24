@@ -9,7 +9,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import type { Repository } from '@/data/repository';
-import type { ISODate, Profile, RaceDistance, Workout } from '@/domain/types';
+import type { ISODate, Profile, Race, RaceDistance, Workout } from '@/domain/types';
 import { logger } from '@/lib/logger';
 import { StorageKeys, writeJson } from '@/lib/storage';
 
@@ -186,6 +186,8 @@ export async function rescheduleLocalNotifications(input: {
   bedtime?: BedtimeReminder | null;
   /** The athlete has friends: the Monday ranking notice. */
   league?: boolean;
+  /** Important races still without their mental preparation: a notice the evening before. */
+  mindset?: readonly Race[];
 }): Promise<number> {
   if (!isNative) return 0;
   return localQueue.run(async (isCurrent) => {
@@ -204,6 +206,7 @@ export async function rescheduleLocalNotifications(input: {
       weekQuestions: weekQuestionRemindersOf(input.profile),
       bedtime: input.bedtime ?? null,
       league: input.league,
+      mindset: input.mindset,
     });
     const results = await Promise.allSettled(specs.map((spec) => Notifications.scheduleNotificationAsync(toRequest(spec))));
     const failed = results.filter((r) => r.status === 'rejected');

@@ -14,10 +14,12 @@ import { haptics, timing, usePressMotion, useTheme } from '@/ui';
 
 import { useBuddyLook } from './buddyLook';
 import { BUDDY_SIZE, buddyHidden, buddySport, clampPoint, parseBuddyPlace, placeToPoint, pointToPlace, type BuddyPlace } from './buddyModel';
+import { CheerBubble } from './CheerBubble';
 import { CoachFigure } from './CoachFigure';
 import { coachName, coachTitle } from './lookModel';
 
-export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v1';
+/** v2 (2026-12-24): everyone starts once from the new corner, above the tab bar. */
+export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v2';
 const DRAG_SLOP = 4;
 
 /**
@@ -30,10 +32,11 @@ export function CoachBuddy() {
   const { session } = useAuth();
   const pathname = usePathname();
   if (buddyHidden(pathname, Boolean(session))) return null;
-  return <FloatingBuddy />;
+  return <FloatingBuddy cheering={pathname === '/today'} />;
 }
 
-function FloatingBuddy() {
+/** `cheering`: on Hoy, the only screen where it speaks. */
+function FloatingBuddy({ cheering }: { cheering: boolean }) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
@@ -137,6 +140,7 @@ function FloatingBuddy() {
             <CoachFigure sport={sport} look={look} size={BUDDY_SIZE} />
           </Animated.View>
         </Pressable>
+        {cheering && !tucked ? <CheerBubble today={today} place={place} screenWidth={width} dragging={dragging} /> : null}
       </Animated.View>
     </View>
   );

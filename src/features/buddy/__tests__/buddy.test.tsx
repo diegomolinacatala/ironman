@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import type { Workout } from '@/domain/types';
+import type { LifeEvent, Workout } from '@/domain/types';
+import { resetPendingFlags } from '@/features/today/pendingFlags';
 
 import { BUDDY_LOOK_STORAGE_KEY, resetBuddyLookForTests } from '../buddyLook';
 import { BuddyLookPicker } from '../BuddyLookPicker';
 import {
+  BOTTOM_BAR,
   BUDDY_MARGIN,
   BUDDY_PEEK,
   BUDDY_SIZE,
@@ -27,6 +29,7 @@ const mockRouter = { push: jest.fn() };
 let mockPathname = '/today';
 let mockSession: object | null = { userId: 'u1' };
 let mockWorkouts: Partial<Workout>[] = [];
+let mockEvents: Partial<LifeEvent>[] = [];
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -35,7 +38,14 @@ jest.mock('expo-router', () => ({
   usePathname: () => mockPathname,
 }));
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: mockSession, isLoading: false }) }));
-jest.mock('@/data/queries', () => ({ useWorkouts: () => ({ data: mockWorkouts }) }));
+jest.mock('@/data/queries', () => ({
+  useWorkouts: () => ({ data: mockWorkouts }),
+  useLifeEvents: () => ({ data: mockEvents }),
+  useRaces: () => ({ data: [] }),
+  useProfile: () => ({ data: { thresholds: {} } }),
+  useCheckins: () => ({ data: [], isLoading: false }),
+  useMetrics: () => ({ data: [] }),
+}));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 50, bottom: 30, left: 0, right: 0 }) }));
 
 const bounds = { width: 400, height: 800, top: 50, bottom: 30 };
@@ -46,16 +56,19 @@ beforeEach(async () => {
   mockPathname = '/today';
   mockSession = { userId: 'u1' };
   mockWorkouts = [];
+  mockEvents = [];
+  resetPendingFlags();
   resetBuddyLookForTests();
   await AsyncStorage.clear();
 });
 
 describe('where the figure rests', () => {
-  test('default: right side, above the tab bar, inside the safe area', () => {
+  test('default: bottom right corner, just above the tab bar', () => {
     const point = placeToPoint(DEFAULT_PLACE, bounds);
     expect(point.x).toBe(400 - BUDDY_SIZE - BUDDY_MARGIN);
-    expect(point.y).toBeGreaterThan(400);
-    expect(point.y + BUDDY_SIZE).toBeLessThanOrEqual(800 - 30 - BUDDY_MARGIN);
+    expect(point.y + BUDDY_SIZE).toBe(800 - 30 - BOTTOM_BAR - BUDDY_MARGIN);
+    // Nor can it be dragged over the bar.
+    expect(clampPoint({ x: 0, y: 5000 }, bounds).y).toBe(point.y);
   });
 
   test('dropped anywhere it snaps to the nearest side and keeps its height', () => {
@@ -170,6 +183,26 @@ describe('CoachBuddy', () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(await screen.findByRole('button', { name: 'Habla con el coach' })).toBeTruthy();
     expect(JSON.parse((await AsyncStorage.getItem(BUDDY_PLACE_STORAGE_KEY)) ?? '{}')).toEqual({ side: 'left', y: 0.5, tucked: false });
+  });
+
+  test('a hard day: it cheers on Hoy until it is tapped, and only there', async () => {
+    mockWorkouts = [workout({ id: 'w1', sport: 'run', intensity: 'threshold', durationMin: 60, isKey: true })];
+    const view = await render(<CoachBuddy />);
+    await fireEvent.press(await screen.findByTestId('coach-cheer'));
+    expect(screen.queryByTestId('coach-cheer')).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    resetPendingFlags({});
+    mockPathname = '/week';
+    await view.rerender(<CoachBuddy />);
+    expect(screen.queryByTestId('coach-cheer')).toBeNull();
+  });
+
+  test('injured, it does not push', async () => {
+    mockWorkouts = [workout({ id: 'w1', sport: 'run', intensity: 'threshold', durationMin: 60, isKey: true })];
+    mockEvents = [{ kind: 'injury' }];
+    await render(<CoachBuddy />);
+    await screen.findByTestId('coach-buddy');
+    expect(screen.queryByTestId('coach-cheer')).toBeNull();
   });
 
   test('renders nothing on the chat screen', async () => {

@@ -9,6 +9,7 @@ import { useHeartRatePrompt } from '@/features/account/useHeartRatePrompt';
 import { useContextPrompt } from '@/features/context/useContextPrompt';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
+import { useMindsetPrompt } from '@/features/races/useMindset';
 import { useMondayRanking } from '@/features/social/LeagueSection';
 import { CityPicker } from '@/features/today/CityPicker';
 import { BellButton } from '@/features/today/BellButton';
@@ -33,8 +34,9 @@ import { Screen, Text, space, useSheetTarget } from '@/ui';
 /**
  * Hoy: what do I do today? Week strip, readiness line, the chosen day's sessions, today's food in one row, the first
  * pending thing (the rest in Avisos); the coach is the floating figure. The first visit of the morning opens the
- * check-in (`useMorningRitual`); unanswered questions of «Sobre ti», on every entry (`useContextPrompt`);
- * sharing the heart rate is asked once, on an entry when nothing else opens (`useHeartRatePrompt`).
+ * check-in (`useMorningRitual`); unanswered questions of «Sobre ti», on every entry (`useContextPrompt`); so does the
+ * mental preparation from the day before an important race until it is done (`useMindsetPrompt`); sharing the heart rate
+ * is asked once, on an entry when nothing else opens (`useHeartRatePrompt`).
  */
 export default function TodayScreen() {
   const data = useTodayData();
@@ -55,6 +57,7 @@ export default function TodayScreen() {
   useContextPrompt();
   useMorningRitual({ today, ready: data.checkinsReady, checkinDone: data.checkinDone });
   useMondayRanking(today);
+  useMindsetPrompt(today, data.todayWorkouts);
   useHeartRatePrompt({ today, ready: data.checkinsReady, busy: sheet.visible || completing.visible || moving.visible });
 
   const openMore = (workout: Workout) =>
@@ -73,7 +76,7 @@ export default function TodayScreen() {
       headerRight={<BellButton unread={data.unread} />}
       onRefresh={() => void data.refresh()}
       refreshing={data.isRefreshing}
-      contentStyle={[styles.content, bottomPadding != null ? { paddingBottom: bottomPadding } : null]}>
+      contentStyle={[styles.content, { paddingBottom: bottomPadding }]}>
       {countdown || data.garminNotice || twoCities ? (
         <View style={styles.notices}>
           {twoCities ? <CityPicker today={today} /> : null}

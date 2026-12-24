@@ -21,7 +21,11 @@ export interface BuddyPlace {
   tucked: boolean;
 }
 
-export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 0.8, tucked: false };
+/** Bottom right, just above the tab bar. */
+export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 1, tucked: false };
+
+/** Kept free at the bottom of every screen: the tab bar, or the pinned button of a pushed screen. */
+export const BOTTOM_BAR = 64;
 
 /** Window size and safe-area insets. */
 export interface BuddyBounds {
@@ -40,7 +44,7 @@ const clamp = (value: number, min: number, max: number): number => Math.min(Math
 
 function yRange(bounds: BuddyBounds): { min: number; max: number } {
   const min = bounds.top + BUDDY_MARGIN;
-  return { min, max: Math.max(min, bounds.height - bounds.bottom - BUDDY_SIZE - BUDDY_MARGIN) };
+  return { min, max: Math.max(min, bounds.height - bounds.bottom - BOTTOM_BAR - BUDDY_SIZE - BUDDY_MARGIN) };
 }
 
 /** While dragged the figure may leave the screen sideways, but a sliver always stays reachable. */
@@ -85,7 +89,7 @@ export function parseBuddyPlace(raw: string | null): BuddyPlace {
  * (in `/post` and Juntos, the buttons of each card and comment).
  */
 const HIDDEN_ROUTES = [
-  '/talk', '/sign-in', '/verify', '/onboarding', '/about-you', '/heart-rate', '/auth',
+  '/talk', '/sign-in', '/verify', '/onboarding', '/about-you', '/heart-rate', '/mindset', '/auth',
   '/settings', '/event', '/races/edit', '/joint/new', '/workout/edit', '/post', '/together',
 ] as const;
 

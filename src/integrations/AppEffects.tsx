@@ -26,6 +26,7 @@ import { useAuth, useRepository } from '@/data/context';
 import { useAnswerRaceNotice, useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { maxDate, minDate, todayISO } from '@/domain/dates';
 import type { DateRange, ISODate } from '@/domain/types';
+import { useMindsetRaces } from '@/features/races/useMindset';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
 import { useCityWeather } from '@/features/weather/useCityWeather';
 import { useWeatherChecks } from '@/features/weather/useWeatherChecks';
@@ -101,7 +102,9 @@ export function AppEffects(): null {
   const bedtime = useBedtimeReminder(today);
   // With friends, Monday morning brings last week's ranking.
   const league = (friends ?? []).some((f) => f.status === 'accepted');
-  usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime, league });
+  // The evening before an important race: the five minutes of mental preparation.
+  const mindset = useMindsetRaces();
+  usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime, league, mindset });
   useWakeBriefing(ready, repo, userId, profile?.notificationPrefs ?? null);
   // Meal photos waiting for the AI (any platform).
   useMealQueue(signedInAndOnboarded ? userId : null);

@@ -68,7 +68,7 @@ export default function MeScreen() {
   const tokens = useTokens();
   const isDemo = mode === 'demo';
   const bottomPadding = useTabBottomPadding();
-  const contentStyle = bottomPadding != null ? { paddingBottom: bottomPadding } : undefined;
+  const contentStyle = { paddingBottom: bottomPadding };
   const refresh = () => {
     void profile.refetch();
     void integrations.refetch();

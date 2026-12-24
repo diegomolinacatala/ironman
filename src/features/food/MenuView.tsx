@@ -71,7 +71,7 @@ export function MenuView() {
         food.refetch();
       }}
       refreshing={query.isRefetching}
-      contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
+      contentStyle={{ paddingBottom: bottomPadding }}>
       <PlanViewSwitch value="meals" />
       <View style={styles.week}>
         <IconButton icon="chevronLeft" accessibilityLabel="Esta semana" disabled={offset === 0} onPress={() => setOffset(0)} size={44} />

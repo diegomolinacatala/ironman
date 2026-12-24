@@ -7,6 +7,7 @@ import { nextRace, phaseFor } from '@/domain/periodization';
 import { NextRace } from '@/features/races/NextRace';
 import { RacePlanSection } from '@/features/races/RacePlanSection';
 import { RaceRow } from '@/features/races/RaceRow';
+import { mindsetDue, mindsetHref } from '@/features/races/mindsetModel';
 import { splitRaces } from '@/features/races/raceModel';
 import { predictedFinish, racePlanView, recentRidesRange, ridePoints } from '@/features/races/racePlanModel';
 import { useNearby } from '@/features/races/useNearby';
@@ -59,6 +60,9 @@ export default function RacesScreen() {
       ) : null}
       {next ? (
         <NextRace race={next} today={today} phase={phase} predicted={predictedFinish(next, profile, recentWorkouts)} onPress={() => edit(next.id)} />
+      ) : null}
+      {next && mindsetDue(next, today) ? (
+        <Button label="Preparar la cabeza" variant="secondary" fullWidth onPress={() => router.push(mindsetHref(next))} />
       ) : null}
       {planView ? <RacePlanSection view={planView} /> : null}
       {others.length > 0 ? (

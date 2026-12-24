@@ -16,6 +16,10 @@ export interface PendingFlags {
   injuryAsked?: Record<UUID, ISODate>;
   /** Athletes already asked about sharing their heart rate, answered or closed. */
   heartAsked?: UUID[];
+  /** The last message of the coach figure closed on Hoy (`buddy/cheer.ts`). */
+  cheerSeen?: string;
+  /** Races whose mental preparation is done (`races/mindsetModel.ts` › `mindsetKey`) → the phrase chosen for them. */
+  mindset?: Record<string, string>;
 }
 
 let flags: PendingFlags | null = null;

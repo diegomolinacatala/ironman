@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import { addDays } from '@/domain/dates';
+import type { Race } from '@/domain/types';
 
 import {
   buildSchedule,
@@ -76,6 +77,17 @@ describe('buildSchedule', () => {
     const reminder = noSummary.find((s) => s.kind === 'workout_reminder');
     expect(dateOf(reminder)).toEqual(new Date(2026, 9, 26, 7, 30));
     expect(reminder?.title).toBe('Hoy toca: Rodaje Z2');
+  });
+
+  test('the evening before an important race: the mental preparation, inside the window and with the reminders on', () => {
+    const race = (id: string, date: string) => ({ id, date, name: 'Triatlón de Valencia' }) as Race;
+    const mindset = [race('soon', addDays(TODAY, 1)), race('today', TODAY), race('far', addDays(TODAY, 30))];
+    const specs = buildSchedule({ workouts: [], prefs, today: TODAY, now: NOW, mindset }).filter((s) => s.kind === 'race_mindset');
+    expect(specs).toHaveLength(1);
+    expect(specs[0]).toMatchObject({ title: 'Mañana es Valencia', url: '/mindset?race=soon' });
+    expect(dateOf(specs[0])).toEqual(new Date(2026, 9, 26, 20, 0));
+    const off = buildSchedule({ workouts: [], prefs: { ...prefs, workoutReminders: false }, today: TODAY, now: NOW, mindset });
+    expect(off.some((s) => s.kind === 'race_mindset')).toBe(false);
   });
 
   test('skips past, completed, skipped and rest sessions', () => {

@@ -122,7 +122,7 @@ export default function TogetherScreen() {
         onRefresh={onRefresh}
         refreshing={friends.isRefetching || (feed.isRefetching && !feed.isFetchingNextPage) || joint.isRefetching}
         renderList={feedView ? renderFeed : undefined}
-        contentStyle={[feedView ? { gap: space.md } : null, bottomPadding != null ? { paddingBottom: bottomPadding } : null]}>
+        contentStyle={[feedView ? { gap: space.md } : null, { paddingBottom: bottomPadding }]}>
         <Segmented accessibilityLabel="Vista de Juntos" options={VIEWS} value={view} onChange={setView} />
         {friends.isLoading ? <Loading label="Cargando amigos" /> : null}
         {friends.error ? (

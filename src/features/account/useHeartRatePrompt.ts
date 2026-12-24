@@ -11,7 +11,7 @@ import { usePendingFlags } from '@/features/today/pendingFlags';
 
 export const HEART_RATE_ROUTE = '/heart-rate';
 const HOME_PATH = '/today';
-/** After everything else that opens by itself (the ranking, 1600 ms, is the last one). */
+/** After everything else that opens by itself (the mental preparation, 2200 ms, is the last one). */
 const OPEN_DELAY_MS = 2400;
 /** Right after signing up there have been enough questions. */
 const SIGN_UP_MS = 10 * 60_000;
