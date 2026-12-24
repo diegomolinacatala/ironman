@@ -55,11 +55,13 @@ export function recipeAllergens(recipe: Recipe<FoodId>): Allergen[] {
 const stem = (word: string): string => (word.length > 3 ? word.replace(/e?s$/, '').replace(/e$/, '').replace(/z$/, 'c') : word);
 export const words = (text: string): string[] => foldText(text).split(/[^a-z0-9]+/).filter((w) => w.length > 2).map(stem);
 
-/** «Carne», «pescado» and «marisco» name a whole group. */
+/** Words that name a whole group. «Gluten» means what carries it, not the foods called «sin gluten». */
 const GROUPS: Readonly<Record<string, (food: Food) => boolean>> = {
   carne: (f) => f.origin === 'meat',
   pescado: (f) => f.allergens.includes('fish'),
   marisco: (f) => f.allergens.some((a) => a === 'crustaceans' || a === 'molluscs'),
+  gluten: (f) => f.allergens.includes('gluten'),
+  trigo: (f) => f.allergens.includes('gluten'),
 };
 
 /** Does what the athlete wrote name this food? Every word they wrote must be in its name or an alias. */
@@ -67,7 +69,7 @@ function namesFood(typed: string, food: Food): boolean {
   const wanted = words(typed);
   if (wanted.length === 0) return false;
   const group = wanted.length === 1 ? Object.keys(GROUPS).find((g) => words(g)[0] === wanted[0]) : undefined;
-  if (group && GROUPS[group]?.(food)) return true;
+  if (group) return GROUPS[group]?.(food) ?? false;
   return [food.name, ...(food.aliases ?? [])].some((name) => {
     const has = new Set(words(name));
     return wanted.every((w) => has.has(w));

@@ -58,7 +58,8 @@ export const FOODS = {
   muesli: { name: 'Muesli sin azúcar añadido', section: 'pantry', origin: 'plant', allergens: ['gluten', 'nuts', 'sulphites', 'milk', 'soy'], per100: [365, 58, 10.5, 7.5] },
   rice: { name: 'Arroz', section: 'pantry', origin: 'plant', allergens: [], per100: [352, 78, 7, 0.6] },
   riceNoodles: { name: 'Fideos de arroz', section: 'pantry', origin: 'plant', allergens: [], per100: [355, 79, 6.5, 0.6], aliases: ['noodles'] },
-  riceCakes: { name: 'Tortitas de arroz', section: 'pantry', origin: 'plant', allergens: [], per100: [385, 81, 8, 2.8], unit: { one: 'tortita de arroz', many: 'tortitas de arroz', grams: 8 } },
+  // Packs carry soy or sesame, or warn of gluten and milk.
+  riceCakes: { name: 'Tortitas de arroz', section: 'pantry', origin: 'plant', allergens: ['gluten', 'soy', 'sesame', 'milk'], per100: [385, 81, 8, 2.8], unit: { one: 'tortita de arroz', many: 'tortitas de arroz', grams: 8 } },
   pasta: { name: 'Pasta', section: 'pantry', origin: 'plant', allergens: ['gluten'], per100: [355, 71, 12.5, 1.5], aliases: ['espaguetis', 'macarrones'] },
   wholePasta: { name: 'Pasta integral', section: 'pantry', origin: 'plant', allergens: ['gluten'], per100: [345, 64, 13.5, 2.5] },
   lentilPasta: { name: 'Pasta de lentejas rojas sin gluten', section: 'pantry', origin: 'plant', allergens: [], per100: [340, 53, 25, 1.8] },
@@ -66,8 +67,8 @@ export const FOODS = {
   quinoa: { name: 'Quinoa', section: 'pantry', origin: 'plant', allergens: [], per100: [368, 57, 14, 6] },
   // Gluten-free by nature but usually milled with wheat: the name asks for the certified one.
   buckwheatFlour: { name: 'Harina de trigo sarraceno sin gluten', section: 'pantry', origin: 'plant', allergens: [], per100: [345, 68, 11.5, 2.6], aliases: ['alforfón'] },
-  // Packaged breads and doughs often carry soy; sliced and seeded ones, also milk and sesame.
-  bread: { name: 'Pan de barra', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy'], per100: [265, 53, 8.7, 1.3], aliases: ['baguette'] },
+  // Packaged breads and doughs often carry soy; loaves, sliced or not, also milk and sesame.
+  bread: { name: 'Pan de barra', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame'], per100: [265, 53, 8.7, 1.3], aliases: ['baguette'] },
   wholeBread: { name: 'Pan integral', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame'], per100: [240, 41, 9.5, 2.5], unit: { one: 'rebanada de pan integral', many: 'rebanadas de pan integral', grams: 40 } },
   ryeBread: { name: 'Pan de centeno', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy', 'milk', 'sesame'], per100: [235, 43, 7.5, 1.5], unit: { one: 'rebanada de pan de centeno', many: 'rebanadas de pan de centeno', grams: 45 } },
   pita: { name: 'Pan de pita', section: 'bakery', origin: 'plant', allergens: ['gluten', 'soy'], per100: [262, 50, 9.5, 1.6], unit: { one: 'pan de pita', many: 'panes de pita', grams: 60 } },
@@ -98,7 +99,8 @@ export const FOODS = {
   walnuts: { name: 'Nueces', section: 'pantry', origin: 'plant', allergens: ['nuts'], per100: [670, 6.5, 15, 65] },
   cashews: { name: 'Anacardos', section: 'pantry', origin: 'plant', allergens: ['nuts'], per100: [580, 27, 18, 45] },
   peanutButter: { name: 'Crema de cacahuete', section: 'pantry', origin: 'plant', allergens: ['peanuts'], per100: [610, 13, 26, 50], aliases: ['mantequilla de cacahuete'] },
-  pumpkinSeeds: { name: 'Pipas de calabaza', section: 'pantry', origin: 'plant', allergens: [], per100: [580, 5, 30, 49] },
+  // Packed next to nuts and peanuts: most packs warn.
+  pumpkinSeeds: { name: 'Pipas de calabaza', section: 'pantry', origin: 'plant', allergens: ['nuts', 'peanuts'], per100: [580, 5, 30, 49] },
   sesameSeeds: { name: 'Semillas de sésamo', section: 'pantry', origin: 'plant', allergens: ['sesame'], per100: [590, 5, 18, 54] },
   chia: { name: 'Semillas de chía', section: 'pantry', origin: 'plant', allergens: [], per100: [440, 5, 18, 31] },
 
@@ -175,7 +177,7 @@ export type FoodId = keyof typeof FOODS;
  * them; same rule: `allergens` is safety data.
  */
 export const FUEL_FOODS = {
-  // Ordinary gels declare none of the 14; the screen still sends whoever has an allergy to the label.
+  // None of its own, but some brands warn of gluten, soy, milk or egg and others of nothing: domain/fueling.ts says which to look for.
   gel: { name: 'Gel energético', section: 'pantry', origin: 'plant', allergens: [], per100: [250, 62.5, 0, 0], unit: { one: 'gel', many: 'geles', grams: 40 } },
   // Fruit paste, preserved like dried fruit. «Bocadillo de guayaba» in Colombia; in Spain a bocadillo is a sandwich.
   guava: { name: 'Dulce de guayaba', section: 'pantry', origin: 'plant', allergens: ['sulphites'], per100: [290, 71.5, 0.3, 0], unit: { one: 'dulce de guayaba', many: 'dulces de guayaba', grams: 35 }, aliases: ['bocadillo de guayaba', 'guayabita'] },
