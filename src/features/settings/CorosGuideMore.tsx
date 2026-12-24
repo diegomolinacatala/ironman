@@ -37,12 +37,12 @@ function Point({ icon, title, text }: { icon: IconName; title: string; text: str
 function WatchWorkoutsSection() {
   return (
     <StepCard title="Tus entrenos en el reloj">
-      <Point icon="coach" title="Con tu Claude" text="Pasa a tu calendario de COROS los entrenos de carrera y bici. Llegan al reloj cuando sincroniza." />
+      <Point icon="watch" title="Hoy y mañana" text="Con COROS conectado en Tú › Reloj, tu carrera y tu bici se envían solas y se actualizan si cambia el plan." />
+      <Point icon="coach" title="El resto de la semana" text="Tu Claude puede pasarlo a tu calendario de COROS." />
       <PromptList prompts={[COROS_CALENDAR_PROMPT]} />
-      <Point icon="edit" title="A mano" text="En la app COROS: Perfil › Biblioteca de entrenamientos › «+». Copia la sesión del día desde RoadTo." />
-      <Point icon="swim" title="Natación y fuerza" text="Créalas a mano: COROS aún no deja crearlas desde Claude." />
+      <Point icon="swim" title="Natación y fuerza" text="COROS no las recibe. Créalas en la app COROS: Perfil › Biblioteca de entrenamientos › «+»." />
       <Point icon="brick" title="Brick" text="Son dos entrenos: uno de bici y otro de carrera, seguidos." />
-      <Point icon="trash" title="¿Ha cambiado el plan?" text="Claude aún no puede mover ni borrar entrenos en COROS: borra a mano los viejos en la app COROS." />
+      <Point icon="trash" title="Sin entreno" text="Así queda en COROS una sesión que mueves o quitas, porque no deja borrarla desde fuera. Puedes borrarla en la app COROS." />
     </StepCard>
   );
 }
@@ -68,7 +68,7 @@ function TroubleshootingSection() {
       <Point
         icon="watch"
         title="No llega nada de COROS"
-        text="Abre la app COROS con el reloj cerca y espera a que sincronice. Luego, en Tú › Conexiones, pulsa «Sincronizar»."
+        text="Abre la app COROS con el reloj cerca y espera a que sincronice. Luego, en Tú › Reloj, pulsa «Sincronizar»."
       />
       <View style={styles.list}>
         {COROS_PERMISSION_CHECKS.map((line) => (

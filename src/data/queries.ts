@@ -33,6 +33,7 @@ import type {
   TokenScope,
   UserReportDraft,
   UUID,
+  WatchProvider,
   WeekPlanDraft,
   Workout,
   WorkoutDraft,
@@ -1052,4 +1053,46 @@ export function useApplyPlanImport() {
 export function useDeletePlanImport() {
   const repo = useRepository();
   return useRepoMutation((id: string) => repo.deletePlanImport(id), ['plan_imports', 'workouts']);
+}
+
+// ---------------------------------------------------------------------------
+// Today's and tomorrow's sessions on the watch (docs/ARCHITECTURE.md §39)
+// ---------------------------------------------------------------------------
+
+/** How often the screen looks again while a session is on its way. */
+const WATCH_POLL_MS = 5_000;
+const watchKey = (provider: WatchProvider) => [...qk.integrations, 'watch', provider] as const;
+
+export function useWatchDelivery(provider: WatchProvider, enabled: boolean) {
+  const repo = useRepository();
+  return useQuery({
+    queryKey: watchKey(provider),
+    queryFn: () => repo.getWatchDelivery(provider),
+    enabled: useSignedIn() && enabled,
+    // The server sends on its own: what was seen a moment ago may already be old.
+    staleTime: 0,
+    refetchInterval: ({ state: { data } }) =>
+      data?.enabled && !data.error && data.sessions.some((s) => s.state === 'pending') ? WATCH_POLL_MS : false,
+  });
+}
+
+/** Sends now (no `enabled`) or turns the sending on or off. The answer is the new state. */
+export function useWatchDeliveryAction(provider: WatchProvider) {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { enabled?: boolean }) =>
+      vars.enabled === undefined ? repo.sendToWatch(provider) : repo.setWatchDelivery(provider, vars.enabled),
+    onSuccess: (delivery) => client.setQueryData(watchKey(provider), delivery),
+  });
+}
+
+export function useStartGarminTraining() {
+  const repo = useRepository();
+  return useMutation({ mutationFn: () => repo.startGarminTraining() });
+}
+
+export function useDisconnectGarminTraining() {
+  const repo = useRepository();
+  return useRepoMutation(() => repo.disconnectGarminTraining(), ['integrations']);
 }

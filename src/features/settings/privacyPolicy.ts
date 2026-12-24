@@ -102,6 +102,12 @@ const OPERATORS_POINT: PrivacyPoint = {
   text: 'Supabase (base de datos y acceso, en la UE) y Apple (notificaciones). No vendemos datos ni hay publicidad.',
 };
 
+const WATCH_POINT: PrivacyPoint = {
+  icon: 'watch',
+  title: 'Tu cuenta de COROS o Garmin',
+  text: 'Solo si la conectas: el nombre, los pasos y los objetivos de tu carrera y tu bici de hoy y mañana. Lo apagas en Tú › Reloj.',
+};
+
 /** Only listed when the in-app AI coach is switched on. */
 const AI_COACH_POINT: PrivacyPoint = {
   icon: 'coach',
@@ -138,8 +144,8 @@ export function privacySummary(aiEnabled: boolean = isAiCoachEnabled()): readonl
   const sharing: PrivacySectionContent = {
     title: 'Quién más los ve',
     points: aiEnabled
-      ? [FRIENDS_POINT, OPERATORS_POINT, AI_COACH_POINT, OWN_CLAUDE_POINT]
-      : [FRIENDS_POINT, OPERATORS_POINT, OWN_CLAUDE_POINT],
+      ? [FRIENDS_POINT, OPERATORS_POINT, WATCH_POINT, AI_COACH_POINT, OWN_CLAUDE_POINT]
+      : [FRIENDS_POINT, OPERATORS_POINT, WATCH_POINT, OWN_CLAUDE_POINT],
   };
   return [USES, sharing, YOUR_CHOICES];
 }

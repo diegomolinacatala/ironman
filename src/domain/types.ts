@@ -1421,3 +1421,32 @@ export interface CreatedToken {
   /** Ready-to-paste URL (MCP connector URL or ICS feed URL). */
   url: string;
 }
+
+// ---------------------------------------------------------------------------
+// Today's and tomorrow's sessions on the watch (docs/ARCHITECTURE.md §39)
+// ---------------------------------------------------------------------------
+
+/** Accounts that take workouts; garmin_training stays off until Garmin approves the app. */
+export type WatchProvider = 'coros_mcp' | 'garmin_training';
+
+export interface WatchSession {
+  workoutId: UUID;
+  date: ISODate;
+  sport: Sport;
+  title: string;
+  /** sent: the account holds this very version; unsupported: it does not take the sport. */
+  state: 'sent' | 'pending' | 'unsupported';
+  sentAt: ISODateTime | null;
+}
+
+export interface WatchDelivery {
+  provider: WatchProvider;
+  /** unavailable: the server cannot send to that brand yet. */
+  state: 'connected' | 'expired' | 'disconnected' | 'unavailable';
+  enabled: boolean;
+  /** Planned sessions of today and tomorrow, in order. */
+  sessions: WatchSession[];
+  error: string | null;
+  /** When the server tries again by itself. */
+  retryAt: ISODateTime | null;
+}
