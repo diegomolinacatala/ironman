@@ -20,3 +20,10 @@
 - Quien ya tenía cuenta no nota nada: ve toda la app, como siempre, y conserva su hoja de la mañana. Solo cambian dos cosas para todos: el ranking del lunes espera a la siguiente entrada si ya se ha abierto algo, y la figura del coach descansa justo encima de las pestañas, sin taparlas; Hoy deja sitio debajo para poder apartar lo que cubra.
 - No se vuelve a ofrecer lo que ya se ofreció en el alta (reloj, calendario, avisos, Claude): solo está en Tú › Guía. Además evita el patrón que Apple rechazó (una tarjeta con «Ahora no» antes de un permiso).
 - Sin tutorial de pantallas al entrar, sin ventanas encima y sin avisos push para enseñar funciones.
+
+**Revisión (24-12).** Seis agentes de IA con miradas distintas (usuaria nueva, diseño, accesibilidad, datos, ingeniería y escéptico) recorrieron las tres maneras de enseñar en la web y en el código, en cuatro rondas y una confirmación. Acabaron en 9 o más todas. Lo que más cambió: los días con dos entrenos la guía va encima de ellos en vez de callar (a quien entrena mucho solo le hablaba en 1 de 9 entradas), y quien no dice su nivel empieza con un plan de principiante.
+
+**Pendiente.**
+- David elige entre las tres ramas: `feat/onboarding-coach`, `feat/onboarding-pasos` y `feat/onboarding-iniciacion`. La PR 29 va antes. La PR 37 toca los mismos archivos: hay que encajarla en la elegida.
+- Probar en un iPhone: permisos de iOS, Apple Salud, vibración y VoiceOver. Solo se ha visto en la web.
+- Hablar con Diego de los pasos guiados del alta que desaparecen y de las notas de App Review.
