@@ -114,7 +114,7 @@ function FloatingBuddy() {
   const toggleTuck = () => moveTo({ ...place, tucked: !tucked });
 
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="box-none" style={styles.layer}>
       <Animated.View style={[styles.anchor, position]} {...pan.panHandlers}>
         <Pressable
           testID="coach-buddy"
@@ -145,6 +145,8 @@ function FloatingBuddy() {
 }
 
 const styles = StyleSheet.create({
+  // On the web a coach peeking from the edge would widen the page.
+  layer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   anchor: { position: 'absolute', left: 0, top: 0, userSelect: 'none' },
   bubble: { width: BUDDY_SIZE, height: BUDDY_SIZE, borderRadius: BUDDY_SIZE / 2 },
 });
