@@ -67,7 +67,7 @@ function Ride({ fit, session }: { fit: RideFit; session: RideSession }) {
         <RideProfile fit={fit} line={line} />
       </Section>
       {fit.efforts.length > 0 ? (
-        <Section title={session.climbs ? 'Subidas' : fit.efforts.length > 1 ? 'Series' : 'Bloque'}>
+        <Section title={fit.efforts.length === 1 ? undefined : session.climbs ? 'Subidas' : 'Series'}>
           <List>
             {fit.efforts.map((effort, i) => (
               <ListRow key={effort.from} title={effortName(session, i)} subtitle={effortData(fit, effort)} value={formatDuration(effort.seconds / 60)} />

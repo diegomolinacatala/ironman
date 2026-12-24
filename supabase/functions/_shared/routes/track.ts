@@ -353,8 +353,14 @@ function placesOf(controls: readonly Control[], points: readonly LatLng[], along
 const TURN_STEP_M = 10;
 const SAME_PLACE_M = 15;
 
-/** Where a ride there and back passes twice by the same point of a road open both ways, every `RIDE_GRID_M`. */
-export function turnsOf(points: readonly LatLng[], along: readonly number[], roads: readonly RideRoad[]): [number, number][] {
+/** Between the way into a roundabout and the way out of it by the same arm. */
+const ROUNDABOUT_M = 45;
+
+/**
+ * Where a ride there and back may turn round: every `RIDE_GRID_M` where it passes twice by the same point
+ * of a road open both ways and not a national one, and at every roundabout it goes through twice.
+ */
+export function turnsOf(points: readonly LatLng[], along: readonly number[], roads: readonly RideRoad[], events: readonly RideEvent[]): [number, number][] {
   const at: LatLng[] = [];
   let i = 1;
   for (let m = 0; m <= along[along.length - 1]; m += TURN_STEP_M) {
@@ -369,7 +375,10 @@ export function turnsOf(points: readonly LatLng[], along: readonly number[], roa
     if (list) list.push(k);
     else cells.set(cell(p, 0, 0), [k]);
   });
-  const bothWays = (m: number) => roads.findLast((r) => r.m <= m)?.oneWay === false;
+  const canTurn = (m: number) => {
+    const road = roads.findLast((r) => r.m <= m);
+    return road !== undefined && !road.oneWay && road.kind !== 'national';
+  };
   const out: [number, number][] = [];
   for (let k = 0; k < at.length; k += RIDE_GRID_M / TURN_STEP_M) {
     let best = -1;
@@ -384,9 +393,22 @@ export function turnsOf(points: readonly LatLng[], along: readonly number[], roa
         }
       }
     }
-    if (best > 0 && bothWays(k * TURN_STEP_M) && bothWays(best * TURN_STEP_M)) out.push([k * TURN_STEP_M, best * TURN_STEP_M]);
+    if (best > 0 && canTurn(k * TURN_STEP_M) && canTurn(best * TURN_STEP_M)) out.push([k * TURN_STEP_M, best * TURN_STEP_M]);
   }
-  return out;
+  for (const { m, kind } of events) {
+    if (kind !== 'roundabout') continue;
+    const k = Math.min(at.length - 1, Math.round(m / TURN_STEP_M));
+    let best = -1;
+    let away = ROUNDABOUT_M;
+    for (let j = k + 30; j < at.length; j += 1) {
+      const d = distanceM(at[k], at[j]);
+      if (d >= away) continue;
+      away = d;
+      best = j;
+    }
+    if (best > 0) out.push([m, best * TURN_STEP_M]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
 }
 
 /** Longest stretch without asphalt a road bike can be asked to ride, metres. */
@@ -409,14 +431,15 @@ export function buildTrack(id: string, route: readonly RoadPoint[], trace: { sha
   const unpaved = edges.filter((e) => e.unpaved).reduce((sum, e) => sum + along[e.end_shape_index] - along[e.begin_shape_index], 0);
   if (unpaved > MAX_UNPAVED_M) return null;
   const roads = roadsOf(edges, along);
+  const events = eventsOf(edges, points, along, controls);
   return {
     id,
     polyline: encodePolyline(points),
     distanceM: Math.round(total),
     elevation: heightGrid(route),
-    events: eventsOf(edges, points, along, controls),
+    events,
     roads,
     places: placesOf(controls, points, along),
-    turns: turnsOf(points, along, roads),
+    turns: turnsOf(points, along, roads, events),
   };
 }

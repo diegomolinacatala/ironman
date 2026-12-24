@@ -271,7 +271,10 @@ function stretches(track: RideTrack, legs: readonly (readonly [number, number])[
   legs.forEach(([from, to]) => {
     const dir = to >= from ? 1 : -1;
     // Turning round is a stretch of its own, without length: it belongs to neither leg.
-    if (dir !== heading || from !== at) out.push({ a: from, b: from, grade: 0, urban: false, national: false, unpaved: false, events: [{ m: from, kind: 'uturn', dir: 0 }] });
+    if (dir !== heading || from !== at) {
+      const kind = track.events.some((e) => e.kind === 'roundabout' && e.m === at) ? 'roundabout' : 'uturn';
+      out.push({ a: from, b: from, grade: 0, urban: false, national: false, unpaved: false, events: [{ m: from, kind, dir: 0 }] });
+    }
     heading = dir;
     at = to;
     starts.push(out.length);
@@ -549,17 +552,20 @@ function fitAsItComes(track: RideTrack, session: RideSession, pace: RidePace): R
   return placed && finish(track, legs, list, book, placed, session);
 }
 
+/** Nobody is sent to turn round on a one-way road or in the traffic of a national one. */
+const noTurning = (road: RideTrack['roads'][number]): boolean => road.oneWay || road.kind === 'national';
+
 /** Shortest stretch worth riding up and down, and how many are tried per route. */
 const SHUTTLE_MIN_M = 2_000;
 const SHUTTLES_TRIED = 3;
 /** Riding the same stretch again is duller than a loop just as good. */
 const SHUTTLE_COST = 0.4;
 
-/** Stretches out of town, open both ways, with nothing to slow for: the longest first. */
+/** Stretches out of town where it can turn round, with nothing to slow for: the longest first. */
 function cleanStretches(track: RideTrack): [number, number][] {
   const cuts = [
     ...track.events.map((e): [number, number] => [e.m, e.m]),
-    ...track.roads.flatMap((r, i): [number, number][] => (r.oneWay || r.urban || r.unpaved ? [[r.m, track.roads[i + 1]?.m ?? track.distanceM]] : [])),
+    ...track.roads.flatMap((r, i): [number, number][] => (noTurning(r) || r.urban || r.unpaved ? [[r.m, track.roads[i + 1]?.m ?? track.distanceM]] : [])),
     [track.distanceM, track.distanceM] as [number, number],
   ].sort((a, b) => a[0] - b[0]);
   const out: [number, number][] = [];
@@ -610,7 +616,7 @@ const CLIMBS_TRIED = 4;
 
 /**
  * Every effort up the same climb, riding back down to recover: from its foot, up as far as each effort
- * lasts. Only on roads open both ways. A climb the route goes down is climbed from the other side.
+ * lasts. Only where it can turn round. A climb the route goes down is climbed from the other side.
  */
 function fitOnClimb(track: RideTrack, session: RideSession, pace: RidePace): RideFit[] {
   const whole = ledger(stretches(track, [[0, track.distanceM]]).list, pace);
@@ -619,9 +625,9 @@ function fitOnClimb(track: RideTrack, session: RideSession, pace: RidePace): Rid
     const { list } = stretches(track, [dir > 0 ? [0, track.distanceM] : [track.distanceM, 0]]);
     return { dir, list, book: ledger(list, pace) };
   });
-  const oneWay = (m1: number, m2: number) => {
+  const forbidden = (m1: number, m2: number) => {
     const [low, high] = [Math.min(m1, m2), Math.max(m1, m2)];
-    return track.roads.some((r, i) => r.oneWay && r.m < high && (track.roads[i + 1]?.m ?? track.distanceM) > low);
+    return track.roads.some((r, i) => noTurning(r) && r.m < high && (track.roads[i + 1]?.m ?? track.distanceM) > low);
   };
   const feet: Climb[] = [];
   for (const { dir, list, book } of ways) {
@@ -635,7 +641,7 @@ function fitOnClimb(track: RideTrack, session: RideSession, pace: RidePace): Rid
       const metres = book.metres[top] - book.metres[i];
       const rise = list.slice(i, top).reduce((sum, s) => sum + s.grade * Math.abs(s.b - s.a), 0);
       const grade = rise / metres;
-      if (grade < MIN_CLIMB || oneWay(list[i].a, list[top - 1].b)) continue;
+      if (grade < MIN_CLIMB || forbidden(list[i].a, list[top - 1].b)) continue;
       feet.push({ dir, foot: list[i].a, tops: tops.map((t) => list[t - 1].b), cost: effortCost(book, i, top) + 12 * Math.abs(grade - 0.06) });
     }
   }

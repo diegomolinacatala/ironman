@@ -3,7 +3,7 @@ import { formatDistance, formatDuration } from '@/domain/dates';
 import { STOPPING, mainRoad, type RideFit, type RideFitEffort, type RideSession, type RideVerdict } from '@/domain/rideRoutes';
 import type { RideEvent, RideEventKind } from '@/domain/types';
 
-export const VERDICT: Readonly<Record<RideVerdict, string>> = { good: 'Encaja', fair: 'Con cortes', poor: 'No encaja' };
+export const VERDICT: Readonly<Record<RideVerdict, string>> = { good: 'Encaja', fair: 'Con pegas', poor: 'No encaja' };
 
 const NAMES: Readonly<Record<RideEventKind, readonly [string, string]>> = {
   signal: ['semáforo', 'semáforos'],
@@ -62,7 +62,9 @@ export function rideReason(fit: RideFit, session: RideSession): string {
       out.push(`${one ? `${length} de subida` : `${efforts.length} subidas`} al ${gradeText(slope)}${met ? ` con ${met}` : ' sin cortes'}.`);
     } else {
       const subject = one ? `El bloque de ${length}` : `Las ${efforts.length} series`;
-      out.push(met ? `${subject} ${one ? 'tiene' : 'tienen'} ${met}.` : `${subject} ${one ? 'sale' : 'salen'} sin un solo corte.`);
+      const stops = efforts.some((e) => e.events.some((v) => STOPPING.includes(v.kind)));
+      if (stops) out.push(`${subject} ${one ? 'tiene' : 'tienen'} ${met}.`);
+      else out.push(`${subject} ${one ? 'sale' : 'salen'} sin paradas${met ? `, con ${met}` : ''}.`);
       if (session.climbs) out.push('No hay una subida que dure lo que piden.');
       const down = efforts.flatMap((e, i) => (e.grade < DOWNHILL ? [effortName(session, i).toLowerCase()] : []));
       if (down.length > 0) out.push(`Cuesta abajo: ${joined(down)}.`);

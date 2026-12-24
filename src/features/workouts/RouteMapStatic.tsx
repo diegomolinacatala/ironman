@@ -61,8 +61,8 @@ export function RouteMapStatic({ polyline, sport, highlights }: RouteMapProps) {
           <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
             <Path d={drawing.d} stroke="#FFFFFF" strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             <Path d={drawing.d} stroke={color} strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            {drawing.parts.map((d) => (
-              <Path key={d} d={d} stroke={deep} strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            {drawing.parts.map((d, i) => (
+              <Path key={i} d={d} stroke={deep} strokeWidth={6} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             ))}
             <Circle cx={drawing.start.x} cy={drawing.start.y} r={5} fill="#FFFFFF" stroke={color} strokeWidth={2.5} />
             <Circle cx={drawing.end.x} cy={drawing.end.y} r={5.5} fill={color} stroke="#FFFFFF" strokeWidth={1.5} />

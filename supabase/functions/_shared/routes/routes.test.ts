@@ -58,6 +58,8 @@ test('a track knows its lights, stops, roundabouts, bigger roads, towns and wher
   assert.deepEqual(track.places.map((p) => p.name), ['Borriol']);
   assert.ok(track.turns.some(([x, y]) => Math.abs(x + y - 8000) < 40 && Math.abs(x - 3000) < 1));
   assert.ok(!track.turns.some(([x]) => x > 2000 && x < 2100), 'never on a one-way piece');
+  const national = buildTrack('n', route, { shape: encodeShape(route), edges: edges.map((e) => ({ ...e, road_class: 'primary' })) }, controls);
+  assert.deepEqual(national?.turns.map(([x]) => x), [2000], 'on a national road only at the roundabout');
 });
 
 test('a route that cannot be proposed is dropped', () => {

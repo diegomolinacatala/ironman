@@ -1,5 +1,5 @@
 /**
- * Demo stand-in for the `routes` edge function: seven real rides from Castellón de la Plana, made by the
+ * Demo stand-in for the `routes` edge function: nine real rides from Castellón de la Plana, made by the
  * same server code (`_shared/routes`) on 2026-12-24 with data © OpenStreetMap contributors (ODbL).
  * They are always the same, wherever the demo athlete lives; the app fits each session to them.
  */
