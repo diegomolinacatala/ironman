@@ -57,8 +57,9 @@ export function StepsSection({ workout, thresholds, raceDistance }: StepsSection
     return feel ? <Text variant="body">{feel}</Text> : null;
   }
   const lines = stepLines(workout, thresholds, { raceDistance });
+  const info = lines.some((line) => line.zone) ? 'zones' : lines.some((line) => line.targets.length > 0) ? 'rpe' : undefined;
   return (
-    <Section title="Pasos">
+    <Section title="Pasos" info={info}>
       <List>
         {lines.map((line, index) => (
           <StepRow key={`${index}-${line.kind}`} line={line} />

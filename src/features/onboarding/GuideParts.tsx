@@ -37,18 +37,6 @@ export function NumberedSteps({ items }: { items: readonly GuideItem[]; startInd
   );
 }
 
-/** Title and one line of data, for the "what it does" lists. */
-export function ValueLine({ title, text }: { icon?: IconName; title: string; text: string; index?: number }) {
-  return (
-    <View style={styles.value}>
-      <Text variant="heading">{title}</Text>
-      <Text variant="callout" color="textMuted">
-        {text}
-      </Text>
-    </View>
-  );
-}
-
 /** Big success state: a green check badge, a headline and an optional message/children (regular text colours). */
 export function SuccessHero({ title, message, children }: { title: string; message?: string; children?: ReactNode }) {
   const { colors } = useTheme();
@@ -104,26 +92,12 @@ export function StatusLine({ icon, text, tone = 'muted', busy = false }: { icon:
   );
 }
 
-/** Low-emphasis way out ("Seguir sin Garmin"): small, muted, still a 44 pt target. */
-export function SkipLink({ label, onPress, hint }: { label: string; onPress: () => void; hint?: string }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityHint={hint} onPress={onPress} hitSlop={8} style={styles.skip}>
-      <Text variant="callout" color="textMuted" style={styles.underline}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  skip: { minHeight: 44, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: space.md },
-  underline: { textDecorationLine: 'underline' },
   steps: { gap: space.lg },
   item: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   number: { width: 24, textAlign: 'center' },
   itemBody: { flex: 1, gap: 2, paddingTop: 2 },
-  value: { gap: 2 },
   success: { gap: space.md },
   successHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   check: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

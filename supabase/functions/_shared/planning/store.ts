@@ -4,6 +4,8 @@
  * query filters by the resolved user id). Tests use in-memory fakes.
  */
 import type {
+  ActivityHeart,
+  ActivityStreams,
   BusyBlock,
   DailyCheckin,
   DailyMetrics,
@@ -16,6 +18,7 @@ import type {
   LifeEvent,
   LifeEventKind,
   NutritionLog,
+  NutritionProfile,
   PlanChange,
   Profile,
   ProposalDraft,
@@ -89,6 +92,8 @@ export interface PlanningReader {
   listCheckins(userId: UUID, from: ISODate, to: ISODate): Promise<DailyCheckin[]>;
   listMetrics(userId: UUID, from: ISODate, to: ISODate): Promise<DailyMetrics[]>;
   listNutrition(userId: UUID, from: ISODate, to: ISODate): Promise<NutritionLog[]>;
+  /** «Tu alimentación»; null when the athlete has not filled it in (or the migration is missing). */
+  getNutritionProfile(userId: UUID): Promise<NutritionProfile | null>;
   /** Joint sessions (quedadas) the user takes part in, dated in [from, to]. */
   listJointSessions(userId: UUID, from: ISODate, to: ISODate): Promise<JointSession[]>;
   /** Accepted friends only. */
@@ -205,6 +210,12 @@ export class StoreRejectedError extends Error {
   }
 }
 
+/** A session along its time, as `workout_streams` keeps it: the heart rate apart from the rest. */
+export interface ActivitySeries {
+  streams: ActivityStreams;
+  heart: ActivityHeart | null;
+}
+
 /** A proposal to store: pending (the user reviews it, notified) or already applied (apply_now, not notified). */
 export type ProposalInsert = ProposalDraft & { status?: 'pending' | 'applied' };
 
@@ -220,22 +231,23 @@ export interface PlanningWriter {
   /**
    * Replaces the completed data of a workout marked done by hand with the version
    * enriched by the watch's activity (domain/watchCompletion.ts). Only while it is
-   * completed and no activity is linked yet (`completed.externalId` empty), so a
-   * concurrent import cannot overwrite another; false otherwise.
+   * completed and no activity is linked yet (`completed.externalId` empty, or still
+   * `replaces`), so a concurrent import cannot overwrite another; false otherwise.
    */
-  enrichCompletedWorkout(userId: UUID, workoutId: UUID, completed: CompletedData): Promise<boolean>;
+  enrichCompletedWorkout(userId: UUID, workoutId: UUID, completed: CompletedData, replaces?: string): Promise<boolean>;
   /**
    * Merges the metrics computed from the activity file (garmin/analysis.ts) into
    * `completed`, only while it is still linked to that activity
    * (`completed.externalId`); false otherwise. `route`, the GPS track of the same
-   * file, goes to `workout_routes` (never into `completed`).
+   * file, goes to `workout_routes` and `series` to `workout_streams` (never into `completed`).
    */
   saveActivityAnalysis(
     userId: UUID,
     workoutId: UUID,
     externalId: string,
     analysis: Partial<CompletedData>,
-    route?: { polyline: string; shared: string | null } | null,
+    route?: { polyline: string; shared: string | null; waypoints: [number, number][] } | null,
+    series?: ActivitySeries | null,
   ): Promise<boolean>;
   /**
    * Intensity of an unplanned workout imported from the watch (`externalId` is its own

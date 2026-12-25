@@ -1,9 +1,11 @@
 /**
- * Pure rules of the floating coach figure: where it rests, what it wears today and how it looks.
+ * Pure rules of the floating coach figure: where it rests and which kit it wears today (how it looks: `lookModel.ts`).
  * No React here, so everything is unit-tested (`__tests__/buddy.test.tsx`).
  */
 import type { Sport, Workout } from '@/domain/types';
 
+/** v2 (2026-12-24): everyone starts once from the new corner, above the tab bar. */
+export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v2';
 export const BUDDY_SIZE = 64;
 export const BUDDY_MARGIN = 8;
 /** Part of the bubble that stays on screen when it is pushed aside (enough to peek with one eye). */
@@ -21,7 +23,11 @@ export interface BuddyPlace {
   tucked: boolean;
 }
 
-export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 0.8, tucked: false };
+/** Bottom right, just above the tab bar. */
+export const DEFAULT_PLACE: BuddyPlace = { side: 'right', y: 1, tucked: false };
+
+/** Kept free at the bottom of every screen: the tab bar, or the pinned button of a pushed screen. */
+export const BOTTOM_BAR = 64;
 
 /** Window size and safe-area insets. */
 export interface BuddyBounds {
@@ -40,7 +46,7 @@ const clamp = (value: number, min: number, max: number): number => Math.min(Math
 
 function yRange(bounds: BuddyBounds): { min: number; max: number } {
   const min = bounds.top + BUDDY_MARGIN;
-  return { min, max: Math.max(min, bounds.height - bounds.bottom - BUDDY_SIZE - BUDDY_MARGIN) };
+  return { min, max: Math.max(min, bounds.height - bounds.bottom - BOTTOM_BAR - BUDDY_SIZE - BUDDY_MARGIN) };
 }
 
 /** While dragged the figure may leave the screen sideways, but a sliver always stays reachable. */
@@ -54,6 +60,14 @@ export function placeToPoint(place: BuddyPlace, bounds: BuddyBounds): Point {
   const left = place.tucked ? BUDDY_PEEK - BUDDY_SIZE : BUDDY_MARGIN;
   const right = place.tucked ? bounds.width - BUDDY_PEEK : bounds.width - BUDDY_SIZE - BUDDY_MARGIN;
   return { x: place.side === 'left' ? left : right, y: min + clamp(place.y, 0, 1) * (max - min) };
+}
+
+/** The bubble never goes lower than this under the figure, so its tail always points at it. */
+const BUBBLE_DROP = 48;
+
+/** How far under the figure the coach's bubble starts when it grows upwards: the free space over the tabs, to cover less of Hoy. */
+export function bubbleDrop(place: BuddyPlace, bounds: BuddyBounds): number {
+  return clamp(yRange(bounds).max - placeToPoint(place, bounds).y, 0, BUBBLE_DROP);
 }
 
 /**
@@ -79,20 +93,28 @@ export function parseBuddyPlace(raw: string | null): BuddyPlace {
   }
 }
 
-/** Screens where the figure makes no sense: signed out, onboarding, and the chat it opens. */
-const HIDDEN_ROUTES = ['/talk', '/sign-in', '/verify', '/onboarding', '/auth'] as const;
+/**
+ * Screens where the figure makes no sense: signed out, onboarding (and its questions, full screen), the chat it opens,
+ * and settings and forms, where it covered the date and time pickers at the right edge
+ * (in `/post`, an activity and Juntos, the buttons of each card and comment; in a race nearby, «Inscribirse»).
+ */
+const HIDDEN_ROUTES = [
+  '/talk', '/sign-in', '/verify', '/onboarding', '/about-you', '/heart-rate', '/mindset', '/auth',
+  '/settings', '/event', '/races/edit', '/joint/new', '/workout/edit', '/post', '/activity', '/races/near', '/together',
+] as const;
 
 export function buddyHidden(pathname: string, signedIn: boolean): boolean {
   return !signedIn || pathname === '/' || HIDDEN_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
-/** What the figure wears. Sports without their own kit get the coach's cap and whistle. */
-export type BuddyGear = 'swim' | 'bike' | 'run' | 'strength' | 'coach';
+/** What the figure wears. Rest days, and sports without their own kit, get the comfortable clothes. */
+export const BUDDY_GEARS = ['swim', 'bike', 'run', 'strength', 'rest'] as const;
+export type BuddyGear = (typeof BUDDY_GEARS)[number];
 
 export function gearFor(sport: Sport): BuddyGear {
   if (sport === 'swim' || sport === 'run' || sport === 'strength') return sport;
   // A brick starts on the bike.
-  return sport === 'bike' || sport === 'brick' ? 'bike' : 'coach';
+  return sport === 'bike' || sport === 'brick' ? 'bike' : 'rest';
 }
 
 /** Today's sport: the next session still to do, else the one already done, else rest. */
@@ -100,68 +122,4 @@ export function buddySport(workouts: readonly Workout[]): Sport {
   const byTime = [...workouts].sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'));
   const pick = byTime.find((w) => w.status === 'planned' && w.sport !== 'rest') ?? byTime.find((w) => w.status === 'completed');
   return pick?.sport ?? 'rest';
-}
-
-// --- Look (personal, chosen in Tú › Aspecto) ---------------------------------------
-
-export const SKIN_TONES = [
-  { label: 'Muy clara', color: '#F6D3B3' },
-  { label: 'Clara', color: '#E9B98F' },
-  { label: 'Media', color: '#C98F62' },
-  { label: 'Morena', color: '#9A643F' },
-  { label: 'Oscura', color: '#6B4530' },
-] as const;
-
-export const HAIR_COLORS = [
-  { label: 'Negro', color: '#221C1A' },
-  { label: 'Castaño', color: '#5A3B22' },
-  { label: 'Rubio', color: '#D9A441' },
-  { label: 'Pelirrojo', color: '#A8432A' },
-  { label: 'Gris', color: '#A3A3A3' },
-] as const;
-
-export const BODIES = [
-  { value: 'man', label: 'Hombre' },
-  { value: 'woman', label: 'Mujer' },
-] as const;
-export type Body = (typeof BODIES)[number]['value'];
-
-export const HAIR_STYLES = [
-  { value: 'short', label: 'Corto' },
-  { value: 'long', label: 'Largo' },
-  { value: 'ponytail', label: 'Coleta' },
-  { value: 'bun', label: 'Moño' },
-  { value: 'none', label: 'Sin pelo' },
-] as const;
-export type HairStyle = (typeof HAIR_STYLES)[number]['value'];
-
-export interface BuddyLook {
-  body: Body;
-  /** Index in `SKIN_TONES`. */
-  skin: number;
-  hair: HairStyle;
-  /** Index in `HAIR_COLORS`. */
-  hairColor: number;
-}
-
-/** Value of the row in Tú. */
-export const hairLabel = (look: BuddyLook): string => HAIR_STYLES.find((style) => style.value === look.hair)?.label ?? '';
-
-export const DEFAULT_LOOK: BuddyLook = { body: 'man', skin: 1, hair: 'short', hairColor: 1 };
-
-const validIndex = (value: unknown, length: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < length;
-
-export function parseBuddyLook(raw: string | null): BuddyLook {
-  try {
-    const value = JSON.parse(raw ?? '') as Partial<BuddyLook> | null;
-    if (!value || typeof value !== 'object') return DEFAULT_LOOK;
-    return {
-      body: BODIES.some((body) => body.value === value.body) ? (value.body as Body) : DEFAULT_LOOK.body,
-      skin: validIndex(value.skin, SKIN_TONES.length) ? value.skin : DEFAULT_LOOK.skin,
-      hair: HAIR_STYLES.some((style) => style.value === value.hair) ? (value.hair as HairStyle) : DEFAULT_LOOK.hair,
-      hairColor: validIndex(value.hairColor, HAIR_COLORS.length) ? value.hairColor : DEFAULT_LOOK.hairColor,
-    };
-  } catch {
-    return DEFAULT_LOOK;
-  }
 }

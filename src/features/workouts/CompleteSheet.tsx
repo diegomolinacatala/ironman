@@ -7,7 +7,7 @@ import type { CompletedData, RaceDistance, Score5, Workout } from '@/domain/type
 import { formatRpe, sessionRpe } from '@/domain/zones';
 import { useCompleteWorkout } from '@/data/queries';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Chip, Disclosure, ErrorNotice, Stepper, Text, TextField, fonts, haptics, radius, space, useTheme } from '@/ui';
+import { Button, Chip, Disclosure, ErrorNotice, InfoButton, Row, Stepper, Text, TextField, fonts, haptics, radius, space, useTheme } from '@/ui';
 
 import { distanceFromField, distanceInputError, distanceUnit, formatDistanceInput } from './draft';
 import { FEEL_OPTIONS, feelLabel } from './feel';
@@ -172,7 +172,10 @@ export function RpePicker({ value, onChange, planned }: RpePickerProps) {
   return (
     <View style={styles.block}>
       <View style={styles.labelRow}>
-        <FormLabel>Esfuerzo</FormLabel>
+        <Row gap="xs">
+          <FormLabel>Esfuerzo</FormLabel>
+          <InfoButton term="rpe" />
+        </Row>
         {planned ? (
           <Text variant="caption" color="textMuted" style={styles.tabular}>
             {`Previsto: ${planned}`}

@@ -3,6 +3,7 @@
  * coaching, plan changes, joint sessions). Pure; tolerate partial / malformed
  * input by dropping invalid parts instead of throwing.
  */
+import { parseDayMax } from '@/domain/dayCap';
 import {
   INTENSITIES,
   RACE_DISTANCES,
@@ -68,7 +69,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 const THRESHOLD_KEYS = ['ftpW', 'runThresholdPaceSecPerKm', 'swimCssSecPer100m', 'maxHr', 'lthr', 'restingHr'] as const;
 const STEP_KINDS: readonly WorkoutStepKind[] = ['warmup', 'work', 'recovery', 'cooldown', 'rest'];
 const STEP_LEGS = ['bike', 'run'] as const;
-const COMPLETED_SOURCES = ['manual', 'healthkit', 'garmin', 'claude'] as const;
+const COMPLETED_SOURCES = ['manual', 'healthkit', 'garmin', 'coros', 'claude'] as const;
 
 /** Text limits of the v4 schema (`workouts.coaching`, step cues). */
 export const COACHING_LIMITS = { objective: 200, key: 160, keys: 4, success: 200, planB: 200, cue: 200 } as const;
@@ -158,6 +159,7 @@ function parseWindow(value: unknown): TrainingWindow | null {
 export function parseAvailability(value: unknown): Availability {
   if (!isRecord(value)) return DEFAULT_AVAILABILITY;
   const manual = value.mode === 'manual';
+  const dayMaxMin = parseDayMax(value.dayMaxMin);
   const restDay = value.restDay === null ? null : isWeekday(value.restDay) ? value.restDay : 0;
   return {
     mode: manual ? 'manual' : 'auto',
@@ -172,6 +174,7 @@ export function parseAvailability(value: unknown): Availability {
           .filter((w): w is TrainingWindow => w !== null)
       : [],
     poolDays: weekdays(value.poolDays),
+    ...(dayMaxMin ? { dayMaxMin } : {}),
   };
 }
 
@@ -205,7 +208,7 @@ export function parseNotificationPrefs(value: unknown): NotificationPrefs {
     social: asBoolean(record.social) ?? d.social,
     ...parseWakePrefs(record),
     // Absent = on (domain/stressSleep.ts: it only fires on flagged days).
-    ...compact({ bedtimeReminder: asBoolean(record.bedtimeReminder) ?? undefined }),
+    ...compact({ bedtimeReminder: asBoolean(record.bedtimeReminder) ?? undefined, raceOpenings: asBoolean(record.raceOpenings) ?? undefined }),
   };
 }
 
@@ -270,6 +273,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
   const externalId = asString(value.externalId);
   const completedAt = asString(value.completedAt);
   const analyzedAt = asString(value.analyzedAt);
+  const streamsAt = asString(value.streamsAt);
   const feel = score5(value.feel);
   return {
     ...numbers,
@@ -279,6 +283,7 @@ export function parseCompleted(value: unknown): CompletedData | null {
     ...(externalId ? { externalId } : {}),
     ...(completedAt ? { completedAt } : {}),
     ...(analyzedAt ? { analyzedAt } : {}),
+    ...(streamsAt ? { streamsAt } : {}),
   };
 }
 

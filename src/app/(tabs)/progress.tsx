@@ -6,6 +6,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
+import { useInSight, useNewcomer } from '@/features/guide/stage';
 import { nutritionFigure, weekFigure, weekPlannedText } from '@/features/progress/progressFigures';
 import { ChartBlock } from '@/features/progress/ChartBlock';
 import { ChartEmpty } from '@/features/progress/ChartEmpty';
@@ -52,6 +53,8 @@ export default function ProgressScreen() {
   const params = useLocalSearchParams<{ view?: string }>();
   const view: ProgressView = params.view === 'stats' ? 'stats' : 'trend';
   const today = useToday();
+  const inSight = useInSight();
+  const newcomer = useNewcomer();
   const data = useProgressData(today);
   const bottomPadding = useTabBottomPadding();
   const zoneSnooze = useZoneReviewSnooze(today);
@@ -76,8 +79,8 @@ export default function ProgressScreen() {
       title="Progreso"
       onRefresh={data.refetch}
       refreshing={data.isRefetching}
-      contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
-      <ProgressViewSwitch value={view} />
+      contentStyle={{ paddingBottom: bottomPadding }}>
+      {view === 'stats' || inSight('fit') ? <ProgressViewSwitch value={view} /> : null}
       {view === 'stats' ? <StatsView today={today} /> : null}
       {view === 'stats' ? null : (
         <>
@@ -101,36 +104,35 @@ export default function ProgressScreen() {
           {data.pmc && latest ? (
             <ChartBlock
               title="Forma"
+              info="fitness"
               value={formatInt(latest.ctl)}
               caption={formWord(latest.tsb)}
               accessibilityLabel={`Forma. ${formWord(latest.tsb)}. ${pmcSummary(data.pmc)} Ver detalle.`}
               onPress={open('form')}>
               <FormChart series={data.pmc} race={data.race} />
             </ChartBlock>
-          ) : data.pmc ? (
+          ) : data.pmc && !newcomer ? (
             <ChartEmpty title="Forma" message="Sin carga registrada todavía." />
           ) : null}
 
           {data.recovery && hasRecovery ? (
             <ChartBlock
               title="Recuperación"
+              info="recovery"
               accessibilityLabel={`Recuperación. ${recovery.map(recoverySummary).join(' ')} Ver detalle.`}
               onPress={open('recovery')}>
               <RecoveryLines series={recovery} />
             </ChartBlock>
-          ) : data.recovery ? (
+          ) : data.recovery && !newcomer ? (
             <ChartEmpty title="Recuperación" message="Conecta tu reloj para ver VFC, pulso y sueño." />
           ) : null}
 
-          <List>
-            <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
-            <ListRow title="Hábitos" value={habitsCount > 0 ? String(habitsCount) : undefined} onPress={open('habits')} />
-            <ListRow
-              title="Carreras"
-              value={data.racesLoaded && data.upcomingRaces > 0 ? String(data.upcomingRaces) : undefined}
-              onPress={() => router.push('/races')}
-            />
-          </List>
+          {inSight('more') ? (
+            <List>
+              <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
+              <ListRow title="Hábitos" value={habitsCount > 0 ? String(habitsCount) : undefined} onPress={open('habits')} />
+            </List>
+          ) : null}
         </>
       )}
     </Screen>

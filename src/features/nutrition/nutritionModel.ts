@@ -1,8 +1,7 @@
 /**
- * Nutrition log helpers: grouping, totals, inline form validation and which
- * sessions deserve fueling tips (pure).
+ * Nutrition log helpers: grouping, totals and inline form validation (pure).
  */
-import { MEAL_SLOTS, type ISODate, type MealSlot, type NutritionDraft, type NutritionLog, type Workout } from '@/domain/types';
+import { MEAL_SLOTS, type ISODate, type MealSlot, type NutritionDraft, type NutritionLog } from '@/domain/types';
 import { firstError, nutritionDraftSchema } from '@/domain/validation';
 
 export interface SlotGroup {
@@ -97,15 +96,4 @@ export function validateNutritionForm(state: NutritionFormState, date: ISODate):
   const result = nutritionDraftSchema.safeParse(draft);
   if (!result.success) return { ok: false, error: firstError(result) ?? 'Revisa los datos.' };
   return { ok: true, draft };
-}
-
-const NO_FUEL: ReadonlySet<Workout['sport']> = new Set(['rest', 'mobility']);
-const MAX_TIPS = 3;
-
-/** Sessions of the day worth fueling advice: key first, then longest. */
-export function fuelingSessions(workouts: readonly Workout[], date: ISODate): Workout[] {
-  return workouts
-    .filter((w) => w.date === date && !NO_FUEL.has(w.sport) && w.status !== 'skipped' && w.durationMin > 0)
-    .sort((a, b) => Number(b.isKey) - Number(a.isKey) || b.durationMin - a.durationMin)
-    .slice(0, MAX_TIPS);
 }

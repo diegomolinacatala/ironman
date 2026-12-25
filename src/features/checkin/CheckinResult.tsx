@@ -8,7 +8,7 @@ import { firstSentence } from '@/features/briefing/briefingModel';
 import { useBriefingController } from '@/features/briefing/useBriefingController';
 import { readinessWord } from '@/features/today/todayModel';
 import { SessionHero } from '@/features/workouts/SessionHero';
-import { Button, FadeInView, Text, space } from '@/ui';
+import { Button, FadeInView, InfoButton, Row, Text, space } from '@/ui';
 
 import { ReadinessRing } from './ReadinessRing';
 import { todayAdvice, todaySession } from './todayAdvice';
@@ -50,15 +50,18 @@ export function CheckinResult({ readiness, date, plan, onDone }: CheckinResultPr
       <View style={styles.head}>
         <ReadinessRing readiness={readiness} size={72} />
         <View style={styles.flex}>
-          <Text variant="title" accessibilityRole="header">
-            {readinessWord(readiness.level)}
-          </Text>
+          <Row gap="xs">
+            <Text variant="title" accessibilityRole="header">
+              {readinessWord(readiness.level)}
+            </Text>
+            <InfoButton term="readiness" />
+          </Row>
           <Text variant="body" color="textMuted">
             {sentence}
           </Text>
         </View>
       </View>
-      {session ? <SessionHero workout={session} onPress={() => router.replace(`/workout/${session.id}`)} /> : null}
+      {session ? <SessionHero workout={session} athlete={plan.prescription} onPress={() => router.replace(`/workout/${session.id}`)} /> : null}
       {advice.message ? <Text variant="body">{firstSentence(advice.message)}</Text> : null}
       {adjust.message ? (
         <Text variant="callout" color="textMuted">

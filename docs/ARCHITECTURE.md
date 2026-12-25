@@ -225,7 +225,9 @@ findOpportunities(input: { range: DateRange; myWorkouts: Workout[]; friendItems:
 ```
 
 ### `fueling.ts`
-`fuelingHint(w: { sport; durationMin; intensity }): { before: string; during: string | null; after: string; carbsPerHour: number | null }` (general guidance, not medical advice).
+`workoutFuel(w: Workout, day: { profile; hours; races; sessions }, now?): FuelItem[]`: what to eat and drink before, during and after a
+session, `[]` when it asks for nothing (§44). `sessionFuel` is the same from a sport, a duration and an intensity; `fuelSentence` reads it aloud.
+`intakeSchedule` / `fuelingScheduleText`: the race plan's g/h as minutes. General guidance, not medical advice.
 
 ### `matching.ts`
 `matchActivity(activity: { date; sport; durationMin; startTime?: ISOTime | null }, planned: Workout[]): Workout | null`
@@ -282,11 +284,13 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 |---|---|---|
 | `index` | orch | auth/onboarding gate |
 | `sign-in`, `verify` (`?email`) | ui-account | email OTP + Apple; demo hint |
-| `onboarding` | ui-account | multi-step profile setup, sets `onboardedAt` |
+| `onboarding` | ui-account | multi-step profile setup (what the app is for first, «Sobre ti» before the plan), sets `onboardedAt` |
+| `heart-rate` | ui-account | May friends see the heart rate? Yes or no, asked once by itself (§37) |
+| `about-you` | ui-account | **Sobre ti** full screen: the required questions still unanswered, opened by itself on every entry until they are answered (§34) |
 | `(tabs)/today` | ui-plan | Hoy |
 | `(tabs)/week` (`?week=YYYY-MM-DD`) | ui-plan | Plan |
 | `(tabs)/together` (`?friend`) | ui-together | Juntos (tab): requests and invites, friends, upcoming quedadas, shared races, feed (the week compare is in `friends/[id]`) |
-| `(tabs)/progress` | ui-coach | Progreso (tab): race line, three charts (week, form, recovery), then Nutrición, Hábitos, Carreras |
+| `(tabs)/progress` | ui-coach | Progreso (tab): race line, three charts (week, form, recovery), then Nutrición, Hábitos |
 | `stats/[section]` (`week`, `form`, `recovery`, `habits`) | ui-coach | detail of a Progreso chart |
 | `(tabs)/me` | ui-account | Tú (tab): settings as iOS-style lists (Entrenamiento, Conexiones, Coach, App) |
 | `morning` | ui-today | the daily check-in as one sheet (illness question, Sueño, Piernas, habits) then the result; opens by itself the first time Hoy is seen between 04:00 and 14:00 |
@@ -301,7 +305,8 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `coach` (`?mode&weekStart&lifeEventId&message`) | ui-coach | v1 links; prepares the request and hands over to `/talk` |
 | `proposal/[id]` | ui-coach | diff review, apply selected / all / discard (modal) |
 | `races/index`, `races/edit` (`?id`) | ui-coach | races list / form |
-| `nutrition` (`?date`) | ui-coach | nutrition log + fueling tips |
+| `nutrition` (`?date`) | ui-coach | nutrition log against the day's range (§36) |
+| `recipes`, `recipes/[id]`, `shopping`, `settings/nutrition` | ui-coach | recipes, one recipe, the week's shopping list, «Tu alimentación» (§36) |
 | `friends/add` | ui-together | search username, share invite (modal) |
 | `friends/[id]` (`?week`) | ui-together | full week compare + huecos + oportunidades |
 | `joint/new` (`?friendId&friendIds&date&sport&startTime&durationMin&fromWorkoutId&title&intensity&location&open`) | ui-together | propose quedada (modal) |
@@ -310,7 +315,7 @@ of the tabs), never `router.push`, which would stack a second tab navigator. Fiv
 | `settings/profile` | ui-account | name, username, level, sports, thresholds, coach notes |
 | `settings/availability` | ui-account | weekly hours, rest/long/pool days, windows |
 | `settings/training` | ui-account | **Tu forma de entrenar**: sessions per sport, preferred days, long ride/run days, intensity model, fixed weekly sessions |
-| `settings/context` | ui-account | **Tu contexto**: the coach's guided interview (sport, studies/work, habits; resumable, editable rows) + «¿Algo más que deba saber?» |
+| `settings/context` | ui-account | **Tu contexto**: what the athlete told the coach (purpose, level, aim and days a week, sport, studies/work, habits), row by row and editable; «Contestar lo que falta» runs the optional questions + «¿Algo más que deba saber?» |
 | `settings/notifications` | ui-account | **Notificaciones** prefs (stored in profile) |
 | `settings/integrations` | ui-account | Garmin Personal API, Apple Salud, Calendario |
 | `settings/claude` | ui-account | "Conecta tu Claude" (MCP URL generator + guide) |
@@ -379,9 +384,12 @@ username `u` + 8 hex chars and display_name from email local part / `raw_user_me
 | `list_feed(p_limit int default 30)` | `table(id, actor_id, actor_username, actor_display_name, actor_avatar_url, actor_sports, type, payload, created_at, kudos_count, has_kudoed)` | Own + friends' events. |
 | `toggle_kudos(p_event_id uuid)` | `boolean` (now kudoed?) | Event must be visible. Kept for installed builds: a kudos is the 'clap' sticker (§31). |
 | `react_to_event(p_event_id uuid, p_sticker text default null)` | `text` (sticker left, null = none) | §31. One sticker per person and event; null or the same sticker removes it. |
+| `feed_page`, `get_feed_post`, `like_event`, `set_event_reaction`, `*_event_comment`, `set_post_photo`, `get_feed_photo`… | | §38: the whole social feed of the app. `list_feed`, `toggle_kudos` and `react_to_event` stay only for installed builds. |
 | `set_workout_score(p_workout_id uuid, p_score int)` | `void` | §31. Merges `score` into `completed` of the caller's completed workout. |
-| `get_feed_activity(p_event_id uuid)` | `jsonb` | §31. A completed session of the feed with its numbers; null when not visible. `route` (§32) only for the athlete and for a `full` friend. |
-| `week_standings(p_week_start date, p_weeks int default 1)` | `table(user_id, username, display_name, avatar_url, sports, week_start, planned, completed, excused, excused_days, avg_score)` | §31. Caller + friends who are not 'busy'; counts only. |
+| `get_feed_activity(p_event_id uuid)` | `jsonb` | §31. A completed session of the feed with its numbers; null when not visible. `route` (§32) only for the athlete and for a `full` friend. `streams` and `heart` (§37): the same, and the heart rate only when the athlete shares it. |
+| `get_workout_streams(p_workout_id uuid)` | `jsonb` | §37. `{streams, heart, sameRoute}` of the caller's own session; null without series. |
+| `save_workout_heart(p_workout_id uuid, p_step_s int, p_heart jsonb)` | `boolean` | §37. The heart rate the iPhone reads from Apple Salud for the caller's session; never replaces what a watch file brought (false). |
+| `week_standings(p_week_start date, p_weeks int default 1)` | `table(user_id, username, display_name, avatar_url, sports, week_start, planned, completed, excused, excused_days, avg_score)` | §31. Caller + friends who are not 'busy'; counts only; `excused` and `excused_days` only on the caller's own rows (0 for friends). |
 | `register_push_token(p_token text, p_platform text)` | `void` | Upsert, reassign token to caller. |
 | `mark_notifications_read(p_ids uuid[] default null)` | `void` | null = all. |
 | `create_personal_token(p_scope text, p_label text)` | `jsonb {id, secret, prefix}` | secret = `'rb_' \|\| 64 hex chars` from two `gen_random_uuid()`; stores `encode(sha256(convert_to(secret,'UTF8')),'hex')`; prefix = first 10 chars; max 5 active per scope. |
@@ -647,7 +655,7 @@ The product contract is `docs/V2.md`; this section lists what changed in the arc
   aloud), `/talk` (fullScreenModal), `/meal` (`?source=camera|library|text`). `/coach` only redirects to
   `/talk` (prefill only).
 - **Onboarding** (`features/onboarding`): forced, resumable step machine (bienvenida → objetivo → Garmin →
-  Claude → calendario → informe → plan). The v2 migration resets `profiles.onboarded_at`, so existing users
+  Claude → calendario → informe → sobre ti (§34) → plan). The v2 migration resets `profiles.onboarded_at`, so existing users
   go through it once. Claude counts as connected when the `mcp` token created there has `lastUsedAt`.
 - **In-app AI is ON** (`env.aiCoachEnabled`, `EXPO_PUBLIC_AI_COACH=0` disables) and costs nothing: the
   `coach`, `briefing` and `meal` functions use **Cloudflare Workers AI** through `cloudflare/ai` (see V2 §3,
@@ -730,8 +738,8 @@ The product contract is `docs/V4.md`; this section lists what changed in the arc
 - **COROS.** `profiles.watch_brand` (`garmin | coros`, null = Garmin). COROS has no personal API: data comes
   from Apple Salud on the iPhone (HealthKit importer, `source 'healthkit'`) and, optionally, from the athlete's
   Claude with the official COROS connector writing through our MCP (`log_daily_metrics` `source 'coros'`).
-  Metrics merge priority everywhere: garmin > coros > healthkit > manual. Onboarding step 3 is "Tu reloj"
-  (id still `garmin` for saved progress); `/settings/coros` is the full guide. `get_plan_for_device` is
+  Metrics merge priority everywhere: garmin > coros > healthkit > manual. The onboarding connects any
+  watch through Apple Salud (§46); `/settings/coros` is the full guide. `get_plan_for_device` is
   device-neutral (Garmin JSON + provider-neutral steps Claude can push to the COROS calendar).
 - **Deploy order:** `supabase db push` (`20261109000100_coach_v4.sql`, then `20261109000900_week_plans_platform.sql`)
   before deploying the edge functions or shipping the app.
@@ -840,8 +848,8 @@ Weather is a **separate layer that proposes changes to an existing week**; the p
 without the athlete reviewing a proposal.
 
 - **City, never the device location.** `profiles.weather_place / weather_lat / weather_lon` (all three or
-  none, client-updatable; `Profile.weatherPlace`). Picked in *Tú › Entrenamiento › Tu ciudad para el
-  tiempo* (`/settings/weather`, `WeatherPlaceSettings`): one search per tap on *Buscar*, never while typing.
+  none, client-updatable; `Profile.weatherPlace`). Nothing to switch on: it follows the cities of *Tú › Sitios y
+  tiempo* (`features/weather/useCityWeather.ts`, §35); one search per finished name, never while typing.
   (The old Plan hint for athletes without a city, `WeatherPlaceHint`, was removed in the 2026-12 redesign.)
 - **Providers (free, allowed in a free App Store app).** Forecast: **MET Norway Locationforecast 2.0**
   (`compact`; NLOD 2.0 / CC BY 4.0: credit «Datos del tiempo: MET Norway», linking to the licence, wherever a
@@ -897,8 +905,8 @@ Found with an evaluation harness (`planWeek` for realistic athletes, automatic a
 tests in `src/domain/__tests__/plannerRealistic.test.ts`.
 
 - **Habitual volume (automatic availability only).** Mirrored `season.ts`: `habitualWeeklyMinutes(recent)` (average
-  of the recent weeks, null with < 2 or all zero), `habitualFloorMinutes(info, weeklyHours, recent, plan?)` and
-  `weekMinutesFor({ weeklyHours, info, auto, recentWeeklyMinutes, plan })`. A normal prep/base/build week never asks
+  of the recent weeks, null with < 2 or all zero), `habitualFloorMinutes(info, weeklyHours, recent, plan?, minMinutes?)` and
+  `weekMinutesFor({ weeklyHours, info, auto, recentWeeklyMinutes, plan, minMinutes })` (`minMinutes`: §34). A normal prep/base/build week never asks
   for less than the habitual volume, a descarga never for less than `HABITUAL_RECOVERY_SHARE` (60 %) of it; both are
   capped by the automatic peak hours, and the planner's ramp cap still applies on top. No floor for taper, race and
   post-race weeks, a «Semana libre» or a week with explicit minutes. The planner uses the 4 weeks before the current
@@ -950,20 +958,23 @@ every field by `trainingPrefsSchema` in `validation.ts`). Mirrored `domain/train
 
 ## 23. «Tu contexto»: the coach gets to know the athlete (2026-11-27)
 
-Tú › Entrenamiento › **Tu contexto** (`settings/context`, `features/context/*`) and a pending item on Hoy («Cuéntale al
-coach cómo eres: 3 min», also what a new athlete sees after onboarding; the cross sets `promptDismissed`). Stored in
+Tú › Entrenamiento › **Tu contexto** (`settings/context`, `features/context/*`); since 2026-12-22 also a step of the
+onboarding and a full-screen prompt until the required questions are answered (§34), instead of the card on Hoy. Stored in
 `profiles.athlete_context jsonb` (null = nothing told; `20261128000900_athlete_context.sql`: own row, outline + 8 KB
 checked by the database, every field by `athleteContextSchema`). Mirrored `domain/athleteContext.ts`
 (`parseAthleteContext`, the planner hints and `athleteContextSummary`).
 
 - **Guided interview** (`interviewModel.ts`, deterministic and free): one question at a time with chips (and an
-  optional text for injuries and races), «Saltar» everywhere, saved after every answer (`answered` makes it
-  resumable), ~15 questions. Deporte: per sport (only the athlete's) background («Empiezo ahora», «1-2 años», «Varios
-  años», «Desde pequeño») and goal («Mantener», «Mejorar un poco», «Mejorar mucho»); injuries; previous races.
+  optional text for injuries and races), saved after every answer (`answered` makes it resumable), ~15 questions. The
+  `required` ones are asked at the start and have no «Saltar» (§34); the rest are optional and only here.
+  Deporte: per sport (only the athlete's) background («Empiezo ahora», «1-2 años», «Varios
+  años», «Desde pequeño») and goal («Mantener», «Mejorar un poco», «Mejorar mucho»; by sport only to prepare a race or
+  improve, §34); injuries; previous races.
   Estudios/trabajo: occupation, load, typical schedule, exam periods (students) and «épocas con menos tiempo» with
   dates. Hábitos: breakfast/lunch/dinner, wake-up/bed on weekdays (prefilled from the watch's nights,
-  `watchSleepTimes`), whether weekends change (then weekend times), preferred time to train. Once finished the
-  screen shows the summary by section; each row reopens its question (and the follow-ups it opens).
+  `watchSleepTimes`), whether weekends change (then weekend times), preferred time to train. With the
+  required ones answered the screen is the summary by section: each row reopens its question (and the follow-ups it
+  opens), and «Contestar lo que falta» runs the optional ones in a row.
 - **Periods** become life events (`useContextSave`): exams → kind `exam` (severity 2: −30 % week, no series the day
   before or on exam days), «menos tiempo» → kind `work` (severity 2); the event id is kept in the period, removing
   the period deletes it.
@@ -978,7 +989,8 @@ checked by the database, every field by `athleteContextSchema`). Mirrored `domai
   ×0.95, alta ×0.88, studying and working −4 %, never below ×0.85; manual hours untouched). On days without
   training windows the week model uses the waking day (`wakingDayOn`: wake-up +30', bed −60', weekend times apart),
   keeps meals free (`mealRanges`: breakfast 30', lunch and dinner 75') and placement prefers the athlete's time of
-  day (`preferredTime` on `DayState`, other anchors +180'). The week summary adds «Según tu contexto: …».
+  day (`preferredTime` on `DayState`, other anchors +180'). The week summary adds «Según tu contexto: …». Days a week,
+  aim and level: §34.
 - **Coach, briefing and Claude**: `athlete-view.ts` `athleteContextView` → `athlete.context` in the planning context
   (MCP `get_planning_context`, the AI coach): «sin contar» or `{ how, summary, sportFocus, periods }`; the briefing's
   `athlete.context` is the summary line. Deploy the migration before the functions (they select the column).
@@ -986,8 +998,8 @@ checked by the database, every field by `athleteContextSchema`). Mirrored `domai
 ## 24. «Mis sitios», the Sunday/Wednesday questions and «¿Sales con alguien?» (2026-11-27)
 
 Migration `20261128000800_week_questions_places.sql`: `profiles.places` and `profiles.week_questions` (jsonb, own row
-only, outline + size checked; PGlite tests `supabase/tests/week-questions-places.test.ts`). App only for now: the edge
-functions do not read them.
+only, outline + size checked; PGlite tests `supabase/tests/week-questions-places.test.ts`). Which city counts each day,
+the two switches and what the server reads: §35.
 
 - **Mis sitios** (Tú › Entrenamiento › Mis sitios, `domain/places.ts`): main city + optional city of the weekends away,
   each with bici de carretera / rodillo / piscina / gimnasio. The athlete is at home every day except Saturday and
@@ -1176,7 +1188,7 @@ Migration `20261222000100_score_stickers_league.sql` (deploy before the app). Te
 - **Nota (0–100) of a session against its plan** — `domain/score.ts` `workoutScore`: half duration (full between 80 % and 120 % of the plan, 0 at 40 % / 160 %), half execution from the coach's verdict (`review.ts`: on plan 100, easier 80, nothing logged 80, harder 60). Only planned sessions; doing more is never rewarded. The athlete's own app computes it (`integrations/effects/useScoreSync.ts`, this week and the last, whenever the stored value differs) and stores it with `set_workout_score` in `completed.score`. `list_feed` adds it to `workout_completed` payloads at read time (`payload.score`), so a later RPE or re-sync updates the feed. Known limit: no nota until the athlete's app has seen the session.
 - **Stickers** — `kudos.sticker` (`clap | fire | strong | rocket | laugh | crown`), one per person and event; `list_feed` returns `my_sticker` and `reactions` (count per sticker). A fixed set: nothing to moderate. The notification stays «te ha dado kudos», on the first reaction only.
 - **Weekly league** — `week_standings` returns counts per athlete and week (planned sessions without rest days or unplanned activities, completed, `excused` = not done on a day with an injury or illness logged, `excused_days`, mean nota). `domain/score.ts` `buildLeague` turns them into: points = 50 × done/due + 35 × mean nota + 15 × min(1, done/5), where due = planned − excused; a minimum of 3 sessions to be ranked (`short` otherwise, `excused` when injured or ill: listed last, never penalised); streak of weeks with ≥ 80 % of the plan (an excused week freezes it, one miss every 4 weeks is forgiven); delta against the athlete's own previous 4 weeks; rotating awards (most constant, best execution, most improved) only when one person stands out. Everything is relative to the own plan, so a 3-session plan competes with a 9-session one. Constants: `LEAGUE`.
-- **Where it shows** — only on Mondays: `/ranking` (`app/ranking.tsx`, full-screen modal) with a podium (`features/social/Podium.tsx`, medals, revealed from third to first; `podiumOf` in `leagueModel.ts`) and, when I am not on it, my own row under it (`myPlaceLine`, never «último»). It opens by itself the first time the athlete is on Hoy on a Monday (`useMondayRanking`, once per week via `features/today/pendingFlags.ts`, after the morning ritual, needs a friend in the league), from the Monday 09:00 local notification (`weekly_ranking`, only with friends and `notificationPrefs.social`) and from a row in Juntos that exists only that day.
+- **Where it shows** — only on Mondays: `/ranking` (`app/ranking.tsx`, full-screen modal) with a podium (`features/social/Podium.tsx`, medals, revealed from third to first; `podiumOf` in `leagueModel.ts`) and, when I am not on it, my own row under it (`myPlaceLine`, never «último»). Only my own row says why a week has no points: a friend who was injured or ill and one who did not reach the minimum read the same, «Esta semana no cuenta» (`leagueRow`). `week_standings` does not send it either (`20261226000900_league_injury_privacy.sql`): a friend's sessions missed on those days are left out of `planned`, and `excused` and `excused_days` are 0 except on the caller's own rows. Same points; a friend's streak is not frozen by those weeks, so it can read shorter than on their own phone. It opens by itself the first time the athlete is on Hoy on a Monday (`useMondayRanking`, once per week via `features/today/pendingFlags.ts`, after the morning ritual, needs a friend in the league), from the Monday 09:00 local notification (`weekly_ranking`, only with friends and `notificationPrefs.social`) and from a row in Juntos that exists only that day.
 - **A feed session, opened** — a completed session of the feed is tappable: my own opens `/workout/[id]`, a friend's `/activity/[id]` with the numbers of `get_feed_activity` (everything numeric in `completed` for a `full` friend, only duration, distance and nota for `summary`, never notes). The map of the route is §32. The nota also shows next to the verdict on the athlete's own session (`workoutVerdict`).
 - **Injury follow-up** — `domain/injuryCheck.ts`: every 3 days while an `injury` life event lasts, and on its last day, Hoy asks «¿Sigues con la lesión?» (`features/events/InjuryCheckCard.tsx`). «Ya estoy bien» ends it yesterday; «3 días / 1 semana / 2 semanas más» moves its end date; then `replanForEvent` runs with the updated event and opens the proposal to review (never applied by itself).
 
@@ -1185,9 +1197,10 @@ Migration `20261222000100_score_stickers_league.sql` (deploy before the app). Te
 Migration `20261222000200_workout_routes.sql` (deploy before the `garmin` function and the app). Tests: `supabase/functions/_shared/garmin/route.test.ts`, `supabase/tests/league.test.ts` (privacy), `src/domain/__tests__/route.test.ts`.
 
 - **Source** — the Garmin activity file the sync already downloads for the per-second metrics (`garmin/analysis.ts`): `fit.ts` now also reads `position_lat` / `position_long` of each `record`. So only bike and run sessions of ≥ 20 min synced from Garmin after this change get a route (the file is downloaded once, `completed.analyzedAt`). Apple Salud and COROS give none yet: the HealthKit route needs a native query and a new build, the COROS connector only returns summaries.
-- **Storage** — `garmin/route.ts` `routeFromSamples`: Douglas-Peucker (8 m, doubled until ≤ 1000 points) and Google's encoded polyline (5 decimals), a few hundred bytes to a few KB. It goes to the table `workout_routes` (`workout_id` PK, cascade), never into `workouts.completed`, so plan reads do not grow. Two columns: `polyline` (the whole track) and `shared_polyline` (without the points inside 200 m of the start and of the end: home), null when nothing is left. A session indoors, without fix or that never moves 200 m has no row.
+- **Storage** — `garmin/route.ts` `routeFromSamples`: Douglas-Peucker (8 m, doubled until ≤ 1000 points) and Google's encoded polyline (5 decimals), a few hundred bytes to a few KB. It goes to the table `workout_routes` (`workout_id` PK, cascade), never into `workouts.completed`, so plan reads do not grow. Two columns: `polyline` (the whole track) and `shared_polyline` (without the surroundings of the start and of the end: home; at least 200 m, see §37), null when nothing is left. A session indoors, without fix or that never moves 200 m has no row.
 - **Privacy** — RLS: only the athlete selects their rows, only the service role writes. Friends go through `get_feed_activity`, which returns `route` = `polyline` to the athlete, `shared_polyline` to a friend when the athlete's visibility is `full`, nothing for `summary` / `busy`.
-- **Drawing** — `src/domain/route.ts` (`decodePolyline`, `routeDrawing`: Web Mercator, north up, the track fitted in the box plus the z/x/y tiles behind it, drawn between half and full size so the map stays sharp) and `features/workouts/RouteMap.tsx`: OpenStreetMap tiles as plain `Image`s with the trace on top (`react-native-svg`, the sport's `deep` colour over a white casing, hollow dot at the start and filled at the end), above the numbers in `/activity/[id]` and under the hero in `/workout/[id]` (`useWorkoutRoute` → `Repository.getWorkoutRoute`). A still image like the map of a feed card: no map library, no native module, no key, no cost, the same on iOS and web; ≤ 12 tiles per map. Offline the trace stays on a plain background.
+- **Drawing on iOS** — `features/workouts/RouteMap.ios.tsx`: Apple Maps through `expo-maps` (`AppleMaps.View`: free, no key, no config plugin, follows light / dark, the athlete can move and zoom it) with the track as a polyline in the sport's colour and a flag at the start and at the end. The camera comes from `domain/route.ts` `routeCamera` (centre + zoom; expo-maps has no fit-to-bounds). `expo-maps` is pinned to **58.0.10**: 58.0.11 is prebuilt against a newer `expo-modules-core` and fails `scripts/ios/check-prebuilt-abi.mjs` (it would close the app at launch). Needs iOS 17 (SwiftUI Map): an older iPhone gets the still map below. A native module: only in a new build, never over the air. No location permission is asked (`isMyLocationEnabled: false`, plugin not added).
+- **Drawing elsewhere (web, iOS < 17)** — `RouteMap.tsx` → `RouteMapStatic.tsx` with `routeDrawing` (Web Mercator, north up, the track fitted in the box plus the z/x/y tiles behind it, drawn between half and full size so the map stays sharp): OpenStreetMap tiles as plain `Image`s with the trace on top (`react-native-svg`). A still image; ≤ 12 tiles per map. Offline the trace stays on a plain background. Both versions sit above the numbers in `/activity/[id]` and under the hero in `/workout/[id]` (`useWorkoutRoute` → `Repository.getWorkoutRoute`).
 - **Tiles** — `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, straight from the device, with «© OpenStreetMap» on the map and an app `User-Agent` (their tile usage policy: attribution, identification, no bulk download; there is no SLA, so heavy use would need another provider). The device's IP and the area requested reach the OpenStreetMap Foundation: declared in `docs/PRIVACY.md`.
 - **Demo** — `data/demo/socialOps.ts` `demoRouteFor`: every completed run or ride shows the same example loop.
 
@@ -1201,3 +1214,403 @@ Migration `20261222000200_workout_routes.sql` (deploy before the `garmin` functi
 - Repository, GitHub Pages URLs, Supabase project and applied migrations.
 
 The device calendar "Road to Ironman" is still recognised as ours (`integrations/calendar/trainingCalendarTitle.ts`) and renamed on the next sync. Athletes who connected Claude before keep the old connector name; the MCP instructions say both are the same.
+
+## 34. What the app is for, and «Sobre ti» until it is answered (2026-12-22)
+
+No migration: `purpose`, `aim` and `days` are new keys of `profiles.athlete_context` (§23; the database checks the outline and the size, not every key) and the level is `profiles.level`. Deploy the functions so that the coach, the briefing and Claude read them.
+
+- **Purpose** (`AppPurpose`, `PURPOSES` in `domain/athleteContext.ts`): «Preparar una carrera», «Mejorar mi nivel», «Ponerme en forma», «Volver tras una lesión o un parón», «Complementar otro deporte», «Entrenar con amigos». One answer, first question of the interview. `athleteContextSummary` opens with «usa la app para …». It decides which questions come next; the plan follows the answers to those, not the purpose itself.
+- **Level, aim and days** — right after the purpose. «¿Qué nivel tienes ahora?» is saved in `profile.level` (the same as Tú › Perfil). «¿Cuánto quieres mejorar?» (`aim`: «Mantener», «Mejorar un poco», «Mejorar mucho») is asked once, or sport by sport (`<sport>_goal`) to prepare a race or improve and when it was already told that way. «¿Cuántos días a la semana quieres entrenar?» (`days`): 2 to 6, or «Decide tú» (null).
+- **What is asked at the start** — only what changes the first plan (`required` in `interviewModel.ts`): purpose, level, aim (not for a race or to improve: there it is told by sport, optional), days, injuries and time of day. One question per screen, one tap each, and no «Saltar»: every one has a neutral answer («Decide tú», «Ninguna», «Me da igual») and the app works the same with «Ahora no». The rest of the interview is optional, in Tú › Sobre ti (§23), and never opens by itself. A new question goes there.
+- **Onboarding** — the goal step asks the purpose and the sports. For «Preparar una carrera» the race form opens with «Añadir carrera (opcional)» (already open when a race is saved) and may be left blank (`knowsRace` in `goalModel.ts`): it is added any day in Plan › Temporada or Juntos › Mis carreras. The step «Sobre ti» (`steps/ContextStep.tsx`) runs the required questions before the plan, which uses the answers; «Atrás» goes back one question (`reopenLast`). Short path: welcome → goal → context → plan, 7 or 8 screens in all. Guided path: after the connections.
+- **Every entry until answered** — `features/context/useContextPrompt.ts` (mounted by Hoy) opens `/about-you` full screen 750 ms after the app is opened or comes back from the background, over any tab and never over another screen; the morning check-in waits behind it. «Ahora no» puts it off to the next entry (in memory: nothing is stored) and a swipe does not close it. Only the required questions open it. Athletes who finished the interview before this change are asked only what is new: purpose, level, aim (unless they told it by sport) and days. It replaces the card on Hoy and in Avisos: `promptDismissed` is gone and is ignored in the rows that still carry it.
+- **One interview, three places** — `ContextFlow` (`features/context/ContextScreen.tsx`) serves `settings/context` (summary, editable rows, optional questions and closing chat), the onboarding step and `/about-you` (both with `onDone`: only the required questions left, the question as the screen title, and the last answer waits for the save because the first plan reads it).
+- **Hours by days and aim** — `autoVolume(ctx)`: the automatic hours × days/6 × aim (mantener 0.8, mejorar un poco 0.9, mejorar mucho 1), and never less than 45' for each of the first three days (`minMinutes`, also in a descarga). `weeklyHoursFor`/`weekMinutesFor` apply it, so the planner, Plan › Temporada, the week view and the server show the same number. Manual hours stay as they are. Reference for a load week without a race, 3 days and no aim told: 2.3 h beginner, 3.2 h intermediate, 3.9 h advanced.
+- **Days in the rules planner** (`__tests__/trainingDays.test.ts`) — `days` is a maximum. `fitToDays` (allocation): one session per day, and up to two only when the week averages more than an hour a day; with more sports than days they take turns (the least trained lately first); strength shares a day and gives way when it would leave a sport under 30'. `trainingDays` (placement): no new day beyond the maximum, every day used before one is doubled, and days spread out. Sessions done or already there count, a missed one does not, and a started week gets its part. The race and its last easy sessions take their days first, and a race is never dropped. Strength as the only sport: the chosen days, or 3 sessions, instead of one of 30'.
+- **Days in the coach and Claude** — `phase.maxDays` in the planning context, the availability line of the dossier and the `too_many_days` warning of `checkPlan` (`docs/COACH.md` §4.2 and §4.9).
+- **Known limits** — moving a session because of rain (`weatherPlan.ts`) or because it was missed (`findMoveTarget`) does not count days; the athlete accepts each of those changes.
+
+## 35. Cities by day, maximums, my races and the profile photo (2026-12-23)
+
+Deploy `20261223000100_profile_photo.sql` and `20261223000200_week_answers_kept.sql`, then the functions, then the app.
+
+- **Where the athlete is** (`domain/whereabouts.ts`, mirrored): the city chosen on Hoy (`places.here = { key, since }`)
+  → the weekend answer → the main city. With the Wednesday question on, a choice lasts until that Friday or that
+  Sunday; with it off, until it is changed. `cityOn` gives the forecast city, `placeRestrictionOn` the sports that
+  cannot be trained (`gear.run` is new; absent = yes).
+- **Weather by itself**: `useCityWeather` locates the cities without coordinates and keeps `weatherPlace` on today's
+  city. The server (`weather/service.ts` › `hoursByCity`) gives each day the forecast of its city; a city that fails
+  leaves its days empty, never with the other one's weather.
+- **Two questions, two switches**: `week_questions.enabled` = Sunday, `weekend` = Wednesday (absent = same as `enabled`).
+  `answersFor` only gives the answers of the question that is on.
+- **Proposals**: the Wednesday answer and `CityPicker` (Hoy) run `usePlacesReplan` over the next seven days; the new
+  proposal replaces the previous one of its kind and the picker opens it. A quedada that does not fit is only told.
+- **Maximums**: manual hours are the most of a week (`weekMinutesFor`, `computeBudget`; minutes set for that very week may
+  go over). `availability.dayMaxMin` (`domain/dayCap.ts`, both modes) is `DayState.dayCapMin` for the planner and
+  `fitsDayCap` for the moves (re-planner and weather); a race ignores it. The suggestion is a quarter of what the usual
+  day leaves free between 07:00 and 22:00 [H].
+- **Coach and Claude**: `dayLimits` in the planning context (city, sports, only trainer, maximum), «LÍMITES POR DÍA» in the
+  dossier, and the warnings `sport_unavailable`, `day_too_long` and `week_over_max` of `checkPlan`. The first one always
+  blocks a change; the maximums only a week the coach plans (in the chat the athlete may be asking for it). The prompt is
+  the same.
+- **«¿Menos tiempo?»** asks first about the exam dates already told; changing those dates removes the period and opens the
+  question again.
+- **Profile photo**: a 160 px JPEG as a data URL in `profiles.avatar_url` (≤ 20 000 characters), so every RPC that returns the
+  profile already carries it. `Avatar` never loads a remote address.
+
+## 36. Food next to training (2026-12-23)
+
+Migration `20261224000100_nutrition.sql` (deploy before the functions and the app). Tests: `supabase/tests/nutrition.test.ts`,
+`domain/__tests__/{nutritionPlan,recipes}.test.ts`, `features/meal/__tests__/mealQueue.test.ts`, `features/food/__tests__/foodScreens.test.tsx`.
+
+- **A photo and nothing else** — `useMealFlow` keeps the photo on the phone (`keepMealPhoto`), queues it (`features/meal/mealQueue.ts`,
+  AsyncStorage, per account) and closes the screen. `integrations/effects/useMealQueue.ts` analyses and saves one at a time, on start,
+  on coming back to the app and on a timer. The photo id is the row id, so a lost answer never saves a meal twice. Without connection or AI quota
+  the photo waits; a photo without food, or one that keeps failing, stays in `/nutrition` to be written by hand. A low-confidence
+  estimate is saved with `needs_review` («Por revisar»), and opening it offers half, one, one and a half and double portions. The AI permission is asked before the first photo.
+- **Usual meals** — `frequentMeals.ts`: the same meal twice in the last weeks (compared by word stems: the AI never words it twice alike) is offered as a row that logs it again. No AI.
+- **The day's range** — `domain/nutritionTargets.ts` (mirrored): carbohydrate and protein per kg from the hardest thing of the day
+  (`FUEL_LEVELS`), shown as a range. It is guidance for healthy adults, not a weight-loss
+  plan, and on the longest days it can still fall short of what was spent. Race day has its own minimum. Without a weight there is no target.
+- **Recipes** — `domain/{foods,recipes}.ts`: a catalogue written by us, macros and allergens summed from each food. `recipeMatch.ts`
+  filters by diet, allergens and dislikes and ranks by what the athlete usually eats and by the day. Foods that usually carry an allergen
+  in shops (muesli, stock, bread, hummus) are marked with it. The app always says to read the label.
+- **Menu and shopping** — `domain/menuPlan.ts`, stored in `meal_plans` (one row per week). Pressing «Preparar» is the opt-in and it is
+  not offered until «Tu alimentación» is saved. Each day keeps the level it was built for: when training or weight changes, `outdatedDays` offers
+  «Ajustar» and touches only those days. An allergy added later hides the unsafe dishes at once (`fitPlan`) in Menu, Compra and Hoy.
+- **Coach and Claude** — diet and allergies are in every dossier when there is something to respect; weight, targets and meals only
+  when the question is about eating (`food` topic in `coach/topics.ts`). `get_planning_context` always includes `food`. Prompts are unchanged.
+- **Privacy** — `nutrition_profiles` and `meal_plans` are own-row only; nothing goes to friends or to the feed. `docs/PRIVACY.md`.
+- **AI cost** — only photos and free text use the AI; `MEAL_DAILY_LIMIT` went from 40 to 15 per person and day because the free quota is shared.
+
+## 37. A finished session, whole (2026-12-24)
+
+Migration `20261226000100_workout_streams.sql` (deploy it first, then the `garmin` and `coros` functions, then the app). What Strava shows and what
+we do with each item: `docs/research/06-strava-actividad.md`. Tests: `domain/__tests__/activityStreams.test.ts`,
+`_shared/garmin/{fit,garmin,route}.test.ts`, `_shared/coros/coros.test.ts`, `supabase/tests/workout-streams.test.ts`, `features/activity/__tests__`,
+`features/social/__tests__/ActivityScreen.test.tsx`.
+
+- **One builder** — `domain/activityStreams.ts` (mirrored) `buildActivityStreams({sport, file, thresholds})` turns the samples of a file into
+  `{streams, heart}`: series of ≤ 360 points, totals, zones, splits (1 km; bike 5 km; swim 100 m), the laps of the watch, best efforts,
+  best powers, climbs and gym sets. Everything that comes from the heart rate is in `heart` and nowhere else: not sharing it is leaving out one column.
+- **Rules worth knowing** — pace is distance over *moving* time, best efforts are by the clock (both as Strava). A pause is a hole longer than 5 s in
+  the samples in which the distance did not go on at a moving pace (a watch with «smart recording» writes less often), or the watch standing still.
+  A swim best effort never goes through a rest of 10 s or more. Pace on the flat: Minetti's cost of the slope. Climb: ≥ 500 m, ≥ 35 m up and ≥ 3 %; its category
+  is length × gradient with Strava's limits, from 80 m of height. A pool length the watch counted twice (under 0.6 × the median time) gives no best
+  effort nor strokes. A jump of altitude during a pause is no climb. A gym file with one set for the whole session has no table, and an exercise the
+  watch only guesses has no name.
+- **Garmin** — the file is now downloaded for every sport of ≥ 5 min (before: bike and run of ≥ 20), 120 days back and 4 per sync, newest first. `completed.streamsAt`
+  marks a session as read. History fills up by itself, 4 sessions per sync. A file that fails is asked for
+  again after all the others (`completed.streamsTries`): it never holds up the queue. A copy that Apple Salud brought first gives way to the watch's activity.
+- **COROS** — the official connector gives the FIT file of each session (`downloadActivityFitFiles`, 50 per person and 24 h) and COROS asks for it
+  to be downloaded only when the person agrees: `profiles.coros_files`, off by default, switched on by connecting and changed in Tú › Reloj › COROS
+  («Recorrido y gráficas»). The shape of the answer is not documented: the reader takes any of the usual ones, and it is **not tested against a real account**.
+  An answer without a file is an error to try again, never «this session has no file», and the log says its shape (keys and types, no values).
+- **Apple Salud** — only the heart rate, with the permission the app already has (`integrations/health/heart.ts`, `save_workout_heart`).
+- **Storage** — `workout_streams` (`streams`, `heart`, `bests`, and `external_id`: a session linked to another activity later does not show them; no client access, ≤ 128 KB and ≤ 32 KB by check; up to 15 KB in real files). Places («1.º de 12») are
+  computed on reading, among the sessions of that sport *up to that day*. `workout_routes.waypoints` (9 positions) finds the same route on other days.
+- **Privacy** — `get_feed_activity`: `summary` gets no series; `full` gets them; the heart rate (series, zones, mean, maximum, drift, decoupling) needs
+  `full` *and* `profiles.share_heart_rate` `= true`. The column is null until the athlete answers, existing accounts included, and
+  null shares nothing (`share_heart_rate_at` keeps when it was answered): consent is a yes, and the rule lives in the server. It is checked on every read, so the answer also covers old sessions.
+  The app asks once per device (`/heart-rate`, `features/account/useHeartRatePrompt.ts`): 2.4 s after an entry in which nothing else has opened over Hoy, with
+  «Sobre ti» answered, never on a Monday (ranking) nor in the 10 minutes after signing up. «Sí» and «No» look the same; closing it leaves it unanswered.
+  Later it is changed in Tú › Perfil y zonas › «Compartir mi pulso». `score`, `tss` and `kcal` can depend on the heart rate in part and
+  stay with it off (the policy says so). A friend never gets the bounds of the zones, W/kg nor the other
+  times over the route. The series plus the seconds per zone allow an estimate of the bounds: `docs/PRIVACY.md` says so.
+  **Any new place that shows heart rate to a friend must check that `share_heart_rate` is true.**
+- **Screens** — `features/activity/ActivityBody.tsx` draws both `/activity/[id]` (friend) and `/workout/[id]` (own, `OwnActivity.tsx`): figures, map (line by
+  heart rate, pace, power, height, gradient or time; own screen), one card per series read all at once with a finger, tables that point at the map and the charts when tapped,
+  power curve and 25 W bands. Models without React: `streamModel`, `mapModel`, `tableModel`, `powerModel`, `zoneModel`.
+- **Home** — the hidden circle at each end of a friend's track is centred on a fixed square of ≈ 200 m, not on the door: around the door itself, the edge of
+  the hole gave the door away with one or two sessions. At least 200 m stay hidden from any point of the square. Tracks saved before are trimmed again when their file is read.
+- **Demo** — `data/demo/streams.ts` writes a synthetic file per completed session and runs the same builder.
+
+## 38. Social feed (2026-12-24)
+
+Migrations `20261226000200_social_feed.sql` and `20261226000210_social_feed_platform.sql` (the cron job `rti-photo-purge`, 03:20). Deploy both before the app;
+no function changes. Tests: `supabase/tests/social-feed.test.ts`, `src/data/__tests__/demoFeed.test.ts`, `features/social/__tests__/postModel.test.ts`,
+`features/together/__tests__/screens.test.tsx`. Why each thing is in or out: `docs/research/07-feed-social.md`.
+
+**Server** (tables have no client access: only `security definer` RPCs)
+
+| What | How |
+|---|---|
+| Feed | `feed_page(p_before, p_before_id, p_limit, p_sport)`: my posts and my friends', newest first, keyset pages. `get_feed_post(event \| workout \| race)` for one. Same visibility rules as `list_feed`; people outside my friends keep their name and lose their photo |
+| Quedada | A `joint_completed` post stands for the individual ones, with everyone's numbers in `sessions`. The map only when **every** participant shares `full` (`private.joint_shares_route`; whoever declined counts, and without the quedada there is no map), and always `shared_polyline`; the same on the individual post of a quedada. Likes, reactions and comments on the individual posts stay on them: they are not carried over to the shared one |
+| Like | `activity_likes`, `like_event(p_event_id, p_liked)`. Apart from the reaction. Not on my own post, except a quedada |
+| Reaction | `kudos` as before (one per person and post) plus `photo_id`. `set_event_reaction` takes a sticker, a saved face or a photo taken now (`instant`) |
+| Photos | `feed_photos`: JPEG bytes in Postgres, `saved` (one per sticker, until replaced or deleted), `instant` and `post` (30 days). Faces ≤ 45 kB and 400 px, sessions ≤ 200 kB and 1100 px (read from the JPEG header). Per person: 30 faces and 10 sessions a day (`feed_usage`, deleting gives none back), 20 MB in all. `get_feed_photo` gives one to the owner and their friends only; the client asks for each once |
+| Comments | `activity_comments` (≤ 500 characters, flat), likes, delete mine or any on my post. `@usuario` tells that person, if they can see the post; five at most. 100 comments a day |
+| Notifications | Type `kudos` / `joint_comment` with `data.eventId`; one per post while unread, rewritten without a new push; a mention only gives way to another by the same person. At most 20 new ones a day from one person to another. Deleting a comment deletes its notice, and with it that of the earlier ones it had replaced. `url` stays `/together` for installed builds; the app opens `/post/[id]` (`notificationHref`, `urlFromNotificationData`) |
+| Quiet | `feed_mutes` (a friend), `post_mutes` (one post), `feed_prefs.hidden_sports` (sports that are not posted; `publish_workout` posts one by hand) |
+| Moderation (Apple 1.2) | `private.reject_offensive` refuses slurs in comments, quedadas (messages, title, notes) and names and usernames (at sign-up an offensive one becomes «Atleta»); a title that comes from a watch is left out of the post. `report_user` takes `post`, `post_comment` and `photo`, checks that the target is of that person and visible to me, and keeps a copy in `evidence` (deleted 90 days after the review). A reported photo is hidden from everyone at once (`hidden_at`) and kept for the review even if its owner deletes it. After five photo reports in a day by the same person, or once reviewed, only that person stops seeing it |
+| End of a friendship | `on_friendship_end`: what each one left on the other's posts (likes, reactions, comments) goes, also when blocking |
+
+shortcut: photos in the database, not in Storage: free and with the same rules as everything else. Past 200 MB in `feed_photos`, move them to a bucket.
+
+**App**
+
+| Piece | What |
+|---|---|
+| `app/(tabs)/together.tsx` | «Actividad» (feed) and «Agenda» (quedadas, races). `Screen` takes `renderList` to put its title and pull-to-refresh on a `FlatList` |
+| `features/social/PostCard.tsx` | The card. `postModel.ts` decides its numbers, who may respond and what a sticker sends |
+| `PostMap.tsx` | Only cards on screen mount the street map (`onViewableItemsChanged`); the rest keep the bare SVG trace. So no tile is asked for ahead (OpenStreetMap's policy bans it) and few native maps are alive. Below iOS 17 there are no tiles in the feed, only the trace |
+| `ReactionSheet.tsx` | The six stickers (with my face when saved), «Enviar una foto», «Mis caras» |
+| `PostConversation.tsx` | Who liked, faces, comments. In `/post/[id]` (`?by=race` = the id of a race) and `ActivitySocial.tsx` |
+| `ActivitySocial.tsx` | For any activity screen: `eventId` (a post) or `workoutId` (mine; offers «Publicar en Juntos» when it is not in the feed) |
+| `ShareSheet.tsx` | SVG → PNG on the sport's colour or transparent (`toDataURL`) → share sheet. Always the shared track |
+| `usePostActions.tsx` | Menu of a post, by role: photo, remove, no notifications, mute, report, block |
+
+Likes and reactions show at once and settle with the server's answer (`useSocialMutation`), in order per post. Comments, photos and
+mutes ask only for that post again (`usePostMutation`), not for every page.
+
+## 39. Today's workout on the watch (2026-12-24)
+
+Migrations `20261226000300_watch_workouts.sql` and `20261226000310_watch_workouts_platform.sql`, function `watch-workouts` (deploy in
+that order, then `coros` and `mcp`, then the app). Code in `_shared/watch-workouts/`. Tests: `supabase/tests/watch-workouts.test.ts`,
+`_shared/watch-workouts/watch.test.ts` (fake COROS and Garmin servers that keep a calendar), `features/settings/__tests__/watchWorkouts.test.tsx`.
+
+The planned sessions of **today and tomorrow** (athlete's time zone) are kept in the calendar of the watch account, structured and with one
+target per step. Tomorrow goes ahead because a watch only takes a workout when it syncs with the phone.
+
+| | COROS | Garmin |
+| --- | --- | --- |
+| How | official MCP, the connection that already existed (`coros_mcp`) | Training API, own OAuth (`garmin_training`) |
+| State | on for whoever has COROS connected | off until the server has `GARMIN_CLIENT_ID/SECRET` + `GARMIN_TOKEN_SECRET` (`docs/GARMIN_STARTER.md`) |
+| Sports | run, bike; a brick is two workouts | the same |
+| Changed session | same entry, replaced (`updateScheduledWorkout`) | same workout, replaced (`PUT`) |
+| Moved or removed | no delete: the entry becomes «Sin entreno» and is used again for the next session of that day and sport | deleted |
+
+- **When** — triggers on `workouts`, `profiles` (thresholds, time zone), `races` and `integration_credentials` set `watch_deliveries.requested_at`,
+  whoever wrote the change (app, coach, Claude, a proposal, an import). A statement trigger calls the function at once through `pg_net`; `rti-watch-workouts`
+  (every 5 min) picks up what was lost, the retries and each athlete's new day.
+- **Once** — `svc_claim_watch_delivery` leases a delivery for 5 minutes. A change during a delivery sets `requested_at` again, so the newest plan always follows.
+- **Only what changed** — `watch_workouts` is the ledger: which session is in which remote entry, with the hash of what was sent. Same hash, no call.
+- **Never two copies** — before creating, the calendar is read, and an entry of that day with **exactly the session's name** is taken as the
+  session: an answer lost on the way, a new connection, or a copy made by the athlete or their Claude. That entry is then replaced like any
+  other, even if the athlete typed it. One already done is only taken for a session we had sent: a new
+  session of the same name is sent, since leaving a workout out would be worse than an extra one. A calendar that is not understood stops the delivery. COROS ids carry their date (`2026-12-24/101`): COROS promises no more.
+- **A missed session moved to today** — the ledger rows of the wanted sessions are read whatever their day, so the old one is let go first (deleted in Garmin).
+- **Connection** — both tables outlive a disconnection: the switch stays as it was and the entries are found again. Garmin's callback only hands the code to the app,
+  which finishes with its own session (`finish`); deleting the account ends Garmin's permission first.
+- **Told** — the migration leaves a notice to whoever had COROS connected; the screen says it before connecting.
+- **Hands off** — completed entries, the athlete's other entries and COROS plans are never written. What the athlete deletes there stays deleted until the session changes or «Reintentar».
+- **Failures** — retries after 5, 15, 60 and 180 min (or `Retry-After`), then it waits for a change or a new day. One refused workout does not stop the others. A
+  refused access marks the credential `expired`.
+- **What leaves** — title (as written, so whatever the athlete put in it), date, structure and targets (`StepContext.plain`). Never the description, cues, coaching or notes.
+- **App** — Tú › Reloj (`features/settings/WatchWorkouts.tsx`): switch, each session with since when it is there, and the failure with its next try.
+- **Claude** — the MCP texts tell it not to create today's and tomorrow's run and bike when COROS is connected.
+- Garmin rows are not returned by `integration_status()`: released apps read any unknown provider as the personal Garmin key.
+- Unverified without a watch and an account: that an edited workout reaches the watch by itself (COROS documents only new ones), and Garmin's exact answers.
+
+- **Who was already connected** — the migration leaves `watch_deliveries.enabled = false` for the COROS accounts that existed (they connected to bring data in, and COROS cannot delete what is sent) and tells them where to turn it on; a new connection starts on. Decided by the review board of 2026-12-25.
+
+## 40. The watch face (2026-12-24)
+
+Migration `20261226000400_watch_face.sql`, then the `watch-face` function, then the app; the face goes to Garmin's store after them.
+Tests: `supabase/tests/watch-face.test.ts`, `_shared/watch-face/watch-face.test.ts`, `domain/__tests__/watchFace.test.ts`,
+`features/watchFace/__tests__`, `garmin/face/source/PlanTest.mc` (in Garmin's simulator).
+
+- **What it shows** — date, time, the next session still to do (sport and hour, title, duration and target), the days to the race and
+  the day as a ring: length = time, thickness = intensity, dim = done. Rest or all done: what comes tomorrow. No seconds, steps or battery.
+- **One builder** — `domain/watchFace.ts` (mirrored) writes eight days of finished texts, from yesterday; the watch only picks and fits
+  them (`garmin/face/source/Plan.mc`). The preview in the app draws the athlete's own plan with the same builder, colours and places
+  (`features/watchFace`): a change of layout or of choice is made in both.
+- **Linking** — the watch makes a secret and sends it as a bearer; the server stores its SHA-256 in `watch_faces` and answers with a
+  code of 8 characters. Typing it in `/settings/watch-face` (`link_watch_face`) gives the watch an owner and erases the code. A device
+  flow because Garmin's settings are typed by hand in another app and a secret typed by a person is short or copied around. Removing
+  the watch in the app deletes the row: it gets a new code and forgets the plan on its next request.
+- **Wire** — `GET /functions/v1/watch-face` → `{from, days, race, every}` linked, `{code, every}` not linked. Any other status means
+  «keep what you have». `every` is minutes until the next request: 30 by day, until 5:00 at night, 5 in the first hour without a link and
+  60 after it. A change of plan is on the watch in half an hour at most with the phone near.
+- **Without a phone** — it goes on with the stored days; after 24 h without news the last line says from which day the data is.
+- **Battery** — one short request each half hour and one drawing per minute. AMOLED always-on: only the time, thin, dim and moving.
+- **Models** — 86 round Garmin watches from API 3.2 with 64 colours or AMOLED (`garmin/face/manifest.xml`). The server address is written at
+  build time by `scripts/garmin/build-face.mjs`; the signing key stays out of the repository.
+- **COROS** — it has no third-party faces: only its own library and «Create Your Own», a layout over a picture. The app gives that picture (the
+  sports and the race, nothing that goes out of date) and points to COROS's training plan widget for the session of the day.
+
+## 41. Races near the athlete (2026-12-24)
+
+Migrations `20261226000500_races_nearby.sql` and `20261226000501_races_nearby_platform.sql`, then `push-dispatch` and the new `races`
+function, then the app, and last the cron (below). Tests: `supabase/tests/races-nearby.test.ts`, `_shared/races/races.test.ts`, `domain/__tests__/raceFit.test.ts`,
+`features/races/__tests__/{nearModel,NearbyScreens}.test.ts(x)`, `data/__tests__/racesNear.test.ts`.
+
+```
+site/carreras.json ─► race_events ◄─ races (cron, each page once a day) ─► race_open notice ─► «Sí» / «No»
+ (by hand: which)      (what we know)    official page → date, state, link     push + Avisos       answer_race_notice
+```
+
+- **Source** — `site/carreras.json`, our own list of races that repeat every year: name, place, distances and official page, checked by hand.
+  Only facts, and only from pages that allow it: open data (Madrid, CC BY 4.0), Wikidata coordinates (CC0) and the page of each organiser.
+  Calendars and timing platforms that forbid reuse (RFEA, FETRI, TRICV, FACV, FNCV, rockthesport, cronoaddiction…) are not read; a race that
+  lives only there is not in the list. `web: null` = the organiser does not want robots (or has no page): the app shows it with its link and never
+  announces its opening. Add a race there, run `node scripts/race-catalogue.mjs <id>` to see what the reader understands, and publish the site:
+  the server picks up the list by itself, no deploy.
+- **Reading** — `_shared/races/`: `fetch.ts` (public https names only, robots.txt on every hop, size and time limits), `page.ts` (date of the
+  next edition, `open | soon | closed | sold_out | unknown`, opening day and link; when in doubt it says nothing), `state.ts` (an
+  opening counts only when it is seen: known before as not open, and now open with words or a link that were not there), `sweep.ts`. A page that fails keeps what was known.
+- **What fits** — `domain/raceFit.ts` (mirrored; the list and the notices use the same). Each distance is `fit`, `late` (no weeks enough), `bigger` or
+  `no`, from the longest session of 12 weeks, the level and the athlete's own races. A `bigger` one is never recommended: it is **asked
+  about once** («¿Quieres avisos de maratones?»). An answer in `profiles.race_prefs.tiers` always wins. In a city = 3 km, near = 60 km; cities are
+  the ones in Sitios and up to 4 more in `race_prefs.cities`.
+- **Notice** — type `race_open`, once per race, edition and athlete (`race_notices`). `data.question` is `openings` («¿Quieres seguir
+  recibiendo estos avisos?») until they said yes, or the tier being asked about. The answer comes from the buttons of the notification (category
+  `race_open`), from Avisos or from the race, and goes through `answer_race_notice`: it is stored in the notice, in
+  `notification_prefs.raceOpenings` or in `race_prefs.tiers`. A trigger keeps `raceOpenings` when a form saves the preferences without it. A `notifications_type_check` redefined later must keep `race_open`.
+- **Screens** — `/races/near` (Para ti / Todas, by city and then close), `/races/near/[id]` (sign up, add to my races), `/settings/races` (cities,
+  distances, notices).
+- **Cron** — job `rti-races`, minute 17 of every hour. **It is not scheduled by the migration**: older app versions would get a question they
+  cannot answer. Last step, once the version with these screens is out: `select private.schedule_race_jobs();`. Until then the list is empty.
+
+## 42. The «i» of the technical words (2026-12-24)
+
+Asked by David: whoever has never trained with data understands every metric, chart and word of sport or food without leaving the
+screen. It is the only exception to «say less» (`docs/DESIGN.md` §5). Tests: `domain/__tests__/glossary.test.ts`,
+`ui/__tests__/InfoButton.test.tsx`.
+
+- **Texts** — `src/domain/glossary.ts`: `GLOSSARY` (title and text by `TermId`). Two or three sentences: what it is, what it is for,
+  why it matters. They describe what the app computes, so they change with the maths; the ranking text reads its figures from `LEAGUE`.
+- **Button** — `InfoButton` (`src/ui`): 14 pt outlined glyph in `accentInk` that grows with the text, 44 pt to touch, «Información sobre …» for VoiceOver, the house `Sheet`. `Section`,
+  `Metric` and `TextField` take it as `info="…"`. VoiceOver reads a `Pressable` or an `accessible` view as one, so the button is always
+  a sibling: `InfoCard` puts it on top of a card, right after the title (an unseen copy of the title keeps the place).
+- **New term** — one entry in `GLOSSARY` and `info="id"` (or `<InfoButton term="id" />`) beside the word. The type gives the ids and
+  the test checks length, exclamation marks, dashes, emoji and trademarks (§10).
+- **One per word and screen**, beside the word it explains. None where the screen already says it, for everyday words, or on a row that
+  is a button and leads to the explained word (`ReadinessLine` in Hoy, the race line of Progreso).
+
+| Screen | Terms |
+| --- | --- |
+| Tú › Perfil y zonas · Preferencias | `ftp` `thresholdPace` `css` `maxHr` `thresholdHr` `restingHr` `zones` · `intensityModel` |
+| Progreso · suggested threshold | `fitness` `recovery` · `ftp`, `thresholdPace` or `maxHr` |
+| `/stats/form` · `/stats/recovery` · `/stats/week` | `fitness` `fatigue` `freshness` · `hrv` `restingHr` · `compliance` |
+| Progreso › Estadísticas | `intensitySplit` `easyRuns` `load` |
+| Report and check-in | `readiness` `sleepScore` `hrv` `bodyBattery` |
+| Session, its form and «Hecho» | `zones`, or `rpe` in strength and mobility · `zones` `keySession` `brick` · `rpe` |
+| Plan › Temporada | `phases`, `recoveryWeek` or `taper`, by the kind of the week (`weekTerm`); none in race weeks, weeks off and the recovery after a race |
+| `/races`, its legs and its food sheet | `prediction` · `ftp` or `rpe`, by the target of the leg · `carbsPerHour` `sodium` |
+| `/nutrition` · recipe | `dayTarget` or `carbLoading`, `macros` · `macros` |
+| What to eat and drink in a session (`FuelDetail`) | `carbsPerHour` on gels or guava, `sodium` on electrolytes |
+| `/ranking` | `league` |
+| `/activity/[id]` and the finished `/workout/[id]` | figures: `score` `load` `rpe` `decoupling` `normalizedPower` `best20` `avgHr` · charts: `avgHr` `flatPace` `normalizedPower` `relativeIntensity` `work` `cadence` `swolf` `powerCurve` · `zones` (a friend's), `climbs`, `powerSplit`, `wattsPerKg` |
+| `/settings/races` · `/workout/route` | `raceDistances` · `gpx` |
+
+In the activity the id travels with the figure (`info` in `ActivityStat`, `Figure` and `SeriesModel`). `work` only on the bike (the text talks about pedals), `wattsPerKg` only on
+the athlete's own (with the watts it gives the weight away) and never `maxHr` there: it explains the athlete's maximum, not the one of a session. `efficiency` is written and has no screen yet.
+
+Sources of the texts:
+
+| Terms | Source |
+| --- | --- |
+| FTP, normalised power, best 20 minutes | TrainingPeaks: «Power Training Levels», «What Is Threshold Power?», «Normalized Power» |
+| CSS | Wakayoshi 1992; PMC10875687, PMC6942486 |
+| Maximum, threshold and resting heart rate, zones | Tanaka 2001 (PubMed 11153730), PMC7523886; Friel's guide to setting zones; American Heart Association, Mayo Clinic, Cleveland Clinic |
+| HRV | Cleveland Clinic, Harvard Health; PMC3936188 |
+| RPE | Foster 2001; PMC5673663 |
+| Polarised, pyramidal, intensity split | PMC4621419, PMC11329428 |
+| Load, fitness, fatigue, freshness | TrainingPeaks help centre and «A Coach's Guide to ATL, CTL & TSB» |
+| Taper, recovery week, phases | Bosquet 2007 (PubMed 17762369), PMC10171681; Bell 2023 (PMC10511399); Friel on periodisation |
+| Day's target, macros | ACSM, AND and DC 2016 position (PubMed 26917108); EU register 432/2012 for protein |
+| Carbohydrate per hour and loading | Jeukendrup 2014 (PMC4008807); Burke 2011 (PubMed 21660838); doi 10.1007/s40279-022-01757-1 |
+| Carbohydrate and diabetes | Riddell 2017 (Lancet Diabetes Endocrinol 5(5):377-390) |
+| Sodium | NBK572128, PMC8001428; doi 10.3390/ijerph19063651; GSSI, Sports Science Exchange 122 |
+| Body Battery, sleep score | Garmin's manual and blog; Craven 2022 (PMC9584849) for the day after a bad night |
+| Decoupling, efficiency | TrainingPeaks on aerobic decoupling (the 5 % is a coaching rule of thumb); PubMed 1447078, 22410803 |
+| Cadence, SWOLF, pace on the flat | University of Michigan 2019 on 100 km runners; Garmin's «Swim Terminology»; Strava's help on Grade Adjusted Pace |
+| Intensity in %, work, best powers, W/kg | TrainingPeaks help on Intensity Factor; TrainerRoad and TrainRight on kJ and kcal; IOC 2023 statement on REDs (PubMed 37752011) |
+| Brick | World Triathlon |
+| Compliance, nota, ranking, forecast, readiness | our own code: `domain/{load,score,readiness}.ts`, `features/social/leagueModel.ts`, `features/races/racePlanModel.ts` |
+
+## 43. Bike routes that fit the session (2026-12-24)
+
+Migration `20261226000700_ride_routes.sql` (deploy before the function `routes`, then the app; without the function the section
+does not show). Tests: `supabase/functions/_shared/routes/routes.test.ts`, `supabase/tests/ride-routes.test.ts`,
+`domain/__tests__/rideRoutes.test.ts` (real rides), `features/rides/__tests__`, `data/__tests__/rideRoutes.test.ts`.
+
+- **Split** — the server finds rides around a place (once per place); the phone fits the session on them
+  (`domain/rideRoutes.ts`), so changing the session, the FTP or the day needs no new search.
+- **Start** — the centre of the city of the day (`profiles.places`). When at least two of the last twelve recorded rides set off from
+  the same place less than 25 km from it (`start.habit`), the section offers «Salir desde donde sueles»: off by default, per account on the
+  phone (`features/rides/usualStart.ts`) and sent as `usual`. Either is rounded to 2 decimals (about 1 km). The phone is never asked where it is.
+- **Who sees a set** — a city's rides serve everyone (`route_pools.owner` null) and keep no trace of who asked. The ones around an
+  athlete's usual start are theirs only: shared, they would tell anyone probing the map that somebody sets off from there.
+- **Engines** — Valhalla by FOSSGIS (`VALHALLA_URL`; no key, one call per second for the whole app through `provider_calls`, fair use and no
+  SLA) with the bicycle costing, which never uses motorways or roads closed to bikes; `trace_attributes` gives the road under each
+  metre. Overpass (`OVERPASS_URLS`) gives signals, stops, give-ways, level crossings, passes and towns by 0.25° squares, kept 90 days in
+  `route_controls`. Both can be replaced (own server, Stadia Maps) with a secret.
+- **A search** (`_shared/routes/build.ts`) — there and back in several directions, loops and, for hills, passes. 20-45 s, so the answer is
+  `building` and the app asks again every 5 s; it plans to stop before the 150 s of the edge runtime (slow providers may
+  still cut the last call: then nothing is saved and the place is free again after 3 minutes). A set is kept 60 days, or one day
+  when it was cut short. `svc_claim_route_search` decides who may start one: one per place, two in all, one per athlete and minute, eight
+  per athlete and day. A refusal writes nothing. `private.prune_ride_routes` (daily, and on each search) forgets old sets and keeps 800.
+- **A route** (`track.ts`) — events (signal, stop, crossing, rail, yield, roundabout, turn) with the direction in which they count, road
+  pieces (kind, name, urban, one-way, unpaved), height every 100 m and `turns`: where a ride may turn round earlier (the same road the
+  other way). Never on a one-way road, nor on a national road except at a roundabout; a route that needs it is dropped.
+- **Fitting** — speed from watts and slope (`bikeSpeed.ts`), corrected by the athlete's last outdoor rides (0.75-1.25). The ride lasts what the plan
+  says (±12 %); when the steps leave out over 10 % of `durationMin`, that is easy riding before and
+  after (not in bricks). Efforts look for the stretch with fewest cuts
+  between the warm-up and the cool-down; hill efforts repeat a climb. Rests of up to a minute join their efforts. A stretch is repeated four
+  times at most. Climbs are only looked for when the title or a work step's note asks for them.
+- **Verdict** — «Encaja»: no stop inside an effort, few slow points, none downhill. «Con pegas»: some. «No encaja» is only shown,
+  saying so, when there is nothing better; then the app also looks at rides 10 km shorter. The reason starts with the verdict and its cause.
+- **App** — `RideRoutesSection` in the planned part of `/workout/[id]` (up to three) and `/workout/route` (map, profile, each effort, GPX).
+  Hidden for the trainer, for places with only a trainer and for rides under 30 min. The GPX carries a waypoint where each effort starts and ends.
+- **Not taken into account** — wind (the stored forecast has no direction), real traffic, road works, and lights missing in OpenStreetMap.
+
+## 44. What to eat and drink, at a glance (2026-12-24)
+
+No migration, no server, no AI: everything is worked out on the phone from what the app already has. Tests:
+`domain/__tests__/fueling.test.ts`, `features/workouts/__tests__/SessionPieces.test.tsx` and the ones of Hoy, `/workout/[id]` and `/nutrition`.
+
+- **The rules** — `domain/fueling.ts`, with the figures and where each comes from in `docs/research/02-reglas-entrenamiento.md` §12.1.
+  `sessionFuel` turns sport, minutes, intensity and start time into `FuelItem[]`: one icon each, with `when`, `what`, `how` and an example plate.
+  The count on the icon is the number of minutes in the schedule, so card and detail cannot disagree. An empty list draws nothing.
+- **What a day adds** — `workoutFuel`: heat of the hours of the session (`sessionHeat`, only with a city) or indoors, where the bottle is a ceiling
+  («Hasta 700 ml»), never a target; the session before (no meal in the middle of it); one that starts within the hour after (a single recovery, after the last)
+  and another that also takes carbs within 8 h (refuel by the hour). On race day the amounts belong to the race plan (`domain/racePlan.ts`) and the icons
+  only remind what to carry; in the short ones, water. Once the session is done only the recovery is left, for two hours; missed or skipped, nothing.
+- **Diet, allergies and tastes** — `FUEL_FOODS` (gel, guava) and the example plates go through `canEatFood`, the same filter as the recipes. If the athlete
+  cannot have a gel it is guava, or the other way round; if neither, the carbs go in the bottle. A plate needs one food of every group or it is not shown.
+  Brands of gels, guava and sports drinks differ in their traces, so their line names what the athlete has to avoid. A profile that was never filled in is not
+  «no allergies»: like one that fails to load, it gives amounts and no foods, plus the row to fill it in or to retry. While it loads there are no icons.
+- **The icons** — `features/workouts/FuelIcon.tsx`: six 24 × 24 paths of one ink. The colour comes from outside (white on the sport, `text` elsewhere). To add one:
+  its name in `FuelIconName`, its path in `GLYPHS` and the rule that returns it.
+- **On the card** — `SessionHero` takes `fuel={{ items, onPress }}`. The button is a sibling laid over the strip, not a child: a button inside the card's button
+  does not exist for VoiceOver. `useSessionFuel.tsx` gives the items to `/workout/[id]`, and with its sheet to Hoy and `/nutrition`.
+- **Whoever else talks about food** — the coach without AI answers with `workoutFuel` and the same profile (`demo/coachReply.ts`). Texts that everybody
+  reads (briefing, session tips) say «hidratos» and name no food; only the race plan still suggests a gel before the start.
+- **The clock** — `lib/useNow.ts` keeps the time in state (new on coming back to the app and every ten minutes). A `new Date()` in render would be frozen by the React Compiler.
+
+## 45. The coach cheers, and five minutes before an important race (2026-12-24)
+
+App only: no migration, no function, no AI call. New package: `expo-keep-awake` (it already came with `expo`).
+
+- **Where the figure rests**: bottom right by default, above the tab bar. `BOTTOM_BAR` (64 pt, `buddyModel.ts`) stays free on every
+  screen, so it can be dragged anywhere but over the tab bar or a pinned button. The stored place is `…place.v2`: everybody starts
+  once from the new corner. `useTabBottomPadding` leaves room to scroll the last row above it.
+- **What it says** (`features/buddy/cheer.ts`, pure; `CheerBubble`): one line next to the figure, only on Hoy, until it is tapped
+  (`pendingFlags.cheerSeen`). In this order: a session done as planned (nota ≥ 95, so one without pulse, RPE or sensations is not
+  congratulated), race day, the day before, a key or hard session today, and otherwise two days a week. Nothing that pushes with
+  an active injury or illness or with a red readiness. Pushed aside, the figure says nothing.
+- **Mental preparation** (`/mindset?race=<id>`, `features/races/mindsetModel.ts`, `MindsetSession`): for an A race, or a B race with
+  a goal. From the day before until it is done, `useMindsetPrompt` opens it on every entry over Hoy (`useEntryPrompt`; when something else took the entry first it waits for the next one, §46), not once a session of race day is done. Six steps that add up to 300 s; «Seguir» waits for the time of each one and
+  «Ahora no» puts it off to the next entry. The figures are the sessions done in the last 16 weeks. The phrase chosen at the end is
+  what the figure says on race day. Done = `pendingFlags.mindset[<race id>:<date>]`, on the device.
+- **Notice** `race_mindset` at 20:00 the day before (with «Antes de cada entreno» on), only while it is not done.
+
+## 46. Sign-up in five steps, one thing per entry and the five-day guide (2026-12-23)
+
+No migration and nothing to deploy: the guide's state lives on the device.
+
+- **Steps** (`features/onboarding/onboardingModel.ts`): `welcome` (name), `goal` (purpose and sports, none chosen beforehand), `context` (the required questions, one tap each; the bar moves with every answer), `connect` and `plan`. The web without demo has no `connect`. Saved progress of the old steps resumes at `context`. «Atrás» from `connect` opens the last question again, and an answer that is stored late never moves a step that is already behind (the plan would be made twice). With «Ahora no» before saying the level the first plan is a beginner's (`gentle` in the stored progress, saved when the plan is asked for); the question stays unanswered. The guided steps for Garmin, COROS, Claude, calendar and morning report are one screen now (`connect`), which opens the guides of Tú instead of having its own.
+- **«¿Qué conectamos?»** (`steps/ConnectStep.tsx`): one list, all off and optional. Watch = three buttons: Garmin and COROS save `watchBrand` and open their guide over the sign-up (`/settings/integrations`: the Garmin key, the COROS account or Apple Salud), Apple Watch is Apple Salud at once (`watchBrand: 'coros'` is set by itself when a COROS source writes in it); calendar = write the sessions, without an alarm of their own, and read busy time from the calendars listed under it, each one a chip to leave out; alerts = the iOS permission; morning report = its time, only on with that permission (`morning` in the stored progress); Claude opens its own screen, which says what it will read. A switch opens the iOS prompt at once, with no screen of ours in between (App Review 5.1.1(iv)). «Continuar» waits for the first read once iOS has the permission, never more than 10 s (2.1a). A brand only shows as connected with its account linked or its data in Apple Salud, and «Continuar» leaves `watchBrand` on the watch that is connected, not on the last guide opened. A guide closed while Garmin or COROS still import holds «Continuar» too (`useIsSyncingWatch`, 10 s at most).
+- **Notifications of a new account** (`calmPrefs`, saved with `onboardedAt`): the reminder before each session and the news of friends, which is what the row says. The morning report starts off unless they asked for it in «¿Qué conectamos?»; the evening question, the Sunday reminder and the bedtime one start off and are turned on in Tú. iOS is not asked out of the blue after signing up (`registerForPush(repo, ask)`); a known account on a new phone still is.
+- **One thing at most opens by itself each time the app is entered** (`lib/entry.ts`: `useEntry`, `claimEntry`): «Sobre ti», else the morning sheet, else Monday's ranking, else the mental preparation of §45, else the question about the heart rate (§37). Each waits its own delay (750, 900, 1600, 2200 and 2400 ms) and the first to `claimEntry` keeps the entry: the rest wait for the next one. `/ranking` opened from its notification counts as this week's and as this entry's. In a new account the morning sheet has to earn its place: it opens only while it is being answered, and closed it does not come back by itself (`shouldOpenMorning`). Existing accounts keep it every morning.
+- **The guide** (`features/guide`) exists only for who signs up on this device (`startGuide` in `OnboardingFlow`) and lasts five days (`GUIDE_DAYS`). `lessons.ts` is the catalogue: one function, one sentence and the screen it opens. Opening that screen by any way teaches it (`useGuideVisits`, in `AppEffects`), so nobody is told about what they already use. What the sign-up already offered, or asks for a permission, is only in the index (`indexOnly`): nobody is asked twice. `needs` leaves out what makes no sense for the athlete (the season without a race, the photo of a meal without the permission of the AI).
+- **Pace** (`guideModel.ts`): one thing at a time, one per entry and two a day at most. What is read and left there gives way to something else the next day. Closed, nothing else until tomorrow and that one does not come back; three closed in a row silence it, but the phases go on. From the second day, every two lessons, an optional question of «Sobre ti» that one tap answers (`nextOneTap`), never while a required one is unanswered. The last day says goodbye and points at Tú › Guía. It is silent while Hoy has something pending, and nothing is spent under another screen; for those five days, whatever was closed, Hoy does not scold for missed sessions (`usePending`), because nobody has yet learnt to mark them.
+- **Phases** (`stage.ts`): the first day only the basics are in sight; a phase more every day, or every three lessons tried, whichever comes first, and everything by the third. It hides ways in, never screens: the switch of Plan (Temporada), the switch and the list of Progreso, and the rows of Tú in `LATER`; links, the coach and Tú › Guía reach everything. «Ver todo» in Tú opens it all at once and the guide goes on. What is done with friends has its own tab, in sight from the first day. The empty charts of Progreso wait until the guide is over (`useNewcomer`).
+- **How it shows: the coach says it** (`features/buddy/CoachBubble.tsx`) — a bubble next to the floating figure, only on Hoy and only when nothing is pending there (`guide/quiet.ts`, told by Hoy). With two sessions or more the bubble would cover one, so the same words go on top of them (`CoachOnTop`). The first time it introduces itself, whatever it has to say, and on the last day it says goodbye. VoiceOver announces it. Hoy leaves extra room under its last row meanwhile. Pushing the coach aside silences it; signing up brings it back to its place.
+- **Tú › Guía** (`/guide`) is the index of everything, forever, with what was tried marked «Visto».
+- **State** — `rti.guide.v1.user.<id>` in AsyncStorage: ids of what was on offer, opened or answered and a few dates. It never leaves the phone, a new phone starts without a guide, existing accounts have none (they see the whole app, as always), and deleting the account removes it (`forgetGuide`). The answers go where they always did, `profiles.athlete_context`.
+- **Tú › Reloj** says where the data really comes from (`watchValue`), not the brand chosen; every screen shares the Apple Salud opt-in (`healthChanged` in `integrations/hooks.ts`), and pull-to-refresh reads it when there is no Garmin link (`refreshSyncFor`).
+- **One voice** (`CoachBuddy.tsx`): for those five days the figure says what the guide has; the cheers of §45 start afterwards. It waits for the sign-up to end, and Hoy leaves extra room under its last row for the bubble (`useTabBottomPadding(room)`).

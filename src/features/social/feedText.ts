@@ -1,10 +1,10 @@
 /**
- * Turns a feed item (typed payload stored as JSON) into Spanish copy:
+ * Turns a post (typed payload stored as JSON) into Spanish copy:
  * "Álex completó Rodaje Z2" + "1h 10' · 12,5 km".
  */
 import { formatDayLabel, formatDistance, formatDuration } from '@/domain/dates';
 import { raceDistanceLabel, sportLabel } from '@/domain/labels';
-import { RACE_DISTANCES, SPORTS, type FeedItem, type ISODate, type RaceDistance, type Sport, type UUID } from '@/domain/types';
+import { RACE_DISTANCES, SPORTS, type FeedPost, type ISODate, type RaceDistance, type Sport, type UUID } from '@/domain/types';
 
 export interface FeedText {
   /** "Álex" or "Tú". */
@@ -16,17 +16,17 @@ export interface FeedText {
   sport: Sport | null;
 }
 
-function readString(payload: Record<string, unknown>, key: string): string | null {
+export function readString(payload: Record<string, unknown>, key: string): string | null {
   const value = payload[key];
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
-function readNumber(payload: Record<string, unknown>, key: string): number | null {
+export function readNumber(payload: Record<string, unknown>, key: string): number | null {
   const value = payload[key];
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function readSport(payload: Record<string, unknown>): Sport | null {
+export function readSport(payload: Record<string, unknown>): Sport | null {
   const value = payload.sport;
   return typeof value === 'string' && (SPORTS as readonly string[]).includes(value) ? (value as Sport) : null;
 }
@@ -38,7 +38,7 @@ function readRaceDistance(payload: Record<string, unknown>): RaceDistance | null
     : null;
 }
 
-function readDate(payload: Record<string, unknown>): ISODate | null {
+export function readDate(payload: Record<string, unknown>): ISODate | null {
   const value = readString(payload, 'date');
   return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
 }
@@ -127,14 +127,7 @@ function jointCompleted(
   };
 }
 
-/** The nota 0–100 of a completed session against its plan (domain/score.ts), when the feed carries it. */
-export function feedScore(item: FeedItem): number | null {
-  if (item.type !== 'workout_completed') return null;
-  const score = readNumber(item.payload ?? {}, 'score');
-  return score !== null && score <= 100 ? Math.round(score) : null;
-}
-
-export function describeFeedItem(item: FeedItem, myId: UUID | null, today: ISODate, myName: string | null = null): FeedText {
+export function describeFeedItem(item: Pick<FeedPost, 'type' | 'actor' | 'payload'>, myId: UUID | null, today: ISODate, myName: string | null = null): FeedText {
   const isMe = myId !== null && item.actor.id === myId;
   const actor = isMe ? 'Tú' : item.actor.displayName || `@${item.actor.username}`;
   const payload = item.payload ?? {};

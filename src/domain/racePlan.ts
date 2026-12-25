@@ -124,16 +124,16 @@ interface FuelRow {
   sodium: Pair | null;
 }
 
-/** g/h band and targets per leg (Jeukendrup 2014; less on the run), ml/h, mg/h of sodium. */
+/** g/h band and targets per leg (Jeukendrup 2014; less on the run), ml/h (never over the 700 of `fueling.ts`), mg/h of sodium. */
 const FUEL: Readonly<Record<RaceFamily, FuelRow>> = {
-  sprint: { band: [0, 30], bike: 0, run: 0, fluid: [400, 750], sodium: null },
-  olympic: { band: [30, 60], bike: 45, run: 30, fluid: [400, 750], sodium: null },
-  half: { band: [60, 90], bike: 70, run: 50, fluid: [500, 800], sodium: [300, 600] },
-  full: { band: [60, 90], bike: 80, run: 60, fluid: [500, 800], sodium: [300, 600] },
+  sprint: { band: [0, 30], bike: 0, run: 0, fluid: [400, 700], sodium: null },
+  olympic: { band: [30, 60], bike: 45, run: 30, fluid: [400, 700], sodium: null },
+  half: { band: [60, 90], bike: 70, run: 50, fluid: [500, 700], sodium: [300, 600] },
+  full: { band: [60, 90], bike: 80, run: 60, fluid: [500, 700], sodium: [300, 600] },
   run_5k: { band: [0, 0], bike: 0, run: 0, fluid: [0, 400], sodium: null },
   run_10k: { band: [0, 0], bike: 0, run: 0, fluid: [200, 500], sodium: null },
   run_half: { band: [20, 40], bike: 0, run: 30, fluid: [400, 700], sodium: null },
-  run_marathon: { band: [40, 60], bike: 0, run: 50, fluid: [400, 800], sodium: [300, 600] },
+  run_marathon: { band: [40, 60], bike: 0, run: 50, fluid: [400, 700], sodium: [300, 600] },
 };
 
 /** Ceiling on climbs, × FTP: a long race is lost by spikes, not by the average. */

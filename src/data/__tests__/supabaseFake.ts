@@ -12,7 +12,13 @@ export interface FakeCall {
   chain: [string, unknown[]][];
 }
 
-export type FakeResponses = Record<string, { data: unknown; error: unknown }>;
+export interface FakeResult {
+  data: unknown;
+  error: unknown;
+}
+
+/** One answer for every call to a target, or a list with one per call. */
+export type FakeResponses = Record<string, FakeResult | FakeResult[]>;
 
 export function fakeClient(responses: FakeResponses): { client: SupabaseClient; calls: FakeCall[] } {
   const calls: FakeCall[] = [];
@@ -23,7 +29,8 @@ export function fakeClient(responses: FakeResponses): { client: SupabaseClient; 
         get(_target, prop: string | symbol) {
           if (typeof prop !== 'string') return undefined;
           if (prop === 'then') {
-            const result = responses[call.target] ?? { data: null, error: null };
+            const answer = responses[call.target];
+            const result = (Array.isArray(answer) ? answer.shift() : answer) ?? { data: null, error: null };
             return (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
               Promise.resolve(result).then(resolve, reject);
           }

@@ -11,6 +11,8 @@
  * `RepositoryError` with a user-facing Spanish message.
  */
 import type {
+  ActivityDetail,
+  ActivityHeart,
   AppNotification,
   ApplyResult,
   BusyBlock,
@@ -25,7 +27,6 @@ import type {
   DailyMetrics,
   DateRange,
   FeedActivity,
-  FeedItem,
   Sticker,
   WeekStanding,
   Friend,
@@ -40,9 +41,12 @@ import type {
   LifeEventDraft,
   MealAnalysis,
   MealAnalysisInput,
+  MealPlan,
   MetricsDraft,
   NutritionDraft,
   NutritionLog,
+  NutritionPatch,
+  NutritionProfile,
   PersonalToken,
   PlanChange,
   PlanProposal,
@@ -53,6 +57,7 @@ import type {
   PublicProfile,
   Race,
   RaceDraft,
+  RaceEvent,
   SpeechAudio,
   SpeechVoice,
   SyncResult,
@@ -67,7 +72,20 @@ import type {
   CompletedData,
   ISODate,
   ISODateTime,
+  WatchDelivery,
+  WatchProvider,
+  WatchFaceLink,
   WeatherPlaceOption,
+  FeedCursor,
+  FeedPost,
+  FeedPostRef,
+  FeedReactionInput,
+  FeedSocial,
+  PostComment,
+  ReactionPhoto,
+  Sport,
+  RideRoutes,
+  RideRoutesRequest,
 } from '@/domain/types';
 import type { WeatherForecast } from '@/domain/weather';
 
@@ -108,6 +126,8 @@ export type ChangeTopic =
   | 'checkins'
   | 'metrics'
   | 'nutrition'
+  | 'nutrition_profile'
+  | 'meal_plans'
   | 'friends'
   | 'joint_sessions'
   | 'feed'
@@ -221,7 +241,14 @@ export interface Repository {
   // Nutrition ----------------------------------------------------------------
   listNutrition(range: DateRange): Promise<NutritionLog[]>;
   createNutrition(draft: NutritionDraft): Promise<NutritionLog>;
+  updateNutrition(id: UUID, patch: NutritionPatch): Promise<NutritionLog>;
   deleteNutrition(id: UUID): Promise<void>;
+  /** «Tu alimentación»; null = not told yet. */
+  getNutritionProfile(): Promise<NutritionProfile | null>;
+  saveNutritionProfile(profile: NutritionProfile): Promise<NutritionProfile>;
+  /** The menu of the week starting on that Monday, or null. */
+  getMealPlan(weekStart: ISODate): Promise<MealPlan | null>;
+  saveMealPlan(plan: MealPlan): Promise<MealPlan>;
   /**
    * Estimates a meal from a photo and/or a description (Claude vision via the `meal` edge
    * function). Never throws for "AI unavailable": falls back to a rough local estimate with
@@ -294,13 +321,10 @@ export interface Repository {
   addJointComment(sessionId: UUID, body: string): Promise<JointComment>;
   /** Friends' upcoming races ('busy' friends skipped, name hidden for 'summary'). */
   listFriendRaces(): Promise<FriendRace[]>;
-  listFeed(limit?: number): Promise<FeedItem[]>;
   /** Stores the nota (0–100, `domain/score.ts`) of one of my completed sessions without touching the rest of `completed`. */
   setWorkoutScore(id: UUID, score: number): Promise<void>;
   /** A completed session of the feed with its numbers; null when it is no longer visible. */
   getFeedActivity(feedItemId: UUID): Promise<FeedActivity | null>;
-  /** Sets my sticker on a feed item; null, or the sticker I already left, removes it. */
-  reactToFeedItem(feedItemId: UUID, sticker: Sticker | null): Promise<void>;
   /**
    * The weekly league's raw counts for me and my friends ('busy' friends skipped): `weeks` weeks
    * ending with the week of `weekStart`. `domain/score.ts` turns them into points and streaks.
@@ -349,7 +373,80 @@ export interface Repository {
   createToken(scope: TokenScope, label: string): Promise<CreatedToken>;
   revokeToken(id: UUID): Promise<void>;
 
+  // Social feed (§38) --------------------------------------------------------
+  /** A page of posts, newest first; the next one starts after the last post of this one. */
+  listFeedPage(page: { before?: FeedCursor | null; sport?: Sport | null; limit: number }): Promise<FeedPost[]>;
+  /** Null when there is none I may see. */
+  getFeedPost(ref: FeedPostRef): Promise<FeedPost | null>;
+  /** Posts one of my completed sessions that is not in the feed. */
+  publishWorkout(workoutId: UUID): Promise<FeedPost>;
+  /** Takes one of my posts out of the feed; the session stays in the plan. */
+  deleteFeedPost(eventId: UUID): Promise<void>;
+  setPostLike(eventId: UUID, liked: boolean): Promise<FeedSocial>;
+  /** Null removes my reaction. */
+  setPostReaction(eventId: UUID, reaction: FeedReactionInput | null): Promise<FeedSocial>;
+  /** Takes someone's reaction off a post of mine. */
+  deletePostReaction(eventId: UUID, userId: UUID): Promise<FeedSocial>;
+  /** My photo of a session (`data:image/jpeg;base64,…`, 200 KB at most); null removes it. */
+  setPostPhoto(eventId: UUID, image: string | null): Promise<void>;
+  /** Stops (or resumes) the notifications of one post. */
+  setPostMuted(eventId: UUID, muted: boolean): Promise<void>;
+  listPostComments(eventId: UUID): Promise<PostComment[]>;
+  addPostComment(eventId: UUID, body: string): Promise<PostComment>;
+  deletePostComment(commentId: UUID): Promise<void>;
+  setCommentLike(commentId: UUID, liked: boolean): Promise<void>;
+  /** My saved photos, at most one per sticker. */
+  listReactionPhotos(): Promise<ReactionPhoto[]>;
+  /** Saves or replaces my photo of a sticker (`data:image/jpeg;base64,…`, 45 KB at most). */
+  saveReactionPhoto(sticker: Sticker, image: string): Promise<void>;
+  deleteReactionPhoto(photoId: UUID): Promise<void>;
+  /** A photo as a data URL; null when it is gone or not for me. */
+  getFeedPhoto(photoId: UUID): Promise<string | null>;
+  /** Friends whose posts I keep out of my feed (they are never told). */
+  listMutedFriends(): Promise<UUID[]>;
+  setFriendMuted(friendId: UUID, muted: boolean): Promise<void>;
+  /** Sports of mine that are not posted by themselves. */
+  listHiddenSports(): Promise<Sport[]>;
+  setHiddenSports(sports: readonly Sport[]): Promise<void>;
+
   // Realtime -----------------------------------------------------------------
   /** Calls `onChange` when data that affects the user changes remotely. Returns unsubscribe. */
   subscribe(onChange: (topic: ChangeTopic) => void): () => void;
+
+  // Today's and tomorrow's sessions on the watch (docs/ARCHITECTURE.md §39) ---
+  getWatchDelivery(provider: WatchProvider): Promise<WatchDelivery>;
+  /** Sends them now, without waiting for the server's next try. */
+  sendToWatch(provider: WatchProvider): Promise<WatchDelivery>;
+  setWatchDelivery(provider: WatchProvider, enabled: boolean): Promise<WatchDelivery>;
+  /** Garmin's consent page for sending workouts; it comes back to roadtoironman://settings/integrations?garmin=authorized&code&state. */
+  startGarminTraining(): Promise<string>;
+  /** Only the athlete who asked for the consent can finish it. */
+  finishGarminTraining(consent: { code: string; state: string }): Promise<void>;
+  disconnectGarminTraining(): Promise<void>;
+
+  // Races near the athlete ----------------------------------------------------
+  /** Organised races that repeat every year, with what their official page says today. */
+  listRaceEvents(): Promise<RaceEvent[]>;
+  /** «Sí» / «No» in a race notice: these notices, or the distance it asked about (kept in the profile). */
+  answerRaceNotice(notificationId: UUID, yes: boolean): Promise<void>;
+
+  // A completed session along its time (docs/ARCHITECTURE.md §37) ------------
+  /** Series, zones, splits, laps, best efforts and other times on the route of one of my completed sessions; null without the watch's file. */
+  getWorkoutStreams(id: UUID): Promise<ActivityDetail | null>;
+  /** Stores the heart rate the iPhone read from Apple Salud for one of my sessions; what a watch's file brought is kept. */
+  saveWorkoutHeart(id: UUID, stepS: number, heart: ActivityHeart): Promise<void>;
+
+  // Bike routes (docs/ARCHITECTURE.md §43) --------------------------------------
+  /**
+   * Rides around the athlete's start for `km` (`routes` edge function; a few real ones in demo mode).
+   * 'building' while the server looks for them: ask again. Absent on test doubles.
+   */
+  getRideRoutes?(request: RideRoutesRequest): Promise<RideRoutes>;
+
+  // Watch face ---------------------------------------------------------------
+  listWatchFaces(): Promise<WatchFaceLink[]>;
+  /** Links the watch showing this code (8 characters, as normalizeWatchCode leaves it). */
+  linkWatchFace(code: string): Promise<void>;
+  /** The watch forgets the plan and shows a new code the next time it asks. */
+  removeWatchFace(id: UUID): Promise<void>;
 }

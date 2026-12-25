@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatDuration } from '@/domain/dates';
+import type { TermId } from '@/domain/glossary';
 import { targetSummary } from '@/domain/prescription';
 import type { RaceDistance, Thresholds } from '@/domain/types';
-import { Chip, Stepper, Text, TextField, space } from '@/ui';
+import { Chip, InfoButton, Row, Stepper, Text, TextField, space } from '@/ui';
 
 import { DateField, TimeField } from './DateField';
 import { distanceUnit } from './draft';
@@ -46,7 +47,7 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
 
   return (
     <View style={styles.root}>
-      <Section label="Deporte">
+      <Section label={state.sport === 'brick' ? 'Deporte: brick' : 'Deporte'} info={state.sport === 'brick' ? 'brick' : undefined}>
         <SportPicker value={state.sport} onChange={(sport) => onChange(changeSport(state, sport))} />
       </Section>
       {templates.length > 0 ? (
@@ -98,13 +99,14 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
               </View>
             ) : null}
           </View>
-          <Section label="Intensidad">
+          <Section label="Intensidad" info="zones">
             <IntensityPicker value={state.intensity} onChange={(i) => set('intensity', i)} />
             <TargetPreview state={state} thresholds={thresholds} raceDistance={raceDistance} />
           </Section>
-          <View style={styles.chipsWrap}>
+          <Row gap="lg">
             <Chip label="Sesión clave" selected={state.isKey} onPress={() => set('isKey', !state.isKey)} />
-          </View>
+            <InfoButton term="keySession" />
+          </Row>
         </>
       )}
       <TextField
@@ -128,10 +130,13 @@ export function WorkoutForm({ state, onChange, titleError, thresholds = null, ra
   );
 }
 
-function Section({ label, children }: { label: string; children: ReactNode }) {
+function Section({ label, info, children }: { label: string; info?: TermId; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <FormLabel>{label}</FormLabel>
+      <Row gap="xs">
+        <FormLabel>{label}</FormLabel>
+        {info ? <InfoButton term={info} /> : null}
+      </Row>
       {children}
     </View>
   );
@@ -141,7 +146,6 @@ const styles = StyleSheet.create({
   root: { gap: space.xl },
   section: { gap: space.sm },
   chips: { gap: space.sm },
-  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   row: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   flex: { flex: 1 },
   previewText: { fontVariant: ['tabular-nums'] },

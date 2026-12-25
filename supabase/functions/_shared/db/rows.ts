@@ -4,11 +4,14 @@
  * defaults instead of throwing, so one odd row never breaks a whole response.
  */
 import { normalizeTime } from '../dates.ts';
+import { parsePlaces } from '../planning/domain/whereabouts.ts';
 import { parseTrainingPrefs } from '../planning/domain/trainingPrefs.ts';
 import { parseAthleteContext } from '../planning/domain/athleteContext.ts';
 import { cleanHabitAnswers } from '../planning/domain/habitCatalog.ts';
 import {
+  ALLERGENS,
   BODY_AREAS,
+  DIETS,
   ILLNESS_ANSWERS,
   INTENSITIES,
   LIFE_EVENT_KINDS,
@@ -35,6 +38,7 @@ import type {
   JointSession,
   LifeEvent,
   NutritionLog,
+  NutritionProfile,
   Profile,
   Race,
   RacePrep,
@@ -212,6 +216,17 @@ export function mapMetrics(raw: unknown): DailyMetrics {
   };
 }
 
+export function mapNutritionProfile(raw: unknown): NutritionProfile {
+  const r = asRow(raw);
+  const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  return {
+    weightKg: numOrNull(r.weight_kg),
+    diet: DIETS.find((d) => d === r.diet) ?? 'omnivore',
+    allergens: ALLERGENS.filter((a) => list(r.allergens).includes(a)),
+    dislikes: list(r.dislikes).filter((d): d is string => typeof d === 'string'),
+  };
+}
+
 export function mapNutrition(raw: unknown): NutritionLog {
   const r = asRow(raw);
   return {
@@ -232,6 +247,7 @@ function availability(v: unknown): Availability {
   const a = asRow(v);
   const manual = a.mode === 'manual';
   const days = (x: unknown): number[] => (Array.isArray(x) ? x.map((d) => num(d, -1)).filter((d) => d >= 0 && d <= 6) : []);
+  const dayMax = Array.isArray(a.dayMaxMin) ? a.dayMaxMin.map((m) => (typeof m === 'number' && m > 0 ? m : null)) : [];
   const windows = Array.isArray(a.windows)
     ? a.windows.map(asRow).flatMap((w) => {
         const start = normalizeTime(w.start);
@@ -247,11 +263,13 @@ function availability(v: unknown): Availability {
     longSessionDays: Array.isArray(a.longSessionDays) ? days(a.longSessionDays) : DEFAULT_AVAILABILITY.longSessionDays,
     windows: manual ? windows : [],
     poolDays: days(a.poolDays),
+    ...(dayMax.length === 7 && dayMax.some((m) => m !== null) ? { dayMaxMin: dayMax } : {}),
   };
 }
 
 export function mapProfile(raw: unknown): Profile {
   const r = asRow(raw);
+  const places = parsePlaces(r.places);
   return {
     id: str(r.id),
     username: str(r.username),
@@ -268,7 +286,17 @@ export function mapProfile(raw: unknown): Profile {
     trainingPrefs: parseTrainingPrefs(r.training_prefs),
     athleteContext: parseAthleteContext(r.athlete_context),
     weekReliefs: weekReliefsOf(r.week_questions),
+    ...(places ? { places, weekQuestions: weekendAnswersOf(r.week_questions) } : {}),
+    ...(r.coros_files === true ? { corosFiles: true } : {}),
   };
+}
+
+/** `profiles.week_questions` → the switches and the «¿vuelves este finde?» of each week; odd entries are dropped. */
+function weekendAnswersOf(raw: unknown): Profile['weekQuestions'] {
+  const q = asRow(raw);
+  if (!Array.isArray(q.weeks)) return null;
+  const weeks = q.weeks.map(asRow).flatMap((w) => (typeof w.weekStart === 'string' && typeof w.awayWeekend === 'boolean' ? [{ weekStart: w.weekStart, awayWeekend: w.awayWeekend }] : []));
+  return { enabled: q.enabled === true, ...(typeof q.weekend === 'boolean' ? { weekend: q.weekend } : {}), weeks };
 }
 
 /**

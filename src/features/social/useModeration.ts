@@ -25,8 +25,8 @@ const REASONS = Object.keys(REPORT_REASON_LABELS) as ReportReason[];
 export interface Moderation {
   /** Asks for confirmation, blocks and calls `onBlocked` (e.g. leave the friend screen). */
   block(target: ModerationTarget, onBlocked?: () => void): Promise<void>;
-  /** Asks for a reason and sends the report. */
-  report(target: ModerationTarget, context: ReportContext, targetId?: UUID | null): void;
+  /** Asks for a reason, sends the report and calls `onReported`. */
+  report(target: ModerationTarget, context: ReportContext, targetId?: UUID | null, onReported?: () => void): void;
   /** "Denunciar" + "Bloquear" menu entries, after `extra`. */
   actions(target: ModerationTarget, context: ReportContext, opts?: { targetId?: UUID | null; onBlocked?: () => void }): MenuAction[];
 }
@@ -53,9 +53,10 @@ export function useModeration(): Moderation {
     }
   };
 
-  const send = async (target: ModerationTarget, reason: ReportReason, context: ReportContext, targetId: UUID | null) => {
+  const send = async (target: ModerationTarget, reason: ReportReason, context: ReportContext, targetId: UUID | null, onReported?: () => void) => {
     try {
       await reportUser.mutateAsync({ userId: target.userId, reason, context, targetId });
+      onReported?.();
       showNotice('Gracias por avisar', 'Revisamos cada denuncia en menos de 24 horas. Si no quieres saber nada más de esta persona, bloquéala.');
     } catch (error) {
       logger.warn('report user failed', error);
@@ -63,10 +64,10 @@ export function useModeration(): Moderation {
     }
   };
 
-  const report: Moderation['report'] = (target, context, targetId = null) => {
+  const report: Moderation['report'] = (target, context, targetId = null, onReported) => {
     showActionMenu(
       `¿Por qué denuncias a ${target.displayName}?`,
-      REASONS.map((reason) => ({ label: REPORT_REASON_LABELS[reason], onSelect: () => void send(target, reason, context, targetId) })),
+      REASONS.map((reason) => ({ label: REPORT_REASON_LABELS[reason], onSelect: () => void send(target, reason, context, targetId, onReported) })),
     );
   };
 

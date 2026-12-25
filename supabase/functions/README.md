@@ -14,11 +14,14 @@ crea el cliente de Supabase y conecta las piezas.
 | `plan-import` | `POST /plan-import` con `{ kind: 'text', text }`, `{ kind: 'image', imageBase64 }` o `{ kind: 'pdf', pdfBase64 }` (leer el plan de un entrenador) | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `mcp` | `POST /mcp/u/<secreto>` (conector "Conecta tu Claude") | secreto personal en la ruta (scope `mcp`) | `false` |
 | `ics` | `GET /ics/<secreto>.ics` (suscripción `webcal://`) | secreto personal en la ruta (scope `ics`) | `false` |
+| `watch-face` | `GET /watch-face` (esfera de Garmin, `docs/ARCHITECTURE.md` §40) | secreto que crea cada reloj, en `Authorization: Bearer`; sin enlazar solo recibe su código | `false` |
 | `push-dispatch` | `POST /push-dispatch` (trigger `pg_net` + barrido `pg_cron`) | clave secreta del servidor en `apikey` | `false` |
 | `morning` | `POST /morning` con `{ action: 'sweep' }` (informe al despertar, `pg_cron` cada 5 min) | clave secreta del servidor en `apikey` | `false` |
+| `races` | `POST /races` con `{ action: 'sweep' }` (carreras cerca: lee las webs oficiales y avisa de las inscripciones, `pg_cron` cada hora; `RACES_CATALOG_URL` opcional) | clave secreta del servidor en `apikey` | `false` |
 | `garmin` | `POST /garmin` con `{ action }` | JWT del usuario (`connect`, `disconnect`, `sync`) · clave secreta en `apikey` (`sync_all`) | `false` (el JWT se verifica en el código) |
 | `apple-revoke` | `POST /apple-revoke` con `{ authorizationCode }` | JWT del usuario | `false` (el JWT se verifica en el código) |
 | `coros` | `POST /coros` con `{ action }` · `GET /coros/callback` (vuelta de COROS tras autorizar) | JWT del usuario (`start`, `sync`, `disconnect`) · clave secreta en `apikey` (`sync_all`) · `state` cifrado (callback) | `false` (el JWT se verifica en el código) |
+| `watch-workouts` | `POST /watch-workouts` con `{ action }` · `GET /watch-workouts/garmin/callback` (vuelta de Garmin tras autorizar) | clave secreta en `apikey` (`run`) · JWT del usuario (`status`, `send`, `set`, `connect`, `finish`, `disconnect`) · `state` cifrado (callback) | `false` (el JWT se verifica en el código) |
 
 En v2 (docs/V2.md) el coach con IA está encendido en la app (`EXPO_PUBLIC_AI_COACH=0` lo apaga) y
 **no cuesta nada**: `coach`, `briefing` y `meal` usan **Cloudflare Workers AI** (plan gratuito, 10.000
@@ -58,6 +61,9 @@ verify_jwt = false
 [functions.ics]
 verify_jwt = false
 
+[functions.watch-face]
+verify_jwt = false
+
 [functions.push-dispatch]
 verify_jwt = false
 
@@ -68,6 +74,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.apple-revoke]
+verify_jwt = false
+
+[functions.watch-workouts]
 verify_jwt = false
 ```
 
@@ -86,6 +95,8 @@ Los inyecta Supabase automáticamente: `SUPABASE_URL`, `SUPABASE_SECRET_KEYS` (o
 | `GARMIN_KEY_SECRET` | Sí para Garmin (≥ 16 caracteres; mejor 48 bytes aleatorios) | Cifrar con AES-GCM-256 (clave derivada con HKDF-SHA-256) la Personal API Key de cada usuario. **No lo cambies**: las claves guardadas dejarían de descifrarse y habría que reconectar Garmin. |
 | `GARMIN_PERSONAL_API_BASE_URL` | No | Sustituir `https://personal.connectapi.garmin.com` (pruebas). |
 | `COROS_TOKEN_SECRET` | Sí para la conexión directa con COROS (≥ 16 caracteres; mejor 48 bytes aleatorios: `openssl rand -base64 48`) | Cifrar con AES-GCM-256 (HKDF-SHA-256) los tokens OAuth de COROS de cada usuario y el `state` del flujo OAuth. Sin él, `coros` responde `503 server_misconfigured`. **No lo cambies**: habría que volver a conectar COROS. |
+| `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` | No: sin ellos el envío a Garmin está apagado | Claves de la app en el Garmin Connect Developer Program, nivel Starter (`docs/GARMIN_STARTER.md`). |
+| `GARMIN_TOKEN_SECRET` | Con las dos anteriores (≥ 32 caracteres: `openssl rand -base64 48`) | Cifrar los tokens de Garmin de cada usuario y el `state` del permiso. **No lo cambies**: habría que volver a conectar. |
 | `COROS_MCP_URL` | No | Sustituir `https://mcp.coros.com/mcp` (por ejemplo, el regional `https://mcpeu.coros.com/mcp`). |
 | `APPLE_TEAM_ID` | Sí para revocar Apple al borrar la cuenta (sin los cuatro `APPLE_*`, `apple-revoke` responde `503 apple_not_configured` y la app borra la cuenta igualmente) | Team ID de Apple Developer (el mismo que `APNS_TEAM_ID`). |
 | `APPLE_KEY_ID` | Igual que arriba | Key ID de la clave con "Sign in with Apple" activado para el App ID. |
@@ -156,9 +167,11 @@ npx supabase functions deploy coach briefing meal garmin mcp --use-api    # v2 (
 npx supabase functions deploy speech --use-api                            # voz natural (junto con db push de 20261105000100_speech_budget.sql y 20261105000200_speech_budget_caps.sql)
 npx supabase functions deploy morning --use-api                           # informe al despertar (tras db push de 20261128000400/000500_wake_notification*)
 npx supabase functions deploy weather --use-api                           # tiempo de las sesiones al aire libre (tras db push de 20261128000600_weather.sql; MET Norway + Nominatim, sin secretos)
+npx supabase functions deploy routes --use-api                            # rutas de bici para la sesión (tras db push de 20261226000700_ride_routes.sql; Valhalla + Overpass, sin secretos; VALHALLA_URL y OVERPASS_URLS opcionales)
 npx supabase functions deploy plan-import coach --use-api                 # importar un plan (tras db push de 20261128001000_plan_import.sql)
 npx supabase secrets set COROS_TOKEN_SECRET="$(openssl rand -base64 48)"   # conexión directa con COROS
 npx supabase functions deploy coros --use-api                             # tras db push de 20261127000100_coros_mcp.sql y 20261127000900_coros_platform.sql
+npx supabase functions deploy watch-workouts coros mcp --use-api            # entrenos al reloj (tras db push de 20261226000300/000310_watch_workouts*; usa COROS_TOKEN_SECRET)
 npx supabase functions deploy analysis coach briefing mcp --use-api         # diario + análisis post-entreno (tras db push de 20261127001000_journal_and_analysis.sql)
 ```
 
@@ -298,6 +311,13 @@ Errores: siempre JSON `{ "error": "<código>", "message": "<texto en español>" 
     misma clave que escribe `log_completed_activity` desde Claude, así que nada se duplica; las copias de
     Apple Salud se reconocen por día, deporte y hora de inicio). Bienestar → `daily_metrics (source 'coros')`.
     Duración = tiempo en movimiento (Apple Salud recibe el total con paradas). Nunca registra tokens.
+- **watch-workouts** — la carrera y la bici de hoy y de mañana en el calendario de COROS (y en el de Garmin cuando haya claves).
+  Código en `_shared/watch-workouts/`, contrato en `docs/ARCHITECTURE.md` §39.
+  - `{ action: 'run' }` (solo `apikey` secreta: la llaman los triggers de la base de datos y `pg_cron` `rti-watch-workouts` cada 5 min) →
+    `{ ok, failed }`. Envía lo pendiente, un deportista detrás de otro, durante 100 s como mucho.
+  - `{ action: 'status' | 'send' | 'set', provider: 'coros_mcp' | 'garmin_training', enabled? }` → `{ provider, state, enabled, sessions, error, retryAt }`.
+  - `{ action: 'connect', provider: 'garmin_training' }` → `{ url }` del permiso de Garmin. Garmin vuelve a `/garmin/callback`, que solo pasa
+    `code` y `state` a la app; `{ action: 'finish', code, state }` conecta si lo pide quien lo empezó. `{ action: 'disconnect' }` borra el permiso.
 - **ics** — `text/calendar` con `VTIMEZONE` Europe/Madrid, entrenos de −14 a +56 días (los saltados no
   salen) y quedadas confirmadas sin entreno enlazado. UID estable por entreno (`workout-<id>@roadtoironman.app`).
 - **push-dispatch** — reclama las notificaciones sin enviar de las últimas 24 h (`pushed_at`) y las
@@ -417,7 +437,7 @@ el origen y el id de la actividad, y conserva su RPE, sensaciones y notas (`doma
 ```bash
 npm run test:functions        # node --test "supabase/functions/**/*.test.ts" (Node 24, TS nativo)
 cd supabase/functions
-for fn in mcp ics push-dispatch garmin apple-revoke coach briefing meal morning plan-import weather; do
+for fn in mcp ics push-dispatch garmin apple-revoke coach briefing meal morning plan-import weather routes races coros watch-workouts watch-face; do
   npx --yes deno@2.9.6 check --config "$fn/deno.json" "$fn/index.ts"
 done
 ```

@@ -9,7 +9,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import type { Repository } from '@/data/repository';
-import type { ISODate, Profile, RaceDistance, Workout } from '@/domain/types';
+import type { ISODate, Profile, Race, RaceDistance, Workout } from '@/domain/types';
 import { logger } from '@/lib/logger';
 import { StorageKeys, writeJson } from '@/lib/storage';
 
@@ -50,6 +50,11 @@ async function registerCategories(): Promise<void> {
       { identifier: 'open', buttonTitle: 'Escuchar', options: { opensAppToForeground: true } },
     ]),
     Notifications.setNotificationCategoryAsync('weekly', []),
+    // The app opens to save the answer: iOS gives a closed app no session to do it in the background.
+    Notifications.setNotificationCategoryAsync('race_open', [
+      { identifier: 'yes', buttonTitle: 'Sí', options: { opensAppToForeground: true } },
+      { identifier: 'no', buttonTitle: 'No', options: { opensAppToForeground: true } },
+    ]),
     Notifications.setNotificationCategoryAsync('calm', [
       { identifier: 'open', buttonTitle: 'Respirar', options: { opensAppToForeground: true } },
     ]),
@@ -106,8 +111,8 @@ export function apnsTokenFrom(deviceToken: Notifications.DevicePushToken): strin
 
 /**
  * Gets this iPhone's raw APNs device token (the `push-dispatch` function sends
- * straight to Apple, no Expo push service) and stores it server-side. Asks for
- * permission only when it was never asked. Returns null (without throwing) on
+ * straight to Apple, no Expo push service) and stores it server-side. With `ask`,
+ * asks for permission when it was never asked. Returns null (without throwing) on
  * web, Android, simulators, denied permission, an unexpected token or network
  * errors.
  *
@@ -115,11 +120,11 @@ export function apnsTokenFrom(deviceToken: Notifications.DevicePushToken): strin
  * data layer can always unregister it on sign-out / account deletion (deleting
  * a token that never got registered is a harmless no-op).
  */
-export async function registerForPush(repo: Repository): Promise<string | null> {
+export async function registerForPush(repo: Repository, ask = true): Promise<string | null> {
   if (Platform.OS !== 'ios' || !Device.isDevice) return null;
   try {
     let status = await getNotificationPermission();
-    if (status === 'undetermined') status = (await requestNotificationPermission()) ? 'granted' : 'denied';
+    if (status === 'undetermined' && ask) status = (await requestNotificationPermission()) ? 'granted' : 'denied';
     if (status !== 'granted') return null;
     const token = apnsTokenFrom(await Notifications.getDevicePushTokenAsync());
     if (!token) {
@@ -181,6 +186,8 @@ export async function rescheduleLocalNotifications(input: {
   bedtime?: BedtimeReminder | null;
   /** The athlete has friends: the Monday ranking notice. */
   league?: boolean;
+  /** Important races still without their mental preparation: a notice the evening before. */
+  mindset?: readonly Race[];
 }): Promise<number> {
   if (!isNative) return 0;
   return localQueue.run(async (isCurrent) => {
@@ -199,6 +206,7 @@ export async function rescheduleLocalNotifications(input: {
       weekQuestions: weekQuestionRemindersOf(input.profile),
       bedtime: input.bedtime ?? null,
       league: input.league,
+      mindset: input.mindset,
     });
     const results = await Promise.allSettled(specs.map((spec) => Notifications.scheduleNotificationAsync(toRequest(spec))));
     const failed = results.filter((r) => r.status === 'rejected');

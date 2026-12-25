@@ -18,21 +18,31 @@ import {
   CONTEXT_TEXT_MAX,
   LIFE_LOADS,
   OCCUPATIONS,
+  PURPOSES,
   SPORT_BACKGROUNDS,
   SPORT_GOALS,
+  TRAINING_DAYS,
   TRAINING_TIMES,
   WORK_SCHEDULES,
 } from './athleteContext';
 import { PLACE_NAME_MAX } from './places';
+import { MAX_RACE_CITIES } from './raceFit';
+import { DAY_CAP_MAX, DAY_CAP_MIN } from './dayCap';
 import { PLANS_MAX, WEEK_ANSWERS_KEPT, WEEK_LOADS, WEEK_PRIORITIES, WEEK_RELIEFS } from './weekQuestions';
 import { FIXED_MAX_MINUTES, FIXED_MIN_MINUTES, FIXED_TITLE_MAX, INTENSITY_MODELS, MAX_FIXED_SESSIONS, MAX_SESSIONS } from './trainingPrefs';
+import { WEIGHT_MAX_KG, WEIGHT_MIN_KG } from './nutritionTargets';
 import {
+  ALLERGENS,
   BODY_AREAS,
+  DIETS,
+  FUEL_LEVELS,
   ILLNESS_ANSWERS,
   HABIT_IDS,
   INTENSITIES,
+  RACE_TIERS,
   LIFE_EVENT_KINDS,
   MEAL_SLOTS,
+  MENU_SLOTS,
   RACE_DISTANCES,
   RACE_PREPS,
   SPORTS,
@@ -264,6 +274,34 @@ export const nutritionDraftSchema = z.object({
   fatG: optionalInt(0, 1000, 'Grasa'),
 });
 
+export const nutritionProfileSchema = z.object({
+  weightKg: z
+    .number({ error: 'Peso: debe ser un número' })
+    .min(WEIGHT_MIN_KG, { error: `Peso: mínimo ${WEIGHT_MIN_KG} kg` })
+    .max(WEIGHT_MAX_KG, { error: `Peso: máximo ${WEIGHT_MAX_KG} kg` })
+    .nullable(),
+  diet: z.enum(DIETS, { error: 'Elige tu dieta' }),
+  allergens: z.array(z.enum(ALLERGENS)).max(ALLERGENS.length),
+  dislikes: z.array(z.string().trim().min(1).max(40, { error: 'Máximo 40 letras por alimento' })).max(30, { error: 'Máximo 30 alimentos' }),
+  servings: z.number().int().min(1).max(8),
+});
+
+export const mealPlanSchema = z.object({
+  weekStart: isoDateSchema.refine((d) => !isISODate(d) || weekdayOf(d) === 0, { error: 'El menú empieza en lunes.' }),
+  meals: z
+    .array(
+      z.object({
+        date: isoDateSchema,
+        slot: z.enum(MENU_SLOTS),
+        recipeId: z.string().min(1).max(80),
+        portion: z.number().min(0.25).max(4),
+      }),
+    )
+    .max(7 * MENU_SLOTS.length),
+  levels: z.record(isoDateSchema, z.enum(FUEL_LEVELS)),
+  bought: z.record(z.string().min(1).max(60), z.number().min(0).max(100_000)),
+});
+
 export const usernameSchema = z
   .string({ error: 'Elige un nombre de usuario' })
   .trim()
@@ -283,6 +321,7 @@ export const availabilitySchema = z.object({
   longSessionDays: z.array(weekdaySchema).max(7),
   windows: z.array(windowSchema).max(28, { error: 'Demasiadas franjas' }),
   poolDays: z.array(weekdaySchema).max(7),
+  dayMaxMin: z.array(z.number().int().min(DAY_CAP_MIN).max(DAY_CAP_MAX).nullable()).length(7).optional(),
 });
 
 export const thresholdsSchema = z.object({
@@ -311,6 +350,16 @@ export const notificationPrefsSchema = z.object({
   wakeDelayMin: z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(30)], { error: 'Elige 5, 10, 15 o 30 minutos' }).optional(),
   wakeWindow: wakeWindowSchema.nullable().optional(),
   bedtimeReminder: z.boolean().optional(),
+  raceOpenings: z.boolean().optional(),
+});
+
+/** Same bounds as profiles_race_prefs_check. */
+const racePrefsSchema = z.object({
+  cities: z
+    .array(z.object({ name: z.string().trim().min(1).max(60), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }))
+    .max(MAX_RACE_CITIES, { error: `Como mucho ${MAX_RACE_CITIES} ciudades más` })
+    .optional(),
+  tiers: z.partialRecord(z.enum(RACE_TIERS), z.boolean()).optional(),
 });
 
 const prefDays = z.array(weekdaySchema).max(7);
@@ -358,6 +407,9 @@ export const contextPeriodSchema = z
 
 /** «Tu contexto» (profiles.athlete_context; the database checks the outline and the size). */
 export const athleteContextSchema = z.object({
+  purpose: z.enum(PURPOSES).nullable(),
+  aim: z.enum(SPORT_GOALS).nullable(),
+  days: z.literal(TRAINING_DAYS).nullable(),
   sports: z.object({ swim: sportContextSchema.optional(), bike: sportContextSchema.optional(), run: sportContextSchema.optional() }),
   limitations: z.string().max(CONTEXT_TEXT_MAX, { error: `Máximo ${CONTEXT_TEXT_MAX} caracteres` }).nullable(),
   previousRaces: z.string().max(CONTEXT_TEXT_MAX, { error: `Máximo ${CONTEXT_TEXT_MAX} caracteres` }).nullable(),
@@ -379,17 +431,22 @@ export const athleteContextSchema = z.object({
   notes: z.array(z.string().max(CONTEXT_NOTE_MAX, { error: `Nota: máximo ${CONTEXT_NOTE_MAX} caracteres` })).max(CONTEXT_MAX_NOTES, { error: `Como mucho ${CONTEXT_MAX_NOTES} notas` }),
   answered: z.array(z.string().max(40)).max(CONTEXT_MAX_ANSWERED),
   completedAt: z.string().max(40).nullable(),
-  promptDismissed: z.boolean(),
 });
 
-const placeGearSchema = z.object({ roadBike: z.boolean(), trainer: z.boolean(), pool: z.boolean(), gym: z.boolean() });
+const placeGearSchema = z.object({ roadBike: z.boolean(), trainer: z.boolean(), pool: z.boolean(), gym: z.boolean(), run: z.boolean().optional() });
 const trainingPlaceSchema = z.object({
   name: z.string().trim().min(1, { error: 'Pon el nombre de la ciudad' }).max(PLACE_NAME_MAX, { error: `Ciudad: máximo ${PLACE_NAME_MAX} caracteres` }),
   gear: placeGearSchema,
+  lat: z.number().min(-90).max(90).optional(),
+  lon: z.number().min(-180).max(180).optional(),
 });
 
 /** «Mis sitios» (profiles.places). */
-export const placesSchema = z.object({ home: trainingPlaceSchema, away: trainingPlaceSchema.nullable() });
+export const placesSchema = z.object({
+  home: trainingPlaceSchema,
+  away: trainingPlaceSchema.nullable(),
+  here: z.object({ key: z.enum(['home', 'away']), since: z.string().refine(isISODate, { error: 'Fecha no válida' }) }).optional(),
+});
 
 const weekAnswersSchema = z.object({
   weekStart: z.string().refine(isISODate, { error: 'Semana no válida' }),
@@ -405,13 +462,14 @@ const weekAnswersSchema = z.object({
 });
 
 /** The Sunday/Wednesday questions (profiles.week_questions). */
-export const weekQuestionsSchema = z.object({ enabled: z.boolean(), weeks: z.array(weekAnswersSchema).max(WEEK_ANSWERS_KEPT) });
+export const weekQuestionsSchema = z.object({ enabled: z.boolean(), weekend: z.boolean().optional(), weeks: z.array(weekAnswersSchema).max(WEEK_ANSWERS_KEPT) });
 
 export const profilePatchSchema = z
   .object({
     username: usernameSchema,
     displayName: requiredTitle('nombre', 60),
-    avatarUrl: z.string().max(500).nullable(),
+    /** Profile photo: a small JPEG data URL (integrations/camera/profilePhoto.ts). */
+    avatarUrl: z.string().max(20_000).nullable(),
     sports: z.array(z.enum(TRAINABLE_SPORTS, { error: 'Deporte no válido' })).min(1, { error: 'Elige al menos un deporte' }),
     level: z.enum(['beginner', 'intermediate', 'advanced'], { error: 'Elige tu nivel' }),
     thresholds: thresholdsSchema,
@@ -426,6 +484,7 @@ export const profilePatchSchema = z
     athleteContext: athleteContextSchema.nullable(),
     places: placesSchema.nullable(),
     weekQuestions: weekQuestionsSchema.nullable(),
+    racePrefs: racePrefsSchema.nullable(),
     journalHabits: z
       .array(z.enum(HABIT_IDS, { error: 'Pregunta del diario no válida' }))
       .length(JOURNAL_SIZE, { error: `Elige ${JOURNAL_SIZE} preguntas para el diario` })

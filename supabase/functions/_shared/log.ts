@@ -23,6 +23,8 @@ const SENSITIVE_VALUE = [
   /sb_(secret|publishable)_[A-Za-z0-9_-]+/g,
   /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g,
   /sk-ant-[A-Za-z0-9_-]+/g,
+  // The query of a URL (network errors quote it): ids and places of people.
+  /\?[^\s"')]*=[^\s"')]*/g,
 ];
 
 export function maskString(value: string): string {

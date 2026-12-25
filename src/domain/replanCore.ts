@@ -6,6 +6,7 @@
 import { applyPlanChanges } from './changes';
 import { SLOT_MARGIN_MIN, START_OFFSET_MIN } from './constants';
 import { planningAvailability } from './availability';
+import { dayCapOn } from './dayCap';
 import { addDays, daysInRange, formatDayMedium, maxDate, minDate, minutesToTime, timeToMinutes, weekdayOf } from './dates';
 import { eventRangesOn, fitsInFreeTime, largestGap, untimedEventMinutesOn } from './freeTime';
 import { isHardDay, lifeEventHardPoints, workoutHardPoints } from './hardness';
@@ -53,6 +54,8 @@ export interface ReplanFailure {
 }
 
 export interface ReplanResult {
+  /** What the athlete has to settle themself (a quedada), also in the summary; absent = nothing. */
+  notes?: string[];
   changes: PlanChange[];
   summary: string;
   /** Changes left out because they did not apply locally (also named in the summary). */
@@ -329,6 +332,12 @@ function neighboursHard(plan: WorkingPlan, ctx: ReplanCtx, date: ISODate, moving
   });
 }
 
+/** «Máximo por día»: the session and the ones that stay on `date` do not go over it. */
+export function fitsDayCap(ctx: ReplanCtx, w: Pick<Workout, 'durationMin'>, date: ISODate, others: readonly Pick<Workout, 'durationMin'>[]): boolean {
+  const cap = dayCapOn(ctx.input.profile.availability, date);
+  return cap === null || others.reduce((sum, o) => sum + o.durationMin, w.durationMin) <= cap;
+}
+
 function targetOk(plan: WorkingPlan, ctx: ReplanCtx, w: Workout, date: ISODate, allowSwap: boolean): MoveTarget | null {
   const restDay = ctx.input.profile.availability.restDay;
   if (restDay !== null && weekdayOf(date) === restDay) return null;
@@ -342,6 +351,7 @@ function targetOk(plan: WorkingPlan, ctx: ReplanCtx, w: Workout, date: ISODate, 
   const hp = hardPoints(w);
   if (hp > 0 && eventHard > 0) return null;
   if (isHardDay(hp) && neighboursHard(plan, ctx, date, w.id, swap?.id ?? null)) return null;
+  if (!fitsDayCap(ctx, w, date, others.filter((o) => o.id !== swap?.id))) return null;
   const slot = pickStartTime(swap ? { ...plan, workouts: plan.workouts.filter((x) => x.id !== swap.id) } : plan, ctx, w, date, w.durationMin);
   if (!slot.ok) return null;
   return { date, time: slot.time, swap };
@@ -383,6 +393,7 @@ function hostOn(plan: WorkingPlan, ctx: ReplanCtx, x: Workout, date: ISODate): {
   if (!allowedOn(ctx, x, date)) return null;
   if (x.sport === 'swim' && !poolOk(ctx, date)) return null;
   if (activeOn(plan, date, x.id).some((o) => o.status === 'completed')) return null;
+  if (!fitsDayCap(ctx, x, date, activeOn(plan, date, x.id))) return null;
   const slot = pickStartTime(plan, ctx, x, date, x.durationMin);
   return slot.ok ? { time: slot.time } : null;
 }
@@ -511,5 +522,5 @@ export function pending(plan: WorkingPlan, ctx: ReplanCtx, filter: (w: Workout) 
 export function finish(plan: WorkingPlan, headline: string, nothing: string): ReplanResult {
   const count = plan.changes.length;
   const body = count === 0 ? nothing : `${count === 1 ? 'Propongo 1 cambio' : `Propongo ${count} cambios`} para los próximos días.`;
-  return { changes: plan.changes, summary: [headline, body, ...plan.notes].join(' '), failures: plan.failures };
+  return { changes: plan.changes, summary: [headline, body, ...plan.notes].join(' '), failures: plan.failures, ...(plan.notes.length > 0 ? { notes: plan.notes } : {}) };
 }

@@ -13,15 +13,21 @@ import { analysisApi } from './analysisApi';
 import { briefingApi } from './briefingApi';
 import { getSupabaseClient } from './client';
 import { createCoachRequester } from './coach';
+import { feedApi } from './feedApi';
 import { inboxApi } from './inboxApi';
 import { integrationsApi } from './integrationsApi';
 import { mealApi } from './mealApi';
+import { nutritionApi } from './nutritionApi';
 import { planImportApi } from './planImportApi';
 import { speechApi } from './speechApi';
 import { planningApi } from './planningApi';
+import { racesNearApi } from './racesNearApi';
 import { profileApi } from './profileApi';
 import { subscribeRealtime } from './realtime';
 import { socialApi } from './socialApi';
+import { watchApi } from './watchApi';
+import { routesApi } from './routesApi';
+import { watchFaceApi } from './watchFaceApi';
 import { weatherApi } from './weatherApi';
 import { weekPlansApi } from './weekPlansApi';
 import { wellnessApi } from './wellnessApi';
@@ -45,12 +51,18 @@ export function createSupabaseRepository(options: SupabaseRepositoryOptions = {}
     ...planImportApi(ctx),
     ...wellnessApi(ctx),
     ...socialApi(ctx),
+    ...feedApi(ctx),
     ...inboxApi(ctx),
     ...integrationsApi(ctx),
     ...mealApi(ctx),
+    ...nutritionApi(ctx),
     ...analysisApi(ctx),
     ...speechApi(ctx),
     ...weatherApi(ctx),
+    ...watchApi(ctx),
+    ...racesNearApi(ctx),
+    ...routesApi(ctx),
+    ...watchFaceApi(ctx),
   };
 
   const requestCoach = createCoachRequester({ ctx, repo: data, today: () => todayISO(now()) });

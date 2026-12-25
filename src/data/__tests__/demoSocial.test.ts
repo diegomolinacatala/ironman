@@ -167,7 +167,7 @@ describe('demo friends and feed', () => {
 
   it('an opened activity carries the route: trimmed for a full friend, whole for me, none with summary or indoors', async () => {
     const repo = await signedInRepo();
-    const opened = await Promise.all((await repo.listFeed()).filter((f) => f.type === 'workout_completed').map((f) => repo.getFeedActivity(f.id)));
+    const opened = await Promise.all((await repo.listFeedPage({ limit: 100 })).filter((f) => f.type === 'workout_completed').map((f) => repo.getFeedActivity(f.id)));
     const outdoor = (a: (typeof opened)[number]) => a !== null && (a.sport === 'run' || a.sport === 'bike');
     const friend = opened.find((a) => outdoor(a) && a?.actorId === DEMO_USERS.alex);
     if (!friend?.route) throw new Error('no outdoor activity of Álex with a route');
@@ -184,19 +184,33 @@ describe('demo friends and feed', () => {
     expect((await repo.getFeedActivity(friend.eventId))?.route).toBeNull();
     await repo.store.dispose();
   });
+});
 
-  it('reacts with a sticker, changes it and removes it', async () => {
+describe('demo league', () => {
+  it("counts my injured days for me and never sends a friend's", async () => {
     const repo = await signedInRepo();
-    const item = (await repo.listFeed()).find((f) => f.actor.id === DEMO_USERS.alex && !f.hasKudoed);
-    if (!item) throw new Error('no feed item');
-    await repo.reactToFeedItem(item.id, 'fire');
-    const after = (await repo.listFeed()).find((f) => f.id === item.id);
-    expect(after).toMatchObject({ hasKudoed: true, kudosCount: item.kudosCount + 1, mySticker: 'fire' });
-    expect(after?.reactions.fire).toBe(1);
-    await repo.reactToFeedItem(item.id, 'crown');
-    expect((await repo.listFeed()).find((f) => f.id === item.id)).toMatchObject({ mySticker: 'crown', kudosCount: item.kudosCount + 1 });
-    await repo.reactToFeedItem(item.id, 'crown');
-    expect((await repo.listFeed()).find((f) => f.id === item.id)).toMatchObject({ hasKudoed: false, mySticker: null });
+    const week = '2026-10-26';
+    const before = await repo.listWeekStandings(week, 1);
+    const mine = before.find((s) => s.profile.id !== DEMO_USERS.alex)!;
+    const alex = before.find((s) => s.profile.id === DEMO_USERS.alex)!;
+    await repo.store.update((db) => ({
+      db: {
+        ...db,
+        lifeEvents: [
+          ...db.lifeEvents,
+          ...[mine.profile.id, DEMO_USERS.alex].map((userId) => ({
+            ...db.lifeEvents[0]!, id: `injury-${userId}`, userId, kind: 'injury' as const, startDate: week, endDate: '2026-11-01',
+          })),
+        ],
+      },
+      result: undefined,
+    }));
+    const after = await repo.listWeekStandings(week, 1);
+    const of = (id: string) => after.find((s) => s.profile.id === id);
+    expect(mine.planned).toBeGreaterThan(0);
+    expect(alex.planned).toBeGreaterThan(0);
+    expect(of(mine.profile.id)).toMatchObject({ planned: mine.planned, excused: mine.planned - mine.completed, excusedDays: 7 });
+    expect(of(DEMO_USERS.alex)).toMatchObject({ planned: alex.completed, excused: 0, excusedDays: 0 });
     await repo.store.dispose();
   });
 });

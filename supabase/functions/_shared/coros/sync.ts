@@ -3,11 +3,14 @@
  * wellness reports → daily_metrics (source 'coros', merged per field), activities →
  * complete matching planned workouts or insert completed unplanned ones with external_id
  * 'coros:<labelId>' (the same key the Claude connector's log_completed_activity uses, so an
- * activity Claude already logged is never imported twice).
+ * activity Claude already logged is never imported twice). With the athlete's agreement
+ * (`profiles.coros_files`), the newest sessions also get what their FIT file says
+ * (garmin/analysis.ts: heart rate, pace, power… along the session, route, laps).
  */
 import { addDays, todayIn } from '../dates.ts';
 import type { Logger } from '../log.ts';
 import { errorInfo } from '../log.ts';
+import { analysisCandidates, analyzeActivities, BACKLOG_DAYS } from '../garmin/analysis.ts';
 import { sportLabel } from '../planning/labels.ts';
 import { findCompletedLookalike, matchActivity } from '../planning/match.ts';
 import type { CompletedWorkoutInsert, MetricsUpsert, PlanningStore } from '../planning/store.ts';
@@ -37,7 +40,10 @@ export const MAX_DETAIL_CALLS = 30;
 /** Apple Salud gets the elapsed time from COROS: same day, sport and start (± this) is the same session. */
 const HEALTH_TWIN_START_TOLERANCE_MIN = 15;
 
-export type CorosSyncStore = Pick<PlanningStore, 'listWorkouts' | 'completeWorkout' | 'insertCompletedWorkout' | 'upsertMetrics'>;
+export type CorosSyncStore = Pick<
+  PlanningStore,
+  'getProfile' | 'listWorkouts' | 'completeWorkout' | 'insertCompletedWorkout' | 'saveActivityAnalysis' | 'upsertMetrics'
+>;
 
 export interface CorosSyncDeps {
   /** The last two fill in the activities imported without their load. */
@@ -263,11 +269,57 @@ async function applyImport(deps: CorosSyncDeps, userId: UUID, plan: ImportPlan):
   return { completed, inserted };
 }
 
+/**
+ * The files of the newest sessions, if the athlete agreed: COROS asks for it, and gives 50 files a
+ * day per person (4 per sync is far below). The download needs the COROS sport code, which only the
+ * activity list brings: the list is read again around the sessions older than this sync's window.
+ */
+async function analyzeNewest(
+  deps: CorosSyncDeps,
+  mcp: CorosMcp,
+  { userId, timezone, maxFiles }: SyncUserInput,
+  recent: readonly CorosActivity[],
+  to: string,
+  nowIso: string,
+): Promise<void> {
+  const profile = await deps.store.getProfile(userId);
+  if (!profile?.corosFiles) return;
+  const workouts = await deps.store.listWorkouts(userId, addDays(to, -BACKLOG_DAYS), to);
+  const codes = new Map(recent.map((a) => [externalIdOf(a.id), a.sportType]));
+  const older = analysisCandidates(workouts, 'coros', maxFiles)
+    .filter((c) => !codes.has(c.activityId))
+    .map((c) => c.date)
+    .sort();
+  // An empty list may also be a COROS that is not answering: only a list with others in it says the session is gone.
+  let unanswered = false;
+  if (older.length) {
+    const range = { startDate: yyyymmdd(addDays(older[0], -1)), endDate: yyyymmdd(addDays(older[older.length - 1], 1)), limit: 100 };
+    const listed = parseSportRecords(await mcp.callTool('querySportRecords', range), timezone);
+    unanswered = listed.length === 0;
+    for (const a of listed) codes.set(externalIdOf(a.id), a.sportType);
+  }
+  await analyzeActivities(deps, {
+    userId,
+    source: 'coros',
+    workouts,
+    thresholds: profile.thresholds,
+    nowIso,
+    limit: maxFiles,
+    download: async ({ activityId }) => {
+      const sportType = Number(codes.get(activityId));
+      if (!sportType && unanswered) throw new CorosApiError(502, 'COROS no devolvió la lista de actividades.');
+      return sportType ? mcp.callFile('downloadActivityFitFiles', { labelId: activityId.replace(/^coros:/, ''), sportType }) : null;
+    },
+    isFinal: (error) => error instanceof CorosApiError && [401, 403, 429].includes(error.status),
+  });
+}
+
 export interface SyncUserInput {
   userId: UUID;
   timezone: string;
   /** Days back from today, inclusive (default SYNC_DAYS, max 28). */
   days?: number;
+  maxFiles?: number;
 }
 
 /** Syncs one user. Throws CorosApiError(401/403) when COROS no longer accepts the token. */
@@ -290,6 +342,10 @@ export async function syncCorosUser(deps: CorosSyncDeps, mcp: CorosMcp, input: S
 
   const parts = mergeDays(await fetchWellness(mcp, deps.logger, from, to, days, input.timezone), from, to);
   const metricsDays = parts.length ? await deps.store.upsertMetrics(input.userId, 'coros', toMetricRows(parts, nowIso)) : 0;
+  await analyzeNewest(deps, mcp, input, activities, to, nowIso).catch((error) => {
+    // What was imported stands without its files.
+    deps.logger.warn('coros files failed', { userId: input.userId, ...errorInfo(error) });
+  });
   return {
     metricsDays,
     activitiesImported: inserted,

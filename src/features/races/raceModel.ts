@@ -7,6 +7,8 @@ import { phaseLabel } from '@/domain/labels';
 import type { Phase } from '@/domain/periodization';
 import type { ISODate, Race, RacePriority } from '@/domain/types';
 
+export { raceShortName } from '@/domain/periodization';
+
 export interface Countdown {
   value: string;
   unit: string;
@@ -78,15 +80,4 @@ export function timelineIndex(phase: string): number | null {
  */
 export function phaseName(phase: Phase): string {
   return PHASE_TIMELINE.find((s) => s.key === phase)?.label ?? phaseLabel(phase);
-}
-
-const MONTH_NAMES = /^(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)$/i;
-
-/** "Triatlón de Valencia · Media distancia" → "Valencia"; names without «… de» stay whole. */
-export function raceShortName(name: string): string {
-  const base = name.split(' · ')[0]?.trim() || name;
-  const match = /^\S+(?: \S+)? de (.+)$/i.exec(base);
-  // «Olímpico de marzo» is the name the app gives a race without one: a month is not a place.
-  if (match?.[1] && MONTH_NAMES.test(match[1])) return base;
-  return match?.[1] ?? base;
 }

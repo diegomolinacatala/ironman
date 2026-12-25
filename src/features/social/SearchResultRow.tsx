@@ -67,7 +67,7 @@ function RelationAction({ profile, relation }: SearchResultRowProps) {
 export function SearchResultRow({ profile, relation }: SearchResultRowProps) {
   return (
     <View style={styles.row}>
-      <Avatar name={profile.displayName || profile.username} size={40} />
+      <Avatar name={profile.displayName || profile.username} photo={profile.avatarUrl} size={40} />
       <View style={styles.text}>
         <Text variant="bodyStrong" numberOfLines={1}>
           {profile.displayName}

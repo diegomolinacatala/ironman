@@ -3,7 +3,7 @@ import { describe, expect, test } from '@jest/globals';
 import type { FriendRace, FriendWeekItem, Race } from '@/domain/types';
 import { describeFeedItem, joinNames } from '@/features/social/feedText';
 
-import { countdownLabel, friendVolume, hasTodaySocial, isSameRace, myVolume, sharedRaces, todaySocial } from '../sharedModel';
+import { countdownLabel, friendVolume, isSameRace, myVolume, sharedRaces } from '../sharedModel';
 import { ALEX, feedItem, jointSession, ME, participant, workout } from './fixtures';
 
 const TODAY = '2026-10-27';
@@ -82,33 +82,12 @@ describe('shared races', () => {
   });
 });
 
-describe('Hoy social', () => {
-  test("today's accepted quedadas, friends' last 24 h and open quedadas", () => {
-    const now = new Date('2026-10-27T12:00:00Z');
-    const mine = jointSession({ id: 'today', date: TODAY, status: 'confirmed', participants: [participant({ userId: ALEX, displayName: 'Álex' }), participant()] });
-    const invited = jointSession({ id: 'inv', date: TODAY });
-    const social = todaySocial({
-      myId: ME,
-      today: TODAY,
-      now,
-      joint: [mine, invited],
-      feed: [feedItem({ createdAt: '2026-10-27T08:00:00Z' }), feedItem({ id: 'old', createdAt: '2026-10-25T08:00:00Z' })],
-      open: [jointSession({ id: 'open', isOpen: true })],
-    });
-    expect(social.todayJoint.map((s) => s.id)).toEqual(['today']);
-    expect(social.recent.map((f) => f.id)).toEqual(['f1']);
-    expect(social.open.map((s) => s.id)).toEqual(['open']);
-    expect(hasTodaySocial(social)).toBe(true);
-    expect(hasTodaySocial({ todayJoint: [], recent: [], open: [] })).toBe(false);
-  });
-});
-
 describe('feed: entrenasteis juntos', () => {
   test('names the other participants, "contigo" for me', () => {
     const item = feedItem({ type: 'joint_completed', payload: { sport: 'run', title: 'Tirada', durationMin: 90, participants: ['Diego', 'Álex'] } });
     expect(describeFeedItem(item, ME, TODAY, 'Diego')).toMatchObject({ actor: 'Álex', action: 'entrenó contigo: Tirada' });
     expect(describeFeedItem(item, 'someone', TODAY)).toMatchObject({ action: 'entrenó con Diego: Tirada' });
-    const mine = feedItem({ type: 'joint_completed', actor: { id: ME, username: 'diego', displayName: 'Diego', avatarUrl: null, sports: [] }, payload: { participants: ['Diego', 'Álex'], othersCount: 1 } });
+    const mine = feedItem({ type: 'joint_completed', actor: { id: ME, username: 'diego', displayName: 'Diego' }, payload: { participants: ['Diego', 'Álex'], othersCount: 1 } });
     expect(describeFeedItem(mine, ME, TODAY, 'Diego')).toMatchObject({ actor: 'Tú', action: 'entrenaste con Álex y otra persona' });
     expect(describeFeedItem(item, ME, TODAY).detail).toBe('Entrenasteis juntos · 1h 30\'');
   });

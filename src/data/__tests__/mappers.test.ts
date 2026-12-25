@@ -43,7 +43,6 @@ import {
 import {
   parseCreatedToken,
   parseSyncResult,
-  rowToFeedItem,
   rowToFriend,
   rowToFriendWeekItem,
   rowToIntegration,
@@ -140,6 +139,8 @@ describe('notification prefs: the wake-up briefing settings', () => {
 describe('table mappers round-trip (domain → row → domain)', () => {
   it('profile', () => {
     expect(rowToProfile(profileToRow(profile))).toEqual(profile);
+    // Not asked, yes and no about the heart rate are three things.
+    expect([undefined, true, false].map((shareHeartRate) => rowToProfile(profileToRow({ ...profile, shareHeartRate })).shareHeartRate)).toEqual([undefined, true, false]);
   });
 
   it('workout', () => {
@@ -295,6 +296,8 @@ describe('table mappers round-trip (domain → row → domain)', () => {
       createdAt: NOW,
     };
     expect(rowToNutrition(nutritionToRow(log))).toEqual(log);
+    const photo: NutritionLog = { ...log, needsReview: true, recipeId: 'gachas-avena-platano' };
+    expect(rowToNutrition(nutritionToRow(photo))).toEqual(photo);
   });
 
   it('notification', () => {
@@ -450,13 +453,6 @@ describe('RPC mappers', () => {
     expect(
       rowToFriendWeekItem({ kind: 'busy', id: null, date: '2026-10-27', start_time: '09:00:00', end_time: '14:00:00', duration_min: 300, sport: null, intensity: null, title: null, status: null, joint_session_id: null }),
     ).toEqual({ kind: 'busy', id: null, date: '2026-10-27', startTime: '09:00', endTime: '14:00', durationMin: 300, sport: null, intensity: null, title: null, status: null, jointSessionId: null });
-  });
-
-  it('list_feed row → FeedItem', () => {
-    const item = rowToFeedItem({ id: 'e', actor_id: 'u2', actor_username: 'alex', actor_display_name: 'Álex', actor_avatar_url: null, actor_sports: ['run'], type: 'workout_completed', payload: { sport: 'run' }, created_at: NOW, kudos_count: '2', has_kudoed: true });
-    expect(item.kudosCount).toBe(2);
-    expect(item.hasKudoed).toBe(true);
-    expect(item.actor.displayName).toBe('Álex');
   });
 
   it('tokens, integrations and URLs', () => {
@@ -707,6 +703,9 @@ describe('«Tu contexto» (profiles.athlete_context)', () => {
     created_at: NOW,
   });
   const ctx: NonNullable<Profile['athleteContext']> = {
+    purpose: 'race',
+    aim: null,
+    days: 4,
     sports: { swim: { background: 'lifelong', goal: 'maintain' } },
     limitations: null,
     previousRaces: null,
@@ -718,7 +717,6 @@ describe('«Tu contexto» (profiles.athlete_context)', () => {
     notes: [],
     answered: ['swim_bg'],
     completedAt: null,
-    promptDismissed: false,
   };
 
   it('nothing stored (or the column not deployed yet) → absent', () => {
@@ -754,10 +752,11 @@ describe('«Mis sitios» and the week questions (profiles.places, profiles.week_
     created_at: NOW,
   });
   const places: NonNullable<Profile['places']> = {
-    home: { name: 'Valencia', gear: { roadBike: false, trainer: true, pool: true, gym: true } },
-    away: { name: 'Castellón', gear: { roadBike: true, trainer: false, pool: false, gym: false } },
+    home: { name: 'Valencia', gear: { roadBike: false, trainer: true, pool: true, gym: true, run: true }, lat: 39.47, lon: -0.38 },
+    away: { name: 'Castellón', gear: { roadBike: true, trainer: false, pool: false, gym: false, run: false } },
+    here: { key: 'away', since: '2026-12-01' },
   };
-  const weekQuestions: NonNullable<Profile['weekQuestions']> = { enabled: true, weeks: [{ weekStart: '2026-11-30', load: 'busy', sundayDone: true }] };
+  const weekQuestions: NonNullable<Profile['weekQuestions']> = { enabled: true, weekend: false, weeks: [{ weekStart: '2026-11-30', load: 'busy', sundayDone: true }] };
 
   it('absent when not stored (or the columns not deployed yet)', () => {
     expect('places' in profile).toBe(false);

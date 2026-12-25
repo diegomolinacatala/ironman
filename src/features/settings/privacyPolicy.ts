@@ -65,26 +65,31 @@ export interface PrivacySectionContent {
 const USES: PrivacySectionContent = {
   title: 'Qué usamos y para qué',
   points: [
-    { icon: 'profile', title: 'Tu cuenta', text: 'Email y nombre (o tu Apple ID anónimo) para entrar e identificarte ante tus amigos.' },
+    { icon: 'profile', title: 'Tu cuenta', text: 'Email y nombre (o tu Apple ID anónimo) para entrar e identificarte ante tus amigos. Y tu foto de perfil, si pones una.' },
     {
       icon: 'week',
       title: 'Tu entreno',
-      text: 'Perfil deportivo, entrenos, carreras, imprevistos, check-ins y nutrición, para planificar tu semana.',
+      text: 'Perfil deportivo, entrenos, carreras, imprevistos, check-ins, nutrición y lo que cuentes en «Sobre ti» (objetivo, lesiones, estudios o trabajo y horarios), para planificar tu semana.',
     },
     {
       icon: 'health',
       title: 'Apple Salud, Garmin y COROS',
-      text: 'Solo con tu permiso: marcamos entrenos hechos y estimamos tu recuperación. Nunca para publicidad.',
+      text: 'Solo con tu permiso: marcamos entrenos hechos, dibujamos cada sesión (pulso, ritmo, potencia) y estimamos tu recuperación. Nunca para publicidad.',
     },
     {
       icon: 'calendarBadge',
       title: 'Tu calendario',
-      text: 'Solo las horas ocupadas, para encontrar huecos. Los títulos de tus eventos solo los ves tú.',
+      text: 'Cuándo estás ocupado, para encontrar huecos. Los títulos de tus eventos se guardan en tu cuenta y solo los ves tú.',
     },
     {
       icon: 'location',
       title: 'Mapas y tiempo',
-      text: 'El recorrido de tus entrenos con Garmin y la ciudad que elijas para el tiempo. Nunca pedimos la ubicación del iPhone.',
+      text: 'El recorrido de tus entrenos con Garmin o COROS y las ciudades que elijas, para el tiempo, las carreras y las rutas de bici. Nunca pedimos la ubicación del iPhone.',
+    },
+    {
+      icon: 'watch',
+      title: 'Esfera del reloj',
+      text: 'Si enlazas tu Garmin, tus entrenos de la semana, con su objetivo en pulso, ritmo o vatios, y tu carrera le llegan por Garmin Connect. Quítalo cuando quieras.',
     },
     { icon: 'bell', title: 'Notificaciones', text: 'El token de notificaciones de tu iPhone, para enviarte avisos.' },
   ],
@@ -93,13 +98,19 @@ const USES: PrivacySectionContent = {
 const FRIENDS_POINT: PrivacyPoint = {
   icon: 'together',
   title: 'Tus amigos',
-  text: 'Solo lo que elijas en Tú › Privacidad y datos. Nunca tus datos de salud, tus lesiones ni los títulos de tu calendario.',
+  text: 'Solo lo que elijas en Tú › Perfil y zonas. El pulso de tus entrenos, solo si dices que sí. Tus fotos de cara y de entrenos, solo tus amigos. Nunca tu sueño, tu recuperación, tus lesiones ni los títulos de tu calendario.',
 };
 
 const OPERATORS_POINT: PrivacyPoint = {
   icon: 'lock',
   title: 'Quien hace funcionar RoadTo',
-  text: 'Supabase (base de datos y acceso, en la UE) y Apple (notificaciones). No vendemos datos ni hay publicidad.',
+  text: 'Supabase (base de datos y acceso, en la UE) y Apple (notificaciones y mapas). Los servicios de tiempo, ciudades y rutas reciben una zona o una búsqueda, nunca quién eres. No vendemos datos ni hay publicidad.',
+};
+
+const WATCH_POINT: PrivacyPoint = {
+  icon: 'watch',
+  title: 'Tu cuenta de COROS',
+  text: 'Solo si la conectas: el título, la fecha, los pasos y los objetivos de tus sesiones de carrera y bici de hoy y mañana. Lo apagas en Tú › Reloj.',
 };
 
 /** Only listed when the in-app AI coach is switched on. */
@@ -123,7 +134,7 @@ const YOUR_CHOICES: PrivacySectionContent = {
     {
       icon: 'trash',
       title: 'Borrar todo',
-      text: 'En Tú › Cuenta › Eliminar cuenta eliminas tu cuenta y tus datos al momento. Las claves de Garmin se borran al desconectar.',
+      text: 'En Tú › Cuenta › Eliminar cuenta eliminas tu cuenta y tus datos al momento. Las claves de Garmin y COROS se borran al desconectar.',
     },
     {
       icon: 'mail',
@@ -138,8 +149,8 @@ export function privacySummary(aiEnabled: boolean = isAiCoachEnabled()): readonl
   const sharing: PrivacySectionContent = {
     title: 'Quién más los ve',
     points: aiEnabled
-      ? [FRIENDS_POINT, OPERATORS_POINT, AI_COACH_POINT, OWN_CLAUDE_POINT]
-      : [FRIENDS_POINT, OPERATORS_POINT, OWN_CLAUDE_POINT],
+      ? [FRIENDS_POINT, OPERATORS_POINT, WATCH_POINT, AI_COACH_POINT, OWN_CLAUDE_POINT]
+      : [FRIENDS_POINT, OPERATORS_POINT, WATCH_POINT, OWN_CLAUDE_POINT],
   };
   return [USES, sharing, YOUR_CHOICES];
 }

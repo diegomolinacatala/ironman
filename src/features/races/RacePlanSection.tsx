@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { racePlanHint } from '@/domain/racePlan';
+import { FuelIcon } from '@/features/workouts/FuelIcon';
 import { List, ListRow, Section, Sheet, Text, haptics, sportIcon, useSheetTarget, useTheme } from '@/ui';
 
 import { RacePlanDetail } from './RacePlanDetail';
@@ -19,7 +20,8 @@ export function RacePlanSection({ view }: { view: RacePlanView }) {
         {planRows(view.plan, view.prediction).map((row) => (
           <ListRow
             key={row.key}
-            icon={row.sport ? sportIcon(row.sport) : row.key === 'fuel' ? 'drop' : 'brick'}
+            icon={row.sport ? sportIcon(row.sport) : 'brick'}
+            left={row.key === 'fuel' ? <FuelIcon name="meal" size={22} color={colors.textMuted} /> : undefined}
             iconColor={row.sport ? sport(row.sport).base : colors.textMuted}
             title={row.title}
             subtitle={row.subtitle}

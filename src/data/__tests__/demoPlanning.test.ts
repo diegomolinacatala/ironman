@@ -15,7 +15,7 @@ describe('demo races & life events', () => {
     const repo = await signedInRepo();
     const race = await repo.createRace({ name: ' Sprint de Getafe ', date: '2026-12-13', distance: 'sprint', priority: 'C' });
     expect(race).toMatchObject({ name: 'Sprint de Getafe', location: null, goal: null });
-    expect((await repo.listFeed())[0]).toMatchObject({ type: 'race_added', payload: expect.objectContaining({ name: 'Sprint de Getafe', priority: 'C' }) });
+    expect((await repo.listFeedPage({ limit: 30 }))[0]).toMatchObject({ type: 'race_added', payload: expect.objectContaining({ name: 'Sprint de Getafe', priority: 'C' }) });
     // The name is trimmed on update too, like the database mapper does.
     expect((await repo.updateRace(race.id, { name: '  Mi carrera  ' })).name).toBe('Mi carrera');
     const updated = await repo.updateRace(race.id, { goal: 'Disfrutar', location: undefined });
@@ -84,6 +84,33 @@ describe('demo wellness & nutrition', () => {
     await repo.deleteNutrition(log.id);
     expect((await repo.listNutrition({ from: '2026-10-25', to: '2026-10-25' })).some((n) => n.id === log.id)).toBe(false);
     await expect(repo.createNutrition({ date: '2026-10-25', meal: 'pre', description: '' })).rejects.toMatchObject({ code: 'validation' });
+    await repo.store.dispose();
+  });
+
+  it('the same photo id is one meal, and a meal can be corrected', async () => {
+    const repo = await signedInRepo();
+    const day = { from: '2026-10-25', to: '2026-10-25' };
+    const draft = { id: 'photo-1', date: '2026-10-25', meal: 'lunch', description: 'Pasta', kcal: 600, needsReview: true } as const;
+    await repo.createNutrition(draft);
+    await repo.createNutrition(draft);
+    expect((await repo.listNutrition(day)).filter((n) => n.id === 'photo-1')).toHaveLength(1);
+    expect(await repo.updateNutrition('photo-1', { kcal: 300, needsReview: false })).toMatchObject({ description: 'Pasta', kcal: 300, needsReview: false });
+    await expect(repo.updateNutrition('nope', { kcal: 1 })).rejects.toMatchObject({ code: 'not_found' });
+    await repo.store.dispose();
+  });
+
+  it('keeps the food profile and one menu per week, and rejects nonsense', async () => {
+    const repo = await signedInRepo();
+    expect(await repo.getNutritionProfile()).toBeNull();
+    const profile = { weightKg: 70.46, diet: 'vegan', allergens: ['nuts'], dislikes: ['cilantro'], servings: 2 } as const;
+    await repo.saveNutritionProfile({ ...profile, allergens: ['nuts'], dislikes: ['cilantro'] });
+    expect(await repo.getNutritionProfile()).toEqual({ ...profile, weightKg: 70.5 });
+    await expect(repo.saveNutritionProfile({ ...profile, allergens: [], dislikes: [], weightKg: 7 })).rejects.toMatchObject({ code: 'validation' });
+    const plan = { weekStart: '2026-10-26', meals: [{ date: '2026-10-26', slot: 'lunch' as const, recipeId: 'x', portion: 1 }], levels: { '2026-10-26': 'easy' as const }, bought: {} };
+    await repo.saveMealPlan(plan);
+    await repo.saveMealPlan({ ...plan, bought: { rice: 200 } });
+    expect(await repo.getMealPlan('2026-10-26')).toEqual({ ...plan, bought: { rice: 200 } });
+    await expect(repo.saveMealPlan({ ...plan, weekStart: '2026-10-27' })).rejects.toMatchObject({ code: 'validation' });
     await repo.store.dispose();
   });
 

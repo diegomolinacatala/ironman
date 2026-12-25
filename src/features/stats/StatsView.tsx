@@ -81,10 +81,6 @@ export function StatsView({ today }: { today: ISODate }) {
           <EasyRunsCard stats={stats} previous={previous} />
           <RecordsCard stats={stats} />
           <TotalsCard stats={stats} />
-          <Text variant="caption" color="textMuted">
-            La intensidad sale de la estructura de cada sesión, repartida en el tiempo que hiciste. El ritmo de carrera cuenta en la zona de
-            la carrera que preparas.
-          </Text>
         </View>
       ) : null}
     </View>

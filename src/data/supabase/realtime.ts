@@ -28,6 +28,8 @@ export const OWN_TABLE_TOPICS: Readonly<Record<string, ChangeTopic>> = {
 /** Extra topics implied by a new notification (e.g. a friend answered a quedada). */
 export function topicsForNotificationType(type: string | null): ChangeTopic[] {
   if (!type) return [];
+  // Also what a comment on a post of the feed sends.
+  if (type === 'joint_comment') return ['joint_sessions', 'feed'];
   if (type.startsWith('joint_')) return ['joint_sessions', 'workouts'];
   if (type === 'friend_request' || type === 'friend_accepted') return ['friends'];
   // Applied changes may delete sessions, and a DELETE event never matches the `user_id` filter: refetch the plan too.

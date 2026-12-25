@@ -1,6 +1,6 @@
 /**
- * What Hoy already asked on this device: the week whose ranking was seen and the last day each
- * injury was asked about. One shared copy (Hoy and Avisos read the same list), kept in AsyncStorage.
+ * What Hoy already asked on this device: the week whose ranking was seen, the last day each
+ * injury was asked about and who was asked about sharing their heart rate. One shared copy (Hoy and Avisos read the same list), kept in AsyncStorage.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
@@ -14,6 +14,12 @@ export interface PendingFlags {
   leagueSeen?: ISODate;
   /** Injury (life event) id → last day its follow-up was answered. */
   injuryAsked?: Record<UUID, ISODate>;
+  /** Athletes already asked about sharing their heart rate, answered or closed. */
+  heartAsked?: UUID[];
+  /** The last message of the coach figure closed on Hoy (`buddy/cheer.ts`). */
+  cheerSeen?: string;
+  /** Races whose mental preparation is done (`races/mindsetModel.ts` › `mindsetKey`) → the phrase chosen for them. */
+  mindset?: Record<string, string>;
 }
 
 let flags: PendingFlags | null = null;

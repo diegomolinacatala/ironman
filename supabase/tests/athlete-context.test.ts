@@ -10,6 +10,9 @@ import { createTestDb, pgError } from './harness.ts';
 import type { TestDb } from './harness.ts';
 
 const CONTEXT = {
+  purpose: 'fitness',
+  aim: 'improve',
+  days: 3,
   sports: { swim: { background: 'lifelong', goal: 'maintain' }, run: { background: 'some', goal: 'improve_lot' } },
   limitations: 'Rodilla derecha',
   previousRaces: 'Alguna: un sprint',
@@ -29,9 +32,8 @@ const CONTEXT = {
     preferredTime: 'morning',
   },
   notes: ['Trabajo a turnos'],
-  answered: ['swim_bg', 'swim_goal'],
+  answered: ['purpose', 'swim_bg', 'swim_goal'],
   completedAt: null,
-  promptDismissed: false,
 };
 
 describe('profiles.athlete_context («Tu contexto»)', () => {

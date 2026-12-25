@@ -19,13 +19,21 @@ export interface MorningGateInput {
   today: ISODate;
   /** Today's check-in is already saved (from any screen). */
   checkinDone: boolean;
+  /** The last check-in of the previous days, if any. */
+  lastCheckin: ISODate | null;
+  /** Signed up on this device since it has a guide: it has to earn its place. Whoever was already here keeps it every morning. */
+  newHere: boolean;
   /** Last date the ritual was opened on this device (null = never). */
   lastShown: ISODate | null;
 }
 
-/** Opens by itself only in the morning, without today's check-in, and once per day. */
-export function shouldOpenMorning({ now, today, checkinDone, lastShown }: MorningGateInput): boolean {
-  return isMorning(now) && !checkinDone && lastShown !== today;
+/**
+ * Opens by itself only in the morning, without today's check-in and once per day. For a new account, only while it is
+ * being answered: the first one is started by hand from Hoy, and the one that is closed does not come back by itself.
+ */
+export function shouldOpenMorning({ now, today, checkinDone, lastCheckin, newHere, lastShown }: MorningGateInput): boolean {
+  if (!isMorning(now) || checkinDone || lastShown === today) return false;
+  return !newHere || (lastCheckin !== null && (lastShown === null || lastCheckin >= lastShown));
 }
 
 // ---------------------------------------------------------------------------

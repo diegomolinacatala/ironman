@@ -96,6 +96,10 @@ export interface CompletedData {
   hrDriftBpm?: number;
   /** When the activity file was analysed (also when it had nothing to measure), so it is downloaded once. */
   analyzedAt?: ISODateTime;
+  /** When its series were built (`workout_streams`); older sessions are read again until they have it. */
+  streamsAt?: ISODateTime;
+  /** Times its file could not be read: those wait behind the rest. */
+  streamsTries?: number;
   notes?: string;
   /** A manual completion takes the watch's source and id when the activity arrives (domain/watchCompletion.ts). */
   source?: 'manual' | 'healthkit' | 'garmin' | 'coros' | 'claude';
@@ -246,6 +250,8 @@ export interface Availability {
   longSessionDays: number[];
   windows: TrainingWindow[];
   poolDays: number[];
+  /** Most minutes of training per weekday, Monday first (null = no limit); absent = none (src/domain/dayCap.ts). */
+  dayMaxMin?: (number | null)[];
 }
 
 export type AthleteLevel = 'beginner' | 'intermediate' | 'advanced';
@@ -320,6 +326,39 @@ export interface Profile {
    * 'reduce' = the athlete asked for a lighter week, 'keep' = normal load; a missing week = not asked yet.
    */
   weekReliefs?: Readonly<Record<ISODate, WeekRelief>>;
+  /** «Sitios y tiempo» (`profiles.places`) and the weekend answers that say where the athlete is (domain/whereabouts.ts). */
+  places?: TrainingPlaces | null;
+  weekQuestions?: { enabled: boolean; weekend?: boolean; weeks: { weekStart: ISODate; awayWeekend?: boolean }[] } | null;
+  /** The athlete agreed to bring the file of each COROS session (`profiles.coros_files`). */
+  corosFiles?: boolean;
+}
+
+/** What can be trained at a place (src/domain/types.ts). */
+export interface PlaceGear {
+  roadBike: boolean;
+  trainer: boolean;
+  pool: boolean;
+  gym: boolean;
+  run?: boolean;
+}
+
+export interface WeatherPlace {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+export interface TrainingPlace {
+  name: string;
+  gear: PlaceGear;
+  lat?: number;
+  lon?: number;
+}
+
+export interface TrainingPlaces {
+  home: TrainingPlace;
+  away: TrainingPlace | null;
+  here?: { key: 'home' | 'away'; since: ISODate };
 }
 
 /** «¿Bajo la carga?» answer of one week (src/domain/types.ts). */
@@ -333,6 +372,7 @@ export type Occupation = 'study' | 'work' | 'both' | 'none';
 export type LifeLoad = 'light' | 'medium' | 'high';
 export type WorkSchedule = 'morning' | 'afternoon' | 'full_day' | 'shifts' | 'flexible';
 export type TrainingTimeOfDay = 'morning' | 'midday' | 'evening' | 'any';
+export type AppPurpose = 'race' | 'improve' | 'fitness' | 'comeback' | 'cross_training' | 'friends';
 
 export interface SportContext {
   background?: SportBackground;
@@ -361,6 +401,9 @@ export interface ContextHabits {
 
 /** «Tu contexto» (`profiles.athlete_context`), same shape as the app's. */
 export interface AthleteContext {
+  purpose: AppPurpose | null;
+  aim: SportGoal | null;
+  days: number | null;
   sports: Partial<Record<ContextSport, SportContext>>;
   limitations: string | null;
   previousRaces: string | null;
@@ -372,7 +415,6 @@ export interface AthleteContext {
   notes: string[];
   answered: string[];
   completedAt: string | null;
-  promptDismissed: boolean;
 }
 
 /** Answer to the morning question shown when the night's breathing or pulse is up (domain/illness.ts). */
@@ -515,6 +557,26 @@ export interface NutritionLog {
   carbsG: number | null;
   proteinG: number | null;
   fatG: number | null;
+}
+
+export const DIETS = ['omnivore', 'pescatarian', 'vegetarian', 'vegan'] as const;
+export type Diet = (typeof DIETS)[number];
+
+export const ALLERGENS = [
+  'gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk',
+  'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+
+export const FUEL_LEVELS = ['rest', 'easy', 'moderate', 'long', 'very_long', 'load'] as const;
+export type FuelLevel = (typeof FUEL_LEVELS)[number];
+
+/** «Tu alimentación» (`nutrition_profiles`), the part the coach and Claude read. */
+export interface NutritionProfile {
+  weightKg: number | null;
+  diet: Diet;
+  allergens: Allergen[];
+  dislikes: string[];
 }
 
 export interface FriendWeekItem {
@@ -685,4 +747,294 @@ export interface IntegrationStatus {
   expiresAt: ISODate | null;
   lastSyncAt: ISODateTime | null;
   lastError: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Races near the athlete (docs/ARCHITECTURE.md §41, domain/raceFit.ts)
+// ---------------------------------------------------------------------------
+
+export type MultisportFormat = 'supersprint' | 'sprint' | 'olympic' | 'half' | 'full';
+
+/** One distance of an organised race. */
+export type RaceOption =
+  | { kind: 'run' | 'trail' | 'swim' | 'bike'; km: number }
+  | { kind: 'triathlon' | 'duathlon'; format: MultisportFormat };
+
+/** 'unknown' = the official page does not say it clearly: the app then only links to it. */
+export type RegistrationState = 'unknown' | 'soon' | 'open' | 'closed' | 'sold_out';
+
+/** Distances the athlete can say yes or no to, smallest first within each sport (domain/raceFit.ts). */
+export const RACE_TIERS = [
+  'run_5k',
+  'run_10k',
+  'run_half',
+  'run_marathon',
+  'run_ultra',
+  'trail_short',
+  'trail_mid',
+  'trail_long',
+  'trail_ultra',
+  'swim_short',
+  'swim_mid',
+  'swim_long',
+  'swim_ultra',
+  'bike_short',
+  'bike_mid',
+  'bike_long',
+  'bike_ultra',
+  'tri_sprint',
+  'tri_olympic',
+  'tri_half',
+  'tri_full',
+  'du_sprint',
+  'du_olympic',
+  'du_half',
+] as const;
+export type RaceTier = (typeof RACE_TIERS)[number];
+
+/** An organised race that repeats every year (`race_events`), read from its official page. */
+export interface RaceEvent {
+  id: string;
+  name: string;
+  city: string;
+  province: string;
+  /** Centre of its municipality. */
+  lat: number;
+  lon: number;
+  options: RaceOption[];
+  /** Next edition: the published date, or an estimate from the last one (`dateConfirmed` false). */
+  date: ISODate;
+  dateConfirmed: boolean;
+  registration: RegistrationState;
+  /** Announced opening day (state 'soon'). */
+  opensOn: ISODate | null;
+  /** Official page; null = only `entry` is linked. At least one of them is set. */
+  web: string | null;
+  /** Registration page. */
+  entry: string | null;
+}
+
+/** `profiles.race_prefs`; null/absent = everything by itself. */
+export interface RacePrefs {
+  /** More cities, only for races: the ones of «Sitios y tiempo» always count. */
+  cities?: WeatherPlace[];
+  /** The athlete's own answer per distance: it wins over what their training says. */
+  tiers?: Partial<Record<RaceTier, boolean>>;
+}
+
+// ---------------------------------------------------------------------------
+// A completed session along its time (`workout_streams`, docs/ARCHITECTURE.md §37)
+// ---------------------------------------------------------------------------
+
+/** One value per point (every `ActivityStreams.stepS` seconds of activity); null where the watch recorded none. */
+export type StreamSeries = (number | null)[];
+
+/** Seconds in Z1 … Z5. `bounds` (where Z2 … Z5 start, in the unit of the series) only reaches the athlete. */
+export interface ZoneTime {
+  seconds: number[];
+  bounds?: number[];
+}
+
+/** A stretch of the session: a split of fixed distance or a lap of the watch. */
+export interface ActivitySegment {
+  seconds: number;
+  /** Without standing still (a light, a rest at the wall); only in the splits with a stop inside. */
+  movingS?: number;
+  distanceM: number | null;
+  /** Height won minus height lost, m. */
+  elevationM?: number;
+  /** Speed on the flat for the same effort, m/s (runs with altitude). */
+  flatMps?: number;
+  powerW?: number;
+  cadence?: number;
+}
+
+/** Points of the series something runs between, to show it on the charts and the map. */
+export interface PointRange {
+  from: number;
+  to: number;
+}
+
+/** Fastest time over a distance inside the session. */
+export interface BestEffort extends Partial<PointRange> {
+  distanceM: number;
+  seconds: number;
+  /** Position among the athlete's sessions up to that day (1 = fastest) and how many of them reach the distance. */
+  rank?: number;
+  of?: number;
+}
+
+/** Best average power over a duration. */
+export interface PowerBest extends Partial<PointRange> {
+  seconds: number;
+  watts: number;
+  rank?: number;
+  of?: number;
+  /** Best of the six weeks before this session, W. */
+  recentW?: number;
+}
+
+/** A climb of the route: 35 m or more, at 3 % or more over at least 500 m. */
+export interface ActivityClimb extends PointRange {
+  distanceM: number;
+  gainM: number;
+  /** By the clock. */
+  seconds: number;
+}
+
+/** A set of a strength session as the watch recorded it. */
+export interface StrengthSet extends PointRange {
+  seconds: number;
+  /** Category of the FIT profile (0 = bench press…); absent when the watch only guesses it. */
+  exercise?: number;
+  reps?: number;
+  weightKg?: number;
+}
+
+/** Position among the athlete's sessions of that sport up to that day (1 = the most). */
+export interface SessionPlace {
+  rank: number;
+  of: number;
+}
+
+export interface ActivityTotals {
+  /** First to last reading, pauses included, s. */
+  elapsedS: number;
+  movingS?: number;
+  ascentM?: number;
+  descentM?: number;
+  minAltitudeM?: number;
+  maxAltitudeM?: number;
+  maxSpeedMps?: number;
+  flatMps?: number;
+  avgCadence?: number;
+  maxCadence?: number;
+  avgPowerW?: number;
+  maxPowerW?: number;
+  workKj?: number;
+  avgTempC?: number;
+  /** Pool swims: length of the pool, m, strokes per length and strokes + seconds per length. */
+  poolLengthM?: number;
+  strokesPerLength?: number;
+  swolf?: number;
+}
+
+/** Everything but the heart rate. Speeds in m/s, cadence in steps (run), turns (bike) or strokes (swim) per minute. */
+export interface ActivityStreams {
+  stepS: number;
+  /** Metres covered at each point. */
+  distanceM?: number[];
+  speedMps?: StreamSeries;
+  powerW?: StreamSeries;
+  cadence?: StreamSeries;
+  altitudeM?: StreamSeries;
+  tempC?: StreamSeries;
+  totals: ActivityTotals;
+  /** Every 1 km (run), 5 km (bike) or 100 m (swim); the last one is what was left. */
+  splits: ActivitySegment[];
+  laps: ActivitySegment[];
+  bests: BestEffort[];
+  powerCurve: PowerBest[];
+  climbs?: ActivityClimb[];
+  /** Only with two or more: a single one is the whole session. */
+  sets?: StrengthSet[];
+  /** By its distance, by its climb and by its biggest single climb. */
+  longest?: SessionPlace;
+  mostAscent?: SessionPlace;
+  topClimb?: SessionPlace;
+  speedZones?: ZoneTime;
+  powerZones?: ZoneTime;
+  /** Seconds in each 25 W band, from 0 W. */
+  powerBins?: number[];
+}
+
+/** Everything that comes from the heart rate, apart so that it can be left out whole (`Profile.shareHeartRate`). */
+export interface ActivityHeart {
+  bpm: StreamSeries;
+  avg: number;
+  min: number;
+  max: number;
+  zones?: ZoneTime;
+  /** Mean of each split and of each lap, in the order of `ActivityStreams`. */
+  splits: StreamSeries;
+  laps: StreamSeries;
+}
+
+// ---------------------------------------------------------------------------
+// Bike routes for a session (docs/ARCHITECTURE.md §43)
+// ---------------------------------------------------------------------------
+
+/** What can stop or slow a rider at one point of a route, from OpenStreetMap. */
+export type RideEventKind = 'signal' | 'stop' | 'rail' | 'yield' | 'crossing' | 'turn' | 'roundabout' | 'uturn';
+
+export interface RideEvent {
+  /** Metres from the start of the route. */
+  m: number;
+  kind: RideEventKind;
+  /** Who it holds up: 1 = riding the route as drawn, -1 = only riding it backwards, 0 = both. */
+  dir: 1 | -1 | 0;
+}
+
+/** Bike path or track, street or lane, local road, secondary road, national road. */
+export type RideRoadKind = 'path' | 'minor' | 'local' | 'main' | 'national';
+
+/** The road from `m` to the next piece. */
+export interface RideRoad {
+  m: number;
+  kind: RideRoadKind;
+  /** Its reference or name ("CV-151"); null when it has none. */
+  name: string | null;
+  urban: boolean;
+  /** Bikes may only ride it in the direction of the route. */
+  oneWay: boolean;
+  unpaved: boolean;
+}
+
+/** A town the route goes through or a mountain pass it climbs. */
+export interface RidePlace {
+  m: number;
+  name: string;
+  kind: 'town' | 'pass';
+}
+
+/** A ride from the athlete's start and back, on roads open to bikes; the same for everyone who starts there. */
+export interface RideTrack {
+  id: string;
+  /** Encoded polyline (`domain/route.ts`). */
+  polyline: string;
+  distanceM: number;
+  /** Metres above sea level every `RIDE_GRID_M` from the start, smoothed. */
+  elevation: number[];
+  events: RideEvent[];
+  roads: RideRoad[];
+  places: RidePlace[];
+  /** Where the rider may turn round: metres on the way out and on the way back at the same point of the road. */
+  turns: [number, number][];
+}
+
+/** Metres between two values of `RideTrack.elevation`. */
+export const RIDE_GRID_M = 100;
+
+export interface RideRoutesRequest {
+  date: ISODate;
+  /** Kilometres on the flat the session needs (climbing counts as extra distance). */
+  km: number;
+  /** The session asks for climbs. */
+  hilly: boolean;
+  /** Start near where the athlete's recorded rides set off (their choice), not from the centre of the city. */
+  usual?: boolean;
+}
+
+export interface RideRoutes {
+  /**
+   * 'building': the server is still looking for them (ask again in a few seconds); 'no_place': the
+   * athlete has no city for that day.
+   */
+  status: 'ready' | 'building' | 'no_place';
+  /**
+   * Where they start: the centre of the city, or near where the athlete usually sets off (`usual`).
+   * `habit`: their rides do set off from one place, so they can choose it.
+   */
+  start: { name: string; usual: boolean; habit: boolean } | null;
+  tracks: RideTrack[];
 }

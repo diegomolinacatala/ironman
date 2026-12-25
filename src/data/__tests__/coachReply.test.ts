@@ -74,6 +74,17 @@ describe('rules coach chat replies', () => {
     expect(buildChatReply({ message: 'me duele el tendón', ctx })).toContain('consulta a un profesional');
     expect(buildChatReply({ message: 'qué comer', ctx })).toContain('no es consejo médico');
   });
+
+  it('talks about food like the card: what this athlete can have', () => {
+    const base = contextFromSeed();
+    const long = { ...base.upcoming[0]!, id: 'x', date: TODAY, sport: 'run' as const, intensity: 'endurance' as const, durationMin: 105, startTime: '10:00', status: 'planned' as const };
+    const ctx = { ...base, weekWorkouts: [long], upcoming: [long] };
+    const nutrition = { weightKg: 70, diet: 'omnivore' as const, allergens: [], dislikes: ['geles'], servings: 1 };
+    const reply = buildChatReply({ message: 'qué comer', ctx, nutrition });
+    expect(reply).toContain('Antes, a las 08:30: 70 g de hidratos. Durante, en los minutos 45 y 90: 2 dulces de guayaba.');
+    expect(reply).not.toMatch(/\bgel(es)?\b/);
+    expect(reply).toContain('Si tienes alergias, mira la etiqueta');
+  });
 });
 
 describe('rules coach chat replies as a coach (v4)', () => {

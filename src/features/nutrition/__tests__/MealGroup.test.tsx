@@ -34,7 +34,7 @@ describe('MealGroup', () => {
     );
     expect(screen.getAllByText('Comida').length).toBeGreaterThan(0);
     expect(screen.getByText('Pasta con atún')).toBeTruthy();
-    expect(screen.getAllByText('640 kcal · 95 g HC')).toHaveLength(2);
+    expect(screen.getAllByText('640 kcal · 95 g hidratos')).toHaveLength(2);
     expect(screen.getByTestId('meal-photo-with-photo').props.source).toEqual({ uri: 'file:///meals/with-photo.jpg' });
     expect(screen.queryByTestId('meal-photo-plain')).toBeNull();
   });

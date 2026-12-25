@@ -26,6 +26,8 @@ const SCOPED_ONLY_KEYS = {
   healthSources: 'rti.health.sources.v1',
   /** Last local date the wake-up briefing was settled from this iPhone (Apple Salud path). */
   wakeBriefingDay: 'rti.health.wakeBriefingDay.v1',
+  /** What the guide has taught whoever signed up on this device (`features/guide`). */
+  guide: 'rti.guide.v1',
 } as const;
 
 type ScopedOnlyKey = keyof typeof SCOPED_ONLY_KEYS;

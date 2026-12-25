@@ -9,6 +9,7 @@ import { answer, change, NOW, run, scene, sequence, shortIds, THU_NICO, THU_OWN,
 import { workout } from '../testing/fakes.ts';
 import type { FakeState } from '../testing/fakes.ts';
 import { buildPlanningContext } from '../planning/context.ts';
+import { EMPTY_ATHLETE_CONTEXT } from '../planning/domain/athleteContext.ts';
 import { fakeStore, USER } from '../testing/fakes.ts';
 import { shortIdsFor } from './short-ids.ts';
 import type { PlanChange, UUID, Workout, WorkoutDraft } from '../types.ts';
@@ -246,4 +247,34 @@ test('5. a move or an update of a quedada session falls with «cambiar»; a dele
   const del = change({ op: 'delete', workoutId: w(THU_NICO) });
   const deleted = await run(state, sequence([answer('Te la quito.', [del])]), 'Quita el rodaje con Nico del jueves');
   assert.match(deleted.job.reply ?? '', /«Ya no puedo ir»/);
+});
+
+// Days a week («Sobre ti») ─────────────────────────────────────────────────────────────────────
+/** An empty week of someone who wants to train 3 days, and a model that insists on four. */
+function threeDays(): { state: FakeState; four: string } {
+  const state = scene();
+  state.workouts = [];
+  state.joint = [];
+  state.profiles = state.profiles.map((p) => ({ ...p, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, days: 3 } }));
+  const session = (date: string, title: string, sport: string, durationMin = 45) => change({ op: 'add', date, title, sport, durationMin, intensity: 'endurance' });
+  const race = change({ op: 'add', date: '2026-12-20', title: 'Carrera popular', sport: 'run', durationMin: 50, intensity: 'race' });
+  return { state, four: answer('Te propongo esta semana.', [session('2026-12-16', 'Rodillo', 'bike'), session('2026-12-17', 'Técnica', 'swim'), session('2026-12-18', 'Rodaje', 'run', 30), race]) };
+}
+const datesOf = (changes: PlanChange[]): string[] => changes.map((c) => (c.op === 'add' ? c.workout.date : c.op));
+
+test('a planned week never opens more days than the athlete wants: repaired once, then code takes one out, never the race', async () => {
+  const { state, four } = threeDays();
+  const seen: ClaudeRequest[] = [];
+  const { rec, job } = await run(state, sequence([four], seen), '', { mode: 'plan_week' });
+  assert.equal(seen.length, 2);
+  assert.match(messageText(seen[1].messages[seen[1].messages.length - 1]), /tendría 4 días de entreno, y quieres entrenar 3 como mucho\. Pon esas sesiones en un día que ya entrena/);
+  assert.deepEqual(datesOf(rec.proposals[0].changes), ['2026-12-16', '2026-12-17', '2026-12-20']);
+  assert.deepEqual(job.extras?.check?.notes.filter((n) => n.includes('días de entreno')), []);
+});
+
+test('in the chat the extra days stay (the athlete may have asked for them), and the note says so', async () => {
+  const { state, four } = threeDays();
+  const { rec, job } = await run(state, sequence([four]), 'Ponme algo miércoles, jueves, viernes y la carrera del domingo');
+  assert.equal(rec.proposals[0].changes.length, 4);
+  assert.ok(job.extras?.check?.notes.some((n) => n.includes('tendría 4 días de entreno')));
 });
