@@ -1,4 +1,4 @@
-import { decodePolyline, routeDrawing } from '../route';
+import { decodePolyline, routeCamera, routeDrawing } from '../route';
 
 describe('route', () => {
   it("decodes Google's documented example", () => {
@@ -43,5 +43,17 @@ describe('route', () => {
     const still = routeDrawing([{ lat: 1, lng: 1 }, { lat: 1, lng: 1 }], 100, 100, 10);
     expect(still?.tiles[0].z).toBe(17);
     expect(still?.d).toBe('M50 50 L50 50');
+  });
+
+  it('frames the whole track for Apple Maps: centred, with a margin, never closer than ~200 m', () => {
+    // 0,02° tall and narrow: the height decides.
+    const tall = routeCamera([{ lat: 39.46, lng: -0.37 }, { lat: 39.48, lng: -0.371 }], 16 / 9);
+    expect(tall).toMatchObject({ lat: 39.47, lng: -0.3705 });
+    expect(360 / 2 ** (tall?.zoom ?? 0)).toBeCloseTo(0.027, 3);
+    // 0,2° wide and flat: the width decides (a degree of longitude is shorter at 39° N, and the box is wide).
+    const wide = routeCamera([{ lat: 39.47, lng: -0.5 }, { lat: 39.471, lng: -0.3 }], 16 / 9);
+    expect(360 / 2 ** (wide?.zoom ?? 0)).toBeCloseTo((1.35 * 0.2 * Math.cos((39.4705 * Math.PI) / 180) * 9) / 16, 4);
+    expect(360 / 2 ** (routeCamera([{ lat: 1, lng: 1 }, { lat: 1, lng: 1 }], 16 / 9)?.zoom ?? 0)).toBeCloseTo(0.0027, 4);
+    expect(routeCamera([{ lat: 1, lng: 1 }], 16 / 9)).toBeNull();
   });
 });
