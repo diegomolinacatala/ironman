@@ -53,4 +53,15 @@ A David no le gustó la muestra de siete. «El quinto del grupo», en 3D, con gi
 - **Si cambian en la app** los avisos del tiempo, la comparación de semanas, el podio, la foto del plato o Temporada, hay que repetir sus capturas y esos vídeos.
 - **Comprobaciones:** `npm test`, 170 de 170, y cada vídeo revisado con un programa y mirado en una hoja de fotogramas. **Sin comprobar:** nadie los ha escuchado enteros.
 - **Por la tarde, diez más.** A David le gustaron las nueve. Pidió alternar historias para todo el público con vídeos técnicos, y varias de Navidad y enero. Son la 10 a la 19, en la misma rama. Solo dos enseñan la app: «Propósitos anónimos» y «Dos de enero».
-- **Pendiente:** la opinión de David sobre estas diez, y su aviso para ponerles la voz de ElevenLabs. El enlace para instalar la app tiene que estar en el perfil antes de subir las que la enseñan.
+- **Pendiente:** el enlace para instalar la app tiene que estar en el perfil antes de subir las que la enseñan.
+
+## 25-12: veinte más y plan de subida
+
+A David le gustaron las diez anteriores. Su favorita es «Dos en un bolsillo», así que pidió diez más que hablen de la app, varias con ese estilo, y otras diez que enseñen que no es solo para triatletas. Con estas son 40, en la misma rama ([PR 3](https://github.com/diegomolinacatala/RoadTo-reels/pull/3)).
+
+- **20 a 29, la app:** quedadas, plan según el sueño, nota de cada entreno, imprevistos, coach y ánimos de los amigos.
+- **30 a 39, para todos:** correr, nadar, bici, movilidad, fuerza y tres tablas de ejercicios para casa.
+- **Plan de subida** en `videos/plan-de-subida.md` de aquel repositorio: del 27 de diciembre al 27 de enero, uno al día y ocho días con dos. Al principio van los de la app y los de nicho.
+- **Las tablas en casa** se enseñan en el vídeo y la app solo guarda la sesión. Ponerlas dentro de la app es la [PR 41](https://github.com/diegomolinacatala/ironman/pull/41), en borrador. Si sale, se pueden actualizar los vídeos 35 y 37.
+- **Comprobaciones:** `npm test`, 170 de 170, y cada vídeo medido con un programa y mirado en fotogramas. **Sin comprobar:** nadie los ha escuchado enteros.
+- **Pendiente:** el visto bueno de David para ponerles la voz de ElevenLabs, y el enlace para instalar la app en el perfil: lo piden 26 de los 40.
