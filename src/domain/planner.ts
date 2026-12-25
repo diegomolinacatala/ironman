@@ -41,7 +41,7 @@ import { planRestDays, type RestDayPlan } from './restDays';
 import { stressSleepWeekFactor, type StressSleepSignal } from './stressSleep';
 import { allowsSession, examVolumeFactor, NO_RESTRICTION, restrictionsForDates, type DayRestriction } from './restrictions';
 import { fixedSessionsOn, lowIntensityShareFor, trainingPrefsSentence } from './trainingPrefs';
-import { athleteContextPlanSentence, lifeLoadFactor, mealRanges, preferredTrainingTime, sportFocus, wakingDayOn } from './athleteContext';
+import { athleteContextPlanSentence, autoVolume, lifeLoadFactor, mealRanges, preferredTrainingTime, sportFocus, wakingDayOn } from './athleteContext';
 import { recentRunMinutes, runWeekCapMinutes, workoutRunMinutes } from './runVolume';
 import { isAutoAvailability, normalWeekHours, planningAvailability } from './availability';
 import { IMPORTED_WEEK_SUMMARY, isImportedWeek } from './planImport';
@@ -238,6 +238,8 @@ export function freeTrainingMinutes(days: readonly DayState[]): number {
 
 interface BudgetContext {
   plannable: ISODate[];
+  /** Part of the week's hours for the plannable days. */
+  fraction: number;
   fixed: FixedInput[];
   events: LifeEvent[];
   week: WeekRestrictionSummary;
@@ -259,7 +261,7 @@ interface BudgetContext {
 
 function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext): Budget {
   const warnings: string[] = [];
-  const fraction = ctx.plannable.length / 7;
+  const { fraction } = ctx;
   const weekMinutes = weekMinutesFor({
     weeklyHours: ctx.weeklyHours,
     info,
@@ -267,6 +269,7 @@ function computeBudget(input: PlannerInput, info: PhaseInfo, ctx: BudgetContext)
     // The habitual volume is the one before the current week (future weeks have no completed minutes yet).
     recentWeeklyMinutes: input.fitnessWeeklyMinutes ?? input.recentWeeklyMinutes,
     plan: ctx.weekPlan,
+    minMinutes: autoVolume(input.profile.athleteContext).minMinutes,
   });
   // Exams take the whole week down (not only the exam days), so their day factors are left out here.
   // «Tu semana» más libre: a bit more before the ramp cap below (which still applies).
@@ -433,7 +436,7 @@ function weekPlanContext(input: PlannerInput): WeekContext {
   const weekPlan = activeWeekPlan(raw, input.weekPlan, range.from);
   // «Tu contexto»: heavy studies/work lower the automatic hours on a 'reduce' week (the athlete's own hours stay as set).
   const loadFactor = auto && reduce ? lifeLoadFactor(athlete) : 1;
-  const weeklyHours = normalWeekHours(input.profile.availability, input.profile.level, raw.targetRace?.distance ?? null) * loadFactor;
+  const weeklyHours = normalWeekHours(input.profile.availability, input.profile.level, raw.targetRace?.distance ?? null, athlete) * loadFactor;
   const info = applyWeekPlan(raw, weekPlan, weeklyHours);
   const target = info.raceInWeek && info.phase === 'race_week' && info.targetRace?.id === info.raceInWeek.id ? info.targetRace : null;
   const plannable = dates.filter((d) => d >= firstPlannable && !(target !== null && d > target.date));
@@ -518,6 +521,36 @@ function existingRunMinutes(ctx: WeekContext): { outside: number; inside: number
   return { outside: fromWorkouts.outside, inside: fromWorkouts.inside + quedadas };
 }
 
+interface TrainingDays {
+  perWeek: number;
+  /** Days with training already: done, or with a session on the plannable part of the week. */
+  dates: ISODate[];
+  /** Days of the plannable part that may hold training, and how many of them have no session yet. */
+  here: number;
+  toOpen: number;
+}
+
+/**
+ * «Sobre ti» › días por semana; null = no limit. A started week gets its part of them,
+ * never more than the athlete still has left (a missed session does not count as trained).
+ */
+function trainingDaysOf(ctx: WeekContext): TrainingDays | null {
+  const perWeek = ctx.athlete?.days;
+  if (!perWeek) return null;
+  const datesOf = (list: readonly { date: ISODate }[]): ISODate[] => [...new Set(list.map((x) => x.date))];
+  const plannable = (x: { date: ISODate }) => ctx.plannable.includes(x.date);
+  const done = datesOf(ctx.existing.filter((w) => w.status === 'completed' && !plannable(w)));
+  const taken = datesOf(ctx.fixed.filter(plannable));
+  const share = Math.max(1, Math.round((perWeek * ctx.plannable.length) / 7));
+  const here = Math.max(taken.length, Math.min(perWeek - done.length, share));
+  return { perWeek, dates: [...done, ...taken], here, toOpen: here - taken.length };
+}
+
+/** The `count` most important sessions; a race always stays. */
+function mostImportant(specs: readonly SessionSpec[], count: number): SessionSpec[] {
+  return [...specs].sort((a, b) => a.priority - b.priority).filter((s, i) => s.code === 'RACE' || i < count);
+}
+
 interface WeekSpecs {
   specs: SessionSpec[];
   /** The Frandsen long-run cap shortened a run. */
@@ -532,11 +565,15 @@ interface WeekSpecs {
 function buildSpecs(input: PlannerInput, ctx: WeekContext, budget: Budget): WeekSpecs {
   const { info, kind, week } = ctx;
   const caps = historyCaps(input.history ?? [], ctx.range.from, input.profile.thresholds);
-  const raceSpecs = raceSpecsFor(input, ctx);
+  const days = trainingDaysOf(ctx);
+  const pinned = raceSpecsFor(input, ctx);
+  const raceSpecs = days ? mostImportant(pinned, days.toOpen) : pinned;
   const specialMin = raceSpecs.filter((s) => s.code !== 'RACE').reduce((s, x) => s + x.durationMin, 0);
   const runCap = runWeekCapMinutes(recentRunMinutes(input.history ?? [], ctx.range.from));
   const pinnedRun = raceSpecs.filter((s) => s.code !== 'RACE').reduce((sum, s) => sum + specRunMinutes(s), 0);
   const ran = existingRunMinutes(ctx);
+  // The race and its last easy sessions take their days first.
+  const daysLeft = days ? Math.max(0, days.here - raceSpecs.length) : null;
   const ideal = allocateWeek({
     phase: info,
     distance: info.targetRace?.distance ?? null,
@@ -556,9 +593,14 @@ function buildSpecs(input: PlannerInput, ctx: WeekContext, budget: Budget): Week
     lightStrength: ctx.exam !== null,
     prefs: ctx.prefs,
     focus: sportFocus(ctx.athlete),
+    days: daysLeft,
+    trained: [...(input.history ?? []), ...ctx.fixed].reduce<Partial<Record<Sport, number>>>((n, w) => ({ ...n, [w.sport]: (n[w.sport] ?? 0) + 1 }), {}),
   });
   const existingPlannable = ctx.fixed.filter((f) => ctx.plannable.includes(f.date));
-  const remaining = trimToBudget(consumeExisting(ideal.specs, existingPlannable), Math.max(0, budget.budgetMinutes - specialMin));
+  const missing = consumeExisting(ideal.specs, existingPlannable);
+  // «Días por semana»: a session already there takes one of the places, whatever its sport; without days left nothing is added.
+  const wanted = daysLeft === null ? missing : mostImportant(missing, daysLeft === 0 ? 0 : ideal.specs.length - existingPlannable.length);
+  const remaining = trimToBudget(wanted, Math.max(0, budget.budgetMinutes - specialMin));
   // «Preparación específica» of a B/C race: some race-pace sessions target it (before the Z1-Z2 guard, which keeps them for last).
   const specific = specializeForRace(remaining, info.specificPrep);
   const run = runWarnings(caps, enforceIntensityDistribution(specific, info.phase === 'race_week', lowIntensityShareFor(ctx.prefs)));
@@ -675,6 +717,7 @@ function placeOn(input: PlannerInput, ctx: WeekContext, budget: Budget, specs: r
     preferredDays: ctx.prefs?.preferredDays,
     longRideDays: ctx.prefs?.longRideDays,
     longRunDays: ctx.prefs?.longRunDays,
+    trainingDays: trainingDaysOf(ctx),
   });
   return { placement, rest };
 }
@@ -785,6 +828,7 @@ function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed:
   const examNote = examSentence(budget);
   const stressNote = ctx.reduce && input.stressSleep && !info.isRecoveryWeek ? [stressSleepSentence(input.stressSleep, ctx.exam !== null)] : [];
   const reliefNote = reliefSummaryNote(null, ctx.relief, ctx.reliefDetails.length > 0);
+  const days = trainingDaysOf(ctx);
   const warnings = [...info.warnings, ...budget.warnings, ...runCapWarning(built), ...fatigueNote, ...(guard.warning ? [guard.warning] : [])];
   const summary = summaryFor({
     info: summaryInfo(ctx),
@@ -793,6 +837,7 @@ function finalize(input: PlannerInput, ctx: WeekContext, budget: Budget, placed:
     restDay: placed.rest.restDay,
     restMovedForRace: placed.rest.movedForRace,
     easyDay: placed.rest.easyDay,
+    trainingDates: days ? [...days.dates, ...guard.placed.map((p) => p.date)] : undefined,
     existingCount: ctx.existing.filter((w) => ctx.plannable.includes(w.date)).length,
     warnings,
     notes: [
@@ -826,8 +871,10 @@ export function planWeek(rawInput: PlannerInput): PlanWeekResult {
   const input = { ...rawInput, profile: { ...rawInput.profile, availability: planningAvailability(rawInput.profile.availability) } };
   const ctx = weekPlanContext(input);
   const draftDays = draftWeekDays(input, ctx);
+  const days = trainingDaysOf(ctx);
   const budget = computeBudget(input, ctx.info, {
     plannable: ctx.plannable,
+    fraction: days ? Math.min(1, days.here / days.perWeek) : ctx.plannable.length / 7,
     fixed: ctx.fixed,
     events: ctx.events,
     week: ctx.week,

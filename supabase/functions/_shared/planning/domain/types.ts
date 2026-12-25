@@ -7,6 +7,7 @@
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  AppPurpose,
   AthleteContext,
   AthleteLevel,
   BodyArea,

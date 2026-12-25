@@ -8,6 +8,7 @@ import { Button, Card, Chip, IconButton, Text, TextField, space } from '@/ui';
 
 import { DateField } from '../settings/DateField';
 import {
+  NONE,
   initialTimes,
   watchPrefills,
   type Answer,
@@ -24,21 +25,24 @@ export interface ContextQuestionProps {
   ctx: AthleteContext;
   watch: WatchSleep | null;
   busy: boolean;
+  /** The question is the title of the screen (sign-up and the full-screen prompt). */
+  large?: boolean;
   onAnswer: (answer: Answer) => void;
-  onSkip: () => void;
+  /** Undefined = it cannot be skipped. */
+  onSkip?: () => void;
 }
 
 /** The coach's current question (bubble) and the controls to answer it: chips, times or periods. */
-export function ContextQuestion({ question, ctx, watch, busy, onAnswer, onSkip }: ContextQuestionProps) {
+export function ContextQuestion({ question, ctx, watch, busy, large = false, onAnswer, onSkip }: ContextQuestionProps) {
   return (
-    <View style={styles.wrap} testID={`context-question-${question.id}`}>
-      <Text variant="title" accessibilityRole="header">
+    <View style={large ? styles.large : styles.wrap} testID={`context-question-${question.id}`}>
+      <Text variant={large ? 'display' : 'title'} accessibilityRole="header">
         {question.prompt}
       </Text>
       {question.kind === 'choice' ? <ChoiceControls key={question.id} question={question} ctx={ctx} busy={busy} onAnswer={onAnswer} /> : null}
       {question.kind === 'times' ? <TimesControls key={question.id} question={question} ctx={ctx} watch={watch} busy={busy} onAnswer={onAnswer} /> : null}
       {question.kind === 'periods' ? <PeriodsControls key={question.id} question={question} ctx={ctx} busy={busy} onAnswer={onAnswer} /> : null}
-      <Button label="Saltar" variant="ghost" size="sm" disabled={busy} onPress={onSkip} />
+      {onSkip ? <Button label="Saltar" variant="ghost" size="sm" disabled={busy} onPress={onSkip} /> : null}
     </View>
   );
 }
@@ -60,11 +64,18 @@ function ChoiceControls({ question, busy, onAnswer }: { question: ChoiceQuestion
     <View style={styles.form}>
       <View style={styles.chips}>
         {question.options.map((o) => (
-          <Chip key={o.value} label={o.label} selected={choice === o.value} disabled={busy} onPress={() => setChoice(choice === o.value ? null : o.value)} />
+          <Chip
+            key={o.value}
+            label={o.label}
+            selected={choice === o.value}
+            disabled={busy}
+            // «Ninguna» has nothing to write next to it: it answers at once, like the questions without text.
+            onPress={() => (o.value === NONE ? onAnswer({ choice: NONE }) : setChoice(choice === o.value ? null : o.value))}
+          />
         ))}
       </View>
       <TextField placeholder={question.text.placeholder} value={text} onChangeText={setText} maxLength={300} multiline accessibilityLabel="Tu respuesta" />
-      <Button label="Seguir" disabled={!ready} loading={busy} onPress={() => onAnswer({ choice, text })} />
+      {ready ? <Button label="Seguir" loading={busy} onPress={() => onAnswer({ choice, text })} /> : null}
     </View>
   );
 }
@@ -175,6 +186,7 @@ function PeriodsControls({ question, ctx, busy, onAnswer }: { question: PeriodsQ
 
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
+  large: { gap: space.xl },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   form: { gap: space.md },
   timeRow: { gap: space.xs },

@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { autoWeeklyHours, isAutoAvailability } from '@/domain/availability';
+import { isAutoAvailability, normalWeekHours } from '@/domain/availability';
 import { todayISO } from '@/domain/dates';
 import { nextRace } from '@/domain/periodization';
 import type { Availability, Profile } from '@/domain/types';
@@ -18,11 +18,11 @@ export default function AvailabilitySettingsScreen() {
   return <ProfileGate>{(profile) => <AvailabilityForm profile={profile} />}</ProfileGate>;
 }
 
-/** Hours of a normal load week automatic mode aims for (level × next race distance). */
+/** Hours of a normal load week automatic mode aims for (level × next race distance, with the days and the aim of «Sobre ti»). */
 function useAutoHours(profile: Profile): number {
   const races = useRaces();
   const race = nextRace(races.data ?? [], todayISO());
-  return autoWeeklyHours(profile.level, race?.distance ?? null);
+  return normalWeekHours({ ...profile.availability, mode: 'auto' }, profile.level, race?.distance ?? null, profile.athleteContext);
 }
 
 function AvailabilityForm({ profile }: { profile: Profile }) {

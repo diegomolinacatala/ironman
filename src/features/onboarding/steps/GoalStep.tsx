@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useCreateRace, useRaces, useUpdateProfile, useUpdateRace } from '@/data/queries';
+import { PURPOSE_LABEL, PURPOSES } from '@/domain/athleteContext';
 import { todayISO } from '@/domain/dates';
 import { sportLabel } from '@/domain/labels';
 import { TRAINABLE_SPORTS, type Profile, type Race } from '@/domain/types';
 import { DistancePicker } from '@/features/races/DistancePicker';
 import { RaceDateField } from '@/features/races/RaceDateField';
 import { errorMessage, logger } from '@/lib/logger';
-import { Chip, ErrorNotice, Loading, Segmented, Text, TextField, haptics, space } from '@/ui';
+import { Button, Chip, ErrorNotice, Loading, Text, TextField, haptics, space } from '@/ui';
 
 import {
   goalError,
@@ -21,21 +22,19 @@ import {
 import { toggleSport } from '../onboardingModel';
 import { StepLayout, type StepNav } from '../StepLayout';
 
-type RaceMode = 'race' | 'none';
-
 export interface GoalStepProps {
   nav: StepNav;
   profile: Profile;
-  onCreatePlan: () => void;
+  onContinue: () => void;
   onConnect: () => void;
 }
 
-/** Step 2: next race (or "Aún no tengo carrera") and sports; the weekly hours come from the calendar. */
+/** Step 2: what the app is for (the race only when preparing one) and sports; the weekly hours come from the calendar. */
 export function GoalStep(props: GoalStepProps) {
   const races = useRaces();
   if (races.isLoading) {
     return (
-      <StepLayout nav={props.nav} primary={{ label: 'Crear plan', onPress: () => undefined, disabled: true }}>
+      <StepLayout nav={props.nav} primary={{ label: 'Continuar', onPress: () => undefined, disabled: true }}>
         <Loading label="Buscando tu carrera" />
       </StepLayout>
     );
@@ -50,12 +49,14 @@ export function GoalStep(props: GoalStepProps) {
   return <GoalForm {...props} races={races.data ?? []} />;
 }
 
-function GoalForm({ nav, profile, onCreatePlan, onConnect, races }: GoalStepProps & { races: Race[] }) {
+function GoalForm({ nav, profile, onContinue, onConnect, races }: GoalStepProps & { races: Race[] }) {
   const today = todayISO();
   const updateProfile = useUpdateProfile();
   const createRace = useCreateRace();
   const updateRace = useUpdateRace();
   const [goal, setGoal] = useState<GoalInput>(() => initialGoal(profile, races, today));
+  // Whoever does not know the race yet has nothing to fill in: it is added any day in Plan › Temporada.
+  const [raceOpen, setRaceOpen] = useState(goal.raceId !== null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<GoalInput>) => setGoal((prev) => ({ ...prev, ...patch }));
@@ -72,7 +73,7 @@ function GoalForm({ nav, profile, onCreatePlan, onConnect, races }: GoalStepProp
     setSaving(true);
     setError(null);
     try {
-      await updateProfile.mutateAsync(goalProfilePatch(goal));
+      await updateProfile.mutateAsync(goalProfilePatch(goal, profile));
       const draft = goalRaceDraft(goal);
       if (draft && raceNeedsSave(goal, races)) {
         if (goal.raceId) await updateRace.mutateAsync({ id: goal.raceId, patch: draft });
@@ -92,22 +93,18 @@ function GoalForm({ nav, profile, onCreatePlan, onConnect, races }: GoalStepProp
     <StepLayout
       nav={nav}
       busy={saving}
-      primary={{ label: 'Crear plan', onPress: () => void onNext(onCreatePlan), loading: saving }}
+      primary={{ label: 'Continuar', onPress: () => void onNext(onContinue), loading: saving }}
       secondary={{ label: 'Conectar primero', onPress: () => void onNext(onConnect), disabled: saving }}>
       <View style={styles.block}>
-        {/* With an upcoming race the toggle would pretend it is gone: it is edited here, not removed. */}
-        {goal.raceId ? null : (
-          <Segmented<RaceMode>
-            accessibilityLabel="¿Tienes carrera?"
-            options={[
-              { value: 'race', label: 'Con carrera' },
-              { value: 'none', label: 'Sin carrera' },
-            ]}
-            value={goal.hasRace ? 'race' : 'none'}
-            onChange={(mode) => set({ hasRace: mode === 'race' })}
-          />
-        )}
-        {goal.hasRace ? (
+        <View style={styles.chips}>
+          {PURPOSES.map((purpose) => (
+            <Chip key={purpose} label={PURPOSE_LABEL[purpose]} selected={goal.purpose === purpose} onPress={() => set({ purpose })} />
+          ))}
+        </View>
+        {goal.purpose === 'race' && !raceOpen ? (
+          <Button label="Añadir carrera (opcional)" icon="add" variant="secondary" onPress={() => setRaceOpen(true)} />
+        ) : null}
+        {goal.purpose === 'race' && raceOpen ? (
           <View style={styles.block}>
             <TextField
               label="Nombre de la carrera"

@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import { RepositoryError } from '@/data/repository';
+import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
 import type { DailyMetrics, PersonalToken, PlanChange, Profile, Race, Workout, WorkoutDraft } from '@/domain/types';
 
 import { defaultReadCalendarIds, alarmLabel } from '../calendarModel';
@@ -49,24 +50,42 @@ describe('goal', () => {
     const races = [race({ id: 'past', date: '2026-05-01' }), race({ id: 'b', priority: 'B', date: '2026-12-01' }), race({ id: 'a' })];
     expect(nextRace(races, TODAY)?.id).toBe('a');
     const goal = initialGoal(profile, races, TODAY);
-    expect(goal).toMatchObject({ hasRace: true, raceId: 'a', sports: ['swim', 'bike', 'run'] });
+    expect(goal).toMatchObject({ purpose: 'race', raceId: 'a', sports: ['swim', 'bike', 'run'] });
     expect(goal.race).toEqual({ name: 'Valencia', date: '2027-04-18', distance: 'olympic' });
   });
 
-  test('without races or profile: no race yet, triathlon sports', () => {
+  test('without races or profile: the purpose is asked, triathlon sports', () => {
     const goal = initialGoal(null, [], TODAY);
-    expect(goal).toMatchObject({ hasRace: false, raceId: null, sports: ['swim', 'bike', 'run'] });
+    expect(goal).toMatchObject({ purpose: null, raceId: null, sports: ['swim', 'bike', 'run'] });
+    expect(goalError(goal, TODAY)).toBe('Elige para qué quieres usar la app');
   });
 
-  test('validation: sports, then the race only when "Tengo carrera"', () => {
-    const base: GoalInput = { ...initialGoal(profile, [], TODAY), hasRace: true };
+  test('coming back keeps the chosen purpose; with another one a race already saved is left alone', () => {
+    const chosen = { ...profile, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'friends' as const } };
+    const goal = initialGoal(chosen, [race({})], TODAY);
+    expect(goal).toMatchObject({ purpose: 'friends', raceId: 'r1' });
+    expect(goalError({ ...goal, race: { ...goal.race, name: '' } }, TODAY)).toBeNull();
+    expect(raceNeedsSave({ ...goal, race: { ...goal.race, name: 'Otra' } }, [race({})])).toBe(false);
+  });
+
+  test('validation: sports, then the race only when preparing one', () => {
+    const base: GoalInput = { ...initialGoal(profile, [], TODAY), purpose: 'race' };
     expect(goalError({ ...base, sports: [] }, TODAY)).toBe('Elige al menos un deporte');
-    expect(goalError(base, TODAY)).toBe('Ponle un nombre a la carrera');
-    expect(goalError({ ...base, race: { ...base.race, name: 'X' } }, TODAY)).toBe('Elige la fecha de la carrera');
+    expect(goalError({ ...base, race: { ...base.race, date: '2027-06-01' } }, TODAY)).toBe('Ponle un nombre a la carrera');
+    expect(goalError({ ...base, race: { ...base.race, name: 'X' } }, TODAY)).toMatch(/^Elige la fecha de la carrera/);
     expect(goalError({ ...base, race: { name: 'X', date: '2026-01-01', distance: 'half' } }, TODAY)).toBe('Esa fecha ya ha pasado');
     expect(goalError({ ...base, race: { name: 'X', date: '2027-06-01', distance: 'half' } }, TODAY)).toBeNull();
-    expect(goalError({ ...base, hasRace: false }, TODAY)).toBeNull();
-    expect(goalRaceDraft({ ...base, hasRace: false })).toBeNull();
+    expect(goalError({ ...base, purpose: 'fitness' }, TODAY)).toBeNull();
+    expect(goalRaceDraft({ ...base, purpose: 'fitness' })).toBeNull();
+  });
+
+  test('preparing a race without knowing which one yet: nothing to fill in, no race saved', () => {
+    const blank: GoalInput = { ...initialGoal(profile, [], TODAY), purpose: 'race' };
+    expect(goalError(blank, TODAY)).toBeNull();
+    expect(raceNeedsSave(blank, [])).toBe(false);
+    // One already saved cannot be blanked by mistake.
+    const saved = initialGoal(profile, [race({})], TODAY);
+    expect(goalError({ ...saved, race: { ...saved.race, name: ' ' } }, TODAY)).toBe('Ponle un nombre a la carrera');
   });
 
   test('an edited race keeps its own priority', () => {
@@ -83,13 +102,13 @@ describe('goal', () => {
     expect(raceNeedsSave(goal, races)).toBe(false);
     expect(raceNeedsSave({ ...goal, race: { ...goal.race, name: 'Valencia 2027' } }, races)).toBe(true);
     expect(raceNeedsSave({ ...goal, raceId: null }, races)).toBe(true);
-    expect(raceNeedsSave({ ...goal, hasRace: false }, races)).toBe(false);
+    expect(raceNeedsSave({ ...goal, raceId: null, purpose: 'fitness' }, races)).toBe(false);
   });
 
-  test('saves only the sports: no weekly hours to ask, the availability stays automatic', () => {
-    const patch = goalProfilePatch({ ...initialGoal(profile, [], TODAY), sports: ['run'] });
-    expect(patch).toEqual({ sports: ['run'] });
-    expect(patch.availability).toBeUndefined();
+  test('saves the sports and the purpose, keeping what the context already had: the availability stays automatic', () => {
+    const athleteContext = { ...EMPTY_ATHLETE_CONTEXT, load: 'high' as const, answered: ['load'] };
+    const patch = goalProfilePatch({ ...initialGoal(profile, [], TODAY), purpose: 'fitness', sports: ['run'] }, { athleteContext });
+    expect(patch).toEqual({ sports: ['run'], athleteContext: { ...athleteContext, purpose: 'fitness', answered: ['load', 'purpose'] } });
   });
 });
 

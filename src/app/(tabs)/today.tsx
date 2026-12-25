@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { ISODate, Workout } from '@/domain/types';
 import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
+import { useContextPrompt } from '@/features/context/useContextPrompt';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
 import { useMondayRanking } from '@/features/social/LeagueSection';
@@ -29,7 +30,7 @@ import { Screen, Text, space, useSheetTarget } from '@/ui';
 /**
  * Hoy: what do I do today? Week strip, readiness line, the chosen day's sessions, the first
  * pending thing (the rest in Avisos) and the coach bar. The first visit of the morning opens the
- * check-in (`useMorningRitual`).
+ * check-in (`useMorningRitual`); unanswered questions of «Sobre ti», on every entry (`useContextPrompt`).
  */
 export default function TodayScreen() {
   const data = useTodayData();
@@ -46,6 +47,7 @@ export default function TodayScreen() {
   const countdown = data.racesReady ? raceCountdownLine(data.race, today) : null;
   const first = pending.items[0];
   const more = moreLabel(pending.items.length);
+  useContextPrompt();
   useMorningRitual({ today, ready: data.checkinsReady, checkinDone: data.checkinDone });
   useMondayRanking(today);
 

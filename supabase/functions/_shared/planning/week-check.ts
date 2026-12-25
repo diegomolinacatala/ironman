@@ -14,7 +14,7 @@ import type { LocalNow } from './agenda.ts';
 import type { PlanningContext } from './context.ts';
 import { isHardDay, workoutHardPoints } from './domain/hardness.ts';
 import { formatMinutes, sportLabel } from './labels.ts';
-import { isActive, volumeWarnings, weekViews } from './week-volume.ts';
+import { daysWarnings, isActive, volumeWarnings, weekViews } from './week-volume.ts';
 
 export type PlanWarningCode =
   | 'hard_days_in_a_row'
@@ -25,6 +25,7 @@ export type PlanWarningCode =
   | 'quedada_touched'
   | 'key_session_removed'
   | 'run_cap'
+  | 'too_many_days'
   | 'over_target'
   | 'under_target'
   | 'no_easy_day'
@@ -287,6 +288,6 @@ export function checkPlan(workouts: readonly Workout[], changes: readonly PlanCh
   const known = new Set(findingsOf(workouts, env).map((f) => f.key));
   const caused = findingsOf(after, env).filter((f) => !known.has(f.key));
   const weeks = weekViews(workouts, after, context);
-  const warnings = [...caused.map((f) => f.warning), ...changeWarnings(workouts, changes, env), ...volumeWarnings(weeks, workouts, after, context, now)];
+  const warnings = [...caused.map((f) => f.warning), ...changeWarnings(workouts, changes, env), ...volumeWarnings(weeks, workouts, after, context, now), ...daysWarnings(weeks, workouts, after, changes.length, context, now)];
   return { after, weeks, warnings: warnings.sort(order) };
 }

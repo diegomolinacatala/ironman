@@ -35,7 +35,7 @@ export interface StepLayoutProps {
   primary: StepAction | ReactElement;
   /** Low-emphasis text action under the primary one. */
   secondary?: StepAction | null;
-  /** Overrides the step title (e.g. once the plan is ready). */
+  /** Overrides the step title (e.g. once the plan is ready); '' = none, the content brings its own. */
   title?: string;
   children: ReactNode;
 }
@@ -109,6 +109,7 @@ function Progress({ index, total }: { index: number; total: number }) {
 }
 
 function StepHeading({ step, title }: { step: OnboardingStep; title?: string }) {
+  if (title === '') return null;
   return (
     <View style={styles.heading}>
       {/* The first step introduces the brand: the mark above the title. */}

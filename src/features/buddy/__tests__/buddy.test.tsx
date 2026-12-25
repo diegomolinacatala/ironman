@@ -109,7 +109,7 @@ describe('what it wears and how it looks', () => {
 describe('CoachBuddy', () => {
   test('hidden when signed out, in onboarding and inside the chat it opens', () => {
     expect(buddyHidden('/today', false)).toBe(true);
-    expect(['/', '/talk', '/sign-in', '/onboarding', '/auth/callback'].map((path) => buddyHidden(path, true))).toEqual([true, true, true, true, true]);
+    expect(['/', '/talk', '/sign-in', '/onboarding', '/about-you', '/auth/callback'].map((path) => buddyHidden(path, true))).toEqual([true, true, true, true, true, true]);
     expect(['/today', '/week', '/settings/voice', '/workout/abc'].map((path) => buddyHidden(path, true))).toEqual([false, false, false, false]);
   });
 

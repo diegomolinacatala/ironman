@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
 
-import { useProfile } from '@/data/queries';
 import { injuryToCheck } from '@/domain/injuryCheck';
-import { shouldShowContextPrompt } from '@/features/context/interviewModel';
 import { useTodayQuestion, type TodayQuestion } from '@/features/weekQuestions/TodayQuestions';
 import { minutesNow } from '@/features/week/usePlanWeek';
 import { useWeekData, type WeekData } from '@/features/week/useWeekData';
@@ -23,14 +21,13 @@ export interface PendingState {
 
 /**
  * Everything that waits for an answer, ranked (see `pending.ts`). Gathers what the old cards read
- * on their own: invites and proposals, «¿Bajo la carga?», the adaptation offer, the week question
- * and the «Tu contexto» interview, plus the follow-up of a logged injury.
+ * on their own: invites and proposals, «¿Bajo la carga?», the adaptation offer and the week question,
+ * plus the follow-up of a logged injury.
  */
 export function usePending(data: TodayData): PendingState {
   const week = useWeekData(data.weekStart);
   const adapt = useAdaptNudge(data.today, data.checkinDone);
   const question = useTodayQuestion(data.today);
-  const profile = useProfile().data ?? null;
   const reliefDue = useMemo(
     () => weekReliefQuestion(data.weekStart, week, minutesNow()) != null,
     // planWeek is pure: only the inputs it reads.
@@ -48,7 +45,6 @@ export function usePending(data: TodayData): PendingState {
         relief: reliefDue,
         adapt: Boolean(adapt.nudge || adapt.message),
         question: question?.kind ?? null,
-        context: profile != null && shouldShowContextPrompt(profile.athleteContext),
       })
     : [];
   return { items, weekStart: data.weekStart, week, adapt, question };

@@ -79,8 +79,8 @@ export function parseBuddyPlace(raw: string | null): BuddyPlace {
   }
 }
 
-/** Screens where the figure makes no sense: signed out, onboarding, and the chat it opens. */
-const HIDDEN_ROUTES = ['/talk', '/sign-in', '/verify', '/onboarding', '/auth'] as const;
+/** Screens where the figure makes no sense: signed out, onboarding (and its questions, full screen), and the chat it opens. */
+const HIDDEN_ROUTES = ['/talk', '/sign-in', '/verify', '/onboarding', '/about-you', '/auth'] as const;
 
 export function buddyHidden(pathname: string, signedIn: boolean): boolean {
   return !signedIn || pathname === '/' || HIDDEN_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));

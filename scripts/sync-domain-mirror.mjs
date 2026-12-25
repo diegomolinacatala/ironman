@@ -114,6 +114,7 @@ const TYPES_MODULE = `${header('the domain types used by the mirrored modules')}
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  AppPurpose,
   AthleteContext,
   AthleteLevel,
   BodyArea,

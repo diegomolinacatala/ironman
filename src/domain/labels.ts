@@ -232,6 +232,8 @@ export function visibilityHelp(v: CalendarVisibility): string {
   return VISIBILITY_HELP[v] ?? '';
 }
 
+export const ATHLETE_LEVELS: readonly AthleteLevel[] = ['beginner', 'intermediate', 'advanced'];
+
 const LEVEL_LABELS: Record<AthleteLevel, string> = {
   beginner: 'Principiante',
   intermediate: 'Intermedio',

@@ -707,6 +707,9 @@ describe('«Tu contexto» (profiles.athlete_context)', () => {
     created_at: NOW,
   });
   const ctx: NonNullable<Profile['athleteContext']> = {
+    purpose: 'race',
+    aim: null,
+    days: 4,
     sports: { swim: { background: 'lifelong', goal: 'maintain' } },
     limitations: null,
     previousRaces: null,
@@ -718,7 +721,6 @@ describe('«Tu contexto» (profiles.athlete_context)', () => {
     notes: [],
     answered: ['swim_bg'],
     completedAt: null,
-    promptDismissed: false,
   };
 
   it('nothing stored (or the column not deployed yet) → absent', () => {
