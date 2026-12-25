@@ -1,4 +1,4 @@
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type Animated from 'react-native-reanimated';
@@ -7,7 +7,7 @@ import { todayISO } from '@/domain/dates';
 import { complianceOf } from '@/domain/load';
 import type { ISODate, Workout } from '@/domain/types';
 import { useAuth } from '@/data/context';
-import { completeKey, usePendingOffline } from '@/data/offline/offlineQueue';
+import { completes, usePendingOffline } from '@/data/offline/offlineQueue';
 import { useJointSession, useRefreshActivity, useWorkout, useWorkoutStreams } from '@/data/queries';
 import { BUDDY_MARGIN, BUDDY_SIZE } from '@/features/buddy/buddyModel';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
@@ -93,7 +93,7 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
   const streams = useWorkoutStreams(workout.id, workout.status === 'completed');
   const actions = useWorkoutActions();
   // A «Hecho» still on the phone has no post yet.
-  const unsent = usePendingOffline().some((item) => item.key === completeKey(workout.id));
+  const unsent = usePendingOffline().find((item) => completes(item, workout.id));
   const athlete = useAthleteTargets();
   const analysis = useWorkoutAnalysisFlow(workout, athlete, autoAnalyze);
   const weather = useSessionWeather(workout.status === 'planned' ? workout : null, today);
@@ -124,7 +124,13 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
     scrollRef.current?.scrollTo({ y: Math.max(0, analysisY.current - 16), animated: true });
   }, [shown]);
 
-  const footer = canComplete ? (
+  const guided = canComplete && (workout.sport === 'strength' || workout.sport === 'mobility');
+  const footer = guided ? (
+    <View style={styles.actions}>
+      <Button label="Hecho" variant="secondary" size="lg" onPress={() => completing.open(workout)} disabled={actions.busy} />
+      <Button label="Empezar" size="lg" style={styles.start} onPress={() => router.push(`/gym/table?workoutId=${workout.id}`)} disabled={actions.busy} />
+    </View>
+  ) : canComplete ? (
     <Button label="Hecho" size="lg" fullWidth onPress={() => completing.open(workout)} disabled={actions.busy} />
   ) : canAnalyze ? (
     <Button label="Analizar" size="lg" fullWidth onPress={() => ask()} loading={analysis.analyzing} />
@@ -139,7 +145,7 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
         }}
       />
       <SessionHero workout={workout} athlete={athlete} size="detail" partnerName={partnerName} />
-      <OfflineNotice pendingKey={completeKey(workout.id)} />
+      {unsent ? <OfflineNotice pendingKey={unsent.key} /> : null}
       <DoneSection
         workout={workout}
         charted={Boolean(streams.data)}
@@ -178,6 +184,8 @@ function WorkoutDetail({ workout, onRefresh, refreshing, autoAnalyze }: WorkoutD
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', gap: space.sm },
+  start: { flexGrow: 1 },
   // The coach figure rests at the end of the page: it does not cover «Enviar».
   social: { gap: space.lg, paddingBottom: BUDDY_SIZE + BUDDY_MARGIN * 2 },
 });

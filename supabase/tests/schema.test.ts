@@ -74,6 +74,15 @@ const AUTHENTICATED_RPCS = [
   'set_friend_muted',
   'list_muted_friends',
   'link_watch_face',
+  'save_exercise_logs',
+  'create_gym_live',
+  'join_gym_live',
+  'leave_gym_live',
+  'put_gym_live',
+  'beat_gym_live',
+  'finish_gym_live',
+  'get_gym_live',
+  'list_gym_lives',
 ];
 
 const SERVICE_RPCS = [
@@ -182,7 +191,7 @@ describe('schema, privileges and sign-up', () => {
       `select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'private' and (has_function_privilege('anon', p.oid, 'execute')
          or (has_function_privilege('authenticated', p.oid, 'execute')
-             and p.proname not in ('are_friends', 'friend_ids', 'session_ids_for', 'is_session_participant')))`,
+             and p.proname not in ('are_friends', 'friend_ids', 'session_ids_for', 'is_session_participant', 'gym_live_ids')))`,
     );
     assert.deepEqual(rows, []);
   });

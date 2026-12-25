@@ -14,6 +14,7 @@ import { briefingApi } from './briefingApi';
 import { getSupabaseClient } from './client';
 import { createCoachRequester } from './coach';
 import { feedApi } from './feedApi';
+import { gymApi } from './gymApi';
 import { inboxApi } from './inboxApi';
 import { integrationsApi } from './integrationsApi';
 import { mealApi } from './mealApi';
@@ -63,6 +64,7 @@ export function createSupabaseRepository(options: SupabaseRepositoryOptions = {}
     ...racesNearApi(ctx),
     ...routesApi(ctx),
     ...watchFaceApi(ctx),
+    ...gymApi(ctx),
   };
 
   const requestCoach = createCoachRequester({ ctx, repo: data, today: () => todayISO(now()) });

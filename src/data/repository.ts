@@ -87,6 +87,8 @@ import type {
   RideRoutes,
   RideRoutesRequest,
 } from '@/domain/types';
+import type { LiveBeat, LivePatch, LiveResult, LiveSession, MemberCard } from '@/domain/gym/live';
+import type { ExerciseLog, ExerciseLogDraft, GymSettings } from '@/domain/gym/types';
 import type { WeatherForecast } from '@/domain/weather';
 
 import type { ImportedPlan, PlanImport, PlanImportDraft, PlanImportResult, PlanParseInput } from '@/domain/planImport';
@@ -137,7 +139,8 @@ export type ChangeTopic =
   | 'profile'
   | 'integrations'
   | 'briefings'
-  | 'week_plans';
+  | 'week_plans'
+  | 'gym';
 
 export interface AuthSession {
   userId: UUID;
@@ -449,4 +452,31 @@ export interface Repository {
   linkWatchFace(code: string): Promise<void>;
   /** The watch forgets the plan and shows a new code the next time it asks. */
   removeWatchFace(id: UUID): Promise<void>;
+
+  // Strength and mobility (docs/GYM.md §3) -----------------------------------
+  /** Null = not told yet. */
+  getGymSettings(): Promise<GymSettings | null>;
+  saveGymSettings(settings: GymSettings): Promise<GymSettings>;
+  /** Newest first (the last 1,000 at most); without a range, of any day. */
+  listExerciseLogs(range?: DateRange): Promise<ExerciseLog[]>;
+  /** One per session and exercise: sending them again replaces them. */
+  saveExerciseLogs(logs: ExerciseLogDraft[]): Promise<void>;
+  /** Invites 1-3 friends and opens the waiting room, me already in with my card; my earlier open one is cancelled. */
+  createLive(input: { friendIds: UUID[]; sameRoom: boolean; card: MemberCard; workoutId?: UUID | null }): Promise<LiveSession>;
+  /** Null when I am not in it (any more). Without plan, state or cards until I join. */
+  getLive(id: UUID): Promise<LiveSession | null>;
+  /** Open ones I am in, or invited to and not started. */
+  listMyLives(): Promise<LiveSession[]>;
+  /** Accepts with my card, or changes it. `workoutId` = the planned session of mine that this one completes. */
+  joinLive(id: UUID, card: MemberCard, workoutId?: UUID | null): Promise<LiveSession>;
+  /** Declines or leaves; when the host leaves, the session is over. */
+  leaveLive(id: UUID): Promise<void>;
+  /** Returns the new version; throws `conflict` when `version` is not the last one or the session is over. */
+  putLive(id: UUID, version: number, patch: LivePatch): Promise<number>;
+  /** «I am here», every few seconds. `phone` = I follow it on my own phone. */
+  beatLive(id: UUID, phone: boolean): Promise<LiveBeat>;
+  /** Saves logs and completes sessions, once per member: my own, or, as the host, those of whoever joined. */
+  finishLive(id: UUID, results: LiveResult[]): Promise<LiveSession | null>;
+  /** Calls `onChange` when the session or who is in it changes (not on a beat). Returns unsubscribe. */
+  subscribeLive(id: UUID, onChange: () => void): () => void;
 }

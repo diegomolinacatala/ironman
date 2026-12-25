@@ -12,6 +12,7 @@ import { aiDemo } from './repo/aiDemo';
 import { createDemoCoach } from './repo/coachDemo';
 import { DEFAULT_DEMO_DELAYS, type DemoDelays, type DemoDeps } from './repo/common';
 import { feedDemo } from './repo/feedDemo';
+import { gymDemo } from './repo/gymDemo';
 import { inboxDemo } from './repo/inboxDemo';
 import { integrationsDemo } from './repo/integrationsDemo';
 import { nutritionDemo } from './repo/nutritionDemo';
@@ -66,6 +67,7 @@ export function createDemoRepository(options: DemoRepositoryOptions = {}): DemoR
     ...racesNearDemo(deps),
     ...routesDemo(deps),
     ...watchFaceDemo(deps),
+    ...gymDemo(deps),
   };
 
   return {

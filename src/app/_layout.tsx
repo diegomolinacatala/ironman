@@ -46,7 +46,7 @@ function RootNavigator() {
     <ThemeProvider
       value={{ ...navTheme, colors: { ...navTheme.colors, background: colors.bg, card: colors.bg, text: colors.text, border: colors.border, primary: colors.accent } }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'default', orientation: 'portrait_up', contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade', title: 'Inicio' }} />
         <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
@@ -87,6 +87,14 @@ function RootNavigator() {
         <Stack.Screen name="recipes/[id]" options={{ ...header, title: '' }} />
         <Stack.Screen name="shopping" options={{ ...header, title: 'Compra' }} />
 
+        <Stack.Screen name="gym/index" options={{ ...header, title: 'Fuerza y movilidad' }} />
+        <Stack.Screen name="gym/table" options={{ ...header, title: 'Tabla' }} />
+        <Stack.Screen name="gym/exercises" options={{ ...header, title: 'Ejercicios' }} />
+        <Stack.Screen name="gym/exercise/[id]" options={{ ...header, title: '' }} />
+        <Stack.Screen name="gym/live/[id]" options={{ ...header, title: 'Entrenar a la vez' }} />
+        {/* The only screen that rotates. Left with its own button, so a swipe never cuts a set. */}
+        <Stack.Screen name="gym/session" options={{ presentation: 'fullScreenModal', gestureEnabled: false, orientation: 'default' }} />
+
         <Stack.Screen name="friends/add" options={{ ...modal, title: 'Añadir amigo' }} />
         <Stack.Screen name="friends/[id]" options={{ ...header, title: 'Juntos' }} />
         <Stack.Screen name="joint/new" options={{ ...modal, title: 'Entrenar juntos' }} />
@@ -98,6 +106,7 @@ function RootNavigator() {
         <Stack.Screen name="settings/availability" options={{ ...header, title: 'Horarios' }} />
         <Stack.Screen name="settings/training" options={{ ...header, title: 'Preferencias' }} />
         <Stack.Screen name="settings/context" options={{ ...header, title: 'Sobre ti' }} />
+        <Stack.Screen name="settings/gym" options={{ ...header, title: 'Fuerza y movilidad' }} />
         <Stack.Screen name="settings/nutrition" options={{ ...header, title: 'Tu alimentación' }} />
         <Stack.Screen name="settings/notifications" options={{ ...header, title: 'Notificaciones' }} />
         <Stack.Screen name="settings/voice" options={{ ...header, title: 'Voz' }} />

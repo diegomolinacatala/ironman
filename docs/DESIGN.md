@@ -90,6 +90,8 @@ Every rule here exists because the athlete noticed its absence.
   when dragged down from the header and closes past 25 % or with a flick.
 - Skeletons are static blocks (no shimmer). Spinner only after 300 ms.
 - Reduce Motion: everything instant.
+- **The one exception: the drawings of the exercises** (`features/gym/figure`) move on a loop, because the movement is the information. Twelve images a second, no
+  easing of ours around them, only one playing at a time on a screen; lists show it still. With Reduce Motion, only the key images.
 
 ## 5. Copy (Spanish of Spain, tú)
 
@@ -189,6 +191,15 @@ targets. Objective in one sentence, keys as a short list. «Nutrición»: `FuelD
 Done: plan vs done in numbers, the coach's first sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
 An outdoor bike session ahead ends with «Rutas»: the best ride on a map (efforts in the sport's colour, the rest grey) and up to three
 rows with name, data and «Encaja», «Con pegas» or «No encaja». A tap opens the ride: map, why, profile, where each effort falls, «Compartir GPX».
+
+### Fuerza y movilidad (`/gym`)
+Behind Tú, Progreso and «+» of Plan. The hub makes a table (goal, place, minutes) and shows what is halfway, the invitations and the muscles of the week. The table is a
+list: drawing, name (it opens the «i»), dose and weight, and the three ways to start pinned. A health note comes before everything else.
+
+### The session with the coach (`/gym/session`)
+Full screen and the only one that rotates. Night blue `#101825` in light and dark, calmer in relaxing mode, near black when only listening; the list follows the theme. The
+coach from top to bottom; when there is something else to show, it moves left (landscape) or up (portrait). One big number or one big button per moment. The
+icons carry a word under them, because nobody has time to guess in the middle of a set. The contract is `docs/GYM.md` §4.
 
 ### Juntos
 Segmented Actividad / Agenda. In both, first what waits for an answer: invites and requests as compact rows with

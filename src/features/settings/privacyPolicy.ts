@@ -91,6 +91,11 @@ const USES: PrivacySectionContent = {
       title: 'Esfera del reloj',
       text: 'Si enlazas tu Garmin, tus entrenos de la semana, con su objetivo en pulso, ritmo o vatios, y tu carrera le llegan por Garmin Connect. Quítalo cuando quieras.',
     },
+    {
+      icon: 'strength',
+      title: 'Fuerza y movilidad',
+      text: 'Tu objetivo, tu material y los ejercicios que haces, con sus pesos, para tus tablas. Si enciendes el micrófono en una serie, solo se busca la palabra «hecha», en tu iPhone, y no se guarda. Si entrenas con alguien, quienes están en la sesión ven tu nombre, tu coach, tu objetivo, tu nivel, tus pesos y qué ejercicios no puedes hacer, nunca por qué. Esas sesiones se borran a los 30 días.',
+    },
     { icon: 'bell', title: 'Notificaciones', text: 'El token de notificaciones de tu iPhone, para enviarte avisos.' },
   ],
 };

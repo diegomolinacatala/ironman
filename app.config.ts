@@ -18,14 +18,15 @@ const SCHEME = 'roadtoironman';
  * rejected with ITMS-90683). scripts/ios/check-info-plist.mjs guards the final Info.plist.
  */
 const MICROPHONE_PERMISSION =
-  'RoadTo usa el micrófono para que le cuentes a tu coach una lesión, un cambio de planes o lo que has comido.';
+  'RoadTo usa el micrófono para que le cuentes a tu coach una lesión, un cambio de planes o lo que has comido, y para que digas «hecha» al acabar una serie sin tocar el móvil.';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: APP_NAME,
   slug: 'road-to-ironman',
   version: '1.0.0',
-  orientation: 'portrait',
+  // Every screen is portrait except the guided gym session: the root Stack says so (src/app/_layout.tsx).
+  orientation: 'default',
   icon: './assets/images/icon.png',
   scheme: SCHEME,
   userInterfaceStyle: 'automatic',
@@ -96,7 +97,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         microphonePermission: MICROPHONE_PERMISSION,
         speechRecognitionPermission:
-          'RoadTo convierte tu voz en texto para que tu coach entienda lo que le cuentas y ajuste tu plan.',
+          'RoadTo convierte tu voz en texto para que tu coach entienda lo que le cuentas y ajuste tu plan, y para oír «hecha» al acabar una serie.',
       },
     ],
     [

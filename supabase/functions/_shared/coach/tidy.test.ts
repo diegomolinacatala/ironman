@@ -51,7 +51,7 @@ test('unrelated changes and adds of other sessions are left alone', () => {
 });
 
 test('a shorter exercise table keeps the name and the reps of its exercises', () => {
-  const squat = { kind: 'work' as const, durationMin: 1.5, repeat: 4, intensity: 'endurance' as const, note: 'Sentadilla', dose: '12', cue: 'Espalda recta' };
+  const squat = { kind: 'work' as const, durationMin: 1.5, repeat: 4, intensity: 'endurance' as const, note: 'Sentadilla', dose: '12', cue: 'Espalda recta', exercise: 'squat', restSec: 45 };
   const table = workout({ id: W3, sport: 'strength', title: 'Fuerza en casa', durationMin: 10, steps: [{ kind: 'warmup', durationMin: 4 }, squat] });
   const [out] = tidyChanges([change({ op: 'update', workoutId: W3, durationMin: 5 })], [table]);
   assert.deepEqual(toWorkoutSteps(out.steps)?.at(-1), { ...squat, repeat: 2 });

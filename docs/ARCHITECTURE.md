@@ -1617,3 +1617,16 @@ No migration and nothing to deploy: the guide's state lives on the device.
 - **State** — `rti.guide.v1.user.<id>` in AsyncStorage: ids of what was on offer, opened or answered and a few dates. It never leaves the phone, a new phone starts without a guide, existing accounts have none (they see the whole app, as always), and deleting the account removes it (`forgetGuide`). The answers go where they always did, `profiles.athlete_context`.
 - **Tú › Reloj** says where the data really comes from (`watchValue`), not the brand chosen; every screen shares the Apple Salud opt-in (`healthChanged` in `integrations/hooks.ts`), and pull-to-refresh reads it when there is no Garmin link (`refreshSyncFor`).
 - **One voice** (`CoachBuddy.tsx`): for those five days the figure says what the guide has; the cheers of §45 start afterwards. It waits for the sign-up to end, and Hoy leaves extra room under its last row for the bubble (`useTabBottomPadding(room)`).
+
+## 47. «Fuerza y movilidad»: tables, guided sessions and training together (2026-12-25)
+
+The contract is `docs/GYM.md`; this is what the rest of the app needs to know. No AI call: every sentence is written beforehand and the voice is the phone's.
+
+- **A table lives in the steps of its workout** (`steps[].exercise`, `restSec`, `dose`, `repeat`; `domain/gym/steps.ts`), so Plan, Hoy, the coach, Claude and older apps keep reading it.
+  A strength or mobility session without exercises gets its table when it is opened (`tableForWorkout`), with the athlete's goal, place, equipment, level, injuries and weights.
+- **One algorithm and one engine**: a table is a joint plan of one (`pair.ts`), and a solo session is a joint session of one (`session.ts`). The state says what is done, not a position, so phones may come, go or press at once.
+- **Two drivers, one screen** (`features/gym/session/driver.ts`): `useSoloDriver` (device storage, works offline, survives closing the app) and `useLiveDriver` (`gym_live`, realtime plus a read every few seconds, compare-and-set on `version`).
+- **Data**: `gym_settings`, `exercise_logs`, `gym_live`, `gym_live_members`; writes through RPCs; notification kind `gym_invite`. The weights of a session wait in the offline queue (`gym_logs`).
+- **On the device**: the session in progress (`rti.gym.current.v1`), the exercises already explained, and the last known level, settings, injuries and weights (`rti.gym.athlete.v1`, erased on signing out), so that a table made without coverage still avoids an injury.
+- **Rotation**: `app.config.ts` allows every orientation and the root Stack holds portrait; only `gym/session` rotates. A new root screen inherits portrait.
+- **Deploy**: `20261227000100_gym.sql`, then `20261227000110_gym_platform.sql`, then the functions (their step schema rejects unknown fields), then the app.

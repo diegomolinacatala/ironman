@@ -3,6 +3,7 @@
  * over the first one (no sign-out in between) starts from an empty cache and its own realtime channel.
  */
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, render } from '@testing-library/react-native';
 
 import { RepositoryProvider, queryClient } from '../RepositoryProvider';
@@ -57,5 +58,16 @@ describe('RepositoryProvider with several accounts', () => {
     await act(async () => mockListeners.forEach((listener) => listener(session('a'))));
     expect(queryClient.getQueryData(['workouts'])).toEqual(['of account a']);
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('signing out leaves nothing of the strength sessions on the phone, and touches nothing else', async () => {
+    const gym = ['rti.gym.athlete.v1', 'rti.gym.current.v1', 'rti.gym.liveSetup.v1', 'rti.gym.live.v1.a.123'];
+    for (const key of [...gym, 'rti.health.enabled']) await AsyncStorage.setItem(key, '"x"');
+    await render(<RepositoryProvider>{null}</RepositoryProvider>);
+    await act(async () => undefined);
+    expect(await AsyncStorage.getItem(gym[0]!)).toBe('"x"');
+    await act(async () => mockListeners.forEach((listener) => listener(null)));
+    for (const key of gym) expect(await AsyncStorage.getItem(key)).toBeNull();
+    expect(await AsyncStorage.getItem('rti.health.enabled')).toBe('"x"');
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Exercise tables to do at home without equipment (pure): the quick templates of the workout
  * editor, and the strength session of a day in a place without a gym (`places.ts`). Every
- * exercise is a step with `dose`; `durationMin` is one set with its rest.
+ * exercise is a step with `dose` and its id in the catalogue; `durationMin` is one set with its rest.
  */
 import { resizedSteps, scaleSteps } from './stepScale';
 import type { Intensity, WorkoutDraft, WorkoutStep } from './types';
@@ -16,13 +16,13 @@ export interface HomeTable {
   steps: WorkoutStep[];
 }
 
-/** One exercise: its name, sets × dose, the minutes of a set with its rest and one technique cue. */
-function exercise(intensity: Intensity, note: string, repeat: number, dose: string, durationMin: number, cue: string): WorkoutStep {
-  return { kind: 'work', durationMin, repeat, intensity, note, dose, cue };
+/** One exercise: its id in the catalogue (so that it can be guided), its name, sets × dose, the minutes of a set with its rest and one technique cue. */
+function exercise(intensity: Intensity, restSec: number, id: string, note: string, repeat: number, dose: string, durationMin: number, cue: string): WorkoutStep {
+  return { kind: 'work', durationMin, repeat, intensity, note, dose, cue, exercise: id, restSec };
 }
 
-const strength = exercise.bind(null, 'endurance');
-const mobility = exercise.bind(null, 'recovery');
+const strength = exercise.bind(null, 'endurance', 45);
+const mobility = exercise.bind(null, 'recovery', 10);
 
 const HOME_STRENGTH: HomeTable = {
   id: 'strength-home-30',
@@ -33,11 +33,11 @@ const HOME_STRENGTH: HomeTable = {
   description: 'Sin material. Descansa unos 45" entre series. Si algo duele, para.',
   steps: [
     { kind: 'warmup', durationMin: 4, intensity: 'recovery', target: { rpe: { min: 2, max: 3 } }, cue: 'Marcha en el sitio y círculos de cadera y de brazos.' },
-    strength('Sentadilla', 3, '12', 1.5, 'Pies a la anchura de los hombros. Baja con la espalda recta y los talones en el suelo.'),
-    strength('Zancada atrás', 3, '8', 2, 'Ocho con cada pierna. Da un paso atrás y baja en vertical, sin que la rodilla de delante se vaya hacia dentro.'),
-    strength('Flexión en la encimera', 3, '10', 1.5, 'Cuerpo recto de la cabeza a los talones. Acerca el pecho al borde y empuja.'),
-    strength('Puente de glúteo', 3, '12', 1.5, 'Boca arriba, con los pies cerca de la cadera. Sube y aprieta el glúteo un segundo.'),
-    strength('Plancha', 3, '30"', 1.5, 'Apoya los antebrazos, abdomen firme y cadera a la altura de los hombros.'),
+    strength('squat', 'Sentadilla', 3, '12', 1.5, 'Pies a la anchura de los hombros. Baja con la espalda recta y los talones en el suelo.'),
+    strength('reverse-lunge', 'Zancada atrás', 3, '8', 2, 'Ocho con cada pierna. Da un paso atrás y baja en vertical, sin que la rodilla de delante se vaya hacia dentro.'),
+    strength('incline-push-up', 'Flexión en la encimera', 3, '10', 1.5, 'Cuerpo recto de la cabeza a los talones. Acerca el pecho al borde y empuja.'),
+    strength('glute-bridge', 'Puente de glúteo', 3, '12', 1.5, 'Boca arriba, con los pies cerca de la cadera. Sube y aprieta el glúteo un segundo.'),
+    strength('plank', 'Plancha', 3, '30"', 1.5, 'Apoya los antebrazos, abdomen firme y cadera a la altura de los hombros.'),
     { kind: 'cooldown', durationMin: 2, intensity: 'recovery', target: { rpe: { min: 1, max: 2 } }, cue: 'Respira lento y suelta piernas y hombros.' },
   ],
 };
@@ -51,11 +51,11 @@ const QUIET_STRENGTH: HomeTable = {
   description: 'Sin material, sin saltos ni golpes en el suelo. Descansa unos 45" entre series. Si algo duele, para.',
   steps: [
     { kind: 'warmup', durationMin: 3, intensity: 'recovery', target: { rpe: { min: 2, max: 3 } }, cue: 'De pie, círculos de cadera, de tobillos y de brazos.' },
-    strength('Sentadilla lenta', 2, '8', 1.5, 'Baja en cuatro segundos, aguanta un segundo abajo y sube sin rebotar.'),
-    strength('Elevación de talones', 2, '15', 1.5, 'Con una mano en la pared. Sube de puntillas y baja despacio.'),
-    strength('Puente a una pierna', 2, '8', 2, 'Ocho con cada pierna. Un pie en el suelo y la otra pierna estirada, con la cadera nivelada.'),
-    strength('Bird dog', 2, '8', 2, 'Ocho por lado. A cuatro patas, estira el brazo y la pierna contrarios sin mover la espalda.'),
-    strength('Plancha lateral', 2, '20"', 1.5, '20 segundos por lado. Codo bajo el hombro y cuerpo en línea; con las rodillas apoyadas es más fácil.'),
+    strength('squat', 'Sentadilla lenta', 2, '8', 1.5, 'Baja en cuatro segundos, aguanta un segundo abajo y sube sin rebotar.'),
+    strength('calf-raise', 'Elevación de talones', 2, '15', 1.5, 'Con una mano en la pared. Sube de puntillas y baja despacio.'),
+    strength('single-leg-glute-bridge', 'Puente a una pierna', 2, '8', 2, 'Ocho con cada pierna. Un pie en el suelo y la otra pierna estirada, con la cadera nivelada.'),
+    strength('bird-dog', 'Bird dog', 2, '8', 2, 'Ocho por lado. A cuatro patas, estira el brazo y la pierna contrarios sin mover la espalda.'),
+    strength('side-plank', 'Plancha lateral', 2, '20"', 1.5, '20 segundos por lado. Codo bajo el hombro y cuerpo en línea; con las rodillas apoyadas es más fácil.'),
   ],
 };
 
@@ -67,12 +67,12 @@ const HOME_MOBILITY: HomeTable = {
   intensity: 'recovery',
   description: 'Cadera, tobillo y espalda, sin material. Notar tensión está bien; si algo duele, para.',
   steps: [
-    mobility('Gato y camello', 2, '8', 1, 'A cuatro patas, redondea y arquea la espalda despacio, al ritmo de la respiración.'),
-    mobility('Giro de espalda', 2, '6', 1.5, 'Seis por lado. En el suelo, de lado y con las rodillas dobladas, abre el brazo de arriba y síguelo con la mirada.'),
-    mobility('Flexor de cadera', 2, '30"', 1.5, '30 segundos por lado. Con una rodilla en el suelo, aprieta el glúteo y lleva la cadera adelante.'),
-    mobility('Giro de cadera', 2, '6', 1, 'Seis por lado. Siéntate en el suelo con los pies separados y deja caer las dos rodillas a un lado y al otro.'),
-    mobility('Rodilla a la pared', 2, '10', 1.5, 'Diez por lado. Con el pie cerca de la pared, llévale la rodilla sin levantar el talón.'),
-    mobility('Sentadilla profunda', 2, '30"', 1, 'Agárrate a algo firme y quédate abajo, con los talones en el suelo.'),
+    mobility('cat-camel', 'Gato y camello', 2, '8', 1, 'A cuatro patas, redondea y arquea la espalda despacio, al ritmo de la respiración.'),
+    mobility('open-book', 'Giro de espalda', 2, '6', 1.5, 'Seis por lado. En el suelo, de lado y con las rodillas dobladas, abre el brazo de arriba y síguelo con la mirada.'),
+    mobility('kneeling-hip-flexor', 'Flexor de cadera', 2, '30"', 1.5, '30 segundos por lado. Con una rodilla en el suelo, aprieta el glúteo y lleva la cadera adelante.'),
+    mobility('ninety-ninety', 'Giro de cadera', 2, '6', 1, 'Seis por lado. Siéntate en el suelo con los pies separados y deja caer las dos rodillas a un lado y al otro.'),
+    mobility('knee-to-wall', 'Rodilla a la pared', 2, '10', 1.5, 'Diez por lado. Con el pie cerca de la pared, llévale la rodilla sin levantar el talón.'),
+    mobility('deep-squat-hold', 'Sentadilla profunda', 2, '30"', 1, 'Agárrate a algo firme y quédate abajo, con los talones en el suelo.'),
   ],
 };
 

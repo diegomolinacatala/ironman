@@ -90,6 +90,10 @@ export interface WorkoutStep {
   note?: string;
   /** Exercise step (strength, mobility): what one set asks for, "12" or "30\"". `note` is then the exercise's name and `durationMin` the set with its rest. */
   dose?: string;
+  /** Exercise step: its id in the catalogue (`domain/gym/catalogue.ts`), so that the session can be guided. */
+  exercise?: string;
+  /** Exercise step: seconds of rest after each set. */
+  restSec?: number;
   /** Explicit targets that win over the ones derived from `intensity` + thresholds. */
   target?: StepTarget;
   /** How it should feel / what to focus on ("Respiración cómoda: puedes hablar en frases"). ≤ 200 chars. */
@@ -1194,6 +1198,8 @@ export const NOTIFICATION_TYPES = [
   'morning_briefing',
   /** Registration of a race near the athlete has just opened (§41). */
   'race_open',
+  /** A friend invites them to do a table together (docs/GYM.md §3); opens the waiting room. */
+  'gym_invite',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

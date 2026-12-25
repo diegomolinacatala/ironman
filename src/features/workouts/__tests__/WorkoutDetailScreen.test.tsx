@@ -12,7 +12,7 @@ import { hillyRun } from '@/features/activity/__tests__/fixtures';
 import type { CoachVerdictModel } from '@/features/workouts/coachAdapters';
 import { HR_HINT_TEXT } from '@/features/workouts/detail/ThresholdsHint';
 import { MYWHOOSH_STORAGE_KEY, resetMyWhooshForTests, setMyWhooshEnabled } from '@/features/workouts/myWhooshSetting';
-import { completeKey, enqueueOffline, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
+import { completeKey, enqueueOffline, gymFinishKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
 import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -338,9 +338,13 @@ describe('workout detail · completed', () => {
 });
 
 describe('workout detail · «Hecho» saved without connection', () => {
-  test('says it waits on the phone, only for this session', async () => {
+  test.each([
+    { kind: 'complete' as const, key: completeKey('w1'), workoutId: 'w1', data: { durationMin: 60 } },
+    { kind: 'gym_finish' as const, key: gymFinishKey('l1'), finish: { liveId: 'l1', results: [], userId: ME, workoutId: 'w1', date: '2026-10-25', completedAt: '2026-10-25T10:00:00.000Z' } },
+  ])('says it waits on the phone, only for this session ($kind)', async (waiting) => {
     resetOfflineQueueForTests();
-    await enqueueOffline(ME, { kind: 'complete', key: completeKey('w1'), workoutId: 'w1', data: { durationMin: 60 } });
+    await AsyncStorage.clear();
+    await enqueueOffline(ME, waiting);
     mockWorkout = { data: series({ status: 'completed', completed: { durationMin: 60 } }), isLoading: false };
     await render(<WorkoutDetailScreen />);
     expect(screen.getByText(OFFLINE_NOTICE_TEXT)).toBeTruthy();

@@ -2,7 +2,7 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { removeKey, StorageKeys } from '@/lib/storage';
+import { removeKey, removeKeysOf, StorageKeys } from '@/lib/storage';
 
 import { AuthContext, RepositoryContext, type AuthState } from './context';
 import { createRepository } from './createRepository';
@@ -57,8 +57,9 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
       lastUserId = userId;
       if (!session || switched) {
         queryClient.clear();
-        // Per-device chat history must not leak to the next account on this phone.
+        // Per-device chat history and what strength sessions keep (injuries, weights, other people's cards) must not leak to the next account on this phone.
         void removeKey(StorageKeys.coachHistory);
+        void removeKeysOf('rti.gym.');
       }
     });
     return () => {

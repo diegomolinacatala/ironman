@@ -126,7 +126,11 @@ export function createSupabaseAuth(client: SupabaseClient): AuthApi {
     },
 
     onAuthChange(listener) {
-      const { data } = client.auth.onAuthStateChange((_event, session) => listener(toAuthSession(session)));
+      const { data } = client.auth.onAuthStateChange((event, session) => {
+        // Opened without coverage and with the token expired: still signed in, and the listener erases what belongs to the account.
+        if (event === 'INITIAL_SESSION' && !session) return;
+        listener(toAuthSession(session));
+      });
       return () => data.subscription.unsubscribe();
     },
 

@@ -1,6 +1,6 @@
 # Política de privacidad de RoadTo
 
-**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 24 de diciembre de 2026
+**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 25 de diciembre de 2026
 
 ## Qué datos tratamos y para qué
 
@@ -18,8 +18,10 @@
 | Cuándo estás ocupado según tu **calendario** (inicio, fin y título, que solo ves tú), en los calendarios que elijas | Calendario del iPhone, solo con tu permiso | Encontrar huecos para entrenar |
 | Tus entrenos, escritos en un calendario «RoadTo» de tu iPhone | La app, solo si lo activas | Que veas tus sesiones en tu calendario, con un aviso antes si lo eliges |
 | Lo que le dices o escribes a tu coach (la voz se convierte en texto **en el iPhone**) | Tú | Entender lesiones, cambios de planes y preferencias, y ajustar tu plan |
+| Tu voz durante una serie de fuerza, solo si enciendes el micrófono: se busca la palabra «hecha» **en el iPhone** y no se guarda ni se envía nada | Tú | Que puedas dar una serie por hecha sin tocar el móvil |
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Tu alimentación, si la rellenas: peso, dieta, **alergias e intolerancias**, lo que no te gusta, tu menú de la semana y tu lista de la compra | Tú | Calcular cuánto comer según lo que entrenas y proponerte recetas y menús que encajen contigo |
+| **Fuerza y movilidad**: tu objetivo, dónde entrenas, tu material, el cuerpo que eliges para los dibujos y los ejercicios que haces, con sus repeticiones, sus pesos y cómo se te dieron | Tú | Hacerte tablas y recomendarte el peso siguiente |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
 | **Recorrido GPS** de tus entrenos al aire libre | El fichero de la actividad en Garmin o en COROS (este se activa al conectar y se apaga en «Recorrido y gráficas») | Enseñarte el mapa del recorrido y las otras veces que lo hiciste, y ofrecerte salir en bici desde la zona de la que sueles hacerlo; solo la usamos para buscar rutas si lo eliges. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Sitios y tiempo* | Mirar la previsión, proponerte entrenar en un hueco seco o a cubierto y buscar rutas de bici cerca |
@@ -52,6 +54,14 @@
   tuyos; tus fotos, solo tus amigos. En una quedada, el mapa solo se enseña si todos los que fuisteis compartís «todo», y
   la publicación conjunta sale con el nombre de todos y solo puede quitarla quien la organizó. Al dejar de ser amigos o
   bloquear a alguien se borra lo que cada uno dejó en las publicaciones del otro.
+- **Entrenar fuerza o movilidad con alguien.** Solo puedes invitar a tus amigos, y nadie entra sin aceptar. Quienes reciben la misma invitación ven
+  el nombre y la foto de perfil de los demás invitados. Desde que aceptas,
+  quienes están en esa sesión, aunque no sean amigos tuyos, ven tu ficha: tu nombre, el aspecto y el tono de tu coach, tu objetivo,
+  tu nivel, el cuerpo de los dibujos, los pesos con los que empiezas y qué ejercicios no puedes hacer. No les decimos por qué, ni
+  si tienes una lesión, aunque alguien podría imaginarlo por los ejercicios que faltan. También ven la tabla y por dónde va cada
+  uno. Quien crea la sesión puede guardar en tu cuenta lo que has hecho, para que no necesites tu móvil; si lo guardas tú, manda lo
+  tuyo. Tu ficha se borra al salir de la sesión, al dejar de ser amigo de quien la creó o al bloquear a alguien que está en ella; la
+  tabla que hicisteis, con la sesión.
 - **Encargados del tratamiento** que hacen funcionar el servicio:
   - Supabase (base de datos y autenticación, servidores en la UE).
   - Apple (envío de notificaciones push).
@@ -115,6 +125,10 @@ la respiración y los pasos no los ve ningún amigo. Puedes retirar el permiso e
 Conservamos tus datos mientras tengas cuenta. En **Tú > Cuenta > Eliminar cuenta** eliminas tu cuenta y todos tus
 datos de forma inmediata e irreversible (si entraste con Apple, también revocamos el acceso de la app a
 tu Apple ID). Las claves de Garmin y de COROS se guardan cifradas y se borran al desconectar.
+
+Las **sesiones de fuerza o movilidad con otras personas**, con su tabla y las fichas, se borran solas a los 30 días. Si eliminas tu
+cuenta antes, lo que hiciste en la sesión de otra persona sigue en ella hasta entonces, sin tu nombre. Los ejercicios que
+hiciste se quedan en tu cuenta hasta que la eliminas.
 
 Las **fotos de los entrenos** y las **hechas en el momento** para reaccionar se borran solas a los 30 días. Las de tu cara que
 guardas para reutilizar duran hasta que las cambias o las borras en *Juntos › Reaccionar › Mis caras*: al hacerlo

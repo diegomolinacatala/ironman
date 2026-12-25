@@ -48,7 +48,7 @@ export function applySentToCache(client: QueryClient, value: SentValue): void {
     }
     return;
   }
-  const workout = value.workout;
+  const workout = value.kind === 'complete' ? value.workout : null;
   if (!workout) return;
   client.setQueriesData<Workout[]>({ queryKey: ['workouts'] }, (old) => old?.map((w) => (w.id === workout.id ? workout : w)));
   client.setQueryData<Workout | null>(['workout', workout.id], (old) => (old ? workout : old));
@@ -57,6 +57,8 @@ export function applySentToCache(client: QueryClient, value: SentValue): void {
 const ROOTS: Record<SentValue['kind'], readonly string[]> = {
   checkin: ['checkins'],
   complete: ['workouts', 'workout', 'feed', 'friend_week'],
+  gym_logs: ['gym'],
+  gym_finish: ['gym', 'workouts', 'workout', 'feed', 'friend_week'],
 };
 
 interface SyncDeps {

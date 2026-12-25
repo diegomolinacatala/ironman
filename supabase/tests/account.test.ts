@@ -136,6 +136,14 @@ describe('delete_my_account', () => {
     await t.asUser(leaver, `insert into public.week_plans (week_start, kind) values ($1, 'recovery')`, [isoMonday(1)]);
     await t.asUser(leaver, `insert into public.nutrition_profiles (weight_kg) values (70)`);
     await t.asUser(leaver, `insert into public.meal_plans (week_start) values ($1)`, [isoMonday(0)]);
+    await t.asUser(leaver, `insert into public.gym_settings (goal, place, minutes, figure) values ('fit', 'gym', 45, 'man')`);
+    await t.asUser(leaver, 'select public.save_exercise_logs($1::jsonb)', [
+      JSON.stringify([{ sessionId: '11111111-1111-4111-8111-111111111111', date: isoDay(0), exerciseId: 'goblet-squat', sets: [{ reps: 8 }] }]),
+    ]);
+    const card = JSON.stringify({ name: 'Leaver', look: '{}', tone: 'friend', goal: 'fit', level: 1, figure: 'man', excluded: [], kg: {} });
+    await t.asUser(leaver, 'select public.create_gym_live($1::uuid[], true, $2::jsonb)', [[friend], card]);
+    const [theirs] = await t.asUser<{ id: string }>(friend, `select public.create_gym_live($1::uuid[], true, $2::jsonb) ->> 'id' as id`, [[leaver], card]);
+    await t.asUser(leaver, 'select public.join_gym_live($1, $2::jsonb)', [theirs?.id, card]);
     await t.asUser(leaver, `select public.create_personal_token('mcp', 'x')`);
     await t.asUser(leaver, `select public.register_push_token('ExponentPushToken[leaver]', 'ios')`);
     await t.asUser(friend, `insert into public.workouts (date, sport, title, duration_min, intensity) values ($1, 'swim', 'Del amigo', 40, 'endurance')`, [isoDay(2)]);
@@ -152,10 +160,10 @@ describe('delete_my_account', () => {
     const tables = [
       'workouts', 'races', 'life_events', 'personal_tokens', 'push_tokens', 'notifications',
       'activity_events', 'integration_credentials', 'friendships', 'joint_session_participants',
-      'week_plans', 'nutrition_profiles', 'meal_plans',
+      'week_plans', 'nutrition_profiles', 'meal_plans', 'gym_settings', 'exercise_logs', 'gym_live', 'gym_live_members',
     ];
     for (const table of tables) {
-      const column = table === 'activity_events' ? 'actor_id' : table === 'friendships' ? 'requester_id' : 'user_id';
+      const column = table === 'activity_events' ? 'actor_id' : table === 'friendships' ? 'requester_id' : table === 'gym_live' ? 'host_id' : 'user_id';
       const rows = await t.admin(`select 1 from public.${table} where ${column} = $1`, [leaver]);
       assert.equal(rows.length, 0, `${table} rows remain`);
     }

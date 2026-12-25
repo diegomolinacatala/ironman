@@ -81,6 +81,8 @@ const stepSchema = object({
   repeat: optional(integer({ min: 1, max: 50, description: 'Repeticiones. Una serie son pasos seguidos con el mismo repeat: trabajo + recuperación.' })),
   note: optional(string({ max: 200 })),
   dose: optional(string({ max: 20, description: 'Ejercicio de fuerza o movilidad: repeticiones o segundos de una serie (12, 30"); note es su nombre y repeat las series.' })),
+  exercise: optional(string({ max: 60, description: 'Identificador del ejercicio en la app: consérvalo tal cual si ya venía, no lo inventes.' })),
+  restSec: optional(integer({ min: 0, max: 600, description: 'Segundos de descanso tras cada serie de un ejercicio.' })),
   target: optional(stepTargetSchema),
   cue: optional(string({ max: COACHING_LIMITS.cue, description: 'Cómo debe sentirse o en qué fijarse (respiración, técnica, cadencia), en español.' })),
   leg: optional(enumOf(['bike', 'run'] as const, 'Solo en brick: tramo de bici o de carrera al que pertenece el paso.')),

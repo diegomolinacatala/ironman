@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import type { Sport } from '@/domain/types';
 import { useTheme } from '@/ui';
@@ -7,7 +7,7 @@ import { useTheme } from '@/ui';
 import { gearFor } from './buddyModel';
 import { BackHair, TopHair } from './figureHair';
 import { EyeWear, HeadGear, INK, LeftHand, RightHand, WristWear, coversHair } from './figureKit';
-import { HAIR_COLORS, KIT_COLORS, SKIN_TONES, kitValue, type BuddyLook } from './lookModel';
+import { HAIR_COLORS, SKIN_TONES, kitColor, kitValue, type BuddyLook } from './lookModel';
 
 /** Everything is drawn on a 64 × 64 grid. Big head, small body. */
 const GRID = '0 0 64 64';
@@ -36,18 +36,20 @@ export interface CoachFigureProps {
   size: number;
   /** Says hello with the arm at the right (whatever it held is put down). */
   waving?: boolean;
+  /** What it holds, readable on a background that is not the theme's. */
+  ink?: string;
 }
 
 /**
  * The coach as a big-headed figure dressed for today's sport. Decorative: whoever places it
  * gives it a label. It never moves by itself (docs/DESIGN.md §4).
  */
-export function CoachFigure({ sport, look, size, waving = false }: CoachFigureProps) {
+export function CoachFigure({ sport, look, size, waving = false, ink }: CoachFigureProps) {
   const theme = useTheme();
   const { base, deep } = theme.sport(sport);
   const gear = gearFor(sport);
   const worn = (slot: string) => kitValue(look, gear, slot);
-  const colorOf = (slot: string, sportColor: string) => KIT_COLORS.find((c) => c.value === worn(slot))?.color ?? sportColor;
+  const colorOf = (slot: string, sportColor: string) => kitColor(look, gear, slot, sportColor);
   const skin = (SKIN_TONES[look.skin] ?? SKIN_TONES[0]).color;
   const hair = (HAIR_COLORS[look.hairColor] ?? HAIR_COLORS[0]).color;
 
@@ -100,13 +102,7 @@ export function CoachFigure({ sport, look, size, waving = false }: CoachFigurePr
         {!waving && worn('wrist') === 'wraps' ? <Rect x={39.8} y={44.4} width={5.6} height={3} rx={0.8} fill={colorOf('headColor', base)} stroke={INK} strokeOpacity={0.3} strokeWidth={0.6} /> : null}
         <WristWear wrist={worn('wrist')} color={colorOf('headColor', base)} />
         <LeftHand hand={worn('hand')} />
-        <Circle cx={13} cy={24} r={2.4} fill={skin} />
-        <Circle cx={51} cy={24} r={2.4} fill={skin} />
-        <Path d={HEAD} fill={skin} />
-        <TopHair style={look.hair} color={hair} hatted={hatted} />
-        <Face relaxed={rest} lashes={look.body === 'woman' && !rest && worn('eyes') === 'none'} />
-        <EyeWear gear={gear} eyes={worn('eyes')} />
-        <HeadGear gear={gear} head={worn('head')} color={colorOf('headColor', base)} />
+        <CoachHead sport={sport} look={look} />
         {waving ? (
           <>
             <Path d="M41.6 42.4 Q49 42.5 54.6 36" stroke={sleeves} strokeWidth={5.2} strokeLinecap="round" fill="none" />
@@ -114,10 +110,33 @@ export function CoachFigure({ sport, look, size, waving = false }: CoachFigurePr
             <Circle cx={56.2} cy={34.2} r={3.1} fill={skin} />
           </>
         ) : (
-          <RightHand hand={worn('hand')} text={theme.colors.text} />
+          <RightHand hand={worn('hand')} text={ink ?? theme.colors.text} />
         )}
       </Svg>
     </View>
+  );
+}
+
+/** Ears, face, hair and what the head wears, on the same 64 × 64 grid (neck at 32, 39). `turn` moves the features to look sideways. */
+export function CoachHead({ sport, look, turn = 0 }: Pick<CoachFigureProps, 'sport' | 'look'> & { turn?: number }) {
+  const { base } = useTheme().sport(sport);
+  const gear = gearFor(sport);
+  const worn = (slot: string) => kitValue(look, gear, slot);
+  const skin = (SKIN_TONES[look.skin] ?? SKIN_TONES[0]).color;
+  const hair = (HAIR_COLORS[look.hairColor] ?? HAIR_COLORS[0]).color;
+  const rest = gear === 'rest';
+  return (
+    <>
+      <Circle cx={13} cy={24} r={2.4} fill={skin} />
+      <Circle cx={51} cy={24} r={2.4} fill={skin} />
+      <Path d={HEAD} fill={skin} />
+      <TopHair style={look.hair} color={hair} hatted={coversHair(gear, worn('head'))} />
+      <G x={turn}>
+        <Face relaxed={rest} lashes={look.body === 'woman' && !rest && worn('eyes') === 'none'} />
+        <EyeWear gear={gear} eyes={worn('eyes')} />
+      </G>
+      <HeadGear gear={gear} head={worn('head')} color={kitColor(look, gear, 'headColor', base)} />
+    </>
   );
 }
 

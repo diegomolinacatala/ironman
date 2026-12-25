@@ -81,6 +81,12 @@ const OWN_TABLES: readonly OwnTable[] = [
     update: `bought = '{"rice": 200}'`,
     key: 'week_start',
   },
+  {
+    table: 'gym_settings',
+    insert: `insert into public.gym_settings (goal, place, equipment, minutes, figure) values ('fit', 'home', '{band}', 30, 'woman') returning user_id::text as key`,
+    update: `minutes = 45`,
+    key: 'user_id',
+  },
 ];
 
 describe('RLS isolation between users', () => {

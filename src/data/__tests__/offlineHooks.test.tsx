@@ -12,11 +12,13 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import type { LiveResult } from '@/domain/gym/live';
+import type { ExerciseLogDraft } from '@/domain/gym/types';
 import type { CheckinDraft, CompletedData, DailyCheckin, Workout } from '@/domain/types';
 import { makeWorkout } from '@/domain/__tests__/fixtures';
 
 import { AuthContext, RepositoryContext } from '../context';
-import { getOfflineItems, resetOfflineQueueForTests } from '../offline/offlineQueue';
+import { enqueueOffline, getOfflineItems, gymFinishKey, resetOfflineQueueForTests } from '../offline/offlineQueue';
 import { OfflineSyncBridge, requestOfflineFlush } from '../offline/useOfflineSync';
 import { useCheckins, useCompleteWorkout, useResetWorkout, useUpsertCheckin, useWorkout, useWorkouts } from '../queries';
 import { RepositoryError, type Repository } from '../repository';
@@ -58,6 +60,11 @@ function fakeRepo() {
     resetWorkout: jest.fn(async (id: string) => {
       guard();
       return state.workouts.find((w) => w.id === id) as Workout;
+    }),
+    saveExerciseLogs: jest.fn(async (_logs: ExerciseLogDraft[]) => guard()),
+    finishLive: jest.fn(async (_id: string, _results: readonly LiveResult[]) => {
+      guard();
+      return null;
     }),
     listCheckins: jest.fn(async () => {
       guard();
@@ -193,6 +200,24 @@ describe('«Hecho» without connection', () => {
       await expect(result.current.reset.mutateAsync('w1')).rejects.toMatchObject({ code: 'unknown' });
     });
     expect(getOfflineItems(ME)).toHaveLength(1);
+  });
+
+  test('«Reabrir» with a joint session waiting: not done any more, and neither the exercises nor the part of the friend are lost', async () => {
+    const { result } = await renderDay();
+    fake.state.online = false;
+    const part = (userId: string) => ({ userId, logs: [{ exerciseId: 'plank', sets: [{ sec: 40 }], targetReps: null, feel: 'ok' as const }], durationMin: 40, sport: 'strength' as const, completed: {} });
+    const finish = { liveId: 'l1', results: [part(ME), part('leo')], userId: ME, workoutId: 'w1', date: DAY, completedAt: `${DAY}T08:00:00.000Z` };
+    await act(async () => void (await enqueueOffline(ME, { kind: 'gym_finish', key: gymFinishKey('l1'), finish })));
+    expect(result.current.workouts.data?.[0]?.status).toBe('completed');
+    await act(async () => void (await result.current.reset.mutateAsync('w1')));
+    expect(result.current.workouts.data?.[0]?.status).toBe('planned');
+
+    fake.state.online = true;
+    await act(async () => requestOfflineFlush());
+    await waitFor(() => expect(getOfflineItems(ME)).toHaveLength(0));
+    expect(fake.repo.saveExerciseLogs).toHaveBeenCalledWith([expect.objectContaining({ sessionId: 'l1', workoutId: 'w1', date: DAY, exerciseId: 'plank' })]);
+    expect(fake.repo.finishLive).toHaveBeenCalledWith('l1', [part('leo')]);
+    expect(fake.state.workouts[0]?.status).toBe('planned');
   });
 
   test('the retry timer sends it on its own once the connection is back', async () => {

@@ -113,6 +113,8 @@ export const workoutStepSchema = z.object({
   repeat: z.number().int().min(1).max(100).optional(),
   note: z.string().max(300).optional(),
   dose: z.string().max(20).optional(),
+  exercise: z.string().max(60).optional(),
+  restSec: z.number().int().min(0).max(600).optional(),
   target: stepTargetSchema.optional(),
   cue: z.string({ error: 'Indicación del paso no válida' }).max(200, { error: 'Indicación del paso: máximo 200 caracteres' }).optional(),
   leg: z.enum(['bike', 'run'], { error: 'Tramo del brick no válido (bici o carrera)' }).optional(),

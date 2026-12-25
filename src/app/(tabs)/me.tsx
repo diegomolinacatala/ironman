@@ -141,6 +141,7 @@ function TrainingGroup({ profile }: { profile: Me }) {
         { icon: 'target', title: 'Preferencias', value: trainingPrefsValue(profile.trainingPrefs), href: '/settings/training' },
         { icon: 'profile', title: 'Perfil y zonas', value: profileValue(profile), href: '/settings/profile' },
         { icon: 'brain', title: 'Sobre ti', value: contextValue(profile.athleteContext), href: '/settings/context' },
+        { icon: 'strength', title: 'Fuerza y movilidad', href: '/gym' },
         { icon: 'food', title: 'Tu alimentación', value: nutritionValue(nutrition.data), href: '/settings/nutrition' },
         { icon: 'location', title: 'Sitios y tiempo', value: placesValue(profile), href: '/settings/places' },
         { icon: 'clipboard', title: 'Importar plan', href: '/plan-import' },

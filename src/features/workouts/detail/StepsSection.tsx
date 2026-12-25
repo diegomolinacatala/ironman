@@ -1,7 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 
+import { useExerciseLogs } from '@/data/queries';
 import { sessionFeel, stepLines, type StepLine } from '@/domain/prescription';
 import type { RaceDistance, Thresholds, Workout } from '@/domain/types';
+import { setsText } from '@/features/gym/library/libraryModel';
 import { List, Section, Text, space } from '@/ui';
 
 import { a11ySentences } from '../format';
@@ -49,6 +51,12 @@ function StepRow({ line }: { line: StepLine }) {
   );
 }
 
+/** An exercise of a session done: also the sets that were logged. */
+function DoneRow({ line, workoutId, exerciseId }: { line: StepLine; workoutId: string; exerciseId: string }) {
+  const log = useExerciseLogs().data?.find((l) => l.workoutId === workoutId && l.exerciseId === exerciseId);
+  return <StepRow line={log ? { ...line, targets: [...line.targets, `Hecho: ${setsText(log.sets)}`] } : line} />;
+}
+
 /** «Pasos»: one row per step, repeats grouped («3 × 8'»); a session without steps says how it should feel. */
 export function StepsSection({ workout, thresholds, raceDistance }: StepsSectionProps) {
   if (workout.sport === 'rest') return null;
@@ -62,7 +70,11 @@ export function StepsSection({ workout, thresholds, raceDistance }: StepsSection
     <Section title="Pasos" info={info}>
       <List>
         {lines.map((line, index) => (
-          <StepRow key={`${index}-${line.kind}`} line={line} />
+          workout.status === 'completed' && workout.steps[index]?.exercise ? (
+            <DoneRow key={`${index}-${line.kind}`} line={line} workoutId={workout.id} exerciseId={workout.steps[index].exercise} />
+          ) : (
+            <StepRow key={`${index}-${line.kind}`} line={line} />
+          )
         ))}
       </List>
     </Section>

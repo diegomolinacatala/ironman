@@ -129,6 +129,7 @@ export default function ProgressScreen() {
 
           {inSight('more') ? (
             <List>
+              <ListRow title="Fuerza y movilidad" onPress={() => router.push('/gym')} />
               <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
               <ListRow title="Hábitos" value={habitsCount > 0 ? String(habitsCount) : undefined} onPress={open('habits')} />
             </List>

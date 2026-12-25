@@ -1,6 +1,6 @@
 /**
- * The two things an athlete saves where there is no connection (pool, mountains):
- * the morning check-in and «Hecho» on a session. When the request cannot reach
+ * What an athlete saves where there is no connection (pool, mountains, gym): the
+ * morning check-in, «Hecho» on a session and the exercises done. When the request cannot reach
  * the server, the change waits here, on the phone, until `offlineSync` sends it.
  *
  * Persisted in AsyncStorage per account (`rti.offline.queue.v1.user.<id>`) and
@@ -10,6 +10,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
+import type { LiveResult } from '@/domain/gym/live';
+import type { ExerciseLogDraft } from '@/domain/gym/types';
 import type { CheckinDraft, CompletedData, ISODate, ISODateTime, UUID } from '@/domain/types';
 import { logger } from '@/lib/logger';
 
@@ -18,7 +20,7 @@ export const OFFLINE_QUEUE_KEY = 'rti.offline.queue.v1';
 interface ItemBase {
   /** Unique per enqueue (a replaced item gets a new id). */
   id: string;
-  /** What it saves: `checkin:<date>` or `complete:<workoutId>`. */
+  /** What it saves: `checkin:<date>`, `complete:<workoutId>`, `gym:<sessionId>` or `gym_finish:<liveId>`. */
   key: string;
   queuedAt: ISODateTime;
   /** Flushes that failed for a reason we cannot tell (not "no connection"); the item stays until it is old enough to give up on. */
@@ -26,14 +28,29 @@ interface ItemBase {
   firstFailedAt?: ISODateTime;
 }
 
+/** The end of a joint session: the results of whoever this phone answers for. */
+export interface GymFinish {
+  liveId: UUID;
+  results: LiveResult[];
+  /** Who sends it, and what their own part needs if the session is not there any more. */
+  userId: UUID;
+  workoutId: UUID | null;
+  date: ISODate;
+  completedAt: ISODateTime;
+}
+
 export type OfflineItem =
   | (ItemBase & { kind: 'checkin'; draft: CheckinDraft })
-  | (ItemBase & { kind: 'complete'; workoutId: UUID; data: CompletedData });
+  | (ItemBase & { kind: 'complete'; workoutId: UUID; data: CompletedData })
+  | (ItemBase & { kind: 'gym_logs'; logs: ExerciseLogDraft[] })
+  | (ItemBase & { kind: 'gym_finish'; finish: GymFinish });
 
 /** An item before it gets its id and time. */
 export type OfflineItemDraft =
   | { kind: 'checkin'; key: string; draft: CheckinDraft }
-  | { kind: 'complete'; key: string; workoutId: UUID; data: CompletedData };
+  | { kind: 'complete'; key: string; workoutId: UUID; data: CompletedData }
+  | { kind: 'gym_logs'; key: string; logs: ExerciseLogDraft[] }
+  | { kind: 'gym_finish'; key: string; finish: GymFinish };
 
 interface QueueState {
   userId: UUID | null;
@@ -57,6 +74,14 @@ export function completeKey(workoutId: UUID): string {
   return `complete:${workoutId}`;
 }
 
+export function gymLogsKey(sessionId: UUID): string {
+  return `gym:${sessionId}`;
+}
+
+export function gymFinishKey(liveId: UUID): string {
+  return `gym_finish:${liveId}`;
+}
+
 export function storageKeyFor(userId: UUID): string {
   return `${OFFLINE_QUEUE_KEY}.user.${userId}`;
 }
@@ -77,6 +102,8 @@ function isItem(value: unknown): value is OfflineItem {
   const v = value as Record<string, unknown>;
   if (typeof v.id !== 'string' || typeof v.key !== 'string' || typeof v.queuedAt !== 'string') return false;
   if (v.kind === 'checkin') return Boolean(v.draft) && typeof v.draft === 'object';
+  if (v.kind === 'gym_logs') return Array.isArray(v.logs);
+  if (v.kind === 'gym_finish') return Boolean(v.finish) && Array.isArray((v.finish as Partial<GymFinish>).results);
   return v.kind === 'complete' && typeof v.workoutId === 'string' && Boolean(v.data) && typeof v.data === 'object';
 }
 
@@ -188,11 +215,35 @@ export function useLostOffline(): readonly LostOffline[] {
   );
 }
 
-/** Drops whatever is queued under `key` (a newer save went through, or «Reabrir» undid a «Hecho»). */
+/** Drops whatever is queued under `key` (a newer save went through). */
 export async function removeOfflineKey(userId: UUID, key: string): Promise<void> {
   await loadOfflineQueue(userId);
   const items = getOfflineItems(userId);
   if (items.some((item) => item.key === key)) setItems(userId, items.filter((item) => item.key !== key));
+}
+
+/** Whether `item`, once sent, marks that session as done. */
+export function completes(item: OfflineItem, workoutId: UUID): boolean {
+  return item.kind === 'complete' ? item.workoutId === workoutId : item.kind === 'gym_finish' && item.finish.workoutId === workoutId;
+}
+
+/** «Reabrir»: nothing waiting marks that session as done any more. The exercises, and what the others did, are still sent. */
+export async function reopenOffline(userId: UUID, workoutId: UUID): Promise<void> {
+  await loadOfflineQueue(userId);
+  const items = getOfflineItems(userId);
+  if (!items.some((item) => completes(item, workoutId))) return;
+  const kept = items.flatMap((item): OfflineItem[] => {
+    if (!completes(item, workoutId)) return [item];
+    if (item.kind !== 'gym_finish') return [];
+    const { liveId, date, results } = item.finish;
+    const logs = results.filter((r) => r.userId === userId).flatMap((r) => r.logs.map((log) => ({ ...log, sessionId: liveId, workoutId, date })));
+    const others = results.filter((r) => r.userId !== userId);
+    return [
+      ...(logs.length > 0 ? [{ kind: 'gym_logs' as const, id: `${item.id}-logs`, key: gymLogsKey(liveId), queuedAt: item.queuedAt, logs }] : []),
+      ...(others.length > 0 ? [{ ...item, finish: { ...item.finish, workoutId: null, results: others } }] : []),
+    ];
+  });
+  setItems(userId, kept);
 }
 
 /** Waits for pending storage writes (tests, sign-out). */

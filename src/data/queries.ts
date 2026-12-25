@@ -50,18 +50,21 @@ import type {
 } from '@/domain/types';
 
 import { addDays, todayISO } from '@/domain/dates';
+import type { LiveSession, MemberCard } from '@/domain/gym/live';
+import type { ExerciseLog, ExerciseLogDraft, GymSettings } from '@/domain/gym/types';
 import { DEFAULT_NUTRITION_PROFILE } from '@/domain/recipeMatch';
 import type { PlanImportDraft, PlanParseInput } from '@/domain/planImport';
 import { fitRide, type RideFit, type RidePace, type RideSession } from '@/domain/rideRoutes';
 import { cityOn } from '@/domain/whereabouts';
 
 import { useAuth, useRepository } from './context';
-import { checkinKey, completeKey, getOfflineItems, removeOfflineKey, useOfflineItems, type OfflineItem } from './offline/offlineQueue';
+import { checkinKey, completeKey, completes, getOfflineItems, gymFinishKey, gymLogsKey, reopenOffline, useOfflineItems, type GymFinish, type OfflineItem } from './offline/offlineQueue';
 import { newId } from './demo/ids';
+import { cleanExerciseLogs, cleanLiveResults } from './gymInput';
 import { assertCheckinDraft } from './demo/validation';
 import { validateCompleted } from './demo/workoutOps';
-import { checkinOf, completedWorkout, isRetryableError, saveOrQueue } from './offline/offlineSync';
-import { withPendingCheckins, withPendingCompletion, withPendingCompletions } from './offline/pendingOverlay';
+import { checkinOf, completedWorkout, finishGym, isRetryableError, saveOrQueue } from './offline/offlineSync';
+import { withPendingCheckins, withPendingCompletion, withPendingCompletions, withPendingFinish, withPendingLogs, pendingFinish } from './offline/pendingOverlay';
 import { RepositoryError, type ChangeTopic } from './repository';
 
 // ---------------------------------------------------------------------------
@@ -102,6 +105,10 @@ export const qk = {
   weather: (place: string) => ['weather', place] as const,
   planImports: ['plan_imports'] as const,
   raceEvents: ['race_events'] as const,
+  gymSettings: ['gym', 'settings'] as const,
+  exerciseLogs: (r?: DateRange) => ['gym', 'logs', r?.from ?? null, r?.to ?? null] as const,
+  gymLives: ['gym', 'lives'] as const,
+  gymLive: (id: UUID) => ['gym', 'live', id] as const,
 };
 
 /** Root keys invalidated for each change topic. */
@@ -125,6 +132,7 @@ const TOPIC_KEYS: Record<ChangeTopic, readonly string[]> = {
   briefings: ['briefing'],
   week_plans: ['week_plans'],
   plan_imports: ['plan_imports'],
+  gym: ['gym'],
 };
 
 function useInvalidate() {
@@ -342,14 +350,14 @@ export function useResetWorkout() {
     try {
       const reopened = await repo.resetWorkout(id);
       // «Reabrir» also undoes a «Hecho» still waiting on the phone: only once the server has reopened it.
-      if (userId) await removeOfflineKey(userId, completeKey(id));
+      if (userId) await reopenOffline(userId, id);
       return reopened;
     } catch (error) {
       // No connection: the «Hecho» waiting on the phone never reached the server, so dropping it is the reopening.
-      const waiting = userId ? getOfflineItems(userId).some((item) => item.key === completeKey(id)) : false;
+      const waiting = userId ? getOfflineItems(userId).some((item) => completes(item, id)) : false;
       const base = cachedWorkout(client, id);
       if (!userId || !waiting || !base || !isRetryableError(error)) throw error;
-      await removeOfflineKey(userId, completeKey(id));
+      await reopenOffline(userId, id);
       return { ...base, status: 'planned', completed: null } satisfies Workout;
     }
   }, ['workouts', 'feed']);
@@ -1438,4 +1446,154 @@ export function useRemoveWatchFace() {
   const repo = useRepository();
   const client = useQueryClient();
   return useMutation({ mutationFn: (id: UUID) => repo.removeWatchFace(id), onSuccess: () => client.invalidateQueries({ queryKey: WATCH_FACES_KEY }) });
+}
+
+// ---------------------------------------------------------------------------
+// Strength and mobility (docs/GYM.md §3)
+// ---------------------------------------------------------------------------
+
+/** «Fuerza y movilidad» of the athlete; null = not told yet. */
+export function useGymSettings() {
+  const repo = useRepository();
+  return useQuery({ queryKey: qk.gymSettings, queryFn: () => repo.getGymSettings(), enabled: useSignedIn() });
+}
+
+export function useSaveGymSettings() {
+  const repo = useRepository();
+  const client = useQueryClient();
+  return useMutation({
+    scope: { id: 'gym-settings' },
+    mutationFn: (settings: GymSettings) => repo.saveGymSettings(settings),
+    onSuccess: (saved) => client.setQueryData(qk.gymSettings, saved),
+  });
+}
+
+/** Exercises done, newest first, with the ones still waiting on the phone; of any day without a range. */
+export function useExerciseLogs(range?: DateRange) {
+  const repo = useRepository();
+  const { items } = usePendingOffline();
+  const from = range?.from;
+  const to = range?.to;
+  const select = useCallback((data: ExerciseLog[]) => withPendingLogs(data, items, from && to ? { from, to } : undefined), [items, from, to]);
+  return useQuery({ queryKey: qk.exerciseLogs(range), queryFn: () => repo.listExerciseLogs(range), enabled: useSignedIn(), select });
+}
+
+/**
+ * Saves the exercises of ONE session (all with the same `sessionId`). Without connection they wait on the
+ * phone, like «Hecho»: call `useCompleteWorkout` too, each one is sent on its own. Resolves once safe.
+ */
+export function useSaveExerciseLogs() {
+  const repo = useRepository();
+  const userId = useAuth().session?.userId ?? null;
+  const invalidate = useInvalidate();
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (drafts: ExerciseLogDraft[]) => {
+      const logs = cleanExerciseLogs(drafts);
+      const sessionId = logs[0]?.sessionId;
+      if (!sessionId) return;
+      const { queued } = await saveOrQueue({
+        userId,
+        item: { kind: 'gym_logs', key: gymLogsKey(sessionId), logs },
+        // `null` is how saveOrQueue hears «cannot be kept»: these always can.
+        send: () => repo.saveExerciseLogs(logs).then(() => true),
+        optimistic: () => true,
+        isOnline: () => onlineManager.isOnline(),
+      });
+      if (!queued) await invalidate(['gym']);
+    },
+  });
+}
+
+/** Joint sessions I can open: mine, the ones I am in and invitations. */
+export function useMyGymLives() {
+  const repo = useRepository();
+  const { items } = usePendingOffline();
+  const select = useCallback((lives: LiveSession[]) => lives.filter((live) => !pendingFinish(live.id, items)), [items]);
+  return useQuery({ queryKey: qk.gymLives, queryFn: () => repo.listMyLives(), enabled: useSignedIn(), select });
+}
+
+/** Between two reads of a joint session, in case realtime misses something. */
+const GYM_LIVE_POLL_MS = 5_000;
+
+/** One joint session, kept up to date while it is open; null when I am not in it (any more). */
+export function useGymLive(id: UUID | undefined) {
+  const repo = useRepository();
+  const client = useQueryClient();
+  const enabled = useSignedIn() && Boolean(id);
+  const { items, userId } = usePendingOffline();
+  const select = useCallback((live: LiveSession | null) => withPendingFinish(live, items, userId), [items, userId]);
+  useEffect(
+    () => (enabled && id ? repo.subscribeLive(id, () => void client.invalidateQueries({ queryKey: qk.gymLive(id) })) : undefined),
+    [repo, client, id, enabled],
+  );
+  return useQuery({
+    queryKey: qk.gymLive(id ?? ''),
+    queryFn: () => repo.getLive(id as UUID),
+    enabled,
+    select,
+    refetchInterval: ({ state: { data } }) => (data?.status === 'lobby' || data?.status === 'live' ? GYM_LIVE_POLL_MS : false),
+  });
+}
+
+/** A change that answers with the session: it shows at once. */
+function useGymLiveMutation<TVars>(send: (vars: TVars) => Promise<LiveSession | null>, topics: readonly ChangeTopic[]) {
+  const client = useQueryClient();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: (live) => {
+      if (live) client.setQueryData(qk.gymLive(live.id), live);
+      return invalidate(topics);
+    },
+  });
+}
+
+export function useCreateGymLive() {
+  const repo = useRepository();
+  return useGymLiveMutation(
+    (input: { friendIds: UUID[]; sameRoom: boolean; card: MemberCard; workoutId?: UUID | null }) => repo.createLive(input),
+    ['gym'],
+  );
+}
+
+export function useJoinGymLive() {
+  const repo = useRepository();
+  return useGymLiveMutation(
+    ({ id, card, workoutId }: { id: UUID; card: MemberCard; workoutId?: UUID | null }) => repo.joinLive(id, card, workoutId),
+    ['gym', 'notifications'],
+  );
+}
+
+/** «Ahora no» on an invitation, or leaving. */
+export function useLeaveGymLive() {
+  const repo = useRepository();
+  return useRepoMutation((id: UUID) => repo.leaveLive(id), ['gym', 'notifications']);
+}
+
+/**
+ * Saves what was done in a joint session: my part or, as the host, also that of whoever has no phone in it. Without
+ * connection all of it waits on the phone. Resolves once safe.
+ */
+export function useFinishGymLive() {
+  const repo = useRepository();
+  const client = useQueryClient();
+  const invalidate = useInvalidate();
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async ({ timeoutMs, ...sent }: GymFinish & { timeoutMs?: number }) => {
+      const finish = { ...sent, results: cleanLiveResults(sent.results) };
+      const { result, queued } = await saveOrQueue({
+        userId: finish.userId,
+        item: { kind: 'gym_finish', key: gymFinishKey(finish.liveId), finish },
+        // `null` is how saveOrQueue hears «cannot be kept»: this always can.
+        send: async () => ({ live: await finishGym(repo, finish) }),
+        optimistic: () => ({ live: null }),
+        isOnline: () => onlineManager.isOnline(),
+        timeoutMs,
+      });
+      if (result.live) client.setQueryData(qk.gymLive(finish.liveId), result.live);
+      if (!queued) await invalidate(['gym', 'workouts']);
+    },
+  });
 }

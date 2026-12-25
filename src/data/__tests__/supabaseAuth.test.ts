@@ -106,6 +106,19 @@ describe('Supabase auth', () => {
     expect(await api.getSession()).toEqual({ userId: 'me', email: EMAIL_SESSION.user.email });
   });
 
+  it('starting without coverage and without a valid token is not signing out', () => {
+    const { client, auth } = authClient();
+    const listener = jest.fn();
+    createSupabaseAuth(client).onAuthChange(listener);
+    const emit = (auth.onAuthStateChange.mock.calls as unknown as [(event: string, session: unknown) => void][])[0]![0];
+    emit('INITIAL_SESSION', null);
+    expect(listener).not.toHaveBeenCalled();
+    emit('INITIAL_SESSION', EMAIL_SESSION);
+    expect(listener).toHaveBeenLastCalledWith({ userId: 'me', email: EMAIL_SESSION.user.email });
+    emit('SIGNED_OUT', null);
+    expect(listener).toHaveBeenLastCalledWith(null);
+  });
+
   it('signs the App Store review account in with its 6-digit password, without emailing a code', async () => {
     const { client, auth } = authClient();
     const api = createSupabaseAuth(client);

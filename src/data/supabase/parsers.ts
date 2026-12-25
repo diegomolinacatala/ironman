@@ -222,6 +222,8 @@ function parseStep(value: unknown): WorkoutStep | null {
   const repeat = asNumber(value.repeat);
   const note = asString(value.note);
   const dose = asString(value.dose);
+  const exercise = asString(value.exercise);
+  const restSec = asNumber(value.restSec);
   const target = parseStepTarget(value.target);
   const cue = boundedText(value.cue, COACHING_LIMITS.cue);
   const leg = oneOf(value.leg, STEP_LEGS);
@@ -233,6 +235,8 @@ function parseStep(value: unknown): WorkoutStep | null {
     ...(repeat !== null ? { repeat } : {}),
     ...(note ? { note } : {}),
     ...(dose ? { dose } : {}),
+    ...(exercise ? { exercise } : {}),
+    ...(restSec !== null ? { restSec } : {}),
     ...(target ? { target } : {}),
     ...(cue ? { cue } : {}),
     ...(leg ? { leg } : {}),

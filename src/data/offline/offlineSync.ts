@@ -3,13 +3,15 @@
  * - `saveOrQueue` tries the server; when there is no connection (or it takes too
  *   long) the change stays on the phone (`offlineQueue`) and the caller gets the
  *   optimistic result, so the screen moves on as if it had been saved.
- * - `flushOfflineQueue` sends what is waiting, oldest first, one at a time. Both
- *   writes are idempotent: the check-in is an upsert by date, and a «Hecho» is
+ * - `flushOfflineQueue` sends what is waiting, oldest first, one at a time. Every
+ *   write is idempotent: the check-in is an upsert by date, the exercises done are one
+ *   row per session and exercise, the end of a joint session is saved once, and a «Hecho» is
  *   compared with the session on the server first (deleted → dropped; already
  *   completed with this or a newer «Hecho» → nothing to send; completed by the
  *   watch → its numbers stay and only RPE, sensations and notes are added).
  * Retries are driven by `useOfflineSync` (foreground, onlineManager, a timer).
  */
+import type { LiveResult, LiveSession } from '@/domain/gym/live';
 import type { CheckinDraft, CompletedData, DailyCheckin, UUID, Workout } from '@/domain/types';
 import { logger } from '@/lib/logger';
 
@@ -22,6 +24,7 @@ import {
   recordLostOffline,
   removeOfflineItem,
   removeOfflineKey,
+  type GymFinish,
   type OfflineItem,
   type OfflineItemDraft,
 } from './offlineQueue';
@@ -168,10 +171,42 @@ export function completionToSend(current: Workout | null, queued: CompletedData)
   return changes ? { ...done, ...subjective } : null;
 }
 
-export type FlushRepo = Pick<Repository, 'upsertCheckin' | 'getWorkout' | 'completeWorkout'>;
+/** What this athlete did in a joint session, as the «Hecho» of a session of theirs. */
+export const gymCompletion = ({ completedAt }: GymFinish, { durationMin, completed }: LiveResult): CompletedData => ({ ...completed, source: 'manual', completedAt, durationMin });
+
+type GymRepo = Pick<Repository, 'finishLive' | 'saveExerciseLogs' | 'getWorkout' | 'listWorkouts' | 'createWorkout' | 'completeWorkout'>;
+
+async function completeOwn(repo: GymRepo, finish: GymFinish, own: LiveResult): Promise<UUID> {
+  const { workoutId, date, completedAt } = finish;
+  const { sport, durationMin } = own;
+  const title = sport === 'mobility' ? 'Movilidad' : 'Fuerza';
+  let workout = workoutId ? await repo.getWorkout(workoutId) : null;
+  // One that an earlier attempt made and whose answer was lost.
+  workout ??= (await repo.listWorkouts({ from: date, to: date })).find((w) => w.sport === sport && w.title === title && w.durationMin === durationMin && (w.status === 'planned' || w.completed?.completedAt === completedAt)) ?? null;
+  workout ??= await repo.createWorkout({ date, sport, title, durationMin, intensity: sport === 'mobility' ? 'recovery' : 'endurance' });
+  const data = completionToSend(workout, gymCompletion(finish, own));
+  if (data) await repo.completeWorkout(workout.id, data);
+  return workout.id;
+}
+
+/** Saves the end of a joint session. If it is not there any more, what this athlete did still counts. */
+export async function finishGym(repo: GymRepo, finish: GymFinish): Promise<LiveSession | null> {
+  const { liveId, results, userId, date } = finish;
+  try {
+    return await repo.finishLive(liveId, results);
+  } catch (error) {
+    const own = results.find((r) => r.userId === userId);
+    if (!own || !(error instanceof RepositoryError) || error.code !== 'not_found') throw error;
+    const workoutId = await completeOwn(repo, finish, own);
+    await repo.saveExerciseLogs(own.logs.map((log) => ({ ...log, sessionId: liveId, workoutId, date })));
+    return null;
+  }
+}
+
+export type FlushRepo = Pick<Repository, 'upsertCheckin'> & GymRepo;
 
 /** What a sent item became on the server (to update the screens without waiting for a refetch). */
-export type SentValue = { kind: 'checkin'; checkin: DailyCheckin } | { kind: 'complete'; workout: Workout | null };
+export type SentValue = { kind: 'checkin'; checkin: DailyCheckin } | { kind: 'complete'; workout: Workout | null } | { kind: 'gym_logs' } | { kind: 'gym_finish' };
 
 export interface FlushDeps {
   repo: FlushRepo;
@@ -193,6 +228,14 @@ export interface FlushResult {
 
 async function sendItem(repo: FlushRepo, item: OfflineItem): Promise<SentValue> {
   if (item.kind === 'checkin') return { kind: 'checkin', checkin: await repo.upsertCheckin(item.draft) };
+  if (item.kind === 'gym_logs') {
+    await repo.saveExerciseLogs(item.logs);
+    return { kind: 'gym_logs' };
+  }
+  if (item.kind === 'gym_finish') {
+    await finishGym(repo, item.finish);
+    return { kind: 'gym_finish' };
+  }
   const current = await repo.getWorkout(item.workoutId);
   const data = completionToSend(current, item.data);
   if (!data) return { kind: 'complete', workout: current };

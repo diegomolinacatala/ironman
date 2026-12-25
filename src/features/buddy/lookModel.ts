@@ -178,6 +178,10 @@ export function kitValue(look: Pick<BuddyLook, 'kit'>, gear: BuddyGear, id: stri
   return (slot.options.find((o) => o.value === chosen) ?? slot.options[0])?.value ?? 'none';
 }
 
+/** The colour of a piece (`topColor`, `headColor`) as every drawing of the coach wears it. */
+export const kitColor = (look: Pick<BuddyLook, 'kit'>, gear: BuddyGear, id: string, sportColor: string): string =>
+  KIT_COLORS.find((c) => c.value === kitValue(look, gear, id))?.color ?? sportColor;
+
 const validIndex = (value: unknown, length: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < length;
 
 /** Hairstyles saved before each body had its own. */
