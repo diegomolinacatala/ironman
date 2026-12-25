@@ -8,6 +8,7 @@
  * - only the road bike → bike sessions are outside (never a rodillo session);
  * - no pool → no swim that day;
  * - no gym → strength with bands and body weight.
+ *   (the table of `homeTables.ts`: no bands needed)
  * The restrictions feed the planner and the re-planner (`weekContext.ts`), like the ones of
  * the imprevistos (`restrictions.ts`).
  */
@@ -15,6 +16,7 @@ import { weekdayOf } from './dates';
 import type { DayRestriction } from './restrictions';
 import type { ISODate, PlaceGear, Profile, Sport, TrainingPlace, TrainingPlaces, WorkoutDraft } from './types';
 import { isOutdoorSession } from './weather';
+import { withHomeStrength } from './homeTables';
 import { rodilloTitle } from './weatherIndoor';
 import { answersFor } from './weekQuestions';
 
@@ -112,7 +114,7 @@ function withSentence(text: string | null | undefined, sentence: string): string
 /**
  * A planned session fitted to the gear of the place of its day: on the rodillo where there is
  * only the trainer, outside where there is only the road bike, strength without a gym with
- * bands. Unchanged when no places are set or nothing needs to change.
+ * the home table. Unchanged when no places are set or nothing needs to change.
  */
 export function adaptDraftToPlace<T extends Pick<WorkoutDraft, 'date' | 'sport' | 'title' | 'description'>>(draft: T, profile: Pick<Profile, 'places' | 'weekQuestions'>): T {
   const place = placeOn(profile, draft.date);
@@ -129,7 +131,7 @@ export function adaptDraftToPlace<T extends Pick<WorkoutDraft, 'date' | 'sport' 
     return draft;
   }
   if (draft.sport === 'strength' && !place.gear.gym) {
-    return { ...draft, description: withSentence(draft.description, `Sin gimnasio en ${place.name}: con gomas y peso corporal.`) };
+    return { ...withHomeStrength(draft), description: `Sin gimnasio en ${place.name}: con tu peso corporal.` };
   }
   return draft;
 }

@@ -110,6 +110,7 @@ const toFlatStep = (s: WorkoutStep): FlatStep => ({
   intensity: s.intensity ?? null,
   cue: s.cue ?? null,
   leg: s.leg ?? null,
+  ...(s.dose ? { note: s.note, dose: s.dose } : {}),
 });
 
 const withoutPrescription = (change: FlatChange): FlatChange => ({ ...change, steps: null, objective: null, keys: null, success: null, planB: null });

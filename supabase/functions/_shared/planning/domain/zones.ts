@@ -398,8 +398,9 @@ function formatMeters(m: number): string {
   return `${Math.round(m)} m`;
 }
 
-/** "8'", "30"", "100 m", "1,5 km" (one repetition). */
+/** "8'", "30"", "100 m", "1,5 km", "12" for an exercise (one repetition). */
 export function formatStepAmount(step: WorkoutStep): string {
+  if (step.dose) return step.dose;
   if (step.durationMin) return formatStepMinutes(step.durationMin);
   if (step.distanceM) return formatMeters(step.distanceM);
   return '';
@@ -410,9 +411,9 @@ function stepWeight(step: WorkoutStep): number {
   return (step.durationMin ?? (step.distanceM ?? 0) / 100) * reps;
 }
 
-/** The hardest work block of a session (ties: the longest), or null without work steps. */
+/** The hardest work block of a session (ties: the longest), or null without work steps (one exercise of a table does not stand for the session). */
 export function mainSet(steps: readonly WorkoutStep[], workoutIntensity: Intensity): MainSet | null {
-  const all = steps.filter((s) => s.kind === 'work');
+  const all = steps.filter((s) => s.kind === 'work' && !s.dose);
   if (all.length === 0) return null;
   // A small add-on (6×30" strides after an easy run) is not what the session is about.
   const total = all.reduce((sum, s) => sum + stepWeight(s), 0);
