@@ -72,7 +72,7 @@ export function memberOf(id: string, input: TableInput, exercises: readonly Exer
     legsEasy,
     excluded,
     kg: startingWeights(goal, logs, { today, progress, strong }, exercises),
-    versions: progress ? versionsFor(logs, today, level, exercises.filter((e) => canDo(e, { level, excluded, versions: { [e.id]: 1 } }, input))) : {},
+    versions: progress ? versionsFor(logs, today, level, exercises.filter((e) => serves(e, goal) && canDo(e, { level, excluded, versions: { [e.id]: 1 } }, input))) : {},
     first: halfOfToday(goal, logs, today, exercises),
   };
 }

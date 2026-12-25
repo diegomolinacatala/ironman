@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import { EXERCISES, exerciseById } from '../catalogue';
+import { PREVENTS } from '../exercises/prevention';
 import { memberOf } from '../generator';
 import { buildJointPlan, isShared, memberSeconds, type JointMember, type JointOptions, type JointPlan } from '../pair';
 import { excludedIds, GOAL_PATTERNS } from '../rules';
@@ -62,8 +63,14 @@ describe('buildJointPlan', () => {
           if (item.block === 'main') expect(GOAL_PATTERNS[m.goal]).toContain(e.pattern);
         }
         expect(new Set(mine.map((x) => x.exerciseId)).size).toBe(mine.length);
-        // Four people with different goals in half an hour: at least the first of each.
-        expect([about, wanted(m, opts, members.length === 4 && opts.minutes === 30 ? 1 : 2).filter((p) => !patternsOf(plan, m.id).includes(p))]).toEqual([about, []]);
+        // Preventing injuries: something for each of the three sports, whoever is next to them.
+        if (m.goal === 'prevention') {
+          const sports = new Set(mine.flatMap((x) => (x.block === 'main' ? PREVENTS[x.exerciseId]!.sports : [])));
+          if (m.excluded.length === 0) expect([about, sports.size]).toEqual([about, 3]);
+        } else {
+          // Three or four people with different goals in half an hour: at least the first of each.
+          expect([about, wanted(m, opts, members.length > 2 && opts.minutes === 30 ? 1 : 2).filter((p) => !patternsOf(plan, m.id).includes(p))]).toEqual([about, []]);
+        }
         expect([about, times[i]! <= opts.minutes * 1.1]).toEqual([about, true]);
         expect([about, times[i]! >= opts.minutes * 0.8]).toEqual([about, true]);
       });

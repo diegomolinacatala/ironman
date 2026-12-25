@@ -10,12 +10,13 @@ import type { BlockKind, Exercise, GymGoal, GymTable, TableItem } from './types'
 
 const KIND: Readonly<Record<BlockKind, WorkoutStep['kind']>> = { warmup: 'warmup', main: 'work', cooldown: 'cooldown' };
 const CUE_MAX = 200;
-const EFFORT: Readonly<Record<GymGoal, Intensity>> = { strength: 'tempo', muscle: 'tempo', fit: 'endurance', endurance: 'endurance', mobility: 'recovery' };
+const EFFORT: Readonly<Record<GymGoal, Intensity>> = { strength: 'tempo', muscle: 'tempo', fit: 'endurance', endurance: 'endurance', prevention: 'endurance', mobility: 'recovery' };
 const TITLES: Readonly<Record<GymGoal, string>> = {
   strength: 'Fuerza',
   muscle: 'Fuerza para ganar músculo',
   fit: 'Fuerza para estar en forma',
   endurance: 'Fuerza para tu deporte',
+  prevention: 'Fuerza para prevenir lesiones',
   mobility: 'Movilidad',
 };
 /** A stored table whose real time is further than this from the session was resized: it is made again. */

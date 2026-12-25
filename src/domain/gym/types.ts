@@ -21,6 +21,9 @@ export const PATTERNS = [
 /** What the body does. The generator mixes patterns; the cheers go by pattern too. */
 export type Pattern = (typeof PATTERNS)[number];
 
+/** The sports whose usual injuries the goal `prevention` looks after. */
+export type TriSport = 'swim' | 'bike' | 'run';
+
 // --- Drawing -----------------------------------------------------------------------------------
 
 export type Vec = readonly [number, number];
@@ -126,8 +129,8 @@ export interface Exercise {
 
 // --- Tables ------------------------------------------------------------------------------------
 
-export const GYM_GOALS = ['strength', 'muscle', 'fit', 'endurance', 'mobility'] as const;
-/** Ganar fuerza, ganar músculo, mantenerme en forma, complementar mi deporte, moverme mejor. */
+export const GYM_GOALS = ['strength', 'muscle', 'fit', 'endurance', 'prevention', 'mobility'] as const;
+/** Ganar fuerza, ganar músculo, mantenerme en forma, complementar mi deporte, prevenir sus lesiones, moverme mejor. */
 export type GymGoal = (typeof GYM_GOALS)[number];
 
 export type GymPlace = 'home' | 'gym';

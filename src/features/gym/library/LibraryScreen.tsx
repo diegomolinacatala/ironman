@@ -2,14 +2,13 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, SectionList, StyleSheet, View } from 'react-native';
 
-import type { Region } from '@/domain/gym/rules';
 import { EQUIPMENT, type Equipment } from '@/domain/gym/types';
 import { useBuddyLook } from '@/features/buddy/buddyLook';
 import { ExerciseFigure } from '@/features/gym/figure/ExerciseFigure';
 import { EQUIPMENT_LABEL, equipmentText } from '@/features/gym/settings/gymOptions';
 import { Chip, Divider, EmptyState, ListRow, Screen, Text, TextField, gutter, radius, space, titleGap, useTheme, type ScreenProps } from '@/ui';
 
-import { GROUPS, librarySections } from './libraryModel';
+import { GROUPS, librarySections, type LibraryFilter } from './libraryModel';
 
 type EquipmentFilter = Equipment | 'none';
 const EQUIPMENT_FILTERS: { value: EquipmentFilter; label: string }[] = [
@@ -22,7 +21,7 @@ export function LibraryScreen() {
   const { colors } = useTheme();
   const look = useBuddyLook();
   const [text, setText] = useState('');
-  const [region, setRegion] = useState<Region | null>(null);
+  const [region, setRegion] = useState<LibraryFilter['region']>(null);
   const [equipment, setEquipment] = useState<EquipmentFilter | null>(null);
   const sections = librarySections({ text, region, equipment });
 
@@ -62,6 +61,7 @@ export function LibraryScreen() {
         <TextField accessibilityLabel="Buscar ejercicio" placeholder="Buscar" value={text} onChangeText={setText} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.bleed} contentContainerStyle={styles.chips}>
           <Chip label="Todos" selected={region === null} onPress={() => setRegion(null)} />
+          <Chip label="Prevención" accessibilityLabel="Prevención de lesiones" selected={region === 'prevention'} onPress={() => setRegion('prevention')} />
           {GROUPS.map((g) => (
             <Chip key={g.region} label={g.title} selected={region === g.region} onPress={() => setRegion(g.region)} />
           ))}

@@ -35,7 +35,11 @@ as a personal trainer, alone or with other people. **No AI call anywhere**: ever
 ### Generator
 
 Goals: `strength` 3-5 × 4-6, rest 120-180 s · `muscle` 3-4 × 8-12, 60-90 s · `fit` 2-3 × 10-15, 30-60 s · `endurance` (support of
-swim/bike/run: legs, single leg, posterior chain, calves, core, pulling) 3 × 6-10, 60-120 s · `mobility` holds and slow reps.
+swim/bike/run: legs, single leg, posterior chain, calves, core, pulling) 3 × 6-10, 60-120 s · `prevention` 2-3 × 10-15, 30-60 s · `mobility` holds and slow reps.
+`prevention` looks after what swimming, cycling and running overload (shoulder, neck, lower back, knee, hip, groin, hamstrings, calf and Achilles, shin, ankle):
+its main work is only what is in `PREVENTS` (`exercises/prevention.ts`: which sports and what each exercise looks after, also said in the «i» and in the library's «Prevención»),
+and every table for one, however short, has something for each of the three sports (with others whose goals are different, from 20 minutes on). The nordic curl goes at 4-6 repetitions with 90 s of rest; like the jumps, it and the Copenhagen plank never go next to a hard session of legs.
+It never treats an injury: with one, the rules of §4 «Health first» decide, as for any goal.
 A table = warm-up, main, cooldown, and fits the minutes (±10 %). Main work alternates patterns so that nothing rests twice in a row.
 One session a week = full body. More = rotates A/B by what the logs say was done longest ago. Only exercises whose equipment is
 there; at the gym, everything. No exercise whose `stress` has an injured area. `level` ≤ athlete's (beginner 1, intermediate 2, advanced 3).

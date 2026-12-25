@@ -231,7 +231,7 @@ export const LEGS: readonly Exercise[] = [
     steps: ['Desliza los talones hacia delante, muy despacio, hasta casi estirar las piernas.', 'Tráelos de vuelta sin apoyar la cadera.'],
     care: 'Si la cadera se hunde, haz el recorrido más corto.',
     cheers: ['Frena la toalla, que no se escape', 'Cadera alta y talones a casa', 'Limpia el suelo con los talones'],
-    easier: 'glute-bridge',
+    easier: 'glute-bridge', harder: 'nordic-curl',
     animation: { view: 'side', ms: 1200, frames: [
       { hip: [92.5, 145.5], lean: -124, head: 34, ...swing(84, 84), legNear: { to: [128, 176] }, legFar: { to: [124, 176] }, footNear: 130, footFar: 130 },
       { hip: [98, 158], lean: -106, head: 16, ...swing(84, 84), legNear: { to: [156, 176] }, legFar: { to: [152, 176] }, footNear: 150, footFar: 150 },
@@ -572,7 +572,7 @@ export const LEGS: readonly Exercise[] = [
     steps: ['Sube la pierna de arriba estirada, con el talón por delante de la punta.', 'Para a media altura y baja sin dejarla caer.'],
     care: 'Mantén una cadera encima de la otra, sin rodar hacia atrás.',
     cheers: ['Pierna larga, talón arriba', 'Sube con el lado del glúteo', 'Baja lento, que no se caiga'],
-    harder: 'band-hip-abduction',
+    easier: 'clamshell', harder: 'band-hip-abduction',
     animation: { view: 'front', frames: [
       { hip: [116, 168], lean: -90, armNear: { to: [96, 176] }, armFar: [96, 96], legNear: [89, 89], legFar: [-86, -86], footNear: 90, footFar: -90 },
       { hip: [116, 168], lean: -90, armNear: { to: [96, 176] }, armFar: [96, 96], legNear: [122, 122], legFar: [-86, -86], footNear: 122, footFar: -90 },

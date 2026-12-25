@@ -4,6 +4,7 @@ import { overreach, solve } from '@/features/gym/figure/rig';
 
 import { EXERCISES, exerciseById } from '../catalogue';
 import type { BodyArea } from '../../types';
+import { PREVENTS } from '../exercises/prevention';
 import { ACCESSORIES, canDo, GOAL_PATTERNS, serves } from '../rules';
 import { EQUIPMENT, GYM_GOALS, PATTERNS, type Limb } from '../types';
 
@@ -21,6 +22,7 @@ test('there are about 145 exercises with unique ids and names', () => {
   expect(exerciseById('squat')?.name).toBe('Sentadilla');
   expect(exerciseById('nope')).toBeUndefined();
   expect([...ACCESSORIES].filter((id) => !exerciseById(id))).toEqual([]);
+  expect(Object.keys(PREVENTS).filter((id) => exerciseById(id)?.kind !== 'strength')).toEqual([]);
 });
 
 describe.each(CASES)('%s', (_id, e) => {
@@ -79,16 +81,16 @@ describe.each(CASES)('%s', (_id, e) => {
 describe('what an injury leaves out', () => {
   /** Reviewed by hand against the movement: the text and the drawing, not the pattern, say what is loaded. */
   const LOADS: Partial<Record<BodyArea, string>> = {
-    shoulder: 'dumbbell-floor-press wall-slide prone-ytw superman-pull childs-pose dumbbell-row barbell-row band-row cable-row kettlebell-row towel-row triceps-kickback cat-camel',
-    back: 'dumbbell-press arnold-press band-overhead-press overhead-triceps-extension jumping-jack hip-circles worlds-greatest-stretch high-knees skater-jump donkey-kick prone-ytw pike-push-up kettlebell-pullover bird-dog hanging-knee-raise squat-reach cat-camel open-book deep-squat-hold childs-pose knees-to-chest lat-stretch-wall',
-    achilles: 'inchworm deep-squat-hold mountain-climber forward-lunge reverse-lunge split-squat band-split-squat dumbbell-reverse-lunge barbell-reverse-lunge farmer-carry suitcase-carry',
+    shoulder: 'dumbbell-floor-press wall-slide prone-ytw superman-pull childs-pose dumbbell-row barbell-row band-row cable-row kettlebell-row towel-row triceps-kickback cat-camel nordic-curl',
+    back: 'dumbbell-press arnold-press band-overhead-press overhead-triceps-extension jumping-jack hip-circles worlds-greatest-stretch high-knees skater-jump donkey-kick prone-ytw pike-push-up kettlebell-pullover bird-dog hanging-knee-raise squat-reach cat-camel open-book deep-squat-hold childs-pose knees-to-chest lat-stretch-wall hip-hike',
+    achilles: 'inchworm deep-squat-hold mountain-climber forward-lunge reverse-lunge split-squat band-split-squat dumbbell-reverse-lunge barbell-reverse-lunge farmer-carry suitcase-carry nordic-curl slow-step-down',
     hip: 'squat-reach jumping-jack hip-circles step-jack glute-kickback wall-sit hip-hinge band-deadlift single-leg-glute-bridge dumbbell-glute-bridge hollow-hold reverse-crunch russian-twist march-in-place farmer-carry suitcase-carry',
-    ankle: 'heel-toe-rock step-jack squat-reach mountain-climber reverse-lunge split-squat forward-lunge lateral-lunge step-up childs-pose march-in-place butt-kick farmer-carry suitcase-carry',
+    ankle: 'heel-toe-rock step-jack squat-reach mountain-climber reverse-lunge split-squat forward-lunge lateral-lunge step-up childs-pose march-in-place butt-kick farmer-carry suitcase-carry copenhagen-plank hip-hike',
     shin: 'heel-toe-rock tibialis-raise mountain-climber',
     hamstring: 'glute-kickback donkey-kick skater-jump squat-jump box-jump pogo-hops towel-row band-row lat-stretch-wall',
-    neck: 'supine-twist band-overhead-press quadruped-rotation worlds-greatest-stretch band-pulldown cat-camel farmer-carry suitcase-carry',
-    calf: 'mountain-climber knee-to-wall deep-squat-hold leg-curl farmer-carry suitcase-carry',
-    foot: 'mountain-climber march-in-place butt-kick step-jack farmer-carry suitcase-carry',
+    neck: 'supine-twist band-overhead-press quadruped-rotation worlds-greatest-stretch band-pulldown cat-camel farmer-carry suitcase-carry reverse-plank',
+    calf: 'mountain-climber knee-to-wall deep-squat-hold leg-curl farmer-carry suitcase-carry balance-reach slow-step-down',
+    foot: 'mountain-climber march-in-place butt-kick step-jack farmer-carry suitcase-carry hip-hike slow-step-down',
     knee: 'mountain-climber band-hip-abduction farmer-carry suitcase-carry',
     quad: 'squat-reach butt-kick deep-squat-hold worlds-greatest-stretch childs-pose pogo-hops',
   };
@@ -111,7 +113,7 @@ describe('what an injury leaves out', () => {
 
 test('a band hooked to something is tried before', () => {
   const hooked = EXERCISES.filter((e) => e.animation.held?.type === 'band' && Array.isArray(e.animation.held.to));
-  expect(hooked.map((e) => e.id).sort()).toEqual(['band-chest-press', 'band-external-rotation', 'band-pulldown', 'pallof-press-band']);
+  expect(hooked.map((e) => e.id).sort()).toEqual(['band-chest-press', 'band-external-rotation', 'band-high-external-rotation', 'band-pulldown', 'pallof-press-band']);
   for (const e of hooked) expect(`${e.setup} ${e.care}`).toMatch(/Engancha.*tirón de prueba/);
 });
 

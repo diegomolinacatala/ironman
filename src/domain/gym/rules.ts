@@ -3,6 +3,7 @@
  * which exercises somebody can do and how much time one takes. Pure.
  */
 import type { AthleteLevel, BodyArea } from '../types';
+import { PREVENTION, PREVENTS } from './exercises/prevention';
 import type { BlockKind, Equipment, Exercise, GymGoal, GymPlace, Muscle, Pattern, TableItem } from './types';
 
 /** One person, as the tables see them. Injuries arrive already as exercises that are out (`excludedIds`). */
@@ -15,7 +16,7 @@ export interface JointMember {
   kg: Readonly<Record<string, number>>;
   /** How the work without weight goes up (`versionsFor`). */
   versions?: Versions;
-  /** Hard bike or run today or tomorrow: fewer sets of legs (the jumps go out with `excludedIds`). */
+  /** Hard bike or run today or tomorrow: fewer sets of legs (the taxing ones go out with `excludedIds`). */
   legsEasy?: boolean;
   /** Patterns whose turn it is (the A/B rotation). */
   first?: readonly Pattern[];
@@ -44,6 +45,7 @@ const SCHEMES: Readonly<Record<GymGoal, { sets: Range; reps: Range; rest: Range;
   muscle: { sets: [3, 4], reps: [8, 12], rest: [60, 90], exercises: 7 },
   fit: { sets: [2, 3], reps: [10, 15], rest: [30, 60], exercises: 8 },
   endurance: { sets: [3, 3], reps: [6, 10], rest: [60, 120], exercises: 7 },
+  prevention: { sets: [2, 3], reps: [10, 15], rest: [30, 45], exercises: 9 },
   mobility: { sets: [1, 3], reps: [6, 10], rest: [10, 20], exercises: 12 },
 };
 
@@ -53,6 +55,8 @@ export const GOAL_PATTERNS: Readonly<Record<GymGoal, readonly Pattern[]>> = {
   muscle: ['squat', 'push', 'row', 'hinge', 'press', 'pull', 'arms', 'core', 'lunge', 'glute', 'calf', 'side_core'],
   fit: ['squat', 'push', 'hinge', 'row', 'core', 'lunge', 'press', 'pull', 'side_core', 'glute', 'jump', 'calf', 'arms'],
   endurance: ['squat', 'core', 'hinge', 'row', 'lunge', 'calf', 'side_core', 'glute', 'pull', 'jump', 'push'],
+  // Swimming, cycling and running are all in the first ones, and in the first two of each half of the rotation.
+  prevention: ['calf', 'arms', 'glute', 'row', 'core', 'hinge', 'side_core', 'lunge', 'push', 'press', 'squat'],
   mobility: ['mobility', 'stretch'],
 };
 
@@ -68,13 +72,18 @@ const SMALL = new Set<Pattern>(['calf', 'arms', 'core', 'side_core']);
 export const ACCESSORIES: ReadonlySet<string> = new Set([
   'wall-sit', 'leg-extension', 'leg-curl', 'good-morning', 'kettlebell-swing', 'tibialis-raise', 'dumbbell-fly', 'wall-slide', 'lateral-raise', 'prone-ytw', 'band-pull-apart',
   'renegade-row', 'face-pull', 'reverse-fly', 'dead-hang', 'straight-arm-pulldown', 'dumbbell-pullover', 'kettlebell-pullover', 'band-external-rotation',
+  ...PREVENTION.map((e) => e.id),
 ]);
 
 export const isLegs = (exercise: Exercise): boolean => regionOf(exercise) === 'legs';
 
-/** Ids that are out for somebody: what loads an injured area and, before or after a hard session of legs, the jumps. */
+/** Few repetitions, and never next to a hard session of legs: the jumps, and what leaves the hamstrings or the groin sore for days. */
+const NORDIC = 'nordic-curl';
+const isTaxing = (exercise: Exercise): boolean => exercise.pattern === 'jump' || exercise.id === NORDIC || exercise.id === 'copenhagen-plank';
+
+/** Ids that are out for somebody: what loads an injured area and, before or after a hard session of legs, the taxing ones. */
 export function excludedIds(injured: readonly BodyArea[], legsEasy: boolean, exercises: readonly Exercise[]): string[] {
-  return exercises.filter((e) => e.stress.some((area) => injured.includes(area)) || (legsEasy && e.pattern === 'jump')).map((e) => e.id);
+  return exercises.filter((e) => e.stress.some((area) => injured.includes(area)) || (legsEasy && isTaxing(e))).map((e) => e.id);
 }
 
 /** Whether this person can do it here: equipment, level, exclusions and noise. A version they have earned may be one level above theirs, never a jump. */
@@ -90,7 +99,7 @@ export function canDo(exercise: Exercise, member: Pick<JointMember, 'level' | 'e
 
 /** Whether it is main work for this goal. */
 export const serves = (exercise: Exercise, goal: GymGoal): boolean =>
-  exercise.kind === (goal === 'mobility' ? 'mobility' : 'strength') && GOAL_PATTERNS[goal].includes(exercise.pattern);
+  exercise.kind === (goal === 'mobility' ? 'mobility' : 'strength') && GOAL_PATTERNS[goal].includes(exercise.pattern) && (goal !== 'prevention' || exercise.id in PREVENTS);
 
 /** Needs neither few repetitions nor long rests: small muscles, complements, and four squats without weight are not strength work. */
 const isLight = (exercise: Exercise): boolean => SMALL.has(exercise.pattern) || ACCESSORIES.has(exercise.id) || (!exercise.load && exercise.level < 3 && exercise.pattern !== 'jump');
@@ -99,7 +108,7 @@ const isLight = (exercise: Exercise): boolean => SMALL.has(exercise.pattern) || 
 export function repsFor(exercise: Exercise, goal: GymGoal): { min: number; max: number } {
   const [min, max] = SCHEMES[goal].reps;
   if (goal === 'mobility') return exercise.perSide ? { min: 6, max: 6 } : { min: 8, max: 8 };
-  if (exercise.pattern === 'jump') return { min: 4, max: 6 };
+  if (isTaxing(exercise)) return { min: 4, max: 6 };
   return isLight(exercise) ? { min: Math.max(8, min), max: Math.max(12, max) } : { min, max };
 }
 
@@ -136,7 +145,8 @@ export function prescribe(exercise: Exercise, member: Pick<JointMember, 'goal' |
     sets: member.legsEasy && isLegs(exercise) ? Math.min(2, sets[0]) : sets[0],
     reps: timed ? null : repsFor(exercise, member.goal),
     sec: timed ? (member.versions?.[exercise.id] === 2 ? limitsOf(exercise, member, block).sec : hold) : null,
-    restSec: isLight(exercise) ? Math.min(60, rest[0]) : rest[0],
+    // Each repetition of it is a maximal one, whatever the goal.
+    restSec: exercise.id === NORDIC ? Math.max(90, rest[0]) : isLight(exercise) ? Math.min(60, rest[0]) : rest[0],
     kg: exercise.load ? (member.kg[exercise.id] ?? null) : null,
   };
 }
@@ -162,7 +172,8 @@ function jitter(seed: number, id: string): number {
 
 /** How well a main exercise suits somebody; the seed only decides between similar ones. */
 export function suits(exercise: Exercise, member: JointMember, seed: number): number {
-  const weights = member.goal === 'fit' ? 1 : 2.5;
+  const prevention = member.goal === 'prevention';
+  const weights = member.goal === 'fit' || prevention ? 1 : 2.5;
   const { primary, secondary } = exercise.muscles;
   const version = member.versions?.[exercise.id] ?? 0;
   const barbellNovice = member.level === 'beginner' && exercise.equipment.includes('barbell');
@@ -170,8 +181,8 @@ export function suits(exercise: Exercise, member: JointMember, seed: number): nu
     (exercise.load && regionOf(exercise) !== 'core' ? weights : 0) +
     // Several muscles at once before one alone.
     Math.min(3, primary.length + secondary.length) -
-    (ACCESSORIES.has(exercise.id) ? 6 : 0) +
-    (member.goal === 'endurance' && exercise.perSide && isLegs(exercise) ? 1 : 0) +
+    (ACCESSORIES.has(exercise.id) && !prevention ? 6 : 0) +
+    ((member.goal === 'endurance' || prevention) && exercise.perSide && isLegs(exercise) ? 1 : 0) +
     // Work with weight gets harder with the weight: from intermediate on, a rarer lift is not better than the basic ones.
     (exercise.level >= (exercise.load ? Math.min(2, LEVEL[member.level]) : LEVEL[member.level]) ? 0.7 : 0) +
     // With a bench the press goes all the way down, on the floor only half.

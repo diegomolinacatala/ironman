@@ -6,6 +6,8 @@ import { ExerciseFigure } from '@/features/gym/figure/ExerciseFigure';
 import { MuscleMap } from '@/features/gym/muscles/MuscleMap';
 import { Text, gutter, space } from '@/ui';
 
+import { preventsText } from './libraryModel';
+
 const MAX_FIGURE = 260;
 
 /** How an exercise is done: the coach doing it, the words and the muscles. */
@@ -13,11 +15,13 @@ export function ExerciseGuide({ exercise, figure }: { exercise: Exercise; figure
   const look = useBuddyLook();
   const width = Math.min(MAX_FIGURE, useWindowDimensions().width - 2 * gutter);
   const { primary, secondary } = exercise.muscles;
+  const prevents = preventsText(exercise.id);
   return (
     <View style={styles.guide}>
       <View style={styles.centred}>
         <ExerciseFigure animation={exercise.animation} look={look} width={width} />
       </View>
+      {prevents ? <Text color="textMuted">{prevents}</Text> : null}
       <Text>{exercise.setup}</Text>
       <View style={styles.steps}>
         {exercise.steps.map((step, i) => (

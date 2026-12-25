@@ -25,7 +25,7 @@ alter table public.notifications add constraint notifications_type_check check (
 -- ---------------------------------------------------------------------------
 create table if not exists public.gym_settings (
   user_id uuid primary key default auth.uid() references public.profiles (id) on delete cascade,
-  goal text not null check (goal in ('strength', 'muscle', 'fit', 'endurance', 'mobility')),
+  goal text not null check (goal in ('strength', 'muscle', 'fit', 'endurance', 'prevention', 'mobility')),
   place text not null check (place in ('home', 'gym')),
   equipment text[] not null default '{}' check (
     cardinality(equipment) <= 20 and equipment <@ array[
@@ -282,7 +282,7 @@ begin
       jsonb_typeof(p_card -> 'name') = 'string' and char_length(p_card ->> 'name') between 1 and 60
       and jsonb_typeof(p_card -> 'look') = 'string' and char_length(p_card ->> 'look') <= 2000
       and p_card ->> 'tone' in ('tough', 'friend', 'calm')
-      and p_card ->> 'goal' in ('strength', 'muscle', 'fit', 'endurance', 'mobility')
+      and p_card ->> 'goal' in ('strength', 'muscle', 'fit', 'endurance', 'prevention', 'mobility')
       and private.jsonb_number(p_card -> 'level') in (1, 2, 3)
       and p_card ->> 'figure' in ('man', 'woman'), false)
   then

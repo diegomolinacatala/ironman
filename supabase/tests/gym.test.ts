@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
+import { GYM_GOALS } from '../../src/domain/gym/types.ts';
 import { createTestDb, isoDay, pgError, readSupabaseFile } from './harness.ts';
 import type { TestDb } from './harness.ts';
 
@@ -96,6 +97,15 @@ describe('gym', () => {
     await t.asUser(ana, `insert into public.gym_settings (goal, place, equipment, minutes, figure, tone) values ('muscle', 'home', '{band,dumbbell}', 45, 'woman', 'tough')`);
     for (const sql of [`goal = 'win'`, `place = 'park'`, `equipment = '{sofa}'`, 'minutes = 0', `figure = 'x'`, `tone = 'calm'`]) {
       await assert.rejects(t.asUser(ana, `update public.gym_settings set ${sql}`), pgError({ code: '23514' }), sql);
+    }
+  });
+
+  test('every goal of the app is accepted, in the settings and in the card', async () => {
+    await t.asUser(ana, `insert into public.gym_settings (goal, place, minutes, figure) values ('fit', 'home', 30, 'woman')`);
+    for (const goal of GYM_GOALS) {
+      await t.asUser(ana, `update public.gym_settings set goal = '${goal}'`);
+      const { id } = await create(ana, [bea], null, { ...CARD, goal });
+      assert.equal((await get(ana, id))?.members[0]?.card?.goal, goal);
     }
   });
 

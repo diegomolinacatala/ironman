@@ -6,6 +6,7 @@ export const GOAL_LABEL: Record<GymGoal, string> = {
   muscle: 'Ganar músculo',
   fit: 'Estar en forma',
   endurance: 'Apoyo al deporte',
+  prevention: 'Prevenir lesiones',
   mobility: 'Más movilidad',
 };
 

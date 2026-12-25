@@ -6,7 +6,7 @@ import type { LiveSession } from '@/domain/gym/live';
 import type { ExerciseLog, LoggedSet } from '@/domain/gym/types';
 
 import { liveRow, weekMuscles } from '../hub/hubModel';
-import { librarySections, marksOf, setsText } from '../library/libraryModel';
+import { librarySections, marksOf, preventsText, setsText } from '../library/libraryModel';
 import { EQUIPMENT_LABEL, GOAL_LABEL, HOME_LABEL, minutesOptions } from '../settings/gymOptions';
 import { NO_EDITS, askedFor, doseSpoken, doseText, editedTable, loadText, parseKg } from '../table/tableModel';
 
@@ -64,6 +64,15 @@ describe('library', () => {
     expect(librarySections({ text: 'zzz', region: null, equipment: null })).toEqual([]);
   });
 
+  test('the ones that prevent injuries, by sport, and what each one looks after', () => {
+    const sections = librarySections({ text: '', region: 'prevention', equipment: null });
+    expect(sections.map((s) => s.title)).toEqual(['Natación', 'Bici', 'Carrera']);
+    for (const s of sections) expect(s.data.length).toBeGreaterThanOrEqual(9);
+    expect(sections[0]!.data.map((e) => e.id)).toContain('wall-external-rotation');
+    expect(preventsText('split-squat')).toBe('Ayuda a cuidar la rodilla en la bici y al correr.');
+    expect(preventsText('barbell-curl')).toBeNull();
+  });
+
   test('sets in one line', () => {
     expect(setsText([{ reps: 8, kg: 60 }, { reps: 8, kg: 60 }])).toBe('2 × 8 con 60 kg');
     expect(setsText([{ reps: 10, kg: 60 }, { reps: 8, kg: 60 }, { reps: 6, kg: 62.5 }])).toBe('10, 8 con 60 kg; 6 con 62,5 kg');
@@ -93,7 +102,7 @@ describe('hub', () => {
   });
 
   test('goals read well for anybody, also a guest', () => {
-    expect(Object.values(GOAL_LABEL)).toEqual(['Ganar fuerza', 'Ganar músculo', 'Estar en forma', 'Apoyo al deporte', 'Más movilidad']);
+    expect(Object.values(GOAL_LABEL)).toEqual(['Ganar fuerza', 'Ganar músculo', 'Estar en forma', 'Apoyo al deporte', 'Prevenir lesiones', 'Más movilidad']);
   });
 
   test('at home the bar and the bench are asked with what their exercises take for granted', () => {

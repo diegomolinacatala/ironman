@@ -1,7 +1,9 @@
 /** The catalogue as it is browsed, and the athlete's marks in one exercise. Pure. */
 import { EXERCISES } from '@/domain/gym/catalogue';
+import { PREVENTS } from '@/domain/gym/exercises/prevention';
 import { regionOf, type Region } from '@/domain/gym/rules';
-import type { Equipment, Exercise, ExerciseLog, LoggedSet } from '@/domain/gym/types';
+import type { Equipment, Exercise, ExerciseLog, LoggedSet, TriSport } from '@/domain/gym/types';
+import { sportLabel } from '@/domain/labels';
 import type { ISODate } from '@/domain/types';
 import { foldText } from '@/domain/recipeMatch';
 import { MUSCLE_LABEL } from '@/features/gym/muscles/muscleModel';
@@ -17,10 +19,19 @@ export const GROUPS: readonly { region: Region; title: string }[] = [
   { region: 'stretch', title: 'Estiramientos' },
 ];
 
+const SPORTS: readonly TriSport[] = ['swim', 'bike', 'run'];
+const WHILE: Readonly<Record<TriSport, string>> = { swim: 'al nadar', bike: 'en la bici', run: 'al correr' };
+
+/** «Ayuda a cuidar la rodilla en la bici y al correr.»; null when it is not for preventing anything in particular. */
+export function preventsText(exerciseId: string): string | null {
+  const prevents = PREVENTS[exerciseId];
+  return prevents ? `Ayuda a cuidar ${prevents.what} ${prevents.sports.map((s) => WHILE[s]).join(' y ')}.` : null;
+}
+
 export interface LibraryFilter {
   text: string;
-  /** null = all. */
-  region: Region | null;
+  /** null = all; `prevention` = the ones that prevent injuries, by sport. */
+  region: Region | 'prevention' | null;
   /** 'none' = without equipment. */
   equipment: Equipment | 'none' | null;
 }
@@ -37,9 +48,11 @@ export function librarySections({ text, region, equipment }: LibraryFilter, exer
   const typed = foldText(text).split(/\s+/).filter(Boolean);
   const fits = (e: Exercise) =>
     (equipment === null || (equipment === 'none' ? e.equipment.length === 0 : e.equipment.includes(equipment))) && (typed.length === 0 || typed.every((word) => wordsOf(e).includes(word)));
-  return GROUPS.filter((g) => region === null || g.region === region)
-    .map((g) => ({ title: g.title, data: exercises.filter((e) => regionOf(e) === g.region && fits(e)) }))
-    .filter((s) => s.data.length > 0);
+  const sections =
+    region === 'prevention'
+      ? SPORTS.map((sport) => ({ title: sportLabel(sport), data: exercises.filter((e) => PREVENTS[e.id]?.sports.includes(sport) && fits(e)) }))
+      : GROUPS.filter((g) => region === null || g.region === region).map((g) => ({ title: g.title, data: exercises.filter((e) => regionOf(e) === g.region && fits(e)) }));
+  return sections.filter((s) => s.data.length > 0);
 }
 
 /** «3 × 8 con 60 kg», «10, 9, 8 con 60 kg», «2 × 40"». */

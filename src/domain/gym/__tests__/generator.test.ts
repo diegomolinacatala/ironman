@@ -4,6 +4,7 @@ import { addDays } from '../../dates';
 import type { AthleteLevel, BodyArea } from '../../types';
 import { EXERCISES, exerciseById } from '../catalogue';
 import { alternatives, buildTable, memberOf, replaceItem, tableMinutes, type TableInput } from '../generator';
+import { PREVENTS } from '../exercises/prevention';
 import { buildJointPlan } from '../pair';
 import { GOAL_PATTERNS, regionOf } from '../rules';
 import { EQUIPMENT, GYM_GOALS, type ExerciseLog, type GymTable } from '../types';
@@ -80,6 +81,46 @@ describe('buildTable', () => {
     expect(table.items.map((i) => i.exerciseId).sort()).toEqual(['dead-bug', 'glute-bridge']);
     expect(table.minutes).toBeLessThan(25);
     expect(table.minutes).toBe(Math.round(tableMinutes(table, few)));
+  });
+
+  describe('preventing injuries', () => {
+    const sportsOf = (table: GymTable) => [...new Set(main(table).flatMap((e) => PREVENTS[e.id]!.sports))].sort();
+
+    test('any table looks after swimming, cycling and running, and has nothing else in it', () => {
+      for (const level of LEVELS) {
+        for (const [place, equipment] of [['home', []], ['home', ['band', 'box']], ['gym', []]] as const) {
+          for (const minutes of [15, 30, 60]) {
+            for (let seed = 0; seed < 8; seed += 1) {
+              const table = buildTable({ ...base, goal: 'prevention', level, place, equipment, minutes, seed });
+              expect([level, place, minutes, seed, sportsOf(table)]).toEqual([level, place, minutes, seed, ['bike', 'run', 'swim']]);
+            }
+          }
+        }
+      }
+    });
+
+    test('also three times a week for a month, each half on its turn', () => {
+      for (const minutes of [15, 30]) {
+        let logs: ExerciseLog[] = [];
+        const seen = new Set<string>();
+        for (let i = 0; i < 12; i += 1) {
+          const today = addDays('2026-10-01', i * 2);
+          const table = buildTable({ ...base, goal: 'prevention', place: 'home', minutes, today, logs });
+          expect([minutes, i, sportsOf(table)]).toEqual([minutes, i, ['bike', 'run', 'swim']]);
+          for (const e of main(table)) seen.add(e.pattern);
+          logs = [...logs, ...main(table).map((e) => log(e.id, today))];
+        }
+        expect([...seen]).toEqual(expect.arrayContaining(['calf', 'arms', 'glute', 'row', 'core', 'hinge', ...(minutes > 15 ? ['side_core'] : [])]));
+      }
+    });
+
+    test('the nordic curl: few repetitions, long rests, never next to a hard session of legs', () => {
+      const tables = (legsEasy: boolean) => Array.from({ length: 30 }, (_, seed) => buildTable({ ...base, goal: 'prevention', level: 'advanced', place: 'home', minutes: 60, legsEasy, seed }));
+      const nordic = tables(false).flatMap((t) => t.items.filter((i) => i.exerciseId === 'nordic-curl'));
+      expect(nordic.length).toBeGreaterThan(0);
+      for (const item of nordic) expect(item).toMatchObject({ reps: { min: 4, max: 6 }, restSec: 90 });
+      expect(tables(true).flatMap((t) => t.items.filter((i) => i.exerciseId === 'nordic-curl'))).toEqual([]);
+    });
   });
 
   test('quiet has no jumps or knocks, and easy legs no jumps and at most two sets', () => {
