@@ -1,8 +1,10 @@
-/** `npm run eval:coach -- [--only id] [--critical] [--model id] [--repeat n] [--max-neurons n] [--dry] [--list]` */
+/** `npm run eval:coach -- [--only id] [--critical] [--model id] [--repeat n] [--max-neurons n] [--force] [--dry] [--list]` */
 import { DEFAULT_COACH_MODEL } from '../../supabase/functions/_shared/ai/provider.ts';
 import { createWorkersAiPort } from '../../supabase/functions/_shared/platform/workers-ai.ts';
 import type { ClaudePort } from '../../supabase/functions/_shared/coach/ports.ts';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { allowedNeurons, spentLastDay } from './budget.mts';
 import { parseArgs } from './args.mts';
 import type { Options } from './args.mts';
 import { estimateInputTokens, runScenario } from './harness.mts';
@@ -17,6 +19,10 @@ import type { RunningWorker } from './worker.mts';
 
 /** Output tokens a typical answer costs, for the `--dry` estimate (thinking included). */
 const DRY_OUTPUT_TOKENS = 1200;
+
+/** The app's text for a spent daily quota: every other question would fail the same way. */
+const QUOTA_RE = /l[ií]mite de hoy/i;
+const OUT_DIR = fileURLToPath(new URL('./out', import.meta.url));
 
 /** Ids that failed in an earlier report (.json). */
 function failedIds(file: string): string[] {
@@ -53,6 +59,8 @@ async function runOne(scenario: Scenario, run: number, port: ClaudePort, model: 
 }
 
 async function live(scenarios: Scenario[], options: Options, model: string): Promise<void> {
+  const maxNeurons = allowedNeurons(options.maxNeurons, spentLastDay(OUT_DIR, Date.now()), options.force);
+  if (maxNeurons < options.maxNeurons) console.log(`Limit lowered to ~${maxNeurons.toFixed(0)} neurons: the rest of the day's share is already spent.`);
   let worker: RunningWorker | null = null;
   const outcomes: Outcome[] = [];
   try {
@@ -63,19 +71,20 @@ async function live(scenarios: Scenario[], options: Options, model: string): Pro
     let stopped = false;
     for (const scenario of scenarios) {
       for (let run = 1; run <= options.repeat; run += 1) {
-        if (stopped || spent >= options.maxNeurons) {
+        if (stopped || spent >= maxNeurons) {
           stopped = true;
           outcomes.push({ scenario, run, result: null, checks: [], neurons: 0, skipped: true });
           continue;
         }
         const outcome = await runOne(scenario, run, port, model);
+        if (QUOTA_RE.test(outcome.result?.error ?? '')) throw new Error(`The free quota of the day is used up (${outcomes.length} situations done): nothing to measure. Try again when it renews.`);
         spent += outcome.neurons;
         outcomes.push(outcome);
         console.log(outcomeLine(outcome));
         if (!passed(outcome)) console.log(failureText(outcome));
       }
     }
-    if (stopped) console.log(`\nStopped: reached the ${options.maxNeurons} neuron limit (spent ~${spent.toFixed(0)}). Remaining situations were not run.`);
+    if (stopped) console.log(`\nStopped: reached the ${maxNeurons.toFixed(0)} neuron limit (spent ~${spent.toFixed(0)}). Remaining situations were not run.`);
   } finally {
     if (worker) await worker.stop();
   }

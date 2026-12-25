@@ -71,7 +71,7 @@ function withRunCap(): FakeState {
 test('2. SEMANA says how much run still fits, already subtracted', async () => {
   const seen: ClaudeRequest[] = [];
   await run(withRunCap(), sequence([answer('Vale.')], seen), 'Pasa la tirada larga al viernes');
-  assert.match(first(seen), /tope de carrera a pie 3 h 04 · ya hay 3 h → como mucho 4' más/);
+  assert.match(first(seen), /tope de carrera a pie 3 h 04 \(3 h entre lo hecho y lo planificado → como mucho 4' más\)/);
 });
 
 test('2. the repair of a broken run cap names the most that run can have', async () => {

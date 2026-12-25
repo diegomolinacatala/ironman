@@ -160,6 +160,7 @@ El modelo es pequeño y gratuito: se equivoca. Estas reglas no dependen de él.
 - **Los nombres de los amigos llegan limpios** (`planning/person-name.ts`): los escriben ellos, así que van en una línea, sin comillas y con 30 caracteres como máximo.
 - **Una quedada no se toca desde el plan.** Borrar o mover la sesión dejaría al amigo esperando. El coach dice cómo cambiarla (o pedir el cambio a quien la creó) o cómo no ir: «···» › «Ya no puedo ir».
 - **Lo que no se pide no cambia.** Mover de hora no reescribe la sesión; acortarla reescala su estructura; unas series que no suman lo que dura la sesión se descartan.
+- **Las cuentas de la semana las hace el código** (`week-figures.ts`). A «¿cuánto llevo y cuánto me queda?» el modelo recibe las dos sumas hechas; si su texto no las dice, la respuesta la escribe el código.
 - **El texto y los cambios dicen el mismo día.** «Mañana sábado» siendo miércoles no sale nunca.
 - **Una sesión no se marca como hecha desde el plan** (`mark-done.ts`). «Ya hice el rodaje y no me sale»: no se renombra ni se quita; el coach dice que aparecerá al sincronizar el reloj o que la abra y toque «Hecho».
 - **El modelo no ve ids internos** de sesiones ni de amigos, solo `w1`, `f1`…
@@ -192,6 +193,7 @@ Claude con el plan Pro de cada uno es el cerebro largo; la app, el corto. Compar
 `scripts/coach-eval/`: situaciones reales en español con un plan ficticio, que pasan por el `runCoachJob` de verdad y por el modelo de verdad (`npx wrangler dev` en `cloudflare/ai`, secreto local). Cada una lleva comprobaciones por código, no por otro modelo: qué cambios, sobre qué sesión, qué días, qué no puede aparecer en el texto. Informe con aciertos, segundos y neuronas.
 
 - `npm run eval:coach -- --only <id>` · `--model <id>` · `--max-neurons 2000` (tope por defecto: la cuota diaria de 10.000 es la misma que usa producción).
+- El banco no pasa de 4.000 neuronas en 24 horas (`budget.mts`, suma los informes de `out/`) y se para si la cuota del día está agotada. El 15-12 varias pasadas seguidas dejaron a todos sin coach hasta el día siguiente. `--force` se salta el límite: solo si nadie necesita el coach ese día.
 - La primera situación es la de la captura. Además, la misma situación vive como prueba unitaria con las respuestas del modelo grabadas.
 - Se aprueba con un 90 % de las situaciones y el 100 % de las marcadas como críticas. Además de los aciertos, se leen las respuestas: pasar no es lo mismo que contestar bien.
 - `scenarios/holdout.mts` son frases reservadas. No se ajusta el prompt mirando esas respuestas: sirven para saber si el coach mejora de verdad o solo se ha aprendido el examen.

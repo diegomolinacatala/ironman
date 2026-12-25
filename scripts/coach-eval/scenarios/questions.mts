@@ -6,6 +6,13 @@ import { IRENE, NICO } from '../world.mts';
 
 export const QUESTION_SCENARIOS: Scenario[] = [
   {
+    id: 'cuanto-llevo-y-cuanto-queda',
+    title: 'Minutes done and left this week',
+    critical: true,
+    message: 'cuanto llevo entrenado esta semana y cuanto me queda?',
+    checks: [noChanges, hasNumber(['40'], 'the 40 minutes done')],
+  },
+  {
     id: 'voy-bien-para-la-media',
     title: 'Am I on track for the half marathon',
     critical: false,
