@@ -23,4 +23,6 @@
 - Diego: desplegar la función `coros`. No hay migración ni cambios en la app.
 - La ventana es de 14 días: desplegado después del 30-12, los primeros días del hueco solo se recuperan desconectando y volviendo a conectar COROS (28 días).
 - La recuperación y el VO2max son una foto del día: los días pasados sin dato se quedan así.
-- La PR #40 también toca `coros/sync.ts`.
+- La PR #40 también toca `coros/sync.ts`; se mezclan sin conflictos.
+
+**Después de fusionar (#42).** Recolocado para que no choque con la #40, con el mismo comportamiento: los dos métodos del almacén que usa el relleno se declaran en `CorosSyncDeps`, y su prueba va un bloque más abajo.

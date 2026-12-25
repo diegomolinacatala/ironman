@@ -474,6 +474,23 @@ test('sync: activities with training load, wellness merged per day (source coros
   assert.equal(again.activitiesImported, 0);
 });
 
+test('sync: a failing wellness report is skipped; an auth failure aborts', async () => {
+  const state = emptyState();
+  const ok = await syncCorosUser({ store: fakeStore(state), now: fixedNow, logger: silentLogger }, fakeMcp({ querySleepHrv: new CorosApiError(502, 'down') }), {
+    userId: USER,
+    timezone: TZ,
+    days: 3,
+  });
+  assert.equal(ok.metricsDays, 3);
+  await assert.rejects(
+    syncCorosUser({ store: fakeStore(emptyState()), now: fixedNow, logger: silentLogger }, fakeMcp({ querySportRecords: new CorosApiError(401, 'no') }), {
+      userId: USER,
+      timezone: TZ,
+    }),
+    (e: unknown) => e instanceof CorosApiError && e.status === 401,
+  );
+});
+
 test('sync: activities imported while COROS gave no detail get their load and intensity on a later sync, once', async () => {
   const state = emptyState();
   const store = fakeStore(state);
@@ -494,23 +511,6 @@ test('sync: activities imported while COROS gave no detail get their load and in
   const third = fakeMcp();
   await run(third);
   assert.equal(third.calls.filter((c) => c.name === 'queryActivitySummary').length, 0);
-});
-
-test('sync: a failing wellness report is skipped; an auth failure aborts', async () => {
-  const state = emptyState();
-  const ok = await syncCorosUser({ store: fakeStore(state), now: fixedNow, logger: silentLogger }, fakeMcp({ querySleepHrv: new CorosApiError(502, 'down') }), {
-    userId: USER,
-    timezone: TZ,
-    days: 3,
-  });
-  assert.equal(ok.metricsDays, 3);
-  await assert.rejects(
-    syncCorosUser({ store: fakeStore(emptyState()), now: fixedNow, logger: silentLogger }, fakeMcp({ querySportRecords: new CorosApiError(401, 'no') }), {
-      userId: USER,
-      timezone: TZ,
-    }),
-    (e: unknown) => e instanceof CorosApiError && e.status === 401,
-  );
 });
 
 // ---------------------------------------------------------------------------
