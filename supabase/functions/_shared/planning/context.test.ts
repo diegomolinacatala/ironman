@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyState, fakeStore, FRIEND, NOW, OTHER_USER, profile, USER, workout } from '../testing/fakes.ts';
+import type { AthleteContext, Availability } from '../types.ts';
 import { buildPlanningContext, NotFoundError } from './context.ts';
+import type { PlanningContext } from './context.ts';
+import { EMPTY_ATHLETE_CONTEXT } from './domain/athleteContext.ts';
 
 function seeded() {
   const state = emptyState();
@@ -73,6 +76,34 @@ test('automatic availability: the coach and Claude read the mode and the target 
   assert.equal(availability.weekTargetMinutes, ctx.phase.targetMinutes);
   assert.ok(availability.normalWeekHours > 9, 'automatic hours for the level and race, not the stored 9 h');
   assert.ok(ctx.notes.some((n) => n.includes('mode=auto')));
+});
+
+test('days a week and aim («Sobre ti»): fewer hours, the same in the season, and the limit in words', async () => {
+  const contextWith = (athleteContext: Partial<AthleteContext>, availability: Partial<Availability> = { mode: 'auto' }) => {
+    const store = seeded();
+    const base = profile();
+    store.profiles = [{ ...base, availability: { ...base.availability, ...availability }, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, ...athleteContext } }];
+    return buildPlanningContext(fakeStore(store), { userId: USER, weekStart: '2026-10-29', now: NOW, detail: 'concise' });
+  };
+  const how = (ctx: PlanningContext): string => (ctx.athlete.availability as { how: string }).how;
+  const free = await contextWith({});
+  assert.equal(free.phase.maxDays, null);
+  assert.match(how(free), /lo máximo posible con cabeza/);
+
+  const three = await contextWith({ days: 3 });
+  assert.equal(three.phase.maxDays, 3);
+  assert.match(how(three), /3 días a la semana como mucho/);
+  assert.doesNotMatch(how(three), /lo máximo posible/);
+  assert.ok(three.notes.some((n) => n.includes('phase.maxDays')));
+  const target = (ctx: PlanningContext): number => ctx.phase.targetMinutes ?? 0;
+  assert.ok(target(three) < target(free), `${target(three)} < ${target(free)}`);
+  assert.equal(three.season.weeks.find((w) => w.weekStart === three.weekStart)?.targetMinutes, target(three), 'the season says the same');
+  assert.ok(target(await contextWith({ days: 3, aim: 'maintain' })) < target(three), 'only keeping the level asks for less');
+
+  // Hours set by hand stay as they are: only the days are limited.
+  const manual = await contextWith({ days: 3 }, {});
+  assert.equal(target(manual), target(await contextWith({}, {})));
+  assert.equal(manual.phase.maxDays, 3);
 });
 
 test('the week carries the app planner run cap: +15 % over the biggest run week of the last 3', async () => {

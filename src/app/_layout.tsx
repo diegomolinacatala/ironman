@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { RepositoryProvider } from '@/data/RepositoryProvider';
+import { loadBuddyLook } from '@/features/buddy/buddyLook';
 import { CoachBuddy } from '@/features/buddy/CoachBuddy';
 import { AppEffects } from '@/integrations/AppEffects';
 import { loadAppearancePreference } from '@/ui/appearance';
@@ -63,6 +64,8 @@ function RootNavigator() {
 
         {/* Monday's podium takes the whole screen: it is a moment, not a task. */}
         <Stack.Screen name="ranking" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
+        {/* Answered or «Ahora no», never swiped away: that is what puts it off to the next entry. */}
+        <Stack.Screen name="about-you" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="talk" options={{ presentation: 'fullScreenModal', gestureEnabled: true }} />
         <Stack.Screen name="meal" options={{ ...modal, title: 'Comida' }} />
         <Stack.Screen name="briefing" options={{ ...modal, title: 'Informe de hoy' }} />
@@ -118,7 +121,7 @@ export default function RootLayout() {
   // The stored light/dark choice is applied before the first frame (no flash of the other scheme).
   const [appearanceReady, setAppearanceReady] = useState(false);
   useEffect(() => {
-    void Promise.all([loadAppearancePreference(), loadDisclosureState()]).finally(() => setAppearanceReady(true));
+    void Promise.all([loadAppearancePreference(), loadDisclosureState(), loadBuddyLook()]).finally(() => setAppearanceReady(true));
   }, []);
 
   const ready = (loaded || Boolean(error)) && appearanceReady;

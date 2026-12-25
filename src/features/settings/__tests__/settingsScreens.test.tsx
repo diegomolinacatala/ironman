@@ -140,6 +140,7 @@ jest.mock('@/data/context', () => ({
 jest.mock('@/data/queries', () => {
   const mutation = <T,>(fn: T) => ({ mutateAsync: fn, isPending: false, variables: undefined });
   return {
+    useBusyBlocks: () => ({ data: [] }),
     useProfile: () => ({ data: mockState.profile, isLoading: false, isError: false, refetch: jest.fn() }),
     useUpdateProfile: () => mutation(mockUpdateProfile),
     useUsernameAvailable: () => ({ data: true, isFetching: false, isError: false }),
@@ -484,10 +485,10 @@ describe('Disponibilidad', () => {
     await render(<AvailabilitySettingsScreen />);
     expect(screen.getByText('Automático')).toBeTruthy();
     expect(screen.queryByText('Tu semana tipo')).toBeNull();
-    expect(screen.queryByText('Horas por semana')).toBeNull();
+    expect(screen.queryByText('Máximo de horas por semana')).toBeNull();
     await fireEvent(screen.getByLabelText('Automático'), 'valueChange', false);
     expect(screen.getByText('Tu semana tipo')).toBeTruthy();
-    expect(screen.getByText('Horas por semana')).toBeTruthy();
+    expect(screen.getByText('Máximo de horas por semana')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledTimes(1));
     // No race: the manual hours start from the automatic ones (intermediate, 9 h).
@@ -497,13 +498,23 @@ describe('Disponibilidad', () => {
   test('switching Automático on and off again keeps the manual setup', async () => {
     await render(<AvailabilitySettingsScreen />);
     await fireEvent(screen.getByLabelText('Automático'), 'valueChange', false);
-    await fireEvent.press(screen.getByLabelText('Sumar: Horas por semana'));
+    await fireEvent.press(screen.getByLabelText('Sumar: Máximo de horas por semana'));
     expect(screen.getByText('9,5 h')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Lunes, Mañana'));
     await fireEvent(screen.getByLabelText('Automático'), 'valueChange', true);
     await fireEvent(screen.getByLabelText('Automático'), 'valueChange', false);
     expect(screen.getByText('9,5 h')).toBeTruthy();
     expect(screen.getByLabelText('Lunes, Mañana').props.accessibilityState.checked).toBe(true);
+  });
+
+  test('each day can have its maximum, also in automatic', async () => {
+    await render(<AvailabilitySettingsScreen />);
+    await fireEvent.press(screen.getByLabelText('Martes, sin máximo'));
+    await fireEvent.press(screen.getByLabelText('Martes sin máximo'));
+    await fireEvent.press(screen.getByLabelText('Restar: Martes'));
+    expect(screen.getByLabelText("Martes, 1h 15'")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mockUpdateProfile.mock.calls[0]?.[0]).toMatchObject({ availability: { mode: 'auto', dayMaxMin: [null, 75, null, null, null, null, null] } }));
   });
 
   test('a save error is shown next to the pinned button', async () => {

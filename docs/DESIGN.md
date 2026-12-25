@@ -129,9 +129,10 @@ Bell at the right. Then, in order:
 3. **Sessions of the chosen day**: every session as its own `SessionHero`, in time order (earliest on top); the weather line only on the next pending one.
    Rest day: the word «Descanso» in `title` and nothing else.
 4. **One pending thing** (`pending.ts`, one ranked list: invite, plan proposal, plan relief, adapt nudge,
-   weekly questions, ride companion, context): the first one only, with its one or two actions, and
+   weekly questions, ride companion): the first one only, with its one or two actions, and
    «2 más» → `/notifications`.
-5. **Coach bar**: one line that looks like a text field, «Habla con tu coach», mic and camera.
+No coach bar: the figure is the way to the coach. With a second city, the header has one more `callout` line with
+the city that counts now and a chevron: tap = choose the other one.
 No meals, no folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
 
 ### Morning check-in (`/morning`)
@@ -140,6 +141,12 @@ a signal. «Sueño» and «Piernas»: five-segment selectors with the chosen wor
 habits as chips that toggle on (off = no). Button «Listo» pinned at the bottom, enabled from the start.
 Saving swaps the content (one 160 ms fade) for the result: ring, one word, one sentence, the day's session as
 `SessionHero`, and «Empezar el día». The report fills its line when it arrives; nobody waits for it.
+
+### «Sobre ti» (`/about-you`)
+Full screen, opens by itself on every entry while a required question is unanswered; the same screen is a step of the
+onboarding. One question per screen as the `display` title, answered with one tap on a chip, and «Ahora no» pinned at
+the bottom. No bar, no «Saltar», no cross, no swipe. The optional questions are only in Tú › Sobre ti, behind
+«Contestar lo que falta», with a thin progress bar and «Saltar».
 
 ### Plan
 Title «Plan», segmented Semana / Temporada. Week row: «14-20 dic» with arrows, hours done / planned, and one
@@ -156,20 +163,24 @@ sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the
 
 ### Juntos
 Invites and requests as compact rows with «Aceptar» / «No». Friends as a row of avatars (add = «+»), tap → both
-agendas. «Próximas»: upcoming sessions together, «Proponer» as section action. «Actividad»: the feed, visible,
+agendas, with that friend's races on top («La corréis los dos» on the shared ones). «Próximas»: upcoming sessions
+together, «Proponer» as section action. «Mis carreras»: the next one big, up to three more as rows, «Con Nico» on the
+ones a friend also runs; it is the one place for my races (Hoy's countdown, Progreso's race line and Temporada only
+link to them). Nobody else's races here. «Actividad»: the feed, visible,
 latest five, «Ver más».
 
 ### Progreso
 No folds. Race line (days and predicted time). Then real charts in full width, each with one big number:
 Esta semana (hours by week, eight weeks), Forma (fitness curve), Recuperación (HRV, pulse, sleep as three small
-lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nutrición, Hábitos, Carreras.
+lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nutrición, Hábitos.
 
 ### Tú
-iOS Settings: name and username, then `List`s with every row visible and its value at the right. No folds, no
+iOS Settings: name, photo and username (tap = choose or remove the photo), then `List`s with every row visible and its value at the right. No folds, no
 subtitles. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta.
 
 ### Coach
-A chat. Messages, composer, nothing else. Three short example prompts when empty. A proposal is one card with
+A chat. Messages, composer (camera for a meal, mic), nothing else. Empty: the coach big, waving, «Hola, soy el coach
+Adrián», one question, «Editar» under it (→ Aspecto), and three short example prompts. A proposal is one card with
 what changes («mar: Series → Rodaje 40'»), «Aplicar» and «Ver».
 
 ## 8. Navigation
@@ -179,10 +190,11 @@ are `modal` page sheets that close with a swipe. From code, switch tabs with `ro
 Every screen must be reachable. Avisos (`/notifications`) is the inbox: things to answer first, then news.
 
 **Coach figure** (`src/features/buddy`, mounted in the root layout): a 64 pt bubble in the day's sport `tint`
-over every signed-in screen except onboarding and `/talk`. Big head, small body, dressed for the next session
-of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; cap and whistle on rest days). Tap =
+over every signed-in screen except onboarding, `/talk`, settings and forms (it covered their pickers). Big head, small body, dressed for the next session
+of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; hoodie, mug and closed eyes on rest days). Tap =
 `/talk`. Drag = move, it rests on the nearest side; past an edge = pushed aside, a tap brings it back. It is
-never closed. Man or woman, skin and hair in Tú › Aspecto, saved on the device. iOS sheets cover it while open.
+never closed. Tú › Aspecto (saved on the device): name («el coach» / «la coach» without one), man or woman, skin, a
+hairstyle of that body, hair colour, and the clothes, accessories and colours of each kit (`lookModel.ts`). iOS sheets cover it while open.
 
 ## 9. Light, dark, accessibility
 

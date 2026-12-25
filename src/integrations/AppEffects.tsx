@@ -26,6 +26,7 @@ import { useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWor
 import { maxDate, minDate, todayISO } from '@/domain/dates';
 import type { DateRange, ISODate } from '@/domain/types';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
+import { useCityWeather } from '@/features/weather/useCityWeather';
 import { useWeatherChecks } from '@/features/weather/useWeatherChecks';
 
 import { defaultBusyRange } from './calendar';
@@ -102,6 +103,8 @@ export function AppEffects(): null {
   useTimezoneSync(signedInAndOnboarded, profile);
   // The nota of each session done, stored for the feed and the weekly league (any platform).
   useScoreSync(signedInAndOnboarded, today);
+  // The weather follows the athlete's city, with nothing to switch on.
+  useCityWeather(signedInAndOnboarded, profile, tick);
   // Weekly (Monday / Sunday evening) and morning weather checks: a proposal to review, never applied.
   useWeatherChecks(signedInAndOnboarded, userId, profile, tick);
 

@@ -212,6 +212,9 @@ test('get_planning_context: «Tu contexto» is "sin contar" until told, then the
   state.profiles = [
     profile({
       athleteContext: {
+        purpose: 'race',
+        aim: null,
+        days: 4,
         sports: { swim: { background: 'lifelong', goal: 'maintain' } },
         limitations: null,
         previousRaces: null,
@@ -223,13 +226,12 @@ test('get_planning_context: «Tu contexto» is "sin contar" until told, then the
         notes: [],
         answered: [],
         completedAt: null,
-        promptDismissed: false,
       },
     }),
   ];
   const after = data<{ athlete: { context: Record<string, unknown> } }>(await run(state, 'get_planning_context', { week_start: '2026-10-26' }));
   const ctx = after.athlete.context;
-  assert.equal(ctx.summary, 'natación: desde pequeño, quiere mantener · estudia (carga alta) · exámenes 12-30 ene · come 14:00 · prefiere entrenar por la mañana');
+  assert.equal(ctx.summary, 'usa la app para preparar una carrera · entrena 4 días a la semana como mucho · natación: desde pequeño, quiere mantener · estudia (carga alta) · exámenes 12-30 ene · come 14:00 · prefiere entrenar por la mañana');
   assert.deepEqual(ctx.sportFocus, { swim: 'less' });
   assert.deepEqual(ctx.periods, [{ kind: 'exams', from: '2027-01-12', to: '2027-01-30', label: 'Exámenes' }]);
   assert.match(String(ctx.how), /justo después de sus comidas/);

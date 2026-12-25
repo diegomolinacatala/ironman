@@ -34,6 +34,17 @@ describe('useContextSave', () => {
     expect(stored.map((c) => c?.periods[0]?.eventId)).toEqual(['ev-2027-01-12', 'ev-2027-01-12']);
   });
 
+  test('the level of a failed save goes with the next one, and only with that one', async () => {
+    mockUpdate.mockRejectedValueOnce(new Error('offline'));
+    const { result } = await renderHook(() => useContextSave());
+    for (const level of ['beginner', null, null] as const) {
+      await act(async () => {
+        await result.current.save(EMPTY, EMPTY, level);
+      });
+    }
+    expect(mockUpdate.mock.calls.map(([patch]) => (patch as { level?: string }).level)).toEqual(['beginner', 'beginner', undefined]);
+  });
+
   test('removing a period whose save had failed deletes the event that save created', async () => {
     mockUpdate.mockRejectedValueOnce(new Error('offline'));
     const { result } = await renderHook(() => useContextSave());

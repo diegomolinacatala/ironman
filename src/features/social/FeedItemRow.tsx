@@ -95,7 +95,7 @@ export function FeedItemRow({ item, myId, today, myName = null }: FeedItemRowPro
   return (
     <View>
       <View style={styles.row}>
-        <Avatar name={item.actor.displayName || item.actor.username} size={36} />
+        <Avatar name={item.actor.displayName || item.actor.username} photo={item.actor.avatarUrl} size={36} />
         <Pressable
           style={({ pressed }) => [styles.body, pressed && href ? styles.pressed : null]}
           disabled={!href}

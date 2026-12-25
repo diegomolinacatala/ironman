@@ -272,8 +272,8 @@ ejecución y lo arreglo.
 ## 7. En el iPhone (cada uno, ≈10 min)
 
 1. Abre la app → entra con **Apple** o con tu email (llega un enlace: ábrelo desde el iPhone).
-2. El onboarding te guía paso a paso: objetivo, **tu reloj (Garmin o COROS)**, **Claude**, **calendario**,
-   hora del informe de la mañana y tu primer plan (ver pasos 8 y 8b).
+2. El onboarding te guía paso a paso: para qué quieres la app, **tu reloj (Garmin o COROS)**, **Claude**, **calendario**,
+   hora del informe de la mañana, unas preguntas sobre ti y tu primer plan (ver pasos 8 y 8b).
 4. **Salud:** en Garmin Connect activa *Apple Salud*; luego en la app **Yo → Conexiones → Apple Salud**.
 5. **Amigos:** **Juntos → Añadir** → busca el @usuario del otro.
 6. **Widgets:** mantén pulsada la pantalla de inicio → **+** → RoadTo.

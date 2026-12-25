@@ -16,12 +16,15 @@ const mockState: {
   mode: 'demo' | 'supabase';
 } = { profile: null, integrations: [], stored: {}, clipboard: '', mode: 'supabase' };
 
-/** The profile lives in a tiny store too: saving it (e.g. "Tu reloj") re-renders the screen, as React Query does. */
+/**
+ * The profile lives in a tiny store too: saving it (e.g. "Tu reloj") re-renders the screen, as React Query does:
+ * in a later task, so a step that opens right after a save still gets the old one from the flow.
+ */
 const mockProfileStore = {
   listeners: new Set<() => void>(),
   set(profile: Profile) {
     mockState.profile = profile;
-    this.listeners.forEach((l) => l());
+    setTimeout(() => this.listeners.forEach((l) => l()), 0);
   },
 };
 
@@ -165,6 +168,8 @@ jest.mock('@/data/queries', () => {
     useRevokeToken: () => mutation(jest.fn(async () => undefined)),
     useCoach: () => mutation(mockCoach),
     useApplyPlanChanges: () => mutation(mockApply),
+    useCreateLifeEvent: () => mutation(jest.fn()),
+    useDeleteLifeEvent: () => mutation(jest.fn()),
   };
 });
 jest.mock('@/integrations/hooks', () => ({
@@ -282,11 +287,17 @@ describe('v2 onboarding', () => {
     expect(screen.getByRole('progressbar', { name: /^Paso 1 de \d+$/ })).toBeTruthy();
     await press('Continuar');
 
-    // 2 · Objetivo, then the guided walkthrough of the connections
-    expect(await screen.findByText('¿Qué preparas?')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Sin carrera' }));
+    // 2 · Para qué, then the guided walkthrough of the connections
+    expect(await screen.findByText('¿Para qué quieres usar la app?')).toBeTruthy();
+    await press('Ponerme en forma');
+    expect(screen.queryByText('Nombre de la carrera')).toBeNull();
     await press('Conectar primero');
-    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith(expect.objectContaining({ sports: ['swim', 'bike', 'run'] })));
+    await waitFor(() =>
+      expect(mockUpdateProfile).toHaveBeenCalledWith({
+        sports: ['swim', 'bike', 'run'],
+        athleteContext: expect.objectContaining({ purpose: 'fitness', answered: ['purpose'] }),
+      }),
+    );
 
     // 3 · Garmin: no "Continuar" until connected
     expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
@@ -331,7 +342,12 @@ describe('v2 onboarding', () => {
       }),
     );
 
-    // 7 · Plan: generated with the coach, applied automatically, summary, then Hoy
+    // 7 · Sobre ti: the required questions but the purpose, already answered
+    expect(await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' })).toBeTruthy();
+    expect(mockCoach).not.toHaveBeenCalled();
+    await press('Ahora no');
+
+    // 8 · Plan: generated with the coach, applied automatically, summary, then Hoy
     expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
     expect(mockCoach).toHaveBeenCalledWith(expect.objectContaining({ mode: 'plan_week' }));
     expect(mockApply).toHaveBeenCalledWith({ changes: expect.any(Array), proposalId: 'p1' });
@@ -341,18 +357,73 @@ describe('v2 onboarding', () => {
     expect(mockState.stored['rti.onboarding.v2.u1']).toBeUndefined();
   });
 
-  test('"Crear mi plan" skips the connections: name, goal and plan in three steps', async () => {
+  test('without the connections: name, purpose, «Sobre ti» and plan in four steps', async () => {
     await render(<OnboardingScreen />);
     expect(await screen.findByText('¿Cómo te llamas?')).toBeTruthy();
-    expect(screen.getByRole('progressbar', { name: 'Paso 1 de 3' })).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Paso 1 de 4' })).toBeTruthy();
     await press('Continuar');
-    expect(await screen.findByText('¿Qué preparas?')).toBeTruthy();
-    await press('Crear plan');
+    expect(await screen.findByText('¿Para qué quieres usar la app?')).toBeTruthy();
+    // The purpose cannot be left out.
+    await press('Continuar');
+    expect(await screen.findByText('Elige para qué quieres usar la app')).toBeTruthy();
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    await press('Entrenar con amigos');
+    await press('Continuar');
+    // Five questions, one tap each: a longer sign-up is a decision, not an accident.
+    for (const [question, tap] of [
+      ['¿Qué nivel tienes ahora?', 'Principiante'],
+      ['¿Cuánto quieres mejorar?', 'Mantener'],
+      ['¿Cuántos días a la semana quieres entrenar?', '3 días'],
+      ['¿Alguna lesión o molestia?', 'Ninguna'],
+      ['¿Cuándo prefieres entrenar?', 'Por la mañana'],
+    ] as const) {
+      expect(await screen.findByRole('header', { name: question })).toBeTruthy();
+      expect(screen.queryByText('Saltar')).toBeNull();
+      expect(mockCoach).not.toHaveBeenCalled();
+      await press(tap);
+    }
     expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
+    // The first plan is made with the last answer already stored.
+    expect(mockState.profile).toMatchObject({
+      level: 'beginner',
+      athleteContext: { purpose: 'friends', aim: 'maintain', days: 3, limitations: null, habits: { preferredTime: 'morning' } },
+    });
     expect(screen.queryByRole('header', { name: 'Garmin' })).toBeNull();
     expect(mockCoach).toHaveBeenCalledWith(expect.objectContaining({ mode: 'plan_week' }));
     await press('Empezar');
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/today'));
+  });
+
+  test('preparing a race without knowing which one yet does not stop the sign-up', async () => {
+    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'goal', claudeDone: false };
+    await render(<OnboardingScreen />);
+    await press('Preparar una carrera');
+    // Nothing to fill in until the athlete says they have one.
+    expect(screen.queryByText('Nombre de la carrera')).toBeNull();
+    await press('Añadir carrera (opcional)');
+    expect(screen.getByText('Nombre de la carrera')).toBeTruthy();
+    await press('Continuar');
+    expect(await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' })).toBeTruthy();
+    expect(mockState.profile?.athleteContext?.purpose).toBe('race');
+  });
+
+  test('«Atrás» goes back one question, and from the first one to what the app is for', async () => {
+    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'goal', claudeDone: false };
+    await render(<OnboardingScreen />);
+    await press('Preparar una carrera');
+    await press('Continuar');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Principiante');
+    await screen.findByRole('header', { name: '¿Cuántos días a la semana quieres entrenar?' });
+    await press('Atrás');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Avanzado');
+    await screen.findByRole('header', { name: '¿Cuántos días a la semana quieres entrenar?' });
+    expect(mockState.profile?.level).toBe('advanced');
+    await press('Atrás');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Atrás');
+    expect(await screen.findByRole('header', { name: '¿Para qué quieres usar la app?' })).toBeTruthy();
   });
 
   test('resumes at the saved step, but never past a required step that is no longer done', async () => {
@@ -360,7 +431,7 @@ describe('v2 onboarding', () => {
     await render(<OnboardingScreen />);
     // Garmin is not connected (anymore): back to the Garmin step.
     expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
-    expect(screen.getByLabelText('Paso 3 de 7')).toBeTruthy();
+    expect(screen.getByLabelText('Paso 3 de 8')).toBeTruthy();
   });
 
   test('resumes where the athlete left it when everything before is done', async () => {

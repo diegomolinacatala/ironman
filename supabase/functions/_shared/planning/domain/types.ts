@@ -7,6 +7,7 @@
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  AppPurpose,
   AthleteContext,
   AthleteLevel,
   BodyArea,
@@ -39,6 +40,10 @@ export type {
   Thresholds,
   TrainableSport,
   TrainingPrefs,
+  PlaceGear,
+  TrainingPlace,
+  TrainingPlaces,
+  WeatherPlace,
   WeekPlan,
   WeekPlanDraft,
   WeekPlanKind,

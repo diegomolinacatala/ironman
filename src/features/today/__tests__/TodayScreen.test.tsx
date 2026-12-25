@@ -64,6 +64,8 @@ jest.mock('@/features/workouts/coachAdapters', () => ({
 }));
 const mockMorningRitual = jest.fn();
 jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (input: unknown) => mockMorningRitual(input) }));
+// The questions of «Sobre ti» open by themselves too: covered in context/__tests__/contextPrompt.test.tsx.
+jest.mock('@/features/context/useContextPrompt', () => ({ useContextPrompt: () => undefined }));
 // Monday's podium opens by itself from Hoy: covered in social/__tests__/mondayRanking.test.tsx.
 jest.mock('@/features/social/LeagueSection', () => ({ useMondayRanking: () => undefined }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
@@ -73,6 +75,7 @@ jest.mock('@/integrations/camera/mealPhoto', () => ({ mealPhotoUri: () => null }
 jest.mock('@/data/queries', () => ({
   useCompleteWorkout: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
   useBriefing: () => ({ data: null }),
+  useProfile: () => ({ data: null }),
   useWeather: () => ({ data: mockForecast }),
 }));
 
@@ -294,11 +297,11 @@ describe('Hoy · the session', () => {
 });
 
 describe('Hoy', () => {
-  test('shows the readiness line on today and the coach bar', async () => {
+  test('shows the readiness line on today, without a coach bar (the figure floats)', async () => {
     mockData = data();
     await render(<TodayScreen />);
     expect(screen.getByText('línea de disposición')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Habla con tu coach' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Habla con/ })).toBeNull();
   });
 
   test('tapping another day swaps the sessions and hides the readiness line', async () => {
@@ -315,7 +318,7 @@ describe('Hoy', () => {
     mockPending = [
       { kind: 'invite', key: 'i1' } as unknown as PendingItem,
       { kind: 'proposal', key: 'p1' } as unknown as PendingItem,
-      { kind: 'context', key: 'c1' } as unknown as PendingItem,
+      { kind: 'adapt', key: 'a1' } as unknown as PendingItem,
     ];
     mockData = data();
     await render(<TodayScreen />);

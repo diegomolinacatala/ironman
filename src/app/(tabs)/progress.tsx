@@ -125,11 +125,6 @@ export default function ProgressScreen() {
           <List>
             <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
             <ListRow title="Hábitos" value={habitsCount > 0 ? String(habitsCount) : undefined} onPress={open('habits')} />
-            <ListRow
-              title="Carreras"
-              value={data.racesLoaded && data.upcomingRaces > 0 ? String(data.upcomingRaces) : undefined}
-              onPress={() => router.push('/races')}
-            />
           </List>
         </>
       )}

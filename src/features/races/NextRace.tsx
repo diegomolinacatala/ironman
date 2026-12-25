@@ -15,18 +15,20 @@ export interface NextRaceProps {
   today: string;
   phase: Phase | null;
   predicted: string | null;
+  /** «Con Nico»: friends who also run it. */
+  partners?: string | null;
   onPress: () => void;
 }
 
 /** The next race, big: name, days left, date and distance, predicted time and the season phase as one thin bar. */
-export function NextRace({ race, today, phase, predicted, onPress }: NextRaceProps) {
+export function NextRace({ race, today, phase, predicted, partners = null, onPress }: NextRaceProps) {
   const { colors } = useTheme();
   const cd = countdown(race.date, today);
   const data = `${formatDayLong(race.date)} · ${raceDistanceLabel(race.distance)}`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[race.name, cd.spoken, data, predicted ? `Previsión ${predicted}` : null].filter(Boolean).join('. ')}
+      accessibilityLabel={[race.name, cd.spoken, data, partners, predicted ? `Previsión ${predicted}` : null].filter(Boolean).join('. ')}
       onPress={() => {
         haptics.tap();
         onPress();
@@ -38,6 +40,7 @@ export function NextRace({ race, today, phase, predicted, onPress }: NextRacePro
       <Text variant="caption" color="textMuted">
         {data}
       </Text>
+      {partners ? <Text variant="bodyStrong">{partners}</Text> : null}
       <View style={styles.figures}>
         <View style={styles.days}>
           <Text variant="hero">{cd.value}</Text>

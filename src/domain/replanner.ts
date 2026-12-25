@@ -36,7 +36,8 @@ import {
   type WorkingPlan,
 } from './replanCore';
 import { replanIllness, replanInjury, replanOtherSport, replanSocial, replanStress, replanTravel, resolveTimeConflicts } from './replanEvents';
-import { applyWeekPlan, manualWeeklyHours, weeklyHoursFor } from './season';
+import { applyWeekPlan } from './season';
+import { normalWeekHours } from './availability';
 import type { ISODate, LifeEvent, Sport, WeekPlan, Workout } from './types';
 
 export type { ReplanResult } from './replanCore';
@@ -213,7 +214,8 @@ function placeMissed(plan: WorkingPlan, ctx: ReplanCtx, w: Workout): WorkingPlan
 function todayPhase(input: ReplanInput, today: ISODate): { phase: PhaseInfo; weekPlan: WeekPlan | null } {
   const raw = phaseFor(today, input.races ?? [], { level: input.profile.level, recentWeeklyMinutes: input.fitnessWeeklyMinutes });
   const weekPlan = activeWeekPlan(raw, input.weekPlan, startOfWeek(today));
-  return { phase: applyWeekPlan(raw, weekPlan, weeklyHoursFor(manualWeeklyHours(input.profile.availability), input.profile.level, raw.targetRace?.distance ?? null)), weekPlan };
+  const { availability, level, athleteContext } = input.profile;
+  return { phase: applyWeekPlan(raw, weekPlan, normalWeekHours(availability, level, raw.targetRace?.distance ?? null, athleteContext)), weekPlan };
 }
 
 function easyWeekNote(phase: PhaseInfo, weekPlan: WeekPlan | null): string {

@@ -21,6 +21,7 @@ import {
 import type { StepNav } from './StepLayout';
 import { CalendarStep } from './steps/CalendarStep';
 import { ClaudeStep } from './steps/ClaudeStep';
+import { ContextStep } from './steps/ContextStep';
 import { GoalStep } from './steps/GoalStep';
 import { MorningStep } from './steps/MorningStep';
 import { PlanStep } from './steps/PlanStep';
@@ -115,7 +116,7 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
         <GoalStep
           nav={nav}
           profile={profile}
-          onCreatePlan={() => goTo('plan', { guidedSetup: false })}
+          onContinue={() => goTo('context', { guidedSetup: false })}
           onConnect={() => goTo('garmin', { guidedSetup: true })}
         />
       );
@@ -149,6 +150,8 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
       return <CalendarStep nav={nav} />;
     case 'morning':
       return <MorningStep nav={nav} profile={profile} />;
+    case 'context':
+      return <ContextStep nav={nav} />;
     case 'plan':
       return (
         <PlanStep

@@ -246,6 +246,8 @@ export interface Availability {
   longSessionDays: number[];
   windows: TrainingWindow[];
   poolDays: number[];
+  /** Most minutes of training per weekday, Monday first (null = no limit); absent = none (src/domain/dayCap.ts). */
+  dayMaxMin?: (number | null)[];
 }
 
 export type AthleteLevel = 'beginner' | 'intermediate' | 'advanced';
@@ -320,6 +322,37 @@ export interface Profile {
    * 'reduce' = the athlete asked for a lighter week, 'keep' = normal load; a missing week = not asked yet.
    */
   weekReliefs?: Readonly<Record<ISODate, WeekRelief>>;
+  /** «Sitios y tiempo» (`profiles.places`) and the weekend answers that say where the athlete is (domain/whereabouts.ts). */
+  places?: TrainingPlaces | null;
+  weekQuestions?: { enabled: boolean; weekend?: boolean; weeks: { weekStart: ISODate; awayWeekend?: boolean }[] } | null;
+}
+
+/** What can be trained at a place (src/domain/types.ts). */
+export interface PlaceGear {
+  roadBike: boolean;
+  trainer: boolean;
+  pool: boolean;
+  gym: boolean;
+  run?: boolean;
+}
+
+export interface WeatherPlace {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+export interface TrainingPlace {
+  name: string;
+  gear: PlaceGear;
+  lat?: number;
+  lon?: number;
+}
+
+export interface TrainingPlaces {
+  home: TrainingPlace;
+  away: TrainingPlace | null;
+  here?: { key: 'home' | 'away'; since: ISODate };
 }
 
 /** «¿Bajo la carga?» answer of one week (src/domain/types.ts). */
@@ -333,6 +366,7 @@ export type Occupation = 'study' | 'work' | 'both' | 'none';
 export type LifeLoad = 'light' | 'medium' | 'high';
 export type WorkSchedule = 'morning' | 'afternoon' | 'full_day' | 'shifts' | 'flexible';
 export type TrainingTimeOfDay = 'morning' | 'midday' | 'evening' | 'any';
+export type AppPurpose = 'race' | 'improve' | 'fitness' | 'comeback' | 'cross_training' | 'friends';
 
 export interface SportContext {
   background?: SportBackground;
@@ -361,6 +395,9 @@ export interface ContextHabits {
 
 /** «Tu contexto» (`profiles.athlete_context`), same shape as the app's. */
 export interface AthleteContext {
+  purpose: AppPurpose | null;
+  aim: SportGoal | null;
+  days: number | null;
   sports: Partial<Record<ContextSport, SportContext>>;
   limitations: string | null;
   previousRaces: string | null;
@@ -372,7 +409,6 @@ export interface AthleteContext {
   notes: string[];
   answered: string[];
   completedAt: string | null;
-  promptDismissed: boolean;
 }
 
 /** Answer to the morning question shown when the night's breathing or pulse is up (domain/illness.ts). */

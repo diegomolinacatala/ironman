@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useMetrics } from '@/data/queries';
 import { addDays, todayISO } from '@/domain/dates';
-import type { AthleteContext, Profile } from '@/domain/types';
+import type { AthleteContext, AthleteLevel, Profile } from '@/domain/types';
 import { Button, ErrorNotice, FadeInView, List, ListRow, ProgressBar, Screen, Section, space } from '@/ui';
 
 import { KeyboardAvoider } from '../settings/KeyboardAvoider';
@@ -11,6 +11,7 @@ import { ContextChat, contextAiReady } from './ContextChat';
 import { ContextQuestion } from './ContextQuestion';
 import {
   SECTION_TITLE,
+  answeredLevel,
   applyAnswer,
   finish,
   followUps,
@@ -18,6 +19,7 @@ import {
   progress,
   questionById,
   removeNote,
+  reopenLast,
   skip,
   startContext,
   summarySections,
@@ -40,44 +42,82 @@ function withEventIds(now: AthleteContext['periods'], stored: AthleteContext['pe
   });
 }
 
-/**
- * Tú › Sobre ti: a short guided interview (one question at a time, chips,
- * resumable, every answer saved) and, at the end, «¿Algo más que deba saber?»
- * with the coach. Once finished it shows what the coach knows, each row
- * editable, plus the chat again.
- */
+/** Tú › Sobre ti. */
 export function ContextScreen({ profile }: { profile: Profile }) {
+  return (
+    <KeyboardAvoider>
+      <Screen inSheet contentStyle={styles.content}>
+        <ContextFlow profile={profile} />
+      </Screen>
+    </KeyboardAvoider>
+  );
+}
+
+export interface ContextFlowProps {
+  profile: Profile;
+  /** Sign-up and the full-screen prompt: only the required questions still unanswered, then this instead of the summary. */
+  onDone?: () => void;
+  /** Sign-up: goes back one question (one tap answers, so a wrong one is easy); false = this is the first. */
+  backRef?: Ref<() => boolean>;
+}
+
+/**
+ * «Sobre ti», one question at a time (chips, resumable, every answer saved): first the few required ones.
+ * Tú then shows what the coach knows, each row editable; from there the athlete can also answer the optional
+ * questions in a row, ending with «¿Algo más que deba saber?» with the coach.
+ */
+export function ContextFlow({ profile, onDone, backRef }: ContextFlowProps) {
   const sports = profile.sports;
   const [ctx, setCtx] = useState<AthleteContext>(() => startContext(profile.athleteContext));
-  const [mode, setMode] = useState<Mode>(() => (ctx.completedAt ? 'summary' : 'interview'));
+  const [mode, setMode] = useState<Mode>(() => (onDone || nextQuestion(ctx, sports, true) ? 'interview' : 'summary'));
   const [editing, setEditing] = useState<string | null>(null);
+  // «Contestar lo que falta», in the summary.
+  const [optional, setOptional] = useState(false);
   const { save, saving, error } = useContextSave();
   const today = todayISO();
   const metrics = useMetrics({ from: addDays(today, -WATCH_DAYS), to: today });
   const watch = useMemo(() => watchSleepTimes(metrics.data ?? []), [metrics.data]);
 
-  const commit = (next: AthleteContext): void => {
+  const commit = (next: AthleteContext, level: AthleteLevel | null = null): void => {
     const previous = ctx;
     setCtx(next);
-    void save(next, previous).then((stored) => {
+    void save(next, previous, level).then((stored) => {
       // Keep the life-event ids of new periods (the next save must not create them again).
       if (stored) setCtx((now) => (now === next ? stored : { ...now, periods: withEventIds(now.periods, stored.periods) }));
     });
   };
 
-  const current: Question | null = editing ? questionById(editing) : nextQuestion(ctx, sports);
-  // Editing from the summary: that question, then the follow-ups it opened (occupation → load…), then back.
+  const current: Question | null = editing ? questionById(editing) : nextQuestion(ctx, sports, !optional);
+  // Nothing left to ask (someone who signs up again): straight on.
+  useEffect(() => {
+    if (!current) onDone?.();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useImperativeHandle(backRef, () => () => {
+    const previous = reopenLast(ctx, sports);
+    // Not while an answer is being stored: the last one leaves this step.
+    if (previous && !saving) setCtx(previous);
+    return previous !== null;
+  });
+
   const afterAnswer = (next: AthleteContext, answeredId: string): void => {
-    if (!editing) return;
-    const follow = followUps(answeredId, next, sports);
-    if (follow) return setEditing(follow);
-    setEditing(null);
-    if (next.completedAt) setMode('summary');
+    // Editing from the summary: that question, then the follow-ups it opened (occupation → load…), then back.
+    const follow = editing ? followUps(answeredId, next, sports) : null;
+    setEditing(follow);
+    if (!follow && (editing || !nextQuestion(next, sports, !optional))) setMode('summary');
   };
 
   const answer = (q: Question, a: Answer): void => {
     const next = applyAnswer(ctx, q.id, a);
-    commit(next);
+    const level = answeredLevel(q.id, a);
+    if (onDone && !nextQuestion(next, sports, true)) {
+      // The last one stays until it is stored: the first plan reads it, and after a failed save it can be tapped again.
+      void save(next, ctx, level).then((stored) => {
+        if (stored) onDone();
+      });
+      return;
+    }
+    commit(next, level);
     afterAnswer(next, q.id);
   };
 
@@ -96,48 +136,52 @@ export function ContextScreen({ profile }: { profile: Profile }) {
   const aiReady = contextAiReady(profile.aiConsentAt);
 
   return (
-    <KeyboardAvoider>
-      <Screen inSheet contentStyle={styles.content}>
-        {error ? <ErrorNotice message={error} /> : null}
-        {mode === 'summary' ? (
-          <Summary
-            ctx={ctx}
-            profile={profile}
-            onEdit={(id) => {
-              setEditing(id);
-              setMode('interview');
-            }}
-            onChat={() => setMode('chat')}
-            onRemoveNote={(i) => commit(removeNote(ctx, i))}
-          />
-        ) : null}
-        {mode === 'chat' ? (
-          <ContextChat ctx={ctx} aiReady={aiReady} onNote={commit} onDone={() => setMode('summary')} doneLabel="Listo" />
-        ) : null}
-        {mode === 'interview' ? (
-          <View style={styles.interview}>
-            {editing ? null : (
-              <ProgressBar value={p.total > 0 ? p.done / p.total : 0} accessibilityLabel={`${p.done} de ${p.total} preguntas`} height={4} />
-            )}
-            {/* One question at a time, always in the same place; a plain fade between them. */}
-            <FadeInView swapKey={current && current.kind !== 'free' ? current.id : 'free'}>
-              {current && current.kind !== 'free' ? (
-                <ContextQuestion
-                  question={current}
-                  ctx={ctx}
-                  watch={watch}
-                  busy={saving}
-                  onAnswer={(a) => answer(current, a)}
-                  onSkip={() => skipQuestion(current)}
-                />
-              ) : (
-                <ContextChat ctx={ctx} aiReady={aiReady} onNote={commit} onDone={done} doneLabel="Terminar" />
-              )}
-            </FadeInView>
-          </View>
-        ) : null}
-      </Screen>
-    </KeyboardAvoider>
+    <>
+      {error ? <ErrorNotice message={error} /> : null}
+      {mode === 'summary' ? (
+        <Summary
+          ctx={ctx}
+          profile={profile}
+          onEdit={(id) => {
+            setEditing(id);
+            setMode('interview');
+          }}
+          onRest={() => {
+            setOptional(true);
+            setMode('interview');
+          }}
+          onChat={() => setMode('chat')}
+          onRemoveNote={(i) => commit(removeNote(ctx, i))}
+        />
+      ) : null}
+      {mode === 'chat' ? (
+        <ContextChat ctx={ctx} aiReady={aiReady} onNote={commit} onDone={() => setMode('summary')} doneLabel="Listo" />
+      ) : null}
+      {mode === 'interview' ? (
+        <View style={styles.interview}>
+          {/* The required ones are a handful of taps: no bar. */}
+          {optional && !editing ? (
+            <ProgressBar value={p.total > 0 ? p.done / p.total : 0} accessibilityLabel={`${p.done} de ${p.total} preguntas`} height={4} />
+          ) : null}
+          {/* One question at a time, always in the same place; a plain fade between them. */}
+          <FadeInView swapKey={current && current.kind !== 'free' ? current.id : 'free'}>
+            {current && current.kind !== 'free' ? (
+              <ContextQuestion
+                question={current}
+                ctx={ctx}
+                watch={watch}
+                busy={saving}
+                large={onDone !== undefined}
+                onAnswer={(a) => answer(current, a)}
+                onSkip={editing || !current.required ? () => skipQuestion(current) : undefined}
+              />
+            ) : optional ? (
+              <ContextChat ctx={ctx} aiReady={aiReady} onNote={commit} onDone={done} doneLabel="Terminar" />
+            ) : null}
+          </FadeInView>
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -145,18 +189,23 @@ function Summary({
   ctx,
   profile,
   onEdit,
+  onRest,
   onChat,
   onRemoveNote,
 }: {
   ctx: AthleteContext;
   profile: Profile;
   onEdit: (id: string) => void;
+  /** Every question still unanswered, one after another. */
+  onRest: () => void;
   onChat: () => void;
   onRemoveNote: (index: number) => void;
 }) {
-  const sections = summarySections(ctx, profile.sports);
+  const sections = summarySections(ctx, profile.sports, profile.level);
+  const next = nextQuestion(ctx, profile.sports);
   return (
     <View style={styles.summary} testID="context-summary">
+      {next && next.kind !== 'free' ? <Button label="Contestar lo que falta" variant="secondary" onPress={onRest} /> : null}
       {sections.map((s) => (
         <Section key={s.section} title={SECTION_TITLE[s.section]}>
           <List>
