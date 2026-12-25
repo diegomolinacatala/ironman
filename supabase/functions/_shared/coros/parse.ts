@@ -122,7 +122,7 @@ export function parseSportRecords(text: string, tz: string): CorosActivity[] {
   return out;
 }
 
-/** `getActivityDetail`: "Label: value" lines. */
+/** `queryActivitySummary`: "Label: value" lines. */
 export function parseActivityDetail(text: string): CorosActivityDetail {
   return {
     trainingLoad: num(/^Training Load:\s*([\d.]+)/m, text),
@@ -139,7 +139,7 @@ function blocksByDay(text: string, header: RegExp): [ISODate, string][] {
 const DAY_LINE = /^(\d{4}-\d{2}-\d{2})\s*$/gm;
 const DAY_COLON_LINE = /^(\d{4}-\d{2}-\d{2}):\s*$/gm;
 
-/** `queryDailyHealthData`: steps, stress and the sleep stages per `--- yyyyMMdd ---` block. */
+/** `queryDailyHealthData`: steps, stress, resting heart rate and the sleep stages per `--- yyyyMMdd ---` block. */
 export function parseDailyHealth(text: string): DayPart[] {
   const parts = text.split(/--- (\d{8}) ---/).slice(1);
   const out: DayPart[] = [];
@@ -149,8 +149,10 @@ export function parseDailyHealth(text: string): DayPart[] {
     const day: DayPart = { date: `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}` };
     const steps = num(/Steps:\s*([\d,]+)/, body);
     if (steps !== null && steps > 0) day.steps = steps;
-    const stress = num(/Stress:\s*Avg\s*(\d+)/, body);
+    const stress = num(/Average Stress:\s*(\d+)/, body);
     if (stress !== null) day.stressAvg = stress;
+    const resting = num(/Test RHR:\s*(\d+)\s*bpm/, body);
+    if (resting !== null && resting > 0) day.restingHr = resting;
     const deep = durationToMin(/Deep:\s*(.+?)\s*\|/.exec(body)?.[1]);
     const light = durationToMin(/Light:\s*(.+?)\s*\|/.exec(body)?.[1]);
     const rem = durationToMin(/REM:\s*(.+?)\s*\|/.exec(body)?.[1]);
@@ -200,14 +202,7 @@ export function parseSleepHrv(text: string): DayPart[] {
   return out;
 }
 
-/** `queryRestingHeartRate`: "2026-11-26: 49 bpm". */
-export function parseRestingHr(text: string): DayPart[] {
-  return [...text.matchAll(/(\d{4}-\d{2}-\d{2}):\s*(\d+)\s*bpm(?!\s*\()/g)]
-    .map((m) => ({ date: m[1], restingHr: Number(m[2]) }))
-    .filter((d) => d.restingHr > 0);
-}
-
-/** `queryTrainingLoadAssessment`: the COROS comment ("Optimized", "Excessive"…) as training status. */
+/** `queryEvoLab` (trainingLoad): the COROS comment ("Optimized", "Excessive"…) as training status. */
 export function parseTrainingLoad(text: string): DayPart[] {
   const out: DayPart[] = [];
   for (const [date, block] of blocksByDay(text, DAY_LINE)) {
@@ -217,13 +212,13 @@ export function parseTrainingLoad(text: string): DayPart[] {
   return out;
 }
 
-/** `queryRecoveryStatus` (a snapshot, today): "Recovery: 76%". */
+/** `queryEvoLab` (recovery, a snapshot, today): "Recovery: 76%". */
 export function parseRecovery(text: string): number | null {
   const pct = num(/Recovery:\s*(\d+)%/, text);
   return pct !== null && pct >= 0 && pct <= 100 ? pct : null;
 }
 
-/** `queryFitnessAssessmentOverview` (a snapshot, today): "VO2max: 60". */
+/** `queryEvoLab` (overview, a snapshot, today): "VO2max: 60". */
 export function parseVo2max(text: string): number | null {
   const v = num(/VO2max:\s*(\d+(?:\.\d+)?)/, text);
   return v !== null && v >= 10 && v <= 100 ? v : null;

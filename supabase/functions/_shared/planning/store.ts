@@ -237,6 +237,11 @@ export interface PlanningWriter {
     analysis: Partial<CompletedData>,
     route?: { polyline: string; shared: string | null } | null,
   ): Promise<boolean>;
+  /**
+   * Intensity of an unplanned workout imported from the watch (`externalId` is its own
+   * `external_id`), only while it still has the import's default ('endurance'). False otherwise.
+   */
+  setImportedIntensity(userId: UUID, workoutId: UUID, externalId: string, intensity: Intensity): Promise<boolean>;
   /** Finds a workout already linked to an external activity (external_id or completed.externalId). */
   findByExternalId(userId: UUID, externalId: string, rawId: string): Promise<Workout | null>;
   /** Inserts a completed (unplanned) workout; returns null if the external id already exists. */

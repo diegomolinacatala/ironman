@@ -20,7 +20,6 @@ import {
   parseActivityDetail,
   parseDailyHealth,
   parseRecovery,
-  parseRestingHr,
   parseSleepHrv,
   parseSleepOverview,
   parseSportRecords,
@@ -28,17 +27,20 @@ import {
   parseVo2max,
   yyyymmdd,
 } from './parse.ts';
-import type { CorosActivity, DayPart } from './parse.ts';
+import type { CorosActivity, CorosActivityDetail, DayPart } from './parse.ts';
 
 export const SYNC_DAYS = 14;
 export const FIRST_SYNC_DAYS = 28;
 const MAX_SYNC_DAYS = 28;
-/** getActivityDetail calls per sync (training load + focus of the new activities only). */
+/** queryActivitySummary calls per sync (training load + focus of the new activities, then of those imported without load). */
 export const MAX_DETAIL_CALLS = 30;
 /** Apple Salud gets the elapsed time from COROS: same day, sport and start (± this) is the same session. */
 const HEALTH_TWIN_START_TOLERANCE_MIN = 15;
 
-export type CorosSyncStore = Pick<PlanningStore, 'listWorkouts' | 'completeWorkout' | 'insertCompletedWorkout' | 'upsertMetrics'>;
+export type CorosSyncStore = Pick<
+  PlanningStore,
+  'listWorkouts' | 'completeWorkout' | 'insertCompletedWorkout' | 'saveActivityAnalysis' | 'setImportedIntensity' | 'upsertMetrics'
+>;
 
 export interface CorosSyncDeps {
   store: CorosSyncStore;
@@ -155,20 +157,19 @@ async function tryTool(mcp: CorosMcp, logger: Logger, name: string, args: Record
 
 async function fetchWellness(mcp: CorosMcp, logger: Logger, from: string, to: string, days: number, tz: string): Promise<DayPart[]> {
   const range = { startDate: yyyymmdd(from), endDate: yyyymmdd(to) };
-  const [daily, sleep, hrv, resting, load, recovery, fitness] = await Promise.all([
+  const [daily, sleep, hrv, load, recovery, fitness] = await Promise.all([
     tryTool(mcp, logger, 'queryDailyHealthData', { days }),
     tryTool(mcp, logger, 'querySleepOverview', range),
     tryTool(mcp, logger, 'querySleepHrv', range),
-    tryTool(mcp, logger, 'queryRestingHeartRate', { days }),
-    tryTool(mcp, logger, 'queryTrainingLoadAssessment', { days }),
-    tryTool(mcp, logger, 'queryRecoveryStatus', { days: 1 }),
-    tryTool(mcp, logger, 'queryFitnessAssessmentOverview', { days: 1 }),
+    tryTool(mcp, logger, 'queryEvoLab', { section: 'trainingLoad', days }),
+    // Without dates these two answer today's snapshot.
+    tryTool(mcp, logger, 'queryEvoLab', { section: 'recovery' }),
+    tryTool(mcp, logger, 'queryEvoLab', { section: 'overview' }),
   ]);
   const parts: DayPart[] = [
     ...(daily ? parseDailyHealth(daily) : []),
     ...(sleep ? parseSleepOverview(sleep, tz) : []),
     ...(hrv ? parseSleepHrv(hrv) : []),
-    ...(resting ? parseRestingHr(resting) : []),
     ...(load ? parseTrainingLoad(load) : []),
   ];
   const readiness = recovery ? parseRecovery(recovery) : null;
@@ -179,18 +180,55 @@ async function fetchWellness(mcp: CorosMcp, logger: Logger, from: string, to: st
   return parts;
 }
 
+async function fetchDetail(mcp: CorosMcp, logger: Logger, a: CorosActivity): Promise<CorosActivityDetail | null> {
+  const text = await tryTool(mcp, logger, 'queryActivitySummary', { labelId: a.id, sportType: Number(a.sportType) });
+  return text ? parseActivityDetail(text) : null;
+}
+
 /** Training load + focus of activities not in the plan yet (bounded number of calls). */
-async function fetchDetails(mcp: CorosMcp, logger: Logger, activities: CorosActivity[], known: ReadonlySet<string>): Promise<Map<string, string | null>> {
+async function fetchDetails(mcp: CorosMcp, logger: Logger, pending: readonly CorosActivity[]): Promise<Map<string, string | null>> {
   const focus = new Map<string, string | null>();
-  const pending = activities.filter((a) => !known.has(externalIdOf(a.id))).slice(-MAX_DETAIL_CALLS);
   for (const a of pending) {
-    const text = await tryTool(mcp, logger, 'getActivityDetail', { labelId: a.id, sportType: a.sportType });
-    if (!text) continue;
-    const detail = parseActivityDetail(text);
+    const detail = await fetchDetail(mcp, logger, a);
+    if (!detail) continue;
     if (detail.trainingLoad !== null) a.tss = detail.trainingLoad;
     focus.set(a.id, detail.trainingFocus);
   }
   return focus;
+}
+
+/**
+ * Activities this sync imported earlier without their training load, because the report failed that
+ * day (from 2026-12-17 COROS had renamed it). They are already known, so nothing else reads them again.
+ */
+async function repairMissingLoad(
+  deps: CorosSyncDeps,
+  mcp: CorosMcp,
+  userId: UUID,
+  activities: readonly CorosActivity[],
+  workouts: readonly Workout[],
+  maxCalls: number,
+): Promise<void> {
+  if (maxCalls <= 0) return;
+  const byId = new Map(activities.map((a) => [externalIdOf(a.id), a]));
+  const incomplete = workouts.filter(
+    (w) => w.status === 'completed' && w.completed?.source === 'coros' && typeof w.completed.tss !== 'number' && byId.has(w.completed.externalId ?? ''),
+  );
+  for (const w of incomplete.slice(-maxCalls)) {
+    const externalId = w.completed?.externalId ?? '';
+    const detail = await fetchDetail(mcp, deps.logger, byId.get(externalId)!);
+    if (!detail || detail.trainingLoad === null) continue;
+    try {
+      // The load goes last: it is what marks the activity as complete.
+      const intensity = intensityFromFocus(detail.trainingFocus);
+      if (w.externalId === externalId && w.intensity === 'endurance' && intensity !== 'endurance') {
+        await deps.store.setImportedIntensity(userId, w.id, externalId, intensity);
+      }
+      await deps.store.saveActivityAnalysis(userId, w.id, externalId, { tss: detail.trainingLoad });
+    } catch (error) {
+      deps.logger.warn('coros load repair failed', { workoutId: w.id, ...errorInfo(error) });
+    }
+  }
 }
 
 /** Rows the database rejected (constraint, race): logged and skipped, but remembered so a total failure is not hidden. */
@@ -247,8 +285,10 @@ export async function syncCorosUser(deps: CorosSyncDeps, mcp: CorosMcp, input: S
   const activities = parseSportRecords(recordsText, input.timezone).filter((a) => a.date >= from && a.date <= to);
   const workouts = await deps.store.listWorkouts(input.userId, from, to);
   const known = new Set<string>(workouts.flatMap((w) => [w.externalId, w.completed?.externalId].filter((x): x is string => !!x)));
-  const focus = await fetchDetails(mcp, deps.logger, activities, known);
+  const pending = activities.filter((a) => !known.has(externalIdOf(a.id))).slice(-MAX_DETAIL_CALLS);
+  const focus = await fetchDetails(mcp, deps.logger, pending);
   const { completed, inserted } = await applyImport(deps, input.userId, planActivityImport(activities, workouts, nowIso, focus));
+  await repairMissingLoad(deps, mcp, input.userId, activities, workouts, MAX_DETAIL_CALLS - pending.length);
 
   const parts = mergeDays(await fetchWellness(mcp, deps.logger, from, to, days, input.timezone), from, to);
   const metricsDays = parts.length ? await deps.store.upsertMetrics(input.userId, 'coros', toMetricRows(parts, nowIso)) : 0;

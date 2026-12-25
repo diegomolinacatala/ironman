@@ -277,6 +277,11 @@ export function fakeStore(state: FakeState, applyResult?: ApplyChangesResult): P
       state.workouts[idx] = { ...state.workouts[idx], completed: { ...state.workouts[idx].completed, ...analysis } };
       return true;
     },
+    setImportedIntensity: async (userId, workoutId, externalId, intensity) => {
+      const found = state.workouts.find((w) => w.id === workoutId && w.userId === userId && w.externalId === externalId && w.intensity === 'endurance');
+      if (found) found.intensity = intensity;
+      return !!found;
+    },
     findByExternalId,
     insertCompletedWorkout: async (userId, row) => {
       if (row.externalId && (await findByExternalId(userId, row.externalId, row.externalId.replace(/^garmin:/, '')))) return null;
