@@ -37,13 +37,11 @@ export const MAX_DETAIL_CALLS = 30;
 /** Apple Salud gets the elapsed time from COROS: same day, sport and start (± this) is the same session. */
 const HEALTH_TWIN_START_TOLERANCE_MIN = 15;
 
-export type CorosSyncStore = Pick<
-  PlanningStore,
-  'listWorkouts' | 'completeWorkout' | 'insertCompletedWorkout' | 'saveActivityAnalysis' | 'setImportedIntensity' | 'upsertMetrics'
->;
+export type CorosSyncStore = Pick<PlanningStore, 'listWorkouts' | 'completeWorkout' | 'insertCompletedWorkout' | 'upsertMetrics'>;
 
 export interface CorosSyncDeps {
-  store: CorosSyncStore;
+  /** The last two fill in the activities imported without their load. */
+  store: CorosSyncStore & Pick<PlanningStore, 'saveActivityAnalysis' | 'setImportedIntensity'>;
   now: () => Date;
   logger: Logger;
 }
