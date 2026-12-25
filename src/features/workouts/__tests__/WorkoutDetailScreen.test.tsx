@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { ActionSheetIOS } from 'react-native';
 
 import WorkoutDetailScreen from '@/app/workout/[id]';
+import { HOME_TABLES } from '@/domain/homeTables';
 import { addDays, todayISO } from '@/domain/dates';
 import type { ActivityDetail, Profile, Thresholds, Workout, WorkoutAnalysis, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import { hillyRun } from '@/features/activity/__tests__/fixtures';
@@ -206,6 +207,16 @@ describe('workout detail', () => {
 });
 
 describe('workout detail · the coach’s prescription', () => {
+  test('a home table lists each exercise with its sets, reps and technique', async () => {
+    const table = HOME_TABLES[0]!;
+    mockWorkout = { data: makeWorkout({ id: 'w1', date: todayISO(), sport: 'strength', title: table.title, description: table.description, steps: table.steps }), isLoading: false };
+    await render(<WorkoutDetailScreen />);
+    expect(screen.getByText('Sentadilla')).toBeTruthy();
+    expect(screen.getAllByText('3 × 12')).toHaveLength(2);
+    expect(screen.getByLabelText(/^3×30" Plancha\. Apoya los antebrazos/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hecho' })).toBeTruthy();
+  });
+
   test('objective, one row per step with its targets, keys and plan B', async () => {
     mockWorkout = { data: series(), isLoading: false };
     await render(<WorkoutDetailScreen />);

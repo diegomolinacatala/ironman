@@ -27,7 +27,7 @@ export interface StepLine {
   kind: WorkoutStepKind;
   /** "10'", "3×8'", "10×100 m". */
   amount: string;
-  /** "Calentamiento", "Series", "Parte principal", "Recuperación", "Vuelta a la calma", "Descanso" (+ " · bici" / " · carrera"). */
+  /** "Calentamiento", "Series", "Parte principal", "Recuperación", "Vuelta a la calma", "Descanso" (+ " · bici" / " · carrera"), or the exercise's name. */
   label: string;
   intensity: Intensity;
   /** "Z2", "Z4", "Carrera"; empty for strength / mobility / other sports. */
@@ -71,16 +71,18 @@ export function stepLines(workout: SessionShape, thresholds?: Thresholds | null,
     const targets = stepTargets(step, workout, thresholds, opts);
     const repeat = step.repeat && step.repeat > 1 ? step.repeat : 1;
     const amount = formatStepAmount(step);
+    const exercise = step.dose ? step.note?.trim() || null : null;
     const leg = step.leg === 'bike' ? ' · bici' : step.leg === 'run' ? ' · carrera' : '';
     return {
       kind: step.kind,
       amount: repeat > 1 && amount ? `${repeat}×${amount}` : amount,
-      label: `${kindLabel(step.kind, repeat)}${leg}`,
+      label: exercise ?? `${kindLabel(step.kind, repeat)}${leg}`,
       intensity,
       zone: hasZones(workout, step.leg) ? zoneName(intensity) : '',
-      targets: targetParts(targets, workout.sport, step.leg),
+      // The effort of a table is the session's, not repeated on every exercise.
+      targets: exercise && !step.target ? [] : targetParts(targets, workout.sport, step.leg),
       cue: step.cue?.trim() || (step.kind === 'work' ? targets.feel : null),
-      note: step.note?.trim() || null,
+      note: exercise ? null : step.note?.trim() || null,
       repeat,
     };
   });

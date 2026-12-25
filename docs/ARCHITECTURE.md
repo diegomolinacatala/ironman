@@ -196,7 +196,10 @@ the same number as `phase.runMaxMinutes` for the coach and Claude). In race week
 planner adds a key 'Carrera: <nombre>' workout on the race date. `PhaseInfo` also has `subphase`,
 `cadence` ('3:1' | '2:1'), `raceInWeek`, `warnings`; `phaseFor(date, races, opts?)`.
 WorkoutStep convention: consecutive steps sharing the same `repeat` form one interval set
-(work 8' ×4 + recovery 3' ×4 = (8' + 3') × 4); swim sets use `distanceM`.
+(work 8' ×4 + recovery 3' ×4 = (8' + 3') × 4); swim sets use `distanceM`. A step with `dose` is an
+exercise (strength, mobility): `note` = its name, `repeat` = sets, `dose` = reps or seconds of a set ("12",
+"30\""), `cue` = technique, `durationMin` = one set with its rest. The tables without equipment live in
+`homeTables.ts`: quick templates of the editor and the strength session of a place without a gym (`places.ts`).
 
 ### `replanner.ts`
 ```ts

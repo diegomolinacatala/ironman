@@ -52,6 +52,8 @@ export interface WorkoutStep {
   intensity?: Intensity;
   repeat?: number;
   note?: string;
+  /** Exercise step: what one set asks for, "12" or "30\""; `note` is then the exercise's name. */
+  dose?: string;
   target?: StepTarget;
   /** How it should feel / what to focus on (≤ 200 chars). */
   cue?: string;

@@ -1,4 +1,5 @@
 /** Quick templates for the workout editor (one tap fills the form). */
+import { HOME_TABLES } from '@/domain/homeTables';
 import type { Intensity, Sport, WorkoutStep } from '@/domain/types';
 
 export interface WorkoutTemplate {
@@ -158,6 +159,7 @@ const TEMPLATES: readonly WorkoutTemplate[] = [
     intensity: 'recovery',
     steps: [],
   },
+  ...HOME_TABLES,
 ];
 
 /** Templates for a sport (all when the sport has none). */
