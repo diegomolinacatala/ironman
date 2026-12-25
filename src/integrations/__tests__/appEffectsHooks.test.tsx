@@ -10,14 +10,14 @@ import { useSignedOutCleanup } from '../effects/useSignedOutCleanup';
 
 const mockCancel = jest.fn(async () => undefined);
 const mockClearWidgets = jest.fn(() => undefined);
-const mockRegister = jest.fn(async (_repo: unknown) => 'deadbeef03');
+const mockRegister = jest.fn(async (_repo: unknown, _ask: boolean) => 'deadbeef03');
 const mockClearMeals = jest.fn(async () => undefined);
 const mockClearCalendar = jest.fn(async (_userId: string | null) => undefined);
 const mockStopSleepWatch = jest.fn(async () => undefined);
 
 jest.mock('../notifications', () => ({
   cancelLocalNotifications: () => mockCancel(),
-  registerForPush: (repo: unknown) => mockRegister(repo),
+  registerForPush: (repo: unknown, ask: boolean) => mockRegister(repo, ask),
 }));
 jest.mock('../widgets/sync', () => ({ clearWidgets: () => mockClearWidgets() }));
 jest.mock('../camera/mealPhoto', () => ({ clearMealPhotos: () => mockClearMeals() }));
@@ -71,7 +71,7 @@ describe('useSignedOutCleanup', () => {
 describe('usePushRegistration', () => {
   test('registers once per account and again after signing out and back in', async () => {
     const { rerender } = await renderHook(
-      (props: { enabled: boolean; userId: string | null }) => usePushRegistration(props.enabled, props.userId, repo),
+      (props: { enabled: boolean; userId: string | null }) => usePushRegistration(props.enabled, props.userId, repo, true),
       { initialProps: { enabled: true, userId: 'user-ana' as string | null } },
     );
     await rerender({ enabled: true, userId: 'user-ana' });
@@ -86,7 +86,16 @@ describe('usePushRegistration', () => {
   });
 
   test('does not register before the account is ready', async () => {
-    await renderHook(() => usePushRegistration(false, 'user-ana', repo));
+    await renderHook(() => usePushRegistration(false, 'user-ana', repo, true));
     expect(mockRegister).not.toHaveBeenCalled();
+  });
+
+  test('waits to know whether it may ask, and does not ask whoever has just signed up here', async () => {
+    const { rerender } = await renderHook((ask: boolean | null) => usePushRegistration(true, 'user-ana', repo, ask), {
+      initialProps: null as boolean | null,
+    });
+    expect(mockRegister).not.toHaveBeenCalled();
+    await rerender(false);
+    expect(mockRegister).toHaveBeenCalledWith(repo, false);
   });
 });

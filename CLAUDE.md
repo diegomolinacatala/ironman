@@ -44,7 +44,7 @@ Each completed planned session gets a nota 0–100 against its plan (`domain/sco
 
 ## Ánimo del coach y mentalización (2026-12-24)
 
-The coach figure rests at the bottom right, never over the tab bar, and says one short line on Hoy now and then (`features/buddy/cheer.ts`: rules, no AI; never pushes with an injury, an illness or a red readiness). From the day before an A race (or a B race with a goal), `/mindset` opens on every entry until its five minutes are done: breathing, what was trained, what went well, the wall and a phrase, all from the athlete's own sessions. No migration. Details in `docs/ARCHITECTURE.md` §45.
+The coach figure rests at the bottom right, never over the tab bar, and says one short line on Hoy now and then (`features/buddy/cheer.ts`: rules, no AI; never pushes with an injury, an illness or a red readiness). From the day before an A race (or a B race with a goal), `/mindset` opens on every entry (unless something else opened first in that entry: `src/lib/entry.ts`) until its five minutes are done: breathing, what was trained, what went well, the wall and a phrase, all from the athlete's own sessions. No migration. Details in `docs/ARCHITECTURE.md` §45.
 
 ## Para qué y «Sobre ti» al entrar (2026-12-22)
 
@@ -56,13 +56,17 @@ A meal photo closes the screen and is analysed and saved in the background (`fea
 
 ## Social feed, whole activity, watch, races and routes (2026-12-24)
 
-Nine pieces asked for by David, joined in `feat/super-mejora`. Deploy the `20261226*` migrations in number order, then the functions `garmin coros watch-workouts mcp races push-dispatch routes watch-face`, the public site (`site/carreras.json`) and the app the same day; last, with the app out, `select private.schedule_race_jobs();`.
+Nine pieces asked for by David, joined in `feat/super-mejora`. Deploy with `npm run deploy:backend` (every pending migration, `20261223*` and `20261224000100` included, and every function: shared code of `coach`, `meal`, `weather` and `planning` changed), the public site (`site/carreras.json`) and the app the same day; last, once the team runs the new version, `select private.schedule_race_jobs();`.
 
 - **Activity** (§37): charts, zones, splits, laps, climbs and bests of every finished session, mine or a friend's (`domain/activityStreams.ts`, mirrored). A friend sees the heart rate only when `profiles.share_heart_rate is true` and visibility is `full`; `null` = never asked (`/heart-rate` asks once). Any new place that shows it has to check the same.
 - **Feed** (§38): pages with map, like, sticker or photo reactions, comments, mute and report. `<ActivitySocial>` is the same block inside an activity. The map of a quedada only when everybody who went shares everything. Faces are seen only by friends; photos last 30 days (cron `rti-photo-purge`).
-- **Workouts on the watch** (§39): today's and tomorrow's runs and rides go to COROS by themselves and are replaced when the plan changes (`watch-workouts`). Garmin is built and off until `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` and `GARMIN_TOKEN_SECRET` exist (`docs/GARMIN_STARTER.md`). Never use Garmin's unofficial access.
+- **Workouts on the watch** (§39): today's and tomorrow's runs and rides go to COROS by themselves and are replaced when the plan changes (`watch-workouts`). Whoever had COROS connected before this version starts with it off and turns it on in Tú › Reloj (COROS cannot delete what is sent); new connections start on. Garmin is built and off until `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET` and `GARMIN_TOKEN_SECRET` exist (`docs/GARMIN_STARTER.md`). Never use Garmin's unofficial access.
 - **Watch face** (§40): `garmin/face` (Monkey C, 86 round Garmin models) asks `watch-face` with its own secret and is linked with a code in `/settings/watch-face`; COROS has no third-party faces, so the app gives a background picture. `domain/watchFace.ts` (mirrored), the preview and `Plan.mc`/`FaceView.mc` make the same choices: change all three. Not in Garmin's store yet.
 - **Races near the athlete** (§41): our own hand-checked list (`site/carreras.json`), read once a day from each official page; the notice says when registration opens and asks sí/no. `domain/raceFit.ts` (mirrored) decides what fits.
 - **The «i»** (§42): technical words open a small sheet; texts only in `domain/glossary.ts`.
 - **Bike routes** (§43): the server finds rides around the city (`routes`, Valhalla + Overpass, no key), the phone fits the session on them.
 - **What to eat, with icons** (§44): `domain/fueling.ts` › `workoutFuel`; the race plan rules on race day.
+
+## Alta en cinco pasos y guía de cinco días (2026-12-23)
+
+The sign-up is name, purpose and sports, the one-tap questions, «¿Qué conectamos?» (watch, calendar, alerts, morning report and Claude on one optional screen) and the plan. Do not add steps: what needs a guide (Garmin, COROS, Claude) opens it over that screen. One thing at most opens by itself per entry (`src/lib/entry.ts`: `claimEntry`). Whoever signs up on the device gets a guide (`src/features/guide`) for five days at most (David): one function or one-tap question at a time, two a day, inside the screen, never a pop-up, and what is closed does not come back. The app starts with the basics in sight and opens a phase more every day, everything by the third (`stage.ts`); nothing is locked and «Ver todo» in Tú opens it all. Its state is local (`rti.guide.v1`) and existing accounts have none: they must not notice anything. A new function worth knowing gets a row in `lessons.ts`; a new row of Tú that is not basic, one in `LATER` (`me.tsx`). Details in `docs/ARCHITECTURE.md` §46.

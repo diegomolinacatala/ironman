@@ -1,6 +1,8 @@
 import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { AppState } from 'react-native';
+
+import { claimEntry, useEntry } from '@/lib/entry';
 
 /** Screens opened or put off since the app was last entered. In memory on purpose: a new launch asks again. */
 const postponed = new Set<string>();
@@ -12,13 +14,14 @@ export function postponeEntryPrompt(route: string): void {
 
 /** While `due`, opens `href` over the current screen every time the app is entered (launch, or back from the background). */
 export function useEntryPrompt(route: string, href: string, due: boolean, delayMs: number): void {
-  const [entry, setEntry] = useState(0);
+  const entry = useEntry();
 
   useEffect(() => {
     if (!due || postponed.has(route)) return undefined;
     const timer = setTimeout(() => {
       // Hoy is mounted twice when the app starts at «/» (anchor + redirect): the first one opens it.
-      if (postponed.has(route)) return;
+      // One thing per entry (`lib/entry`): if something else opened first, this waits for the next one.
+      if (postponed.has(route) || !claimEntry()) return;
       postponeEntryPrompt(route);
       router.push(href as Href);
     }, delayMs);
@@ -32,7 +35,6 @@ export function useEntryPrompt(route: string, href: string, due: boolean, delayM
       if (state !== 'active' || !left) return;
       left = false;
       postponed.delete(route);
-      setEntry((n) => n + 1);
     });
     return () => sub.remove();
   }, [route]);

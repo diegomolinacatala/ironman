@@ -1,5 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 
+import { addDays } from '@/domain/dates';
 import type { DailyMetrics } from '@/domain/types';
 
 import { isMorning, localNight, shouldOpenMorning } from '../morningModel';
@@ -30,17 +31,27 @@ function metrics(date: string, patch: Partial<DailyMetrics> = {}): DailyMetrics 
 }
 
 describe('when the ritual opens by itself', () => {
-  test('only in the morning, without today’s check-in, once per day', () => {
+  test('only in the morning, without today’s check-in, once per day, and for who uses it', () => {
     expect(isMorning(at(3))).toBe(false);
     expect(isMorning(at(4))).toBe(true);
     expect(isMorning(at(13))).toBe(true);
     expect(isMorning(at(14))).toBe(false);
-    const base = { now: at(8), today: TODAY, checkinDone: false, lastShown: null };
+    const base = { now: at(8), today: TODAY, checkinDone: false, lastCheckin: null, newHere: false, lastShown: null };
     expect(shouldOpenMorning(base)).toBe(true);
     expect(shouldOpenMorning({ ...base, checkinDone: true })).toBe(false);
     expect(shouldOpenMorning({ ...base, lastShown: TODAY })).toBe(false);
     expect(shouldOpenMorning({ ...base, lastShown: '2026-12-01' })).toBe(true);
     expect(shouldOpenMorning({ ...base, now: at(19) })).toBe(false);
+  });
+
+  test('in a new account it has to earn its place: only while it is being answered', () => {
+    const base = { now: at(8), today: TODAY, checkinDone: false, newHere: true };
+    const [yesterday, before] = [addDays(TODAY, -1), addDays(TODAY, -2)];
+    expect(shouldOpenMorning({ ...base, lastCheckin: null, lastShown: null })).toBe(false);
+    expect(shouldOpenMorning({ ...base, lastCheckin: yesterday, lastShown: null })).toBe(true);
+    expect(shouldOpenMorning({ ...base, lastCheckin: yesterday, lastShown: yesterday })).toBe(true);
+    // Closed yesterday without answering: it does not come back until it is answered by hand.
+    expect(shouldOpenMorning({ ...base, lastCheckin: before, lastShown: yesterday })).toBe(false);
   });
 });
 

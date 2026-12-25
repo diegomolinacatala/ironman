@@ -564,8 +564,9 @@ describe('social feed', () => {
     assert.deepEqual(await notes(diego), []);
     await t.asUser(diego, 'select public.set_post_muted($1, false)', [id]);
 
-    // Only the author takes someone else's reaction off.
+    // Only the author takes someone else's reaction off; anybody takes off their own.
     await assert.rejects(social(alex, 'public.delete_post_reaction($1, $2)', [id, nico]), pgError({ hint: 'forbidden' }));
+    assert.deepEqual((await social(nico, 'public.delete_post_reaction($1, $2)', [id, nico])).reactions, []);
     assert.deepEqual((await social(diego, 'public.delete_post_reaction($1, $2)', [id, nico])).reactions, []);
   });
 

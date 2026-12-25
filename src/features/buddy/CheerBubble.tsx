@@ -25,12 +25,15 @@ function useCheer(today: ISODate): Cheer | null {
   const { readiness, isLoading } = useReadiness(today);
   const flags = usePendingFlags();
   if (!workouts || !events || !races || !profile || isLoading || !flags) return null;
+  // Symptoms without a red day (`possible_illness`) count too: «hoy mejor suave» and «tú puedes con todo» cannot go together.
+  const unwell = readiness?.illness?.kind === 'possible_illness' || events.some((e) => e.kind === 'injury' || e.kind === 'illness');
   const cheer = cheerFor({
     today,
     workouts,
     race: nextRace(races, today),
     thresholds: profile.thresholds,
-    takeItEasy: readiness?.level === 'red' || events.some((e) => e.kind === 'injury' || e.kind === 'illness'),
+    takeItEasy: readiness?.level === 'red' || unwell,
+    unwell,
     phrases: flags.mindset,
   });
   return cheer && cheer.key !== flags.cheerSeen ? cheer : null;

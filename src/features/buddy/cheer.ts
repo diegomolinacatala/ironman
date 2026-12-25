@@ -20,6 +20,8 @@ export interface CheerInput {
   thresholds: Thresholds | null;
   /** Ill, injured or tired today: never push. */
   takeItEasy: boolean;
+  /** Injured, ill or with symptoms: nothing at all, not even on race day. */
+  unwell?: boolean;
   /** Phrase chosen in the mental preparation of each race (`pendingFlags.mindset`). */
   phrases?: Readonly<Record<string, string>>;
 }
@@ -34,7 +36,7 @@ const REST = 'Descansar también es entrenar.';
 
 const ANY_MONDAY: ISODate = '2026-01-05';
 
-export function cheerFor({ today, workouts, race, thresholds, takeItEasy, phrases = {} }: CheerInput): Cheer | null {
+export function cheerFor({ today, workouts, race, thresholds, takeItEasy, unwell = false, phrases = {} }: CheerInput): Cheer | null {
   const day = Math.abs(diffDays(today, ANY_MONDAY));
   const pick = (lines: readonly string[]) => lines[day % lines.length] ?? '';
   const byTime = [...workouts].sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'));
@@ -42,6 +44,8 @@ export function cheerFor({ today, workouts, race, thresholds, takeItEasy, phrase
   const planned = byTime.filter((w) => w.status === 'planned' && w.sport !== 'rest');
   const daysToRace = race ? diffDays(race.date, today) : null;
 
+  // Injured or ill, nothing at all: the race lines would push too. A red day alone (nerves the night before) keeps them.
+  if (unwell) return null;
   const great = completed.filter((w) => (workoutScore(w, thresholds, { raceDistance: race?.distance ?? null }) ?? 0) >= GREAT_SCORE).at(-1);
   if (great) return { key: `great:${great.id}`, text: pick(GREAT) };
   if (race && daysToRace === 0 && completed.length === 0) {

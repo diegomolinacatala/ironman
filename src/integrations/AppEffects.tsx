@@ -13,6 +13,7 @@
  *   the background) to notify at wake-up + delay (`useWakeBriefing`).
  * - reads the meal photos that wait for the AI and saves each meal (`useMealQueue`, any platform),
  * - stores the nota of each session done (`useScoreSync`, any platform),
+ * - notes on the device which screens whoever has just signed up has opened (`useGuideVisits`, any platform),
  * - with a city set, checks the weather (weekly and each morning) and leaves a
  *   proposal to review when an outdoor session falls in the rain (any platform).
  * Widget deep links (roadtoironman://workout/<id>, roadtoironman://today) are handled by
@@ -26,6 +27,8 @@ import { useAuth, useRepository } from '@/data/context';
 import { useAnswerRaceNotice, useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { maxDate, minDate, todayISO } from '@/domain/dates';
 import type { DateRange, ISODate } from '@/domain/types';
+import { useGuideState } from '@/features/guide/guideStore';
+import { useGuideVisits } from '@/features/guide/useGuide';
 import { useMindsetRaces } from '@/features/races/useMindset';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
 import { useCityWeather } from '@/features/weather/useCityWeather';
@@ -90,7 +93,9 @@ export function AppEffects(): null {
     void removeLegacyDeviceKeys();
   }, []);
 
-  usePushRegistration(ready, userId, repo);
+  // Whoever signed up on this device was offered the alerts there, and the guide offers them again: iOS never asks out of the blue.
+  const guide = useGuideState();
+  usePushRegistration(ready, userId, repo, guide === undefined ? null : guide === null);
   const answerRace = useAnswerRaceNotice().mutate;
   useNotificationRouting(ready, (id, yes) => answerRace({ id, yes }, { onError: (error) => logger.warn('answer race notice failed', error) }));
   useForegroundSync(ready, repo, userId, onActive);
@@ -110,6 +115,8 @@ export function AppEffects(): null {
   useMealQueue(signedInAndOnboarded ? userId : null);
   useSignedOutCleanup(isLoading, userId);
   useTimezoneSync(signedInAndOnboarded, profile);
+  // The guide of whoever has just signed up: opening a screen teaches it (any platform).
+  useGuideVisits();
   // The nota of each session done, stored for the feed and the weekly league (any platform).
   useScoreSync(signedInAndOnboarded, today);
   // The weather follows the athlete's city, with nothing to switch on.

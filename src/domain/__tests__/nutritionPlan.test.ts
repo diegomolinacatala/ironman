@@ -75,10 +75,11 @@ describe('fuel level and daily target', () => {
 });
 
 describe('what the athlete can eat', () => {
-  it('an allergy to «frutos secos» leaves out peanuts too, not the other way round', () => {
+  it('an allergy to «frutos secos» leaves out peanuts too, and one to peanuts leaves out tree nuts (traces)', () => {
     const left = (allergens: NutritionProfile['allergens']) => RECIPES.filter((r) => canEat(r, profile({ allergens }))).flatMap(recipeAllergens);
     expect(left(['nuts'])).not.toContain('peanuts');
-    expect(left(['peanuts'])).toContain('nuts');
+    expect(left(['peanuts'])).not.toContain('nuts');
+    expect(left(['peanuts'])).not.toContain('peanuts');
   });
 
   it('a disliked group leaves out all of it', () => {

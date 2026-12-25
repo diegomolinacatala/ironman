@@ -283,16 +283,17 @@ grant execute on function public.svc_claim_watch_delivery(uuid, text) to service
 revoke all on function public.integration_status() from public, anon;
 grant execute on function public.integration_status() to authenticated, service_role;
 
-insert into public.watch_deliveries (user_id, provider)
-select c.user_id, c.provider
+-- Off for them (new connections start on): COROS cannot delete what is sent, and they never chose it.
+insert into public.watch_deliveries (user_id, provider, enabled)
+select c.user_id, c.provider, false
 from public.integration_credentials c
 where c.provider = 'coros_mcp'
 on conflict (user_id, provider) do nothing;
 
--- They connected COROS to bring data in: they are told that workouts now go out, and how to stop it.
+-- They connected COROS to bring data in: they are told that workouts can now go out, and where to turn it on.
 insert into public.notifications (user_id, type, title, body, data)
-select c.user_id, 'plan_updated', 'Tus entrenos se envían a COROS',
-  'Tus sesiones de carrera y bici de hoy y mañana llegan solas a tu cuenta. Para apagarlo, actualiza la app y ve a Tú › Reloj.',
+select c.user_id, 'plan_updated', 'Tus entrenos, en tu COROS',
+  'Tus sesiones de carrera y bici de hoy y mañana pueden llegar solas a tu reloj. Para encenderlo, actualiza la app y ve a Tú › Reloj.',
   '{"url":"/settings/integrations"}'::jsonb
 from public.integration_credentials c
 where c.provider = 'coros_mcp' and c.state in ('connected', 'error');

@@ -9,13 +9,14 @@
 | Email y nombre (o Apple ID anónimo) | Tú, al crear la cuenta | Iniciar sesión e identificarte ante tus amigos |
 | **Foto de perfil** (opcional, reducida a una miniatura) | Tú, en *Tú* | Que te reconozcan tus amigos y quien te busque por tu @usuario. La quitas cuando quieras y se borra con tu cuenta |
 | Perfil deportivo: deportes, nivel, umbrales, disponibilidad, notas para el coach | Tú | Planificar tus entrenos |
+| Lo que cuentas en **«Sobre ti»**: para qué usas la app, cuánto quieres mejorar, días, lesiones o molestias, estudios o trabajo y su carga, horarios y costumbres | Tú, solo lo que contestes (se cambia en *Tú › Sobre ti*) | Ajustar tu plan y que el coach te conozca |
 | Entrenos planificados y realizados, carreras, imprevistos, check-in diario, nutrición | Tú, tu Claude (si lo conectas) | Tu calendario, tu carga y las propuestas de cambios |
 | Datos de salud de **Apple Salud** (entrenos, sueño, frecuencia cardiaca, respiración durante el sueño, VFC, pasos) | Apple Salud, solo con tu permiso | Marcar entrenos como hechos, estimar tu recuperación y avisarte si la noche apunta a que te estás poniendo malo |
 | Métricas de **Garmin** (sueño, VFC, respiración y pulso durante el sueño, Body Battery, actividades) | Tu clave personal de Garmin, solo si la conectas | Lo mismo que el anterior |
 | Métricas de **COROS** (sueño, VFC, pulso en reposo, recuperación, actividades) | Tu cuenta de COROS, solo si la conectas | Lo mismo que el anterior |
 | **Cada entreno de principio a fin**: pulso, ritmo, potencia, cadencia, altitud y temperatura, con sus parciales, vueltas, zonas, subidas, series de fuerza y mejores marcas | El fichero de la actividad en Garmin o en COROS (este se activa al conectar y se apaga en «Recorrido y gráficas»); de Apple Salud, solo el pulso | Enseñarte las gráficas de la sesión y compararla con las tuyas de antes. Guardamos un resumen de como mucho 360 puntos por sesión, no el fichero |
-| Horas ocupadas de tu **calendario** (inicio y fin; el título solo lo ves tú) | Calendario del iPhone, solo con tu permiso | Encontrar huecos para entrenar |
-| Tus entrenos, escritos en un calendario «RoadTo» de tu iPhone | La app, solo si lo activas | Que veas tus sesiones en tu calendario con un aviso antes |
+| Cuándo estás ocupado según tu **calendario** (inicio, fin y título, que solo ves tú), en los calendarios que elijas | Calendario del iPhone, solo con tu permiso | Encontrar huecos para entrenar |
+| Tus entrenos, escritos en un calendario «RoadTo» de tu iPhone | La app, solo si lo activas | Que veas tus sesiones en tu calendario, con un aviso antes si lo eliges |
 | Lo que le dices o escribes a tu coach (la voz se convierte en texto **en el iPhone**) | Tú | Entender lesiones, cambios de planes y preferencias, y ajustar tu plan |
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
 | Tu alimentación, si la rellenas: peso, dieta, **alergias e intolerancias**, lo que no te gusta, tu menú de la semana y tu lista de la compra | Tú | Calcular cuánto comer según lo que entrenas y proponerte recetas y menús que encajen contigo |
@@ -55,7 +56,7 @@
   - Supabase (base de datos y autenticación, servidores en la UE).
   - Apple (envío de notificaciones push).
   - **Cloudflare (Workers AI)**, solo si das tu permiso a la IA del coach: recibe un resumen de tu plan,
-    tu sueño y tus métricas, lo que le cuentas al coach y, cuando analizas una comida o importas un plan, la foto o el documento. También tu dieta y tus
+    tu sueño y tus métricas, lo que cuentas en «Sobre ti» y al coach y, cuando analizas una comida o importas un plan, la foto o el documento. También tu dieta y tus
     alergias, para que nunca te recomiende algo que no puedes tomar, y, si le preguntas por comida, tu objetivo
     del día y lo que has apuntado. Lo usa
     solo para generar la respuesta: según Cloudflare, no guarda esas entradas ni salidas y no las usa

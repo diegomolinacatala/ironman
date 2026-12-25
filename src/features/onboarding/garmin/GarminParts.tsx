@@ -1,13 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { useMetrics, useWorkouts } from '@/data/queries';
-import { addDays } from '@/domain/dates';
 import { Button, ErrorNotice, Text, TextField, space, useTheme } from '@/ui';
 
-import { importSummary, importSummaryLine } from '../connectModel';
-import { NumberedSteps, StatusLine, SuccessHero, type GuideItem } from '../GuideParts';
+import { NumberedSteps, StatusLine, type GuideItem } from '../GuideParts';
 import type { GarminConnect } from './useGarminConnect';
 
 export const GARMIN_GUIDE: readonly GuideItem[] = [
@@ -91,23 +88,6 @@ export function GarminPastePanel({ garmin, showPasteControl = false }: { garmin:
         </Pressable>
       )}
     </View>
-  );
-}
-
-/** Success: what we imported (last 28 days of wellness + activities). */
-export function GarminImported({ today, renewable, onRenew }: { today: string; renewable?: boolean; onRenew?: () => void }) {
-  const range = useMemo(() => ({ from: addDays(today, -28), to: today }), [today]);
-  const metrics = useMetrics(range);
-  const workouts = useWorkouts(range);
-  const loading = metrics.isLoading || workouts.isLoading;
-  const line = loading ? 'Mirando qué hemos traído…' : importSummaryLine(importSummary(metrics.data ?? [], workouts.data ?? []));
-  return (
-    <SuccessHero title="Garmin conectado" message={line}>
-      <Text variant="caption" color="textMuted">
-        Datos de Garmin. Garmin y Garmin Connect son marcas de Garmin Ltd.
-      </Text>
-      {renewable && onRenew ? <Button label="Usar otra clave" variant="secondary" size="sm" icon="key" onPress={onRenew} /> : null}
-    </SuccessHero>
   );
 }
 

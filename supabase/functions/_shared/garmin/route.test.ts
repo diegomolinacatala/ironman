@@ -59,6 +59,19 @@ test('trimEnds hides the surroundings of the start and of the end', () => {
   assert.deepEqual(trimEnds(points.slice(0, 30), HIDE_RADIUS_M), [], 'a track that never leaves the start shares nothing');
 });
 
+test('trimEnds: a stray first fix does not uncover the door, and coming back past it halfway is hidden too', () => {
+  const door = { lat: 39.4702, lng: -0.3699 };
+  const near = (p: { lat: number; lng: number }) => distanceM(door, p) <= HIDE_RADIUS_M;
+  const out = Array.from({ length: 200 }, (_, i) => ({ lat: door.lat + i * 0.0001, lng: door.lng }));
+  // The watch's first position is 500 m off; the next ones are at the door.
+  const stray = trimEnds([{ lat: door.lat, lng: door.lng + 0.0058 }, ...out], HIDE_RADIUS_M);
+  assert.ok(stray.length > 0 && !stray.some(near), 'the door stays inside the hole');
+  // Out, back home, out again and a finish far away.
+  const far = { lat: door.lat + 0.03, lng: door.lng };
+  const twice = trimEnds([...out, ...[...out].reverse(), ...out, far], HIDE_RADIUS_M);
+  assert.ok(twice.length > 0 && !twice.some(near), 'no stretch ends at the door');
+});
+
 test('two doors of the same square hide the same: what is left out does not say which one it was', () => {
   // Both start inside the square of 39.470..39.472 and join the same street.
   const street = Array.from({ length: 300 }, (_, i) => ({ lat: 39.473 + i * 0.0001, lng: -0.3699 }));

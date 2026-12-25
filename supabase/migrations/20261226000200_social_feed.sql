@@ -841,7 +841,7 @@ begin
 end;
 $$;
 
--- The author takes someone's reaction off their post.
+-- The author takes someone's reaction off their post, and anybody their own.
 create or replace function public.delete_post_reaction(p_event_id uuid, p_user_id uuid)
 returns jsonb
 language plpgsql
@@ -851,7 +851,7 @@ as $$
 declare
   v_me uuid := private.require_uid();
 begin
-  if private.require_event(v_me, p_event_id) <> v_me then
+  if private.require_event(v_me, p_event_id) <> v_me and p_user_id <> v_me then
     perform private.raise_error('forbidden', 'Solo puedes quitar reacciones de tus publicaciones');
   end if;
   delete from public.kudos k where k.event_id = p_event_id and k.user_id = p_user_id;

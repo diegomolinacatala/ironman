@@ -104,18 +104,25 @@ function squareOf(p: LatLng): LatLng {
   return { lat, lng: (Math.floor(p.lng / width) + 0.5) * width };
 }
 
-/** Drops the points from the start until the track is `radiusM` away from its square, and the same from the end. */
+/** Points at each end that vote for where the door is: one stray first fix must not move the hidden circle off it. */
+const END_POINTS = 9;
+
+function middle(points: readonly LatLng[]): LatLng {
+  const mid = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+  return { lat: mid(points.map((p) => p.lat)), lng: mid(points.map((p) => p.lng)) };
+}
+
+/**
+ * Drops every point within `radiusM` of the squares the track starts and ends in, also when it comes back past the
+ * door halfway. Each end counts twice, its very point and the middle of its first few: with only the first one, a fix
+ * 300 m off left the door outside the hole.
+ */
 export function trimEnds(points: readonly LatLng[], radiusM: number): LatLng[] {
   if (!points.length) return [];
-  const first = squareOf(points[0]);
-  const last = squareOf(points[points.length - 1]);
+  const doors = [points[0], middle(points.slice(0, END_POINTS)), points[points.length - 1], middle(points.slice(-END_POINTS))].map(squareOf);
   // Half a diagonal of the square: whoever starts at a corner also has `radiusM` around.
   const hidden = radiusM + (GRID_DEG * M_PER_DEG) / Math.SQRT2;
-  const from = points.findIndex((p) => distanceM(first, p) > hidden);
-  if (from < 0) return [];
-  let to = points.length - 1;
-  while (to > from && distanceM(last, points[to]) <= hidden) to -= 1;
-  return points.slice(from, to + 1);
+  return points.filter((p) => doors.every((door) => distanceM(door, p) > hidden));
 }
 
 function compact(points: readonly LatLng[]): string | null {

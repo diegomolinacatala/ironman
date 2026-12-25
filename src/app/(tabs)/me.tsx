@@ -8,7 +8,7 @@ import { AccountActions } from '@/features/account/AccountActions';
 import { ProfilePhoto } from '@/features/account/ProfilePhoto';
 import { useBuddyLook } from '@/features/buddy/buddyLook';
 import { coachTitle } from '@/features/buddy/lookModel';
-import { claudeConnectionView, calendarConnectionView } from '@/features/account/connectionsModel';
+import { claudeConnectionView, calendarConnectionView, watchValue } from '@/features/account/connectionsModel';
 import {
   appearanceValue,
   availabilityValue,
@@ -20,12 +20,16 @@ import {
   trainingPrefsValue,
 } from '@/features/account/hubModel';
 import { noteLines } from '@/features/account/coachNotesModel';
+import { showAll } from '@/features/guide/guideModel';
+import { updateGuide } from '@/features/guide/guideStore';
+import type { Phase } from '@/features/guide/lessons';
+import { useInSight } from '@/features/guide/stage';
 import { BREATHING_PATH } from '@/features/stress/breathingModel';
 import { SwitchRow } from '@/features/settings/SwitchRow';
-import { watchBrandOf, watchName } from '@/features/settings/watchBrand';
 import { setMyWhooshEnabled, useMyWhooshEnabled } from '@/features/workouts/myWhooshSetting';
 import { coachVoiceName, useCoachVoice } from '@/integrations/speech/coachVoice';
 import { useTrainingCalendar } from '@/integrations/calendar/trainingCalendar';
+import { useHealthIntegration } from '@/integrations/hooks';
 import { errorMessage } from '@/lib/logger';
 import {
   EmptyState,
@@ -48,11 +52,25 @@ interface Row {
   href: string;
 }
 
+/** What whoever has just signed up meets later, by phases (`features/guide/stage.ts`). The rest is there from the first day. */
+const LATER: Readonly<Record<string, Phase>> = {
+  Preferencias: 'fit',
+  'Sitios y tiempo': 'fit',
+  'Importar plan': 'more',
+  MyWhoosh: 'more',
+  'Rutina de la mañana': 'more',
+  Voz: 'more',
+  Aspecto: 'more',
+  Respiración: 'more',
+  Apariencia: 'more',
+};
+
 function Group({ title, rows }: { title: string; rows: readonly Row[] }) {
+  const inSight = useInSight();
   return (
     <Section title={title}>
       <List inset={54}>
-        {rows.map((row) => (
+        {rows.filter((row) => inSight(LATER[row.title] ?? 'basics')).map((row) => (
           <ListRow key={row.href} icon={row.icon} title={row.title} value={row.value} onPress={() => router.push(row.href)} />
         ))}
       </List>
@@ -102,9 +120,10 @@ export default function MeScreen() {
         <ProfilePhoto profile={me} />
       </View>
       <TrainingGroup profile={me} />
-      <ConnectionsGroup profile={me} tokens={tokens.data} />
+      <ConnectionsGroup profile={me} tokens={tokens.data} integrations={integrations.data} />
       <CoachGroup profile={me} />
       <AppGroup />
+      <ShowAll />
       <AccountActions isDemo={isDemo} />
     </Screen>
   );
@@ -130,17 +149,27 @@ function TrainingGroup({ profile }: { profile: Me }) {
   );
 }
 
-function ConnectionsGroup({ profile, tokens }: { profile: Me; tokens: ReturnType<typeof useTokens>['data'] }) {
+function ConnectionsGroup({
+  profile,
+  tokens,
+  integrations,
+}: {
+  profile: Me;
+  tokens: ReturnType<typeof useTokens>['data'];
+  integrations: ReturnType<typeof useIntegrations>['data'];
+}) {
   const calendar = useTrainingCalendar();
+  const health = useHealthIntegration();
   const myWhoosh = useMyWhooshEnabled();
+  const inSight = useInSight();
   return (
     <Section title="Conexiones">
       <List inset={54}>
-        <ListRow icon="watch" title="Reloj" value={watchName(watchBrandOf(profile))} onPress={() => router.push('/settings/integrations')} />
+        <ListRow icon="watch" title="Reloj" value={watchValue(profile, integrations, health.enabled)} onPress={() => router.push('/settings/integrations')} />
         <ListRow icon="watch" title="Esfera del reloj" onPress={() => router.push('/settings/watch-face')} />
         <ListRow icon="calendarCheck" title="Calendario" value={calendarConnectionView(calendar).status} onPress={() => router.push('/settings/calendar')} />
         <ListRow icon="link" title="Claude" value={claudeConnectionView(tokens).status} onPress={() => router.push('/settings/claude')} />
-        <SwitchRow icon="bike" title="MyWhoosh" value={myWhoosh} onChange={(on) => void setMyWhooshEnabled(on)} />
+        {inSight('more') ? <SwitchRow icon="bike" title="MyWhoosh" value={myWhoosh} onChange={(on) => void setMyWhooshEnabled(on)} /> : null}
       </List>
     </Section>
   );
@@ -174,8 +203,21 @@ function AppGroup() {
         { icon: 'appearance', title: 'Apariencia', value: appearanceValue(appearance), href: '/settings/appearance' },
         { icon: 'bell', title: 'Notificaciones', href: '/settings/notifications' },
         { icon: 'lock', title: 'Privacidad', href: '/privacy' },
+        { icon: 'book', title: 'Guía', href: '/guide' },
       ]}
     />
+  );
+}
+
+/** «Ver todo»: the rows still to come, in sight for good. */
+function ShowAll() {
+  const inSight = useInSight();
+  const hidden = Object.values(LATER).filter((phase) => !inSight(phase)).length;
+  if (hidden === 0) return null;
+  return (
+    <List inset={54}>
+      <ListRow icon="add" title="Ver todo" value={`${hidden} más`} showChevron={false} onPress={() => updateGuide(showAll)} />
+    </List>
   );
 }
 

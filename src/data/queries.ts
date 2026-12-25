@@ -3,7 +3,7 @@
  * data (never the repository or Supabase directly), so caching and
  * invalidation stay consistent.
  */
-import { onlineManager, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { onlineManager, useInfiniteQuery, useIsMutating, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
 import type {
@@ -138,9 +138,10 @@ function useInvalidate() {
 }
 
 /** Mutation helper that invalidates the given topics on success. */
-function useRepoMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>, topics: readonly ChangeTopic[]) {
+function useRepoMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>, topics: readonly ChangeTopic[], mutationKey?: readonly string[]) {
   const invalidate = useInvalidate();
   return useMutation({
+    mutationKey,
     mutationFn: fn,
     onSuccess: () => invalidate(topics),
   });
@@ -936,11 +937,13 @@ export function useIntegrations() {
   return useQuery({ queryKey: qk.integrations, queryFn: () => repo.listIntegrations(), enabled: useSignedIn() });
 }
 
+const SYNC_WATCH_KEY = ['syncWatch'] as const;
+
 export function useConnectGarmin() {
   const repo = useRepository();
   return useRepoMutation(
     ({ apiKey, expiresAt }: { apiKey: string; expiresAt: string | null }) => repo.connectGarmin(apiKey, expiresAt),
-    ['integrations', 'metrics', 'workouts'],
+    ['integrations', 'metrics', 'workouts'], SYNC_WATCH_KEY,
   );
 }
 
@@ -949,9 +952,14 @@ export function useDisconnectGarmin() {
   return useRepoMutation(() => repo.disconnectGarmin(), ['integrations']);
 }
 
+/** Garmin or COROS being read, from any screen: the sign-up waits for the first read, started in their guide. */
+export function useIsSyncingWatch(): boolean {
+  return useIsMutating({ mutationKey: SYNC_WATCH_KEY }) > 0;
+}
+
 export function useSyncGarmin() {
   const repo = useRepository();
-  return useRepoMutation(() => repo.syncGarmin(), ['integrations', 'metrics', 'workouts', 'feed']);
+  return useRepoMutation(() => repo.syncGarmin(), ['integrations', 'metrics', 'workouts', 'feed'], SYNC_WATCH_KEY);
 }
 
 /** Returns the COROS authorization URL (empty in demo mode, where the connection is simulated). */
@@ -967,7 +975,7 @@ export function useDisconnectCoros() {
 
 export function useSyncCoros() {
   const repo = useRepository();
-  return useRepoMutation(() => repo.syncCoros(), ['integrations', 'metrics', 'workouts', 'feed']);
+  return useRepoMutation(() => repo.syncCoros(), ['integrations', 'metrics', 'workouts', 'feed'], SYNC_WATCH_KEY);
 }
 
 // ---------------------------------------------------------------------------

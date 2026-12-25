@@ -145,6 +145,7 @@ Bell at the right. Then, in order:
    the menu → `/nutrition`. Numbers only, never red, never «te has pasado».
 No coach bar: the figure is the way to the coach. With a second city, the header has one more `callout` line with
 the city that counts now and a chevron: tap = choose the other one.
+With nothing in 4, for five days after signing up the floating coach may say one thing (§8): never two things asking at once.
 No folds, no nudges outside 4. Offline and Garmin notices are one `caption` line under the header.
 
 ### Morning check-in (`/morning`)
@@ -153,6 +154,11 @@ a signal. «Sueño» and «Piernas»: five-segment selectors with the chosen wor
 habits as chips that toggle on (off = no). Button «Listo» pinned at the bottom, enabled from the start.
 Saving swaps the content (one 160 ms fade) for the result: ring, one word, one sentence, the day's session as
 `SessionHero`, and «Empezar el día». The report fills its line when it arrives; nobody waits for it.
+
+### Onboarding
+Five steps with a segmented bar on top, which moves with every answer, and one pinned button. Everything is a tap except
+the name. «¿Qué conectamos?» is one list, all off: three buttons for the watch and a switch each for the rest. Its second lines say what each one is for, the one place
+where a row may (App Review asks for the reason next to the switch).
 
 ### Before an important race (`/mindset`)
 Full screen, opens by itself from the day before until it is done. One thing per screen: breathing, what you trained, what went
@@ -209,7 +215,9 @@ lines). Tap a chart → `/stats/[section]` with the detail. Below, a `List`: Nut
 
 ### Tú
 iOS Settings: name, photo and username (tap = choose or remove the photo), then `List`s with every row visible and its value at the right. No folds, no
-subtitles. «Qué se publica en Juntos» is in Perfil y zonas: one chip per sport. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta.
+subtitles. «Qué se publica en Juntos» is in Perfil y zonas: one chip per sport. Groups: Entrenamiento, Conexiones, Coach, App, Cuenta. In a new account the rows of the later phases are
+behind «Ver todo» for up to two days (`features/guide/stage.ts`): too much at once was the first thing people
+noticed. Guía is the index: titles only, except a gesture, which no screen explains.
 
 ### Coach
 A chat. Messages, composer (camera for a meal, mic), nothing else. Empty: the coach big, waving, «Hola, soy el coach
@@ -226,9 +234,13 @@ Every screen must be reachable. Avisos (`/notifications`) is the inbox: things t
 over every signed-in screen except onboarding, `/talk`, settings, forms (it covered their pickers), Juntos and `/post` (it covered the buttons of each card and comment). Big head, small body, dressed for the next session
 of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-piece for her; helmet and shades, headband, dumbbell; hoodie, mug and closed eyes on rest days). Tap =
 `/talk`. It rests at the bottom right, above the tab bar, which it never covers. Drag = move, it rests on the nearest side; past an
-edge = pushed aside, a tap brings it back. It is never closed. On Hoy it says one short line now and then in an ink bubble
+edge = pushed aside, a tap brings it back. It is never closed. After the first five days, on Hoy it says one short line now and then in an ink bubble
 (`accent` with `onAccent` text, `bodyStrong`), closed with a tap. Tú › Aspecto (saved on the device): name («el coach» / «la coach» without one), man or woman, skin, a
 hairstyle of that body, hair colour, and the clothes, accessories and colours of each kit (`lookModel.ts`). iOS sheets cover it while open.
+For five days after signing up it speaks on Hoy (`CoachBubble.tsx`): a `surface` bubble with a hairline, the colour of
+what the coach says in the chat, that hangs from the figure, opens towards the free side and starts in the free space
+over the tabs. One sentence and one button, or one question with its chips, and a cross. Pushed aside, it says nothing.
+Here a sentence may explain a function: it is the one place, and it goes away for good once read.
 
 ## 9. Light, dark, accessibility
 

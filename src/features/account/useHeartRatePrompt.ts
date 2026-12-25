@@ -1,5 +1,5 @@
 import { router, usePathname } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { useProfile } from '@/data/queries';
@@ -8,6 +8,7 @@ import type { ISODate } from '@/domain/types';
 import { nextQuestion, startContext } from '@/features/context/interviewModel';
 import { isTabPath } from '@/features/social/notificationModel';
 import { usePendingFlags } from '@/features/today/pendingFlags';
+import { claimEntry, useEntry } from '@/lib/entry';
 
 export const HEART_RATE_ROUTE = '/heart-rate';
 const HOME_PATH = '/today';
@@ -29,7 +30,7 @@ export function useHeartRatePrompt({ today, ready, busy }: { today: ISODate; rea
   const { data: profile, isSuccess, isFetching } = useProfile();
   const flags = usePendingFlags();
   const pathname = usePathname();
-  const [entry, setEntry] = useState(0);
+  const entry = useEntry();
   const { id, onboardedAt, visibility, shareHeartRate, athleteContext, sports } = profile ?? {};
   const unanswered = Boolean(onboardedAt) && visibility === 'full' && shareHeartRate === undefined && nextQuestion(startContext(athleteContext), sports ?? [], true) === null;
   const due =
@@ -44,7 +45,8 @@ export function useHeartRatePrompt({ today, ready, busy }: { today: ISODate; rea
     if (!due || !onboardedAt) return undefined;
     const timer = setTimeout(() => {
       // Hoy may be mounted twice: the first one opens it.
-      if (taken || Date.now() - Date.parse(onboardedAt) < SIGN_UP_MS) return;
+      // One thing per entry (`lib/entry`): whatever opened first keeps it.
+      if (taken || Date.now() - Date.parse(onboardedAt) < SIGN_UP_MS || !claimEntry()) return;
       taken = true;
       router.push(HEART_RATE_ROUTE);
     }, OPEN_DELAY_MS);
@@ -58,7 +60,6 @@ export function useHeartRatePrompt({ today, ready, busy }: { today: ISODate; rea
       if (state !== 'active' || !left) return;
       left = false;
       taken = false;
-      setEntry((n) => n + 1);
     });
     return () => sub.remove();
   }, []);

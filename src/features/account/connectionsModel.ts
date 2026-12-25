@@ -2,12 +2,15 @@
  * Tú › Conexiones: one calm line per connection with its live status and the
  * one-tap fix (pure view models).
  */
-import type { PersonalToken } from '@/domain/types';
+import { garminStatusOf, isGarminLinked } from '@/domain/garminSync';
+import type { IntegrationStatus, PersonalToken, Profile } from '@/domain/types';
 
 import { alarmLabel } from '../onboarding/calendarModel';
 import { latestUsedClaudeToken } from '../onboarding/connectModel';
+import { isCorosDirectConnected } from '../settings/corosDirectModel';
 import { formatRelativeTime } from '../settings/format';
 import type { StatusTone } from '../settings/garminModel';
+import { watchBrandOf } from '../settings/watchBrand';
 
 export type ConnectionAction = { kind: 'sync' | 'open'; label: string } | null;
 
@@ -19,6 +22,18 @@ export interface ConnectionView {
 }
 
 const OPEN = (label: string): ConnectionAction => ({ kind: 'open', label });
+
+/** Tú › Reloj: where the watch data really comes from, not the brand chosen. */
+export function watchValue(
+  profile: Pick<Profile, 'watchBrand'>,
+  integrations: readonly IntegrationStatus[] | undefined,
+  healthEnabled: boolean,
+): string {
+  if (isGarminLinked(garminStatusOf(integrations))) return 'Garmin';
+  if (isCorosDirectConnected(integrations)) return 'COROS';
+  if (healthEnabled) return watchBrandOf(profile) === 'coros' ? 'COROS' : 'Apple Salud';
+  return 'Sin conectar';
+}
 
 export function claudeConnectionView(tokens: readonly PersonalToken[] | undefined, now: Date = new Date()): ConnectionView {
   const used = latestUsedClaudeToken(tokens ?? []);

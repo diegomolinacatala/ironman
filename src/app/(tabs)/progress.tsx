@@ -6,6 +6,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
+import { useInSight, useNewcomer } from '@/features/guide/stage';
 import { nutritionFigure, weekFigure, weekPlannedText } from '@/features/progress/progressFigures';
 import { ChartBlock } from '@/features/progress/ChartBlock';
 import { ChartEmpty } from '@/features/progress/ChartEmpty';
@@ -52,6 +53,8 @@ export default function ProgressScreen() {
   const params = useLocalSearchParams<{ view?: string }>();
   const view: ProgressView = params.view === 'stats' ? 'stats' : 'trend';
   const today = useToday();
+  const inSight = useInSight();
+  const newcomer = useNewcomer();
   const data = useProgressData(today);
   const bottomPadding = useTabBottomPadding();
   const zoneSnooze = useZoneReviewSnooze(today);
@@ -77,7 +80,7 @@ export default function ProgressScreen() {
       onRefresh={data.refetch}
       refreshing={data.isRefetching}
       contentStyle={{ paddingBottom: bottomPadding }}>
-      <ProgressViewSwitch value={view} />
+      {view === 'stats' || inSight('fit') ? <ProgressViewSwitch value={view} /> : null}
       {view === 'stats' ? <StatsView today={today} /> : null}
       {view === 'stats' ? null : (
         <>
@@ -108,7 +111,7 @@ export default function ProgressScreen() {
               onPress={open('form')}>
               <FormChart series={data.pmc} race={data.race} />
             </ChartBlock>
-          ) : data.pmc ? (
+          ) : data.pmc && !newcomer ? (
             <ChartEmpty title="Forma" message="Sin carga registrada todavía." />
           ) : null}
 
@@ -120,14 +123,16 @@ export default function ProgressScreen() {
               onPress={open('recovery')}>
               <RecoveryLines series={recovery} />
             </ChartBlock>
-          ) : data.recovery ? (
+          ) : data.recovery && !newcomer ? (
             <ChartEmpty title="Recuperación" message="Conecta tu reloj para ver VFC, pulso y sueño." />
           ) : null}
 
-          <List>
-            <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
-            <ListRow title="Hábitos" value={habitsCount > 0 ? String(habitsCount) : undefined} onPress={open('habits')} />
-          </List>
+          {inSight('more') ? (
+            <List>
+              <ListRow title="Nutrición" value={nutritionFigure(data.nutrition) ?? undefined} onPress={() => router.push('/nutrition')} />
+              <ListRow title="Hábitos" value={habitsCount > 0 ? String(habitsCount) : undefined} onPress={open('habits')} />
+            </List>
+          ) : null}
         </>
       )}
     </Screen>

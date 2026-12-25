@@ -81,8 +81,9 @@ export type Restrictions = Pick<NutritionProfile, 'diet' | 'allergens' | 'dislik
 
 /** Diet, allergies and tastes against one food: the same filter for a recipe and for what is eaten on the move. */
 export function canEatFood(food: Food, profile: Restrictions): boolean {
-  // Labels tell them apart, people do not: whoever marks «Frutos secos» may well mean peanuts too.
-  const avoid = profile.allergens.includes('nuts') ? [...profile.allergens, 'peanuts'] : profile.allergens;
+  // Labels tell them apart, people do not: whoever marks «Frutos secos» may well mean peanuts too. And they are packed
+  // side by side, so «Cacahuetes» alone keeps tree nuts away as well (traces).
+  const avoid = profile.allergens.some((a) => a === 'nuts' || a === 'peanuts') ? [...profile.allergens, 'nuts', 'peanuts'] : profile.allergens;
   return (
     !DIET_EXCLUDES[profile.diet].includes(food.origin) &&
     !food.allergens.some((a) => avoid.includes(a)) &&

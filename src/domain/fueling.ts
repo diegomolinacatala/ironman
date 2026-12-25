@@ -210,7 +210,7 @@ function pieceFor(sport: Sport, effort: Effort, profile: Eater | null): FuelFood
 function brandWithout(profile: Eater | null): string | null {
   const allergens = profile?.allergens ?? [];
   // Peanuts go with nuts, as in `canEatFood`.
-  const avoid = allergens.includes('nuts') ? [...new Set([...allergens, 'peanuts' as const])] : allergens;
+  const avoid = allergens.some((a) => a === 'nuts' || a === 'peanuts') ? [...new Set([...allergens, 'nuts' as const, 'peanuts' as const])] : allergens;
   const names = avoid.map((a) => allergenLabel(a).toLowerCase());
   const last = names.pop();
   if (!last) return null;

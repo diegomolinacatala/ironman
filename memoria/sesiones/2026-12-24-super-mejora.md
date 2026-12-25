@@ -24,7 +24,7 @@ Pedida por David antes del lanzamiento. Nueve piezas hechas por separado, cada u
 - La actividad enseña también el RPE y las sensaciones a los amigos con «todo»: está en la política.
 - Al entrar se abre una sola cosa: «Sobre ti», informe, ranking del lunes, mentalización y, la última, la pregunta del pulso.
 
-**Orden de despliegue (Diego).** Migraciones `20261226*` en orden; funciones `garmin coros watch-workouts mcp races push-dispatch routes watch-face`; web pública; app el mismo día; al final `select private.schedule_race_jobs();`.
+**Orden de despliegue (Diego).** Corregido el 25-12 ([[2026-12-25-union-y-mesa-de-revision]]): `npm run deploy:backend` (todas las migraciones pendientes, también `20261223*` y `20261224000100`, y todas las funciones, porque cambia código compartido de `coach`, `meal`, `weather` y `planning`); web pública; app el mismo día; y, cuando el equipo ya tenga la versión nueva, `select private.schedule_race_jobs();`.
 
 **Revisión del conjunto.** Tres revisores independientes que no habían visto las piezas: servidor y privacidad, pantallas y datos, y pérdidas al unir. Aprueban los tres (dos, en la segunda ronda). Lo que encontraron y se corrigió:
 

@@ -70,7 +70,7 @@ function RecipeDetail({ recipe, date, slot, portion: initial }: { recipe: Recipe
         future ? undefined : (
           <View style={styles.footer}>
             {error ? <ErrorNotice message={error} /> : null}
-            <Button label="Comido" size="lg" fullWidth loading={saving} onPress={() => void onEat()} />
+            <Button label="Comido" size="lg" fullWidth loading={saving} disabled={query.data === undefined} onPress={() => void onEat()} />
           </View>
         )
       }>

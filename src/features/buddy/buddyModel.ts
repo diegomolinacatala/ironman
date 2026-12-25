@@ -4,6 +4,8 @@
  */
 import type { Sport, Workout } from '@/domain/types';
 
+/** v2 (2026-12-24): everyone starts once from the new corner, above the tab bar. */
+export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v2';
 export const BUDDY_SIZE = 64;
 export const BUDDY_MARGIN = 8;
 /** Part of the bubble that stays on screen when it is pushed aside (enough to peek with one eye). */
@@ -58,6 +60,14 @@ export function placeToPoint(place: BuddyPlace, bounds: BuddyBounds): Point {
   const left = place.tucked ? BUDDY_PEEK - BUDDY_SIZE : BUDDY_MARGIN;
   const right = place.tucked ? bounds.width - BUDDY_PEEK : bounds.width - BUDDY_SIZE - BUDDY_MARGIN;
   return { x: place.side === 'left' ? left : right, y: min + clamp(place.y, 0, 1) * (max - min) };
+}
+
+/** The bubble never goes lower than this under the figure, so its tail always points at it. */
+const BUBBLE_DROP = 48;
+
+/** How far under the figure the coach's bubble starts when it grows upwards: the free space over the tabs, to cover less of Hoy. */
+export function bubbleDrop(place: BuddyPlace, bounds: BuddyBounds): number {
+  return clamp(yRange(bounds).max - placeToPoint(place, bounds).y, 0, BUBBLE_DROP);
 }
 
 /**

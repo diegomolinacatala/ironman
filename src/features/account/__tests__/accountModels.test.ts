@@ -1,12 +1,13 @@
 import { describe, expect, test } from '@jest/globals';
 
-import type { Availability, PersonalToken } from '@/domain/types';
+import type { Availability, IntegrationStatus, PersonalToken } from '@/domain/types';
 
 import { addNote, editNote, joinNoteLines, noteError, noteLines, removeNote } from '../coachNotesModel';
 import {
   calendarConnectionView,
   calendarFeedConnectionView,
   claudeConnectionView,
+  watchValue,
 } from '../connectionsModel';
 import { appearanceValue, availabilityValue, contextValue, morningValue, placesValue, profileValue, trainingPrefsValue } from '../hubModel';
 
@@ -48,6 +49,15 @@ describe('connections', () => {
     expect(claudeConnectionView([token], NOW)).toMatchObject({ status: 'Conectado', detail: 'Último uso hace 30 min', action: null });
     expect(claudeConnectionView([{ ...token, lastUsedAt: null }], NOW)).toMatchObject({ status: 'Sin conectar', action: { label: 'Conectar' } });
     expect(claudeConnectionView(undefined, NOW).status).toBe('Sin conectar');
+  });
+
+  test('watch: where the data really comes from, not the brand chosen', () => {
+    const linked = (provider: string) => [{ provider, state: 'connected' }] as unknown as IntegrationStatus[];
+    expect(watchValue({ watchBrand: 'garmin' }, [], false)).toBe('Sin conectar');
+    expect(watchValue({ watchBrand: 'garmin' }, undefined, true)).toBe('Apple Salud');
+    expect(watchValue({ watchBrand: 'coros' }, [], true)).toBe('COROS');
+    expect(watchValue({ watchBrand: 'garmin' }, linked('garmin_personal'), false)).toBe('Garmin');
+    expect(watchValue({ watchBrand: 'coros' }, linked('coros_mcp'), false)).toBe('COROS');
   });
 
   test('training calendar', () => {

@@ -19,6 +19,12 @@ describe('cheerFor', () => {
     expect(say({ workouts: [hard], takeItEasy: true })).toBeNull();
   });
 
+  test('injured, ill or with symptoms it says nothing, not even on race day; a red day alone keeps the race lines', () => {
+    expect(say({ race: race(TODAY), takeItEasy: true, unwell: true })).toBeNull();
+    expect(say({ race: race(addDays(TODAY, 1)), takeItEasy: true, unwell: true })).toBeNull();
+    expect(say({ race: race(TODAY), takeItEasy: true })?.key).toMatch(/^race:/);
+  });
+
   test('congratulates a session done as planned, not one without data or cut short', () => {
     expect(say({ workouts: [done({ durationMin: 60, rpe: 4 }), hard] })?.key).toBe('great:d');
     expect(say({ workouts: [done({ durationMin: 60 })] })).toBeNull();

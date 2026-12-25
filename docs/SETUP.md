@@ -301,7 +301,7 @@ ejecución y lo arreglo.
 
 ### 8b. Amigos con COROS (en vez de Garmin)
 
-> Desde la v4 el onboarding pregunta **"Tu reloj: Garmin o COROS"** y guía cada paso; la guía completa
+> En el alta, **Reloj** conecta Apple Salud, valga para la marca que valga; la guía completa
 > está en la app en **Tú → Conexiones → COROS → Guía paso a paso**. COROS no da una clave personal como
 > Garmin, así que usamos dos caminos gratuitos que se complementan.
 >

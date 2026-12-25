@@ -18,8 +18,6 @@ import type {
 import { firstError, raceDraftSchema } from '@/domain/validation';
 import { applyAnswer, startContext } from '@/features/context/interviewModel';
 
-export const DEFAULT_SPORTS: readonly TrainableSport[] = ['swim', 'bike', 'run'];
-
 export interface GoalRaceInput {
   name: string;
   /** '' until picked. */
@@ -57,12 +55,14 @@ export function nextRace(races: readonly Race[], today: ISODate): Race | null {
 
 export function initialGoal(profile: Profile | null | undefined, races: readonly Race[], today: ISODate): GoalInput {
   const race = nextRace(races, today);
+  // Until this step is answered the profile only has the default sports, which nobody chose.
+  const chosen = Boolean(profile?.athleteContext?.purpose || race);
   return {
     purpose: profile?.athleteContext?.purpose ?? (race ? 'race' : null),
     race: race ? { name: race.name, date: race.date, distance: race.distance } : EMPTY_RACE,
     raceId: race?.id ?? null,
     priority: race?.priority ?? 'A',
-    sports: profile?.sports?.length ? [...profile.sports] : [...DEFAULT_SPORTS],
+    sports: chosen ? [...(profile?.sports ?? [])] : [],
   };
 }
 

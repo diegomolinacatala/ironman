@@ -12,6 +12,8 @@ import { LEAGUE } from './score';
 export interface GlossaryEntry {
   title: string;
   text: string;
+  /** Where the figures come from, under the text: health and nutrition advice cites its source (App Review 1.4.1). */
+  source?: string;
 }
 
 export const GLOSSARY = {
@@ -145,6 +147,7 @@ export const GLOSSARY = {
   dayTarget: {
     title: 'Objetivo del día',
     text: 'Es una horquilla de lo que conviene comer ese día, según tu peso y lo que entrenas: los días largos piden más hidratos. Comer lo suficiente ayuda a rendir y a recuperarte. Es una guía para adultos sanos, no una dieta para adelgazar.',
+    source: 'Fuente: «Nutrition and Athletic Performance», posición conjunta del ACSM, la Academy of Nutrition and Dietetics y Dietitians of Canada (2016).',
   },
   macros: {
     title: 'Hidratos, proteína y grasa',
@@ -153,14 +156,17 @@ export const GLOSSARY = {
   carbLoading: {
     title: 'Carga de hidratos',
     text: 'Es comer más hidratos de lo normal uno o dos días antes de una carrera larga, para salir con las reservas de los músculos llenas. Solo tiene sentido en esfuerzos de más de hora y media, y conviene ensayarla antes. Es una guía para adultos sanos: si tienes diabetes, háblalo con tu médico.',
+    source: 'Fuente: «Nutrition and Athletic Performance», posición conjunta del ACSM, la Academy of Nutrition and Dietetics y Dietitians of Canada (2016).',
   },
   carbsPerHour: {
     title: 'Hidratos por hora (g/h)',
     text: 'Son los gramos de hidratos que conviene tomar en cada hora de esfuerzo; un gel suele llevar unos 25. Hasta una hora suele bastar con agua; en los entrenos largos evitan que te quedes sin energía, y conviene ensayarlos. Es una guía para adultos sanos: si tienes diabetes, sigue la pauta de tu médico.',
+    source: 'Fuentes: «Nutrition and Athletic Performance», posición conjunta del ACSM, la Academy of Nutrition and Dietetics y Dietitians of Canada (2016); Jeukendrup, «A step towards personalized sports nutrition: carbohydrate intake during exercise», Sports Medicine (2014).',
   },
   sodium: {
     title: 'Sodio',
     text: 'Es un mineral de la sal, y lo pierdes al sudar. Conviene reponerlo en esfuerzos largos, a partir de hora y media si son exigentes, y antes si hace calor o sudas mucho; en los cortos no hace falta. No te protege si bebes agua de más, que también es peligroso, y si te han pedido comer con poca sal, pregunta a tu médico.',
+    source: 'Fuente: «Nutrition and Athletic Performance», posición conjunta del ACSM, la Academy of Nutrition and Dietetics y Dietitians of Canada (2016).',
   },
 
   // Watch data of one activity: also read on a friend's, so nothing says «tu»

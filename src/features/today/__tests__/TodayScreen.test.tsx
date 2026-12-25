@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/today';
 import { completeKey, enqueueOffline, removeOfflineKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
 import { listenFlushRequests } from '@/data/offline/useOfflineSync';
+import { useFlag } from '@/features/guide/quiet';
 import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
 import type { NutritionProfile, Race, Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import type { WeatherForecast, WeatherHour } from '@/domain/weather';
@@ -71,9 +72,15 @@ jest.mock('@/features/workouts/coachAdapters', () => ({
 const mockMorningRitual = jest.fn();
 jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (input: unknown) => mockMorningRitual(input) }));
 // The questions of «Sobre ti» open by themselves too: covered in context/__tests__/contextPrompt.test.tsx.
-jest.mock('@/features/context/useContextPrompt', () => ({ useContextPrompt: () => undefined }));
+jest.mock('@/features/context/useContextPrompt', () => ({ useContextPrompt: () => false }));
 // And the question about the heart rate: account/__tests__/heartRatePrompt.test.tsx.
 jest.mock('@/features/account/useHeartRatePrompt', () => ({ useHeartRatePrompt: () => undefined }));
+jest.mock('@/features/guide/guideStore', () => ({ useGuideState: () => null }));
+jest.mock('@/features/buddy/CoachSays', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { CoachOnTop: () => <Text>coach encima</Text> };
+});
+jest.mock('@/features/guide/stage', () => ({ useNewcomer: () => false }));
 // Monday's podium opens by itself from Hoy: covered in social/__tests__/mondayRanking.test.tsx.
 jest.mock('@/features/social/LeagueSection', () => ({ useMondayRanking: () => undefined }));
 // So does the mental preparation of a race: covered in races/__tests__/mindset.test.tsx.
@@ -109,6 +116,7 @@ function data(overrides: Partial<TodayData> = {}): TodayData {
     racesReady: true,
     phase: null,
     checkinDone: false,
+    lastCheckin: '2026-10-24',
     checkinsReady: true,
     unread: 0,
     isLoading: false,
@@ -423,6 +431,21 @@ describe('Hoy', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/notifications');
   });
 
+  test('the floating coach may speak only when nothing is pending', async () => {
+    const { result } = await renderHook(() => useFlag('quiet'));
+    const { rerender } = await render(<TodayScreen />);
+    expect(result.current).toBe(false);
+    mockPending = [{ kind: 'relief', key: 'relief' }];
+    await rerender(<TodayScreen />);
+    expect(result.current).toBe(true);
+    // Two sessions fill Hoy: its bubble would cover the second one, so it speaks on top of them.
+    mockPending = [];
+    mockData = data({ todayWorkouts: [makeWorkout({ id: 'a' }), makeWorkout({ id: 'b' })] });
+    await rerender(<TodayScreen />);
+    expect(result.current).toBe(true);
+    expect(screen.getByText('coach encima')).toBeTruthy();
+  });
+
   test('shows an error with retry', async () => {
     const refresh = jest.fn(async () => undefined);
     mockData = data({ error: new Error('Sin conexión'), refresh });
@@ -435,7 +458,7 @@ describe('Hoy', () => {
   test('asks the morning ritual to open once the check-in is known', async () => {
     mockData = data({ checkinDone: false, checkinsReady: true });
     await render(<TodayScreen />);
-    expect(mockMorningRitual).toHaveBeenCalledWith({ today: '2026-10-25', ready: true, checkinDone: false });
+    expect(mockMorningRitual).toHaveBeenCalledWith({ today: '2026-10-25', ready: true, checkinDone: false, lastCheckin: '2026-10-24', newHere: false });
   });
 
   test('race countdown opens the races list', async () => {

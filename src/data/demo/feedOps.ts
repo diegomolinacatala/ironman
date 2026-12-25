@@ -279,7 +279,7 @@ export function postReactionIn(db: DemoDb, me: UUID, eventId: UUID, reaction: Fe
 
 /** Mirrors `delete_post_reaction`. */
 export function dropReactionIn(db: DemoDb, me: UUID, eventId: UUID, userId: UUID): DemoDb {
-  if (requirePost(db, me, eventId).actorId !== me) throw new RepositoryError('forbidden', 'Solo puedes quitar reacciones de tus publicaciones.');
+  if (requirePost(db, me, eventId).actorId !== me && userId !== me) throw new RepositoryError('forbidden', 'Solo puedes quitar reacciones de tus publicaciones.');
   return withoutUnusedInstants({ ...db, kudos: db.kudos.filter((k) => k.eventId !== eventId || k.userId !== userId) });
 }
 

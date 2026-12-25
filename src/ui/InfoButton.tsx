@@ -44,6 +44,11 @@ export function InfoButton({ term }: { term: TermId }) {
       {sheet.value ? (
         <Sheet visible={sheet.visible} onClose={sheet.close} title={sheet.value.title}>
           <Text>{sheet.value.text}</Text>
+          {sheet.value.source ? (
+            <Text variant="caption" color="textMuted">
+              {sheet.value.source}
+            </Text>
+          ) : null}
         </Sheet>
       ) : null}
     </>
