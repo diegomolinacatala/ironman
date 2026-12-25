@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useEffect, useState, type Ref } from 'react';
+import { Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import type { TermId } from '@/domain/glossary';
 
 import { haptics } from './haptics';
 import { Icon } from './Icon';
+import { InfoButton } from './InfoButton';
+import { Row } from './Layout';
 import { timing } from './motion';
 import { Text } from './Text';
 import { readableTextOn } from './color';
@@ -12,11 +16,18 @@ import { complianceColor, continuous, fonts, radius, space, useTheme } from './t
 const SEGMENT_PAD = 3;
 
 /** Sentence-case label above a form control (not an uppercase overline). */
-function FieldLabel({ children }: { children: string }) {
-  return (
+function FieldLabel({ children, info }: { children: string; info?: TermId }) {
+  const label = (
     <Text variant="caption" color="textMuted" style={styles.label}>
       {children}
     </Text>
+  );
+  if (!info) return label;
+  return (
+    <Row gap="xs">
+      {label}
+      <InfoButton term={info} />
+    </Row>
   );
 }
 
@@ -24,14 +35,17 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label?: string;
   hint?: string;
   error?: string | null;
+  /** Technical word of the label: adds its «i» (§5). */
+  info?: TermId;
+  ref?: Ref<TextInputInstance>;
 }
 
-export function TextField({ label, hint, error, multiline, onFocus, onBlur, accessibilityLabel, ...rest }: TextFieldProps) {
+export function TextField({ label, hint, error, info, multiline, onFocus, onBlur, accessibilityLabel, ...rest }: TextFieldProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      {label ? <FieldLabel>{label}</FieldLabel> : null}
+      {label ? <FieldLabel info={info}>{label}</FieldLabel> : null}
       <TextInput
         placeholderTextColor={colors.textFaint}
         selectionColor={colors.accentInk}
@@ -220,7 +234,7 @@ export function ScorePicker({ label, value, onChange, ends, inverted = false }: 
 
 const styles = StyleSheet.create({
   field: { gap: space.xs + 2 },
-  label: { fontFamily: fonts.bodySemibold },
+  label: { fontFamily: fonts.bodySemibold, flexShrink: 1 },
   input: {
     minHeight: 48,
     borderRadius: radius.md,

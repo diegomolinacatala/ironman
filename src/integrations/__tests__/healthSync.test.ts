@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { MetricsDraft, Workout } from '@/domain/types';
+import type { ActivityHeart, MetricsDraft, Workout } from '@/domain/types';
 
 import { emptyHealthResult } from '../health/result';
 import { getHealthSources, setHealthEnabled } from '../health/state';
@@ -21,6 +21,8 @@ const mockQueryStats = jest.fn(async (..._args: unknown[]) => [
   { startDate: new Date(), averageQuantity: { quantity: 48, unit: 'count/min' }, sumQuantity: { quantity: 8000, unit: 'count' } },
 ]);
 
+const mockWorkoutSamples = jest.fn((): unknown[] => []);
+const mockHeartSamples = jest.fn(async (..._args: unknown[]): Promise<unknown[]> => []);
 const mockQuerySleep = jest.fn(async (..._args: unknown[]): Promise<unknown[]> => []);
 /** One statistics query per night and type: heart rate 52, breathing 14,6 during sleep. */
 const mockNightStat = jest.fn(async (identifier: string, ..._rest: unknown[]) => ({
@@ -34,7 +36,8 @@ jest.mock('@kingstinct/react-native-healthkit', () => ({
   queryStatisticsCollectionForQuantity: (...args: unknown[]) => mockQueryStats(...args),
   queryStatisticsForQuantity: (identifier: string, ...rest: unknown[]) => mockNightStat(identifier, ...rest),
   queryCategorySamples: (...args: unknown[]) => mockQuerySleep(...args),
-  queryWorkoutSamples: async () => [],
+  queryWorkoutSamples: async () => mockWorkoutSamples(),
+  queryQuantitySamples: (...args: unknown[]) => mockHeartSamples(...args),
 }));
 
 const ANA = 'user-ana';
@@ -119,6 +122,40 @@ describe('syncHealth', () => {
     const options = mockNightStat.mock.calls[0]?.[2] as { filter: { date: { startDate: Date; endDate: Date } }; unit: string };
     expect(options.filter.date).toEqual({ startDate: start, endDate: end });
     expect(options.unit).toBe('count/min');
+  });
+
+  test('reads the pulse along the sessions that came from Salud, from the app that wrote them, and only once', async () => {
+    await setHealthEnabled(ANA, true);
+    const end = new Date();
+    const start = new Date(end.getTime() - 40 * 60_000);
+    const stat = { averageQuantity: { quantity: 140 }, maximumQuantity: { quantity: 171 } };
+    const activity = (uuid: string) => ({
+      toJSON: () => ({ uuid, workoutActivityType: 37, startDate: start, endDate: end, duration: { quantity: 2400, unit: 's' }, sourceRevision: { source: { name: 'Reloj' } } }),
+      getStatistic: async () => stat,
+      dispose: () => undefined,
+    });
+    mockWorkoutSamples.mockReturnValueOnce([activity('HK-1'), activity('HK-2'), activity('HK-3')]);
+    const reading = (s: number, bpm: number, name: string) => ({ startDate: new Date(start.getTime() + s * 1000), quantity: bpm, sourceRevision: { source: { name } } });
+    // A strap written by another app does not mix with the readings of the watch.
+    mockHeartSamples.mockResolvedValue([...Array.from({ length: 80 }, (_, i) => reading(i * 30, 120 + (i % 2) * 20, 'Reloj')), reading(5, 60, 'Otra')]);
+    const done = (id: string, externalId: string, over: object = {}) =>
+      ({ id, date: '2026-12-01', sport: 'run', status: 'completed', durationMin: 40, startTime: null, completed: { source: 'healthkit', externalId, durationMin: 40, ...over } }) as unknown as Workout;
+    const saveWorkoutHeart = jest.fn(async (..._args: unknown[]) => undefined);
+    const { repo } = fakeRepo([ANA]);
+    Object.assign(repo, {
+      listWorkouts: async () => [done('w1', 'HK-1'), done('w2', 'HK-2', { streamsAt: '2026-12-01T10:00:00Z' }), done('w3', 'HK-3', { source: 'garmin' })],
+      getMyProfile: async () => ({ thresholds: { lthr: 170 } }),
+      listIntegrations: async () => [],
+      saveWorkoutHeart,
+    });
+    await syncHealth(repo, { days: 1 });
+    expect(mockHeartSamples).toHaveBeenCalledTimes(1);
+    expect(mockHeartSamples.mock.calls[0]?.[1]).toMatchObject({ unit: 'count/min', filter: { date: { startDate: start, endDate: end } } });
+    expect(saveWorkoutHeart).toHaveBeenCalledTimes(1);
+    const [id, stepS, heart] = saveWorkoutHeart.mock.calls[0] as [string, number, ActivityHeart];
+    expect([id, heart.min, heart.max, heart.avg]).toEqual(['w1', 120, 140, 130]);
+    expect(stepS * heart.bpm.length).toBeGreaterThanOrEqual(79 * 30);
+    expect(heart.zones?.seconds.reduce((a, b) => a + b, 0)).toBeGreaterThan(2000);
   });
 
   test('never writes when the account changed while HealthKit was being read', async () => {

@@ -8,6 +8,7 @@ import {
   cardTargetCaption,
   completedSourceLabel,
   easierMessage,
+  keyTarget,
   mainTargetTile,
   needsHrHint,
   planVsRealRows,
@@ -23,6 +24,28 @@ const STEPS: WorkoutStep[] = [
 ];
 const FULL: Thresholds = { lthr: 170, runThresholdPaceSecPerKm: 270 };
 const series = makeWorkout({ title: 'Series', intensity: 'threshold', durationMin: 60, steps: STEPS });
+
+describe('key figure over the step graph', () => {
+  const run = (work: Partial<WorkoutStep>) =>
+    makeWorkout({ sport: 'run', intensity: 'endurance', steps: [{ kind: 'warmup', durationMin: 15 }, { kind: 'work', durationMin: 40, ...work }] });
+
+  test('one pace for the main set, on its step', () => {
+    expect(keyTarget(series, FULL)).toEqual({ step: 1, text: '4:36 /km' });
+    expect(keyTarget(run({ intensity: 'race', target: { pace: { min: 300, max: 300 } } }), FULL)).toEqual({ step: 1, text: '5:00 /km' });
+  });
+
+  test('watts on the bike and s/100 m in the water', () => {
+    expect(keyTarget({ ...series, sport: 'bike' }, { ftpW: 200 })?.text).toBe('195 W');
+    expect(keyTarget({ ...series, sport: 'swim' }, { swimCssSecPer100m: 100 })?.text).toBe('1:41 /100 m');
+  });
+
+  test('nothing for Z2, effort-only hills, strength or missing thresholds', () => {
+    expect(keyTarget(run({ intensity: 'endurance' }), FULL)).toBeNull();
+    expect(keyTarget(run({ intensity: 'vo2', target: { rpe: { min: 8, max: 9 } } }), FULL)).toBeNull();
+    expect(keyTarget({ ...series, sport: 'strength' }, FULL)).toBeNull();
+    expect(keyTarget(series, null)).toBeNull();
+  });
+});
 
 describe('main target', () => {
   test('tile: heart rate first, then main set, pace and RPE', () => {

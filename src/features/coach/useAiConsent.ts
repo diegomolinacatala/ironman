@@ -10,6 +10,8 @@ import { aiConsentState, type AiConsentState } from './aiConsent';
 
 export interface AiConsent {
   state: AiConsentState;
+  /** The profile has arrived: before that `needed` only means «not known yet». */
+  ready: boolean;
   consentAt: ISODateTime | null;
   saving: boolean;
   /** Resolves to an error message, or null when saved. */
@@ -34,6 +36,7 @@ export function useAiConsent(): AiConsent {
 
   return {
     state: aiConsentState(mode, profile.data),
+    ready: mode === 'demo' || Boolean(profile.data),
     consentAt: profile.data?.aiConsentAt ?? null,
     saving: update.isPending,
     grant: () => save(new Date().toISOString(), 'No se ha podido guardar tu permiso. Inténtalo de nuevo.'),

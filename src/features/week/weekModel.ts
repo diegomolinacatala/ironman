@@ -1,6 +1,8 @@
 /** Pure helpers for the Semana screen (unit-tested). */
+import { autoVolume } from '@/domain/athleteContext';
+import { normalWeekHours } from '@/domain/availability';
 import { phaseFor, type PhaseInfo } from '@/domain/periodization';
-import { applyWeekPlan, canOverride, manualWeeklyHours, weekMinutesFor, weeklyHoursFor } from '@/domain/season';
+import { applyWeekPlan, canOverride, manualWeeklyHours, weekMinutesFor } from '@/domain/season';
 import type { BusyBlock, ISODate, LifeEvent, Profile, Race, WeekPlan, Workout } from '@/domain/types';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -94,17 +96,18 @@ export function parseWeekParam(value: unknown, fallback: ISODate): ISODate {
   return typeof value === 'string' && DATE_RE.test(value) ? value : fallback;
 }
 
-/** Plan tab views: the week (default) or the general overview (`?view=general`). */
-export type PlanView = 'week' | 'general';
+/** Plan tab views: the week (default), the general overview (`?view=general`) or the menu (`?view=meals`). */
+export type PlanView = 'week' | 'general' | 'meals';
 
 export const PLAN_VIEW_OPTIONS: { value: PlanView; label: string }[] = [
   { value: 'week', label: 'Semana' },
   { value: 'general', label: 'Temporada' },
+  { value: 'meals', label: 'Comidas' },
 ];
 
-/** Validates the `?view=` param: only "general" switches away from the week. */
+/** Validates the `?view=` param: only "general" and "meals" switch away from the week. */
 export function parsePlanView(value: unknown): PlanView {
-  return value === 'general' ? 'general' : 'week';
+  return value === 'general' || value === 'meals' ? value : 'week';
 }
 
 export interface WeekPhase {
@@ -124,7 +127,7 @@ export interface WeekPhase {
 export function weekPhaseOf(
   weekStart: ISODate,
   races: readonly Race[] | undefined,
-  profile: Pick<Profile, 'level' | 'availability'> | null,
+  profile: Pick<Profile, 'level' | 'availability' | 'athleteContext'> | null,
   plans: readonly WeekPlan[] | undefined,
   recentWeeklyMinutes?: readonly number[],
 ): WeekPhase {
@@ -133,9 +136,10 @@ export function weekPhaseOf(
   const raw = phaseFor(weekStart, races, { level: profile?.level, recentWeeklyMinutes });
   const stored = plans?.find((p) => p.weekStart === weekStart) ?? null;
   const plan = stored && canOverride(raw) ? stored : null;
-  const weekly = profile ? weeklyHoursFor(manual, profile.level, raw.targetRace?.distance ?? null) : null;
+  const weekly = profile ? normalWeekHours(profile.availability, profile.level, raw.targetRace?.distance ?? null, profile.athleteContext) : null;
   const phase = applyWeekPlan(raw, plan, weekly ?? 0);
-  const minutes = weekly === null ? null : weekMinutesFor({ weeklyHours: weekly, info: phase, auto: manual === null, recentWeeklyMinutes, plan });
+  const minMinutes = autoVolume(profile?.athleteContext).minMinutes;
+  const minutes = weekly === null ? null : weekMinutesFor({ weeklyHours: weekly, info: phase, auto: manual === null, recentWeeklyMinutes, plan, minMinutes });
   const targetHours = minutes === null ? null : Math.max(0, Math.round(minutes / 5) * 5) / 60;
   return { phase, plan, targetHours };
 }

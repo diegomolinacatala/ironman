@@ -4,6 +4,7 @@
  * mutated). Persisted as JSON in AsyncStorage (`StorageKeys.demoDb`).
  */
 import type {
+  ActivityHeart,
   AppNotification,
   Briefing,
   BusyBlock,
@@ -18,16 +19,22 @@ import type {
   JointComment,
   JointSession,
   LifeEvent,
+  MealPlan,
   NutritionLog,
+  NutritionProfile,
   ParticipantStatus,
   PersonalToken,
   PlanProposal,
   Profile,
   Race,
+  Sport,
   UUID,
+  WatchFaceLink,
   WeekPlan,
   Workout,
 } from '@/domain/types';
+import type { LiveMember, LiveSession } from '@/domain/gym/live';
+import type { ExerciseLog, GymSettings } from '@/domain/gym/types';
 import type { PlanImport } from '@/domain/planImport';
 
 /**
@@ -70,7 +77,36 @@ export interface DemoKudos {
   userId: UUID;
   /** Absent in a demo DB saved before stickers: a clap. */
   sticker?: Sticker;
+  photoId?: UUID | null;
   createdAt: ISODateTime;
+}
+
+export interface DemoLike {
+  eventId: UUID;
+  userId: UUID;
+  createdAt: ISODateTime;
+}
+
+/** «saved» and «instant» are faces with their sticker; «post» is the photo of a session. */
+export interface DemoFeedPhoto {
+  id: UUID;
+  userId: UUID;
+  kind: 'saved' | 'instant' | 'post';
+  sticker: Sticker | null;
+  eventId?: UUID;
+  image: string;
+  createdAt: ISODateTime;
+  /** Reported: nobody sees it. */
+  hidden?: boolean;
+}
+
+export interface DemoPostComment {
+  id: UUID;
+  eventId: UUID;
+  userId: UUID;
+  body: string;
+  createdAt: ISODateTime;
+  likedBy: UUID[];
 }
 
 export interface DemoPushToken {
@@ -98,6 +134,26 @@ export interface DemoWeekPlan extends WeekPlan {
 
 export interface DemoPlanImport extends PlanImport {
   userId: UUID;
+}
+
+export interface DemoNutritionProfile extends NutritionProfile {
+  userId: UUID;
+}
+
+export interface DemoMealPlan extends MealPlan {
+  userId: UUID;
+}
+
+export interface DemoGymMember extends Omit<LiveMember, 'displayName' | 'avatarUrl'> {
+  joinedAt: ISODateTime | null;
+  workoutId: UUID | null;
+  /** Their own results, which the host's never replace. */
+  finishedSelf: boolean;
+}
+
+export interface DemoGymLive extends Omit<LiveSession, 'members' | 'myWorkoutId'> {
+  startedAt: ISODateTime | null;
+  members: DemoGymMember[];
 }
 
 export interface DemoDb {
@@ -129,6 +185,27 @@ export interface DemoDb {
   weekPlans: DemoWeekPlan[];
   /** Imported plans (Tú › Importar un plan). Optional: older stored databases have none. */
   planImports?: DemoPlanImport[];
+  /** Heart rate read from Apple Salud on this iPhone, by workout id. Optional: older stored databases have none. */
+  heartSeries?: Record<UUID, { stepS: number; heart: ActivityHeart }>;
+  /** «Tu alimentación» and the weekly menus. Optional: older stored databases have none. */
+  nutritionProfiles?: DemoNutritionProfile[];
+  mealPlans?: DemoMealPlan[];
+  /** Social feed (docs/ARCHITECTURE.md §38). Optional: older stored databases have none. */
+  postLikes?: DemoLike[];
+  feedPhotos?: DemoFeedPhoto[];
+  postComments?: DemoPostComment[];
+  /** Friends whose posts Diego keeps out of the feed. */
+  mutedFriends?: UUID[];
+  /** Posts Diego asked to hear no more of. */
+  mutedPosts?: UUID[];
+  /** Sports of Diego's that are not posted by themselves. */
+  hiddenSports?: Sport[];
+  /** Watches with the RoadTo face. Optional: older stored databases have none. */
+  watchFaces?: (WatchFaceLink & { userId: UUID })[];
+  /** Strength and mobility (docs/GYM.md §3). Optional: older stored databases have none. */
+  gymSettings?: (GymSettings & { userId: UUID })[];
+  exerciseLogs?: (ExerciseLog & { userId: UUID })[];
+  gymLives?: DemoGymLive[];
 }
 
 /** Clock + id factory injected into pure demo operations. */

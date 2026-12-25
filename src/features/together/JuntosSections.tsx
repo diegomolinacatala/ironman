@@ -1,23 +1,29 @@
-/** Sections of the Juntos tab: friends row, upcoming quedadas, races. */
+/** Sections of the Juntos tab (friends row, upcoming quedadas, my races) and the races on a friend's page. */
+import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useFriendRaces, useJointSessions, useOpenJointSessions, useRaces } from '@/data/queries';
-import { addDays, formatDayLabel } from '@/domain/dates';
+import { addDays, diffDays, formatDayLabel } from '@/domain/dates';
 import { raceDistanceLabel } from '@/domain/labels';
-import type { DateRange, Friend, FriendRace, ISODate, UUID } from '@/domain/types';
-import { raceShortName } from '@/features/races/raceModel';
+import { nextRace } from '@/domain/periodization';
+import type { DateRange, Friend, FriendRace, ISODate, Race, UUID } from '@/domain/types';
+import { NextRace } from '@/features/races/NextRace';
+import { raceShortName, splitRaces } from '@/features/races/raceModel';
+import { RaceRow } from '@/features/races/RaceRow';
 import { joinNames } from '@/features/social/feedText';
 import { firstName } from '@/features/social/friendModel';
-import { Avatar, Icon, List, ListRow, Section, Text, haptics, space, useTheme } from '@/ui';
+import { errorMessage } from '@/lib/logger';
+import { Avatar, ErrorNotice, Icon, List, ListRow, Section, Text, haptics, space, useTheme } from '@/ui';
 
 import { splitSessions } from './jointModel';
 import { openFriendWeek } from './navigation';
 import { InviteRow, OpenRow, UpcomingRow } from './QuedadaRows';
-import { countdownLabel, sharedRaces } from './sharedModel';
+import { countdownLabel, isSameRace, sharedRaces } from './sharedModel';
 
 const HORIZON_DAYS = 42;
 const OPEN_WINDOW_DAYS = 14;
 const FRIEND_AVATAR = 56;
+const OTHER_RACES = 3;
 
 export function upcomingJointRange(today: ISODate): DateRange {
   return { from: today, to: addDays(today, HORIZON_DAYS) };
@@ -42,7 +48,7 @@ export function FriendsRow({ friends, onAdd }: { friends: readonly Friend[]; onA
             openFriendWeek(friend.profile.id);
           }}
           style={({ pressed }) => [styles.friend, pressed && styles.pressed]}>
-          <Avatar name={friend.profile.displayName} size={FRIEND_AVATAR} />
+          <Avatar name={friend.profile.displayName} photo={friend.profile.avatarUrl} size={FRIEND_AVATAR} />
           <Text variant="caption" numberOfLines={1} style={styles.name}>
             {firstName(friend.profile.displayName)}
           </Text>
@@ -104,35 +110,69 @@ export function UpcomingSection({ myId, today, onPropose }: UpcomingProps) {
   );
 }
 
-function friendRaceLine(r: FriendRace, today: ISODate): { title: string; subtitle: string; value: string } {
-  return { title: r.name ?? raceDistanceLabel(r.distance), subtitle: firstName(r.displayName), value: formatDayLabel(r.date, today) };
+/** My races, the next one big; the friends who also run it are named. The rest, one tap away. */
+export function MyRacesSection({ today }: { today: ISODate }) {
+  const races = useRaces();
+  const friends = useFriendRaces();
+  if (!races.data) {
+    return races.error ? (
+      <Section title="Mis carreras">
+        <ErrorNotice message={errorMessage(races.error)} onRetry={() => void races.refetch()} />
+      </Section>
+    ) : null;
+  }
+  const { upcoming, past } = splitRaces(races.data, today);
+  const next = nextRace(upcoming, today) ?? upcoming[0];
+  const shared = sharedRaces(upcoming, friends.data ?? [], today);
+  const partners = (race: Race) => withFriends(shared.find((s) => s.race.id === race.id)?.friends ?? []);
+  const rest = upcoming.filter((race) => race.id !== next?.id).slice(0, OTHER_RACES);
+  const all = () => router.push('/races');
+  return (
+    <Section title="Mis carreras" action={upcoming.length + past.length > 0 ? { label: 'Ver todas', onPress: all } : { label: 'Añadir', onPress: () => router.push('/races/edit') }}>
+      {next ? (
+        <NextRace race={next} today={today} phase={null} predicted={null} partners={partners(next)} onPress={all} />
+      ) : (
+        <Text variant="callout" color="textMuted">
+          Sin carreras a la vista
+        </Text>
+      )}
+      {rest.length > 0 ? (
+        <List inset={56}>
+          {rest.map((race) => (
+            <RaceRow key={race.id} race={race} today={today} partners={partners(race)} onPress={all} />
+          ))}
+        </List>
+      ) : null}
+      <List>
+        <ListRow title="Cerca de ti" onPress={() => router.push('/races/near')} />
+      </List>
+    </Section>
+  );
 }
 
-/** One line per shared race with the days left; friends' other races as one line each. */
-export function RacesSection({ today }: { today: ISODate }) {
-  const mine = useRaces();
-  const friends = useFriendRaces();
-  const friendRaces = friends.data ?? [];
-  const shared = sharedRaces(mine.data ?? [], friendRaces, today);
-  const sharedIds = new Set(shared.flatMap((s) => s.friends.map((f) => f.raceId)));
-  const others = friendRaces.filter((r) => !sharedIds.has(r.raceId));
-  if (shared.length === 0 && others.length === 0) return null;
+function withFriends(friends: readonly FriendRace[]): string | null {
+  return friends.length > 0 ? `Con ${joinNames(friends.map((f) => firstName(f.displayName)))}` : null;
+}
+
+/** On a friend's page: their next races; the ones we both run say so. */
+export function FriendRacesSection({ friendId, today }: { friendId: UUID; today: ISODate }) {
+  const mine = useRaces().data ?? [];
+  const races = (useFriendRaces().data ?? []).filter((r) => r.friendId === friendId && r.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  if (races.length === 0) return null;
   return (
-    <Section title="Carreras">
+    <Section title="Sus carreras">
       <List>
-        {shared.map((s) => (
+        {races.map((r) => (
           <ListRow
-            key={s.race.id}
+            key={r.raceId}
             icon="flag"
-            title={raceShortName(s.race.name)}
-            subtitle={`con ${joinNames(s.friends.map((f) => firstName(f.displayName)))}`}
-            value={countdownLabel(s.daysLeft)}
+            title={r.name ? raceShortName(r.name) : raceDistanceLabel(r.distance)}
+            subtitle={`${formatDayLabel(r.date, today)}${mine.some((race) => isSameRace(race, r)) ? ' · La corréis los dos' : ''}`}
+            value={countdownLabel(diffDays(r.date, today))}
+            onPress={() => router.push({ pathname: '/post/[id]', params: { id: r.raceId, by: 'race' } })}
+            showChevron
           />
         ))}
-        {others.map((r) => {
-          const line = friendRaceLine(r, today);
-          return <ListRow key={r.raceId} icon="flag" title={line.title} subtitle={line.subtitle} value={line.value} />;
-        })}
       </List>
     </Section>
   );

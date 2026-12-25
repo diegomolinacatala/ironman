@@ -88,6 +88,12 @@ export interface WorkoutStep {
   /** Repeat this step N times (intervals). */
   repeat?: number;
   note?: string;
+  /** Exercise step (strength, mobility): what one set asks for, "12" or "30\"". `note` is then the exercise's name and `durationMin` the set with its rest. */
+  dose?: string;
+  /** Exercise step: its id in the catalogue (`domain/gym/catalogue.ts`), so that the session can be guided. */
+  exercise?: string;
+  /** Exercise step: seconds of rest after each set. */
+  restSec?: number;
   /** Explicit targets that win over the ones derived from `intensity` + thresholds. */
   target?: StepTarget;
   /** How it should feel / what to focus on ("Respiración cómoda: puedes hablar en frases"). ≤ 200 chars. */
@@ -148,6 +154,10 @@ export interface CompletedData {
   hrDriftBpm?: number;
   /** When the activity file was analysed (also when it had nothing to measure). */
   analyzedAt?: ISODateTime;
+  /** When its series were built (`workout_streams`); older sessions are read again until they have it. */
+  streamsAt?: ISODateTime;
+  /** Times its file could not be read: those wait behind the rest. */
+  streamsTries?: number;
   notes?: string;
   /**
    * Who wrote the data. A session marked done by hand ('manual', no `externalId`) is completed
@@ -381,7 +391,7 @@ export type AvailabilityMode = 'auto' | 'manual';
 export interface Availability {
   /** Absent = 'auto' (profiles stored before the mode existed are automatic). */
   mode?: AvailabilityMode;
-  /** Target training hours per (normal, non-recovery) week. Only used in 'manual' mode. */
+  /** Most training hours a week. Only used in 'manual' mode. */
   weeklyHoursTarget: number;
   /** Preferred full rest day, null = no fixed rest day. */
   restDay: Weekday | null;
@@ -391,6 +401,8 @@ export interface Availability {
   windows: TrainingWindow[];
   /** Days with pool access. Empty = any day. */
   poolDays: Weekday[];
+  /** Most minutes of training per weekday, Monday first (null = no limit), in both modes (domain/dayCap.ts); absent = none. */
+  dayMaxMin?: (number | null)[];
 }
 
 // ---------------------------------------------------------------------------
@@ -563,6 +575,8 @@ export interface MealAnalysis {
   /** One short tip related to today's training, or null. */
   tip: string | null;
   engine: 'ai' | 'rules';
+  /** Why the AI did not answer (`engine: 'rules'` only): its error code, 'disabled', 'timeout'… */
+  fallbackReason?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -619,10 +633,18 @@ export interface NutritionLog {
   carbsG: number | null;
   proteinG: number | null;
   fatG: number | null;
+  /** Saved by itself from a photo the AI was not sure about: the athlete has not looked at it yet. */
+  needsReview?: boolean;
+  /** Recipe of the catalogue it was logged from (domain/recipes.ts); absent = none. */
+  recipeId?: string | null;
   createdAt: ISODateTime;
 }
 
 export interface NutritionDraft {
+  /** Chosen by the app when a retry must not write the meal twice (photo queue). */
+  id?: UUID;
+  needsReview?: boolean;
+  recipeId?: string | null;
   date: ISODate;
   meal: MealSlot;
   description: string;
@@ -630,6 +652,56 @@ export interface NutritionDraft {
   carbsG?: number | null;
   proteinG?: number | null;
   fatG?: number | null;
+}
+
+export type NutritionPatch = Partial<Omit<NutritionDraft, 'id' | 'recipeId'>>;
+
+export const DIETS = ['omnivore', 'pescatarian', 'vegetarian', 'vegan'] as const;
+export type Diet = (typeof DIETS)[number];
+
+/** The 14 allergens of EU regulation 1169/2011. */
+export const ALLERGENS = [
+  'gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk',
+  'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+
+/** «Tu alimentación» (`nutrition_profiles`): private to the athlete, never part of the public profile. */
+export interface NutritionProfile {
+  /** Null = not told: no daily target and menu portions of one serving. */
+  weightKg: number | null;
+  diet: Diet;
+  allergens: Allergen[];
+  /** Foods the athlete does not eat, free words («champiñones»). */
+  dislikes: string[];
+  /** Wants a weekly menu and its shopping list. */
+  /** People the shopping list is for (1–8). */
+  servings: number;
+}
+
+/** How much a day's training asks for (domain/nutritionTargets.ts), least first. */
+export const FUEL_LEVELS = ['rest', 'easy', 'moderate', 'long', 'very_long', 'load'] as const;
+export type FuelLevel = (typeof FUEL_LEVELS)[number];
+
+export const MENU_SLOTS = ['breakfast', 'lunch', 'snack', 'dinner'] as const;
+export type MenuSlot = (typeof MENU_SLOTS)[number];
+
+export interface MenuMeal {
+  date: ISODate;
+  slot: MenuSlot;
+  recipeId: string;
+  /** Servings for the athlete, in quarters (0.75 = three quarters of the recipe). */
+  portion: number;
+}
+
+/** The menu of one week (`meal_plans`), with what is already in the basket. */
+export interface MealPlan {
+  weekStart: ISODate;
+  meals: MenuMeal[];
+  /** Fuel level each day was planned for: when the training changes, the menu can be adjusted. */
+  levels: Record<ISODate, FuelLevel>;
+  /** Grams already bought, by food id. */
+  bought: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -700,6 +772,8 @@ export interface NotificationPrefs {
    * sleep (domain/stressSleep.ts). Absent = on.
    */
   bedtimeReminder?: boolean;
+  /** Registration of a race near the athlete opens (§41). Absent = on. */
+  raceOpenings?: boolean;
 }
 
 /** «Tu forma de entrenar»: how the intensity of the week is distributed. */
@@ -745,6 +819,8 @@ export type Occupation = 'study' | 'work' | 'both' | 'none';
 export type LifeLoad = 'light' | 'medium' | 'high';
 export type WorkSchedule = 'morning' | 'afternoon' | 'full_day' | 'shifts' | 'flexible';
 export type TrainingTimeOfDay = 'morning' | 'midday' | 'evening' | 'any';
+/** What the athlete uses the app for: the first question, at sign-up and in «Sobre ti». */
+export type AppPurpose = 'race' | 'improve' | 'fitness' | 'comeback' | 'cross_training' | 'friends';
 
 export interface SportContext {
   background?: SportBackground;
@@ -781,6 +857,12 @@ export interface ContextHabits {
  * free notes of «¿Algo más que deba saber?». Everything optional.
  */
 export interface AthleteContext {
+  /** What they use the app for (null = not asked yet). */
+  purpose: AppPurpose | null;
+  /** How much they want to improve, when it is not asked sport by sport (`SportContext.goal`: a race, a better level). */
+  aim: SportGoal | null;
+  /** Days a week they want to train, 2-6 (null = the plan decides). */
+  days: number | null;
   sports: Partial<Record<ContextSport, SportContext>>;
   /** Injuries or limitations, in the athlete's words. */
   limitations: string | null;
@@ -797,22 +879,26 @@ export interface AthleteContext {
   answered: string[];
   /** When the interview was finished (null = not yet). */
   completedAt: string | null;
-  /** The athlete closed the prompt on Hoy. */
-  promptDismissed: boolean;
 }
 
 /** What the athlete has at one of their places («Mis sitios»). */
 export interface PlaceGear {
   roadBike: boolean;
   trainer: boolean;
+  /** Swimming is possible (pool or open water). */
   pool: boolean;
   gym: boolean;
+  /** Running is possible (absent = yes: places saved before it existed). */
+  run?: boolean;
 }
 
 export interface TrainingPlace {
   /** "Valencia". */
   name: string;
   gear: PlaceGear;
+  /** Where it is, for the forecast (absent = not located yet). */
+  lat?: number;
+  lon?: number;
 }
 
 /**
@@ -823,6 +909,8 @@ export interface TrainingPlace {
 export interface TrainingPlaces {
   home: TrainingPlace;
   away: TrainingPlace | null;
+  /** The city chosen on Hoy and since when (domain/whereabouts.ts). */
+  here?: { key: 'home' | 'away'; since: ISODate };
 }
 
 /** «Tu semana» (Sunday): train with more people, when it suits me best, or a mix. */
@@ -857,9 +945,12 @@ export interface WeekAnswers {
   reliefUntil?: ISODate;
 }
 
-/** `profiles.week_questions`: the Sunday/Wednesday questions (off by default) and the recent answers. */
+/** `profiles.week_questions`: the Sunday and the Wednesday question (off by default) and the recent answers. */
 export interface WeekQuestions {
+  /** Sunday: how the coming week looks. */
   enabled: boolean;
+  /** Wednesday: where the weekend is (absent = same as `enabled`, from when they shared one switch). */
+  weekend?: boolean;
   /** Most recent weeks first, at most `WEEK_ANSWERS_KEPT`. */
   weeks: WeekAnswers[];
 }
@@ -874,6 +965,10 @@ export interface Profile {
   thresholds: Thresholds;
   availability: Availability;
   visibility: CalendarVisibility;
+  /** Friends with «todo» also see the heart rate of my sessions; absent = not answered yet, and only a yes shares it. */
+  shareHeartRate?: boolean;
+  /** I agreed to bring the file of each COROS session (heart rate, pace, altitude and route); absent = no. */
+  corosFiles?: boolean;
   notificationPrefs: NotificationPrefs;
   timezone: string;
   /** Free text the coach should always know (diet, preferences, history). */
@@ -895,6 +990,8 @@ export interface Profile {
   weekQuestions?: WeekQuestions | null;
   /** Habits asked in the morning journal; null/absent = the defaults (`habitCatalog.DEFAULT_HABITS`). */
   journalHabits?: HabitId[] | null;
+  /** Races near the athlete: more cities and distances (§41). */
+  racePrefs?: RacePrefs | null;
   createdAt: ISODateTime;
 }
 
@@ -915,14 +1012,14 @@ export interface PublicProfile {
 export type FriendshipStatus = 'pending' | 'accepted' | 'declined' | 'blocked';
 
 export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'other';
-/** Where the report was made: a friend's screen, a friend request or a quedada message. */
-export type ReportContext = 'profile' | 'request' | 'comment';
+/** Where the report was made: a friend's screen, a friend request, a quedada message or something of the feed. */
+export type ReportContext = 'profile' | 'request' | 'comment' | 'post' | 'post_comment' | 'photo';
 
 export interface UserReportDraft {
   userId: UUID;
   reason: ReportReason;
   context: ReportContext;
-  /** The reported message (context 'comment'). */
+  /** What is reported: the message, post, comment or photo (none for 'profile' and 'request'). */
   targetId?: UUID | null;
   details?: string | null;
 }
@@ -1033,21 +1130,6 @@ export interface FriendRace {
 
 export type FeedEventType = 'workout_completed' | 'race_added' | 'joint_confirmed' | 'plan_updated' | 'joint_completed';
 
-export interface FeedItem {
-  id: UUID;
-  actor: PublicProfile;
-  type: FeedEventType;
-  /** Shape depends on type, e.g. { sport, title, durationMin } for workout_completed. */
-  payload: Record<string, unknown>;
-  createdAt: ISODateTime;
-  kudosCount: number;
-  hasKudoed: boolean;
-  /** How many friends left each sticker (absent = none). */
-  reactions: Partial<Record<Sticker, number>>;
-  /** My reaction, or null. */
-  mySticker: Sticker | null;
-}
-
 /**
  * A completed session of the feed, opened (`get_feed_activity`). A friend who shares only a
  * summary has no title, time, intensity or plan, and `completed` holds just duration, distance
@@ -1065,6 +1147,8 @@ export interface FeedActivity {
   /** Planned minutes; null for an activity logged without a planned session. */
   plannedMin: number | null;
   completed: CompletedData;
+  /** The session along its time (§37); absent for a 'summary' friend or without the watch's file. */
+  detail?: ActivityDetail;
   /**
    * GPS track as an encoded polyline (`domain/route.ts`): whole for my own session, without the
    * start and the end for a 'full' friend, null otherwise (summary, indoors, no GPS).
@@ -1112,6 +1196,10 @@ export const NOTIFICATION_TYPES = [
   'joint_open',
   /** "Tu informe de hoy" sent by the wake-up sweep (wake mode), arrives already read. */
   'morning_briefing',
+  /** Registration of a race near the athlete has just opened (§41). */
+  'race_open',
+  /** A friend invites them to do a table together (docs/GYM.md §3); opens the waiting room. */
+  'gym_invite',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -1341,4 +1429,443 @@ export interface CreatedToken {
   secret: string;
   /** Ready-to-paste URL (MCP connector URL or ICS feed URL). */
   url: string;
+}
+
+// ---------------------------------------------------------------------------
+// Today's and tomorrow's sessions on the watch (docs/ARCHITECTURE.md §39)
+// ---------------------------------------------------------------------------
+
+/** Accounts that take workouts; garmin_training stays off until Garmin approves the app. */
+export type WatchProvider = 'coros_mcp' | 'garmin_training';
+
+export interface WatchSession {
+  workoutId: UUID;
+  date: ISODate;
+  sport: Sport;
+  title: string;
+  /** sent: the account holds this very version; changed: an earlier one; pending: none yet; unsupported: it does not take the sport. */
+  state: 'sent' | 'changed' | 'pending' | 'unsupported';
+  sentAt: ISODateTime | null;
+}
+
+export interface WatchDelivery {
+  provider: WatchProvider;
+  /** unavailable: the server cannot send to that brand yet. */
+  state: 'connected' | 'expired' | 'disconnected' | 'unavailable';
+  enabled: boolean;
+  /** Planned sessions of today and tomorrow, in order. */
+  sessions: WatchSession[];
+  error: string | null;
+  /** When the server tries again by itself. */
+  retryAt: ISODateTime | null;
+}
+
+// ---------------------------------------------------------------------------
+// Races near the athlete (docs/ARCHITECTURE.md §41, domain/raceFit.ts)
+// ---------------------------------------------------------------------------
+
+export type MultisportFormat = 'supersprint' | 'sprint' | 'olympic' | 'half' | 'full';
+
+/** One distance of an organised race. */
+export type RaceOption =
+  | { kind: 'run' | 'trail' | 'swim' | 'bike'; km: number }
+  | { kind: 'triathlon' | 'duathlon'; format: MultisportFormat };
+
+/** 'unknown' = the official page does not say it clearly: the app then only links to it. */
+export type RegistrationState = 'unknown' | 'soon' | 'open' | 'closed' | 'sold_out';
+
+/** Distances the athlete can say yes or no to, smallest first within each sport (domain/raceFit.ts). */
+export const RACE_TIERS = [
+  'run_5k',
+  'run_10k',
+  'run_half',
+  'run_marathon',
+  'run_ultra',
+  'trail_short',
+  'trail_mid',
+  'trail_long',
+  'trail_ultra',
+  'swim_short',
+  'swim_mid',
+  'swim_long',
+  'swim_ultra',
+  'bike_short',
+  'bike_mid',
+  'bike_long',
+  'bike_ultra',
+  'tri_sprint',
+  'tri_olympic',
+  'tri_half',
+  'tri_full',
+  'du_sprint',
+  'du_olympic',
+  'du_half',
+] as const;
+export type RaceTier = (typeof RACE_TIERS)[number];
+
+/** An organised race that repeats every year (`race_events`), read from its official page. */
+export interface RaceEvent {
+  id: string;
+  name: string;
+  city: string;
+  province: string;
+  /** Centre of its municipality. */
+  lat: number;
+  lon: number;
+  options: RaceOption[];
+  /** Next edition: the published date, or an estimate from the last one (`dateConfirmed` false). */
+  date: ISODate;
+  dateConfirmed: boolean;
+  registration: RegistrationState;
+  /** Announced opening day (state 'soon'). */
+  opensOn: ISODate | null;
+  /** Official page; null = only `entry` is linked. At least one of them is set. */
+  web: string | null;
+  /** Registration page. */
+  entry: string | null;
+}
+
+/** `profiles.race_prefs`; null/absent = everything by itself. */
+export interface RacePrefs {
+  /** More cities, only for races: the ones of «Sitios y tiempo» always count. */
+  cities?: WeatherPlace[];
+  /** The athlete's own answer per distance: it wins over what their training says. */
+  tiers?: Partial<Record<RaceTier, boolean>>;
+}
+
+// ---------------------------------------------------------------------------
+// A completed session along its time (`workout_streams`, docs/ARCHITECTURE.md §37)
+// ---------------------------------------------------------------------------
+
+/** One value per point (every `ActivityStreams.stepS` seconds of activity); null where the watch recorded none. */
+export type StreamSeries = (number | null)[];
+
+/** Seconds in Z1 … Z5. `bounds` (where Z2 … Z5 start, in the unit of the series) only reaches the athlete. */
+export interface ZoneTime {
+  seconds: number[];
+  bounds?: number[];
+}
+
+/** A stretch of the session: a split of fixed distance or a lap of the watch. */
+export interface ActivitySegment {
+  seconds: number;
+  /** Without standing still (a light, a rest at the wall); only in the splits with a stop inside. */
+  movingS?: number;
+  distanceM: number | null;
+  /** Height won minus height lost, m. */
+  elevationM?: number;
+  /** Speed on the flat for the same effort, m/s (runs with altitude). */
+  flatMps?: number;
+  powerW?: number;
+  cadence?: number;
+}
+
+/** Points of the series something runs between, to show it on the charts and the map. */
+export interface PointRange {
+  from: number;
+  to: number;
+}
+
+/** Fastest time over a distance inside the session. */
+export interface BestEffort extends Partial<PointRange> {
+  distanceM: number;
+  seconds: number;
+  /** Position among the athlete's sessions up to that day (1 = fastest) and how many of them reach the distance. */
+  rank?: number;
+  of?: number;
+}
+
+/** Best average power over a duration. */
+export interface PowerBest extends Partial<PointRange> {
+  seconds: number;
+  watts: number;
+  rank?: number;
+  of?: number;
+  /** Best of the six weeks before this session, W. */
+  recentW?: number;
+}
+
+/** A climb of the route: 35 m or more, at 3 % or more over at least 500 m. */
+export interface ActivityClimb extends PointRange {
+  distanceM: number;
+  gainM: number;
+  /** By the clock. */
+  seconds: number;
+}
+
+/** A set of a strength session as the watch recorded it. */
+export interface StrengthSet extends PointRange {
+  seconds: number;
+  /** Category of the FIT profile (0 = bench press…); absent when the watch only guesses it. */
+  exercise?: number;
+  reps?: number;
+  weightKg?: number;
+}
+
+/** Position among the athlete's sessions of that sport up to that day (1 = the most). */
+export interface SessionPlace {
+  rank: number;
+  of: number;
+}
+
+export interface ActivityTotals {
+  /** First to last reading, pauses included, s. */
+  elapsedS: number;
+  movingS?: number;
+  ascentM?: number;
+  descentM?: number;
+  minAltitudeM?: number;
+  maxAltitudeM?: number;
+  maxSpeedMps?: number;
+  flatMps?: number;
+  avgCadence?: number;
+  maxCadence?: number;
+  avgPowerW?: number;
+  maxPowerW?: number;
+  workKj?: number;
+  avgTempC?: number;
+  /** Pool swims: length of the pool, m, strokes per length and strokes + seconds per length. */
+  poolLengthM?: number;
+  strokesPerLength?: number;
+  swolf?: number;
+}
+
+/** Everything but the heart rate. Speeds in m/s, cadence in steps (run), turns (bike) or strokes (swim) per minute. */
+export interface ActivityStreams {
+  stepS: number;
+  /** Metres covered at each point. */
+  distanceM?: number[];
+  speedMps?: StreamSeries;
+  powerW?: StreamSeries;
+  cadence?: StreamSeries;
+  altitudeM?: StreamSeries;
+  tempC?: StreamSeries;
+  totals: ActivityTotals;
+  /** Every 1 km (run), 5 km (bike) or 100 m (swim); the last one is what was left. */
+  splits: ActivitySegment[];
+  laps: ActivitySegment[];
+  bests: BestEffort[];
+  powerCurve: PowerBest[];
+  climbs?: ActivityClimb[];
+  /** Only with two or more: a single one is the whole session. */
+  sets?: StrengthSet[];
+  /** By its distance, by its climb and by its biggest single climb. */
+  longest?: SessionPlace;
+  mostAscent?: SessionPlace;
+  topClimb?: SessionPlace;
+  speedZones?: ZoneTime;
+  powerZones?: ZoneTime;
+  /** Seconds in each 25 W band, from 0 W. */
+  powerBins?: number[];
+}
+
+/** Everything that comes from the heart rate, apart so that it can be left out whole (`Profile.shareHeartRate`). */
+export interface ActivityHeart {
+  bpm: StreamSeries;
+  avg: number;
+  min: number;
+  max: number;
+  zones?: ZoneTime;
+  /** Mean of each split and of each lap, in the order of `ActivityStreams`. */
+  splits: StreamSeries;
+  laps: StreamSeries;
+}
+
+/** One of the athlete's sessions over the same route (only they see it). */
+export interface SameRouteSession {
+  workoutId: UUID;
+  date: ISODate;
+  seconds: number;
+  distanceM: number;
+}
+
+/** What a session has along its time (`get_workout_streams`, `get_feed_activity`); a part it lacks, or that is not shared, is null. */
+export interface ActivityDetail {
+  streams: ActivityStreams;
+  heart: ActivityHeart | null;
+  /** Newest first, this one included; empty for a friend's session. */
+  sameRoute: SameRouteSession[];
+}
+
+// ---------------------------------------------------------------------------
+// Social feed (docs/ARCHITECTURE.md §38)
+// ---------------------------------------------------------------------------
+
+export interface FeedPerson {
+  userId: UUID;
+  displayName: string;
+}
+
+/** One person's reaction to a post: a sticker, on its own or on a photo of their face. */
+export interface FeedReaction extends FeedPerson {
+  sticker: Sticker;
+  /** Null without a photo, and for whoever is not a friend of the person in it. */
+  photoId: UUID | null;
+  /** The photo was taken for this post (else it is one of their saved ones). */
+  instant: boolean;
+}
+
+/** Likes, reactions and comments of a post, for the person reading it. */
+export interface FeedSocial {
+  likes: number;
+  liked: boolean;
+  /** Newest first, at most 50. */
+  likers: FeedPerson[];
+  reactions: FeedReaction[];
+  comments: number;
+  lastComment: (FeedPerson & { body: string }) | null;
+  /** I asked to hear no more of this post. */
+  muted: boolean;
+}
+
+/** The photo someone added to their session. */
+export interface FeedPhoto extends FeedPerson {
+  id: UUID;
+}
+
+/** One person's part of a quedada everyone finished (`joint_completed`). */
+export interface FeedPostSession extends FeedPerson {
+  /** Their own post, which opens the activity. */
+  eventId: UUID;
+  sport: Sport;
+  durationMin: number | null;
+  distanceM: number | null;
+  score: number | null;
+  route: string | null;
+}
+
+export interface FeedPost {
+  id: UUID;
+  type: FeedEventType;
+  createdAt: ISODateTime;
+  actor: { id: UUID; username: string; displayName: string };
+  /** Shape depends on type, e.g. { sport, title, durationMin, distanceM, score } for workout_completed. */
+  payload: Record<string, unknown>;
+  startTime: ISOTime | null;
+  /** Shared track (no 200 m around start and end, also on my own posts); null for a 'summary' friend, indoors or without GPS. */
+  route: string | null;
+  /** Who trained together; empty unless `joint_completed`. */
+  sessions: FeedPostSession[];
+  /** At most one per person who trained; gone after 30 days. */
+  photos: FeedPhoto[];
+  social: FeedSocial;
+}
+
+/** A post by its id, by one of my completed sessions, or a race's. */
+export type FeedPostRef = { eventId: UUID } | { workoutId: UUID } | { raceId: UUID };
+
+/** Where the next page starts: the last post of this one. */
+export type FeedCursor = Pick<FeedPost, 'createdAt' | 'id'>;
+
+/** My reaction: a sticker, one of my saved photos, or a photo taken now (`data:image/jpeg;base64,…`). */
+export type FeedReactionInput = { sticker: Sticker } | { photoId: UUID } | { image: string };
+
+export interface PostComment extends FeedPerson {
+  id: UUID;
+  eventId: UUID;
+  username: string;
+  body: string;
+  createdAt: ISODateTime;
+  likes: number;
+  liked: boolean;
+  /** Mine, or on a post of mine. */
+  canDelete: boolean;
+}
+
+/** A photo of my face I keep for one sticker and reuse. */
+export interface ReactionPhoto {
+  id: UUID;
+  sticker: Sticker;
+  image: string;
+}
+
+// ---------------------------------------------------------------------------
+// Bike routes for a session (docs/ARCHITECTURE.md §43)
+// ---------------------------------------------------------------------------
+
+/** What can stop or slow a rider at one point of a route, from OpenStreetMap. */
+export type RideEventKind = 'signal' | 'stop' | 'rail' | 'yield' | 'crossing' | 'turn' | 'roundabout' | 'uturn';
+
+export interface RideEvent {
+  /** Metres from the start of the route. */
+  m: number;
+  kind: RideEventKind;
+  /** Who it holds up: 1 = riding the route as drawn, -1 = only riding it backwards, 0 = both. */
+  dir: 1 | -1 | 0;
+}
+
+/** Bike path or track, street or lane, local road, secondary road, national road. */
+export type RideRoadKind = 'path' | 'minor' | 'local' | 'main' | 'national';
+
+/** The road from `m` to the next piece. */
+export interface RideRoad {
+  m: number;
+  kind: RideRoadKind;
+  /** Its reference or name ("CV-151"); null when it has none. */
+  name: string | null;
+  urban: boolean;
+  /** Bikes may only ride it in the direction of the route. */
+  oneWay: boolean;
+  unpaved: boolean;
+}
+
+/** A town the route goes through or a mountain pass it climbs. */
+export interface RidePlace {
+  m: number;
+  name: string;
+  kind: 'town' | 'pass';
+}
+
+/** A ride from the athlete's start and back, on roads open to bikes; the same for everyone who starts there. */
+export interface RideTrack {
+  id: string;
+  /** Encoded polyline (`domain/route.ts`). */
+  polyline: string;
+  distanceM: number;
+  /** Metres above sea level every `RIDE_GRID_M` from the start, smoothed. */
+  elevation: number[];
+  events: RideEvent[];
+  roads: RideRoad[];
+  places: RidePlace[];
+  /** Where the rider may turn round: metres on the way out and on the way back at the same point of the road. */
+  turns: [number, number][];
+}
+
+/** Metres between two values of `RideTrack.elevation`. */
+export const RIDE_GRID_M = 100;
+
+export interface RideRoutesRequest {
+  date: ISODate;
+  /** Kilometres on the flat the session needs (climbing counts as extra distance). */
+  km: number;
+  /** The session asks for climbs. */
+  hilly: boolean;
+  /** Start near where the athlete's recorded rides set off (their choice), not from the centre of the city. */
+  usual?: boolean;
+}
+
+export interface RideRoutes {
+  /**
+   * 'building': the server is still looking for them (ask again in a few seconds); 'no_place': the
+   * athlete has no city for that day.
+   */
+  status: 'ready' | 'building' | 'no_place';
+  /**
+   * Where they start: the centre of the city, or near where the athlete usually sets off (`usual`).
+   * `habit`: their rides do set off from one place, so they can choose it.
+   */
+  start: { name: string; usual: boolean; habit: boolean } | null;
+  tracks: RideTrack[];
+}
+
+// ---------------------------------------------------------------------------
+// Watch face (Garmin, docs/ARCHITECTURE.md §40)
+// ---------------------------------------------------------------------------
+
+/** A watch with the RoadTo face linked to this account. */
+export interface WatchFaceLink {
+  id: UUID;
+  linkedAt: ISODateTime;
+  /** Last time it asked for the plan. Before `linkedAt` until it notices the link. */
+  lastSeenAt: ISODateTime;
 }

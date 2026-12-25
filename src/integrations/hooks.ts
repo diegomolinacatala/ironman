@@ -91,6 +91,10 @@ async function readHealthState(userId: string | null): Promise<HealthDeviceState
 
 type SetHealthState = Dispatch<SetStateAction<HealthDeviceState>>;
 
+/** Every screen that shows the opt-in reads it again when another one changes it (Tú under Tú › Reloj). */
+const healthListeners = new Set<() => void>();
+const healthChanged = (): void => healthListeners.forEach((read) => read());
+
 /** Reads this account's Apple Salud opt-in (again when the account changes). */
 function useHealthDeviceState(userId: string | null): readonly [HealthDeviceState, SetHealthState] {
   const [state, setState] = useState<HealthDeviceState>(UNREAD);
@@ -100,17 +104,21 @@ function useHealthDeviceState(userId: string | null): readonly [HealthDeviceStat
     setState(UNREAD);
     // One retry before reporting "not enabled": a transient storage error must not send a COROS
     // athlete who already connected Apple Salud back to the onboarding watch step.
-    void readHealthState(userId)
-      .catch(() => readHealthState(userId))
-      .catch((error: unknown) => {
-        logger.warn('health: could not read the opt-in', error);
-        return SIGNED_OUT_HEALTH;
-      })
-      .then((next) => {
-        if (active) setState(next);
-      });
+    const read = () =>
+      void readHealthState(userId)
+        .catch(() => readHealthState(userId))
+        .catch((error: unknown) => {
+          logger.warn('health: could not read the opt-in', error);
+          return SIGNED_OUT_HEALTH;
+        })
+        .then((next) => {
+          if (active) setState(next);
+        });
+    read();
+    healthListeners.add(read);
     return () => {
       active = false;
+      healthListeners.delete(read);
     };
   }, [userId]);
   return [state, setState] as const;
@@ -129,6 +137,7 @@ function useHealthSyncNow(userId: string | null, setState: SetHealthState) {
         const result = await syncHealth(repo, opts);
         const [lastSync, sources] = await Promise.all([getHealthLastSync(userId), getHealthSources(userId)]);
         setState((prev) => ({ ...prev, lastSync, sources }));
+        healthChanged();
         await invalidate(HEALTH_QUERY_ROOTS);
         return result;
       } catch (error) {
@@ -157,6 +166,7 @@ export function useHealthIntegration(): HealthIntegration {
       if (!ok) throw new Error('No se pudo pedir acceso a Apple Salud. Revisa Ajustes > Salud > RoadTo.');
       await setHealthEnabled(userId, true);
       setState((prev) => ({ ...prev, loaded: true, enabled: true }));
+      healthChanged();
       // Connected even if the first import fails (offline…): AppEffects retries on the next foreground.
       return syncNow({ days: opts?.days ?? FIRST_HEALTH_IMPORT_DAYS }).catch((error: unknown) => {
         logger.warn('health: first sync failed', error);
@@ -169,6 +179,7 @@ export function useHealthIntegration(): HealthIntegration {
   const disable = useCallback(async () => {
     if (userId) await setHealthEnabled(userId, false);
     setState((prev) => ({ ...prev, enabled: false }));
+    healthChanged();
   }, [userId, setState]);
 
   return { available, ...state, busy, connect, syncNow, disable };

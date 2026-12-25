@@ -37,16 +37,18 @@ const MEALS_DIR = 'meals';
 const isWeb = Platform.OS === 'web';
 
 const CAMERA_DENIED = 'Sin acceso a la cámara. Actívalo en Ajustes > Apps > RoadTo > Cámara.';
-const PICK_FAILED = 'No se pudo abrir la cámara. Prueba a elegir la foto de tu galería.';
+export const PICK_FAILED = 'No se pudo abrir la cámara. Prueba a elegir la foto de tu galería.';
 const LIBRARY_FAILED = 'No se pudieron abrir tus fotos. Inténtalo de nuevo.';
 const PROCESS_FAILED = 'No se pudo preparar la foto. Prueba con otra.';
 
-async function launch(source: MealPhotoSource): Promise<ImagePicker.ImagePickerResult> {
+/** Opens the camera or the library. Throws Error with a Spanish message (no permission, no camera). */
+export async function launchPicker(source: MealPhotoSource, extra: ImagePicker.ImagePickerOptions = {}): Promise<ImagePicker.ImagePickerResult> {
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     quality: PICKER_QUALITY,
     allowsEditing: false,
     exif: false,
+    ...extra,
   };
   if (source === 'library') {
     try {
@@ -102,7 +104,7 @@ async function toJpeg(uri: string): Promise<MealPhoto> {
  * Throws Error with a Spanish message when permission is denied (mention Ajustes).
  */
 export async function pickMealPhoto(source: MealPhotoSource): Promise<MealPhoto | null> {
-  const result = await launch(source);
+  const result = await launchPicker(source);
   const asset = result.canceled ? null : result.assets[0];
   if (!asset) return null;
   try {
@@ -145,7 +147,35 @@ export function mealPhotoUri(nutritionId: UUID): string | null {
   }
 }
 
+/** Photos taken in this run: the only copy on web, and a spare one when the file could not be written. */
+const recent = new Map<UUID, string>();
+
+/** Keeps a photo until its meal is saved: in the documents and in memory. */
+export async function keepMealPhoto(id: UUID, photo: MealPhoto): Promise<void> {
+  recent.set(id, photo.base64);
+  await saveMealPhoto(id, photo);
+}
+
+/** The stored photo as the AI wants it, or null when it is gone. */
+export async function mealPhotoBase64(id: UUID): Promise<string | null> {
+  const kept = recent.get(id);
+  if (kept) return kept;
+  try {
+    const file = photoFile(id);
+    return file?.exists ? await file.base64() : null;
+  } catch (error) {
+    logger.warn('meal photo: could not read', error);
+    return null;
+  }
+}
+
+/** The meal is saved (or gone): only the file stays. */
+export function forgetMealPhoto(id: UUID): void {
+  recent.delete(id);
+}
+
 export async function deleteMealPhoto(nutritionId: UUID): Promise<void> {
+  recent.delete(nutritionId);
   try {
     const file = photoFile(nutritionId);
     if (file?.exists) file.delete();
@@ -156,6 +186,7 @@ export async function deleteMealPhoto(nutritionId: UUID): Promise<void> {
 
 /** Deletes every stored meal photo on this device (sign-out, account deletion). Web: no-op. */
 export async function clearMealPhotos(): Promise<void> {
+  recent.clear();
   if (isWeb) return;
   try {
     const dir = new Directory(Paths.document, MEALS_DIR);

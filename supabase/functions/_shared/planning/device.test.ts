@@ -50,7 +50,9 @@ test('Garmin JSON: one repeat step with work and recovery, explicit step targets
   const [work, recovery] = top[1].steps ?? [];
   assert.deepEqual([work.intensity, work.durationValue, work.targetType, work.targetValueLow, work.targetValueHigh], ['ACTIVE', 480, 'HEART_RATE', 160, 165]);
   assert.match(String(work.description), /4:27–4:44 \/km · RPE 7–8 · Solo palabras sueltas/);
-  assert.deepEqual([recovery.intensity, recovery.durationValue, recovery.targetType], ['RECOVERY', 180, 'HEART_RATE']);
+  assert.deepEqual([recovery.intensity, recovery.durationValue, recovery.targetType], ['RECOVERY', 180, 'OPEN'], 'the watch does not guide the recoveries');
+  assert.deepEqual([top[0].stepOrder, top[1].stepOrder, work.stepOrder, recovery.stepOrder, top[2].stepOrder], [1, 2, 3, 4, 5]);
+  assert.ok(String(run.workoutSourceId).length <= 20);
   assert.equal(run.estimatedDurationInSecs, (15 + 3 * 11 + 7) * 60);
 });
 
@@ -72,7 +74,7 @@ test('brick legs follow the steps (leg) and get their own sport and targets', ()
   assert.equal(bike.sport, 'CYCLING');
   assert.equal(garminSteps(bike)[1].targetType, 'POWER');
   assert.equal(run.sport, 'RUNNING');
-  assert.equal(garminSteps(run)[0].targetType, 'HEART_RATE');
+  assert.equal(garminSteps(run)[0].targetType, 'PACE');
   assert.match(String(run.workoutName), / · carrera$/);
   assert.equal(deviceLegs(workout({ sport: 'brick', durationMin: 120 })).map((l) => l.durationMin).join('+'), '90+30', 'no legs: 75 % bike');
 });
@@ -105,4 +107,23 @@ test('COROS steps: ppm and % of threshold HR, whole-second pace, watts, RPE; swi
   assert.equal(toNeutralWorkouts(workout({ sport: 'strength', durationMin: 40 }), THRESHOLDS)[0].coros, 'manual');
   const noLthr = toNeutralWorkouts(workout({ sport: 'run', durationMin: 40 }), { maxHr: 190 })[0].steps[1] as NeutralStep;
   assert.ok(noLthr.hrPctMax && !noLthr.hrPctLthr, 'without LTHR, % of max HR');
+});
+
+test('one target per step on the watch: pace for quality running, heart rate for easy running, watts on the bike', () => {
+  const [run] = toGarminWorkouts(workout({ sport: 'run', intensity: 'threshold', durationMin: 55, steps: INTERVALS }), THRESHOLDS);
+  const [warmup, set] = garminSteps(run);
+  assert.equal(warmup.targetType, 'HEART_RATE');
+  const work = set.steps?.[0] ?? {};
+  // 4:44 and 4:27 /km in m/s: low is the slower one.
+  assert.deepEqual([work.targetType, work.targetValueLow, work.targetValueHigh], ['PACE', 3.521, 3.745]);
+
+  const hills = workout({ sport: 'run', intensity: 'vo2', steps: [{ kind: 'work', durationMin: 1, repeat: 8, intensity: 'vo2', target: { rpe: { min: 8, max: 9 } } }] });
+  assert.equal(garminSteps(toGarminWorkouts(hills, THRESHOLDS)[0])[0].steps?.[0].targetType, 'OPEN', 'by effort: no number');
+  assert.equal(garminSteps(toGarminWorkouts(workout({ sport: 'bike', durationMin: 90 }), { lthr: 170 })[0])[1].targetType, 'HEART_RATE', 'no FTP');
+  assert.equal(garminSteps(toGarminWorkouts(workout({ sport: 'run' }), {})[0])[1].targetType, 'OPEN', 'no thresholds');
+
+  const personal = workout({ sport: 'run', description: 'Ojo con el sóleo', steps: [{ kind: 'work', distanceM: 5000, cue: 'Por la molestia, corto', note: 'x' }] });
+  const [plain] = toGarminWorkouts(personal, THRESHOLDS, { plain: true });
+  assert.doesNotMatch(JSON.stringify(plain), /sóleo|molestia/);
+  assert.equal(garminSteps(plain)[0].durationValueType, 'METER');
 });

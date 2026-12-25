@@ -168,7 +168,7 @@ export function formatDuration(min: number): string {
   return m === 0 ? `${h}h` : `${h}h ${m}'`;
 }
 
-function groupThousands(n: number): string {
+export function groupThousands(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 

@@ -6,6 +6,7 @@ import { weekdayOf } from '@/domain/dates';
 import { buildLeague, type LeagueEntry } from '@/domain/score';
 import type { ISODate } from '@/domain/types';
 import { setPendingFlags, usePendingFlags } from '@/features/today/pendingFlags';
+import { claimEntry, useEntry } from '@/lib/entry';
 import { List, ListRow } from '@/ui';
 
 import { LEAGUE_ROUTE, LEAGUE_WEEKS, leagueWeek } from './leagueModel';
@@ -23,7 +24,7 @@ function onToday(entries: readonly LeagueEntry[], today: ISODate): boolean {
 }
 
 const HOME_PATH = '/today';
-/** After the morning ritual's own delay, so that one wins and the podium waits for Hoy to be back. */
+/** After the morning ritual's own delay, so that one wins and the podium waits for the next time the app is entered. */
 const OPEN_DELAY_MS = 1600;
 
 /**
@@ -34,17 +35,19 @@ export function useMondayRanking(today: ISODate): void {
   const entries = useLeague(today);
   const flags = usePendingFlags();
   const pathname = usePathname();
+  const entry = useEntry();
   const week = leagueWeek(today);
   const due = flags !== null && flags.leagueSeen !== week && onToday(entries, today) && pathname === HOME_PATH;
 
   useEffect(() => {
     if (!due) return undefined;
     const timer = setTimeout(() => {
+      if (!claimEntry()) return;
       setPendingFlags({ leagueSeen: week });
       router.push(LEAGUE_ROUTE);
     }, OPEN_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [due, week]);
+  }, [due, week, entry]);
 }
 
 /** Juntos, Mondays only: the way back to the podium once it has been closed. */

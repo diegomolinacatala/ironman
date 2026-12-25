@@ -17,6 +17,7 @@ import {
 } from '@/data/queries';
 import { garminState } from '@/features/briefing/briefingModel';
 import { useFitnessMinutes } from '@/features/week/useFitnessMinutes';
+import { stressSleepRanges } from '@/features/stress/useStressSleep';
 import { isGarminWatch } from '@/integrations/effects/useGarminSync';
 import { useHealthIntegration } from '@/integrations/hooks';
 import { logger } from '@/lib/logger';
@@ -50,6 +51,8 @@ export interface TodayData {
   phase: PhaseInfo | null;
   /** Today's check-in is already saved. */
   checkinDone: boolean;
+  /** The last check-in of the previous days, if any. */
+  lastCheckin: ISODate | null;
   /** Today's check-in query has answered once (the morning ritual never decides on a cold cache). */
   checkinsReady: boolean;
   unread: number;
@@ -89,7 +92,7 @@ export function useTodayData(): TodayData {
   const notifications = useNotifications();
   const integrations = useIntegrations();
   const briefing = useBriefing(today);
-  const checkins = useCheckins({ from: today, to: today });
+  const checkins = useCheckins(stressSleepRanges(today).checkins);
   const syncGarmin = useSyncGarmin();
   const health = useHealthIntegration();
   // The phase of the race line: the same short-notice plan as Plan → General.
@@ -122,6 +125,7 @@ export function useTodayData(): TodayData {
     racesReady: !races.isLoading,
     phase: raceList.length > 0 ? phaseFor(today, raceList, { level: profile.data?.level, recentWeeklyMinutes: fitness }) : null,
     checkinDone: checkinFor(checkins.data, today) != null,
+    lastCheckin: (checkins.data ?? []).map((c) => c.date).filter((date) => date < today).sort().at(-1) ?? null,
     checkinsReady: checkins.isFetched && !checkins.isError,
     unread: unreadCount(notifications.data),
     // Only the plan itself blocks its section; secondary cards degrade gracefully.

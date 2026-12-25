@@ -3,19 +3,23 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useMetrics } from '@/data/queries';
+import type { TermId } from '@/domain/glossary';
 import type { Briefing, ISODate } from '@/domain/types';
 import { ReadinessRing } from '@/features/checkin/ReadinessRing';
 import { useReadiness } from '@/features/checkin/useReadiness';
 import { localNight } from '@/features/morning/morningModel';
 import { watchName } from '@/features/settings/watchBrand';
 import { readinessWord } from '@/features/today/todayModel';
-import { Button, ErrorNotice, FadeInView, Metric, Screen, Text, space } from '@/ui';
+import { Button, ErrorNotice, FadeInView, InfoButton, Metric, Row, Screen, Text, space } from '@/ui';
 import { errorMessage } from '@/lib/logger';
 
-import { afterFirstSentence, dataAttribution, firstSentence, hasSleepData, noSleepNote, paragraphsOf, sleepFacts, withoutGreeting } from './briefingModel';
+import { afterFirstSentence, dataAttribution, firstSentence, hasSleepData, noSleepNote, paragraphsOf, sleepFacts, withoutGreeting, type SleepFact } from './briefingModel';
 import { Skeleton } from './Skeleton';
 import { useBriefingController, type BriefingController } from './useBriefingController';
 import { useBriefingPlayer, type BriefingPlayer } from './useBriefingPlayer';
+
+/** The figures of the night that need explaining, by `sleepFacts` key. */
+const FACT_INFO: Readonly<Partial<Record<SleepFact['key'], TermId>>> = { score: 'sleepScore', hrv: 'hrv', battery: 'bodyBattery' };
 
 /** Room for the pinned play button at the bottom. */
 const PLAYER_CLEARANCE = 120;
@@ -63,7 +67,7 @@ function ReadyContent({ briefing, ctrl, player, attribution }: ReadyProps) {
       {facts.length > 0 ? (
         <View style={styles.night}>
           {facts.map((fact) => (
-            <Metric key={fact.key} size="small" value={fact.value} label={fact.label} />
+            <Metric key={fact.key} size="small" value={fact.value} label={fact.label} info={FACT_INFO[fact.key]} />
           ))}
         </View>
       ) : ctrl.watch !== 'connected' ? (
@@ -155,7 +159,10 @@ export function BriefingDetail({ date, autoplay }: { date: ISODate; autoplay: bo
       {readiness ? (
         <View style={styles.head}>
           <ReadinessRing readiness={readiness} size={56} />
-          <Text variant="heading">{readinessWord(readiness.level)}</Text>
+          <Row gap="xs">
+            <Text variant="heading">{readinessWord(readiness.level)}</Text>
+            <InfoButton term="readiness" />
+          </Row>
         </View>
       ) : null}
       {shown ? (

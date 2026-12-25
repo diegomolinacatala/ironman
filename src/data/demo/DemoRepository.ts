@@ -11,11 +11,18 @@ import { createDemoAuth } from './demoAuth';
 import { aiDemo } from './repo/aiDemo';
 import { createDemoCoach } from './repo/coachDemo';
 import { DEFAULT_DEMO_DELAYS, type DemoDelays, type DemoDeps } from './repo/common';
+import { feedDemo } from './repo/feedDemo';
+import { gymDemo } from './repo/gymDemo';
 import { inboxDemo } from './repo/inboxDemo';
 import { integrationsDemo } from './repo/integrationsDemo';
+import { nutritionDemo } from './repo/nutritionDemo';
 import { planImportDemo } from './repo/planImportDemo';
 import { planningDemo } from './repo/planningDemo';
+import { racesNearDemo } from './repo/racesNearDemo';
 import { socialDemo } from './repo/socialDemo';
+import { watchDemo } from './repo/watchDemo';
+import { routesDemo } from './repo/routesDemo';
+import { watchFaceDemo } from './repo/watchFaceDemo';
 import { weatherDemo } from './repo/weatherDemo';
 import { weekPlansDemo } from './repo/weekPlansDemo';
 import { wellnessDemo } from './repo/wellnessDemo';
@@ -49,11 +56,18 @@ export function createDemoRepository(options: DemoRepositoryOptions = {}): DemoR
     ...planImportDemo(deps),
     ...workoutsDemo(deps),
     ...wellnessDemo(deps),
+    ...nutritionDemo(deps),
     ...socialDemo(deps),
+    ...feedDemo(deps),
     ...inboxDemo(deps),
     ...integrationsDemo(deps),
     ...aiDemo(deps),
     ...weatherDemo(deps),
+    ...watchDemo(deps),
+    ...racesNearDemo(deps),
+    ...routesDemo(deps),
+    ...watchFaceDemo(deps),
+    ...gymDemo(deps),
   };
 
   return {

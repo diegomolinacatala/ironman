@@ -1,70 +1,35 @@
-import { StyleSheet, View } from 'react-native';
+import { fuelSentence } from '@/domain/fueling';
+import type { ISODate, Workout } from '@/domain/types';
+import { workoutsOn } from '@/features/today/selectors';
+import { FuelStrip } from '@/features/workouts/FuelIcon';
+import { sessionDataLine } from '@/features/workouts/SessionRow';
+import { useFuelSheet } from '@/features/workouts/useSessionFuel';
+import { List, ListRow, Section, sportIcon, useTheme } from '@/ui';
 
-import { formatDuration } from '@/domain/dates';
-import { fuelingHint } from '@/domain/fueling';
-import { intensityLabel } from '@/domain/labels';
-import type { Workout } from '@/domain/types';
-import { List, ListRow, Sheet, Text, fonts, sportIcon, space, useSheetTarget, useTheme } from '@/ui';
-
-function TipLine({ label, text }: { label: string; text: string }) {
+/** «Antes, durante y después»: the day's sessions that ask for something, with the icons of their card; a tap opens the amounts. */
+export function FuelingTips({ workouts, date }: { workouts: readonly Workout[]; date: ISODate }) {
+  const { colors, sport } = useTheme();
+  const fuel = useFuelSheet(workouts);
+  const rows = workoutsOn(workouts, date)
+    .map((workout) => ({ workout, items: fuel.of(workout) }))
+    .filter(({ items }) => items.length > 0);
+  if (rows.length === 0) return null;
   return (
-    <View style={styles.tipLine}>
-      <Text variant="caption" color="textMuted" style={styles.tipLabel}>
-        {label}
-      </Text>
-      <Text variant="callout" style={styles.flex}>
-        {text}
-      </Text>
-    </View>
-  );
-}
-
-function hintOf(workout: Workout) {
-  return fuelingHint({ sport: workout.sport, durationMin: workout.durationMin, intensity: workout.intensity });
-}
-
-/** The day's sessions as rows with their carbs per hour; a tap opens before, during and after. */
-export function FuelingTips({ workouts }: { workouts: readonly Workout[] }) {
-  const { sport } = useTheme();
-  const sheet = useSheetTarget<Workout>();
-  const hint = sheet.value ? hintOf(sheet.value) : null;
-  return (
-    <>
+    <Section title="Antes, durante y después">
       <List>
-        {workouts.map((w) => {
-          const carbs = hintOf(w).carbsPerHour;
-          return (
-            <ListRow
-              key={w.id}
-              icon={sportIcon(w.sport)}
-              iconColor={sport(w.sport).base}
-              title={w.title}
-              subtitle={`${formatDuration(w.durationMin)} · ${intensityLabel(w.intensity)}`}
-              value={carbs != null && carbs > 0 ? `${carbs} g/h` : 'Agua'}
-              onPress={() => sheet.open(w)}
-            />
-          );
-        })}
+        {rows.map(({ workout, items }) => (
+          <ListRow
+            key={workout.id}
+            icon={sportIcon(workout.sport)}
+            iconColor={sport(workout.sport).base}
+            title={workout.title}
+            subtitle={sessionDataLine(workout)}
+            below={{ element: <FuelStrip items={items} color={colors.text} />, label: fuelSentence(items) }}
+            onPress={() => fuel.open(workout)}
+          />
+        ))}
       </List>
-      <Sheet visible={sheet.visible} onClose={sheet.close} title={sheet.value?.title ?? ''}>
-        {hint ? (
-          <View style={styles.tips}>
-            <TipLine label="Antes" text={hint.before} />
-            {hint.during ? <TipLine label="Durante" text={hint.during} /> : null}
-            <TipLine label="Después" text={hint.after} />
-            <Text variant="caption" color="textMuted">
-              Orientación general, no es consejo médico. g/h son gramos de hidratos por hora.
-            </Text>
-          </View>
-        ) : null}
-      </Sheet>
-    </>
+      {fuel.element}
+    </Section>
   );
 }
-
-const styles = StyleSheet.create({
-  tips: { gap: space.md },
-  tipLine: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  tipLabel: { width: 62, paddingTop: 2, fontFamily: fonts.bodySemibold },
-  flex: { flex: 1 },
-});

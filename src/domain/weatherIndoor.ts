@@ -98,7 +98,7 @@ function bikeIndoors(w: Workout, why: string): IndoorVersion {
   };
 }
 
-function brickSteps(steps: readonly WorkoutStep[]): { steps: WorkoutStep[]; bikeMin: number; extraMin: number } {
+function brickSteps(steps: readonly WorkoutStep[], ratio: number): { steps: WorkoutStep[]; bikeMin: number; extraMin: number } {
   let bikeMin = 0;
   let extraMin = 0;
   const out = steps.map((step): WorkoutStep => {
@@ -108,7 +108,7 @@ function brickSteps(steps: readonly WorkoutStep[]): { steps: WorkoutStep[]; bike
       bikeMin += (step.durationMin ?? 0) * reps;
       return rest;
     }
-    const minutes = round5((step.durationMin ?? 0) * RUN_TO_BIKE);
+    const minutes = round5((step.durationMin ?? 0) * ratio);
     extraMin += minutes * reps;
     return { ...rest, durationMin: minutes, cue: 'En vez de correr: sigue en el rodillo con cadencia alta y las piernas sueltas.' };
   });
@@ -123,12 +123,14 @@ const BRICK_COACHING = (planB: string | null): WorkoutCoaching => ({
 });
 
 /** Brick → trainer: the bike as planned, the run replaced by ~1,3× its time on the bike. */
-function brickIndoors(w: Workout, why: string): IndoorVersion {
+function brickIndoors(w: Workout, why: string, maxMin: number | null = null, ratio = RUN_TO_BIKE): IndoorVersion {
   const fallbackRun = Math.max(10, Math.round(w.durationMin * 0.2));
-  const built = w.steps.length > 0 ? brickSteps(w.steps) : null;
+  const built = w.steps.length > 0 ? brickSteps(w.steps, ratio) : null;
   const bikeMin = built ? built.bikeMin : w.durationMin - fallbackRun;
-  const extraMin = built ? built.extraMin : round5(fallbackRun * RUN_TO_BIKE);
+  const extraMin = built ? built.extraMin : round5(fallbackRun * ratio);
   const durationMin = Math.max(BIKE_MIN, Math.round(bikeMin + extraMin));
+  // No room for the longer version: the run's own minutes on the bike.
+  if (maxMin !== null && durationMin > maxMin && ratio > 1) return brickIndoors(w, why, null, 1);
   return {
     kind: 'trainer',
     patch: {
@@ -181,7 +183,7 @@ function runIndoors(w: Workout, opts: IndoorOptions): IndoorVersion {
 /** The indoor version of an outdoor session, or null for anything else. */
 export function indoorVersion(w: Workout, opts: IndoorOptions): IndoorVersion | null {
   if (w.sport === 'bike') return bikeIndoors(w, opts.why);
-  if (w.sport === 'brick') return brickIndoors(w, opts.why);
+  if (w.sport === 'brick') return brickIndoors(w, opts.why, opts.maxMin ?? null);
   if (w.sport === 'run') return runIndoors(w, opts);
   return null;
 }

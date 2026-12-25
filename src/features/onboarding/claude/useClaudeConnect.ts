@@ -10,7 +10,6 @@ import { haptics } from '@/ui';
 import { useCopy } from '../../settings/useCopy';
 import {
   CLAUDE_POLL_MS,
-  CLAUDE_SKIP_AFTER_MS,
   CLAUDE_TOKEN_LABEL,
   claudeLinkState,
   latestUsedClaudeToken,
@@ -33,8 +32,6 @@ export interface ClaudeConnect {
   creating: boolean;
   error: string | null;
   copied: boolean;
-  /** "Saltar por ahora" may be shown (45 s after we started waiting). */
-  canSkip: boolean;
   lastUsedAt: ISODateTime | null;
   /** Revokes the never-used links, creates a new one and copies its URL. */
   create: () => Promise<void>;
@@ -64,7 +61,6 @@ export function useClaudeConnect({ created, onCreated, reuse, active }: ClaudeCo
   const revokeToken = useRevokeToken();
   const clipboard = useCopy();
   const [error, setError] = useState<string | null>(null);
-  const [canSkip, setCanSkip] = useState(false);
   const list = tokens.data ?? [];
   const pending = created ? null : reuse(list);
   const waitingId = created?.token.id ?? pending?.id ?? null;
@@ -73,7 +69,7 @@ export function useClaudeConnect({ created, onCreated, reuse, active }: ClaudeCo
   const lastUsedAt = watched?.lastUsedAt ?? latestUsedClaudeToken(list)?.lastUsedAt ?? null;
 
   usePolling(() => void tokens.refetch(), CLAUDE_POLL_MS, active && link === 'waiting');
-  useSkipAfterWaiting(link, setCanSkip);
+  useConnectedHaptic(link);
 
   const create = useCallback(async () => {
     setError(null);
@@ -120,7 +116,6 @@ export function useClaudeConnect({ created, onCreated, reuse, active }: ClaudeCo
     creating: createToken.isPending,
     error: error ?? clipboard.error,
     copied: clipboard.copiedKey === COPY_KEY,
-    canSkip,
     lastUsedAt,
     create,
     copy: async () => {
@@ -131,30 +126,11 @@ export function useClaudeConnect({ created, onCreated, reuse, active }: ClaudeCo
   };
 }
 
-/** 45 s of waiting → the discreet skip; a haptic when the wait ends in a connection. */
-function useSkipAfterWaiting(link: ClaudeLink, setCanSkip: (value: boolean) => void): void {
-  useEffect(() => {
-    if (link !== 'waiting') return undefined;
-    const timer = setTimeout(() => setCanSkip(true), CLAUDE_SKIP_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [link, setCanSkip]);
-
+/** A haptic when the wait ends in a connection. */
+function useConnectedHaptic(link: ClaudeLink): void {
   const wasWaiting = useRef(false);
   useEffect(() => {
     if (link === 'waiting') wasWaiting.current = true;
     if (link === 'connected' && wasWaiting.current) haptics.success();
   }, [link]);
-}
-
-/** Onboarding: creates (and copies) the link once per visit, only when there is none to wait on. */
-export function useAutoCreateLink(claude: ClaudeConnect, enabled: boolean): void {
-  const tried = useRef(false);
-  const shouldCreate =
-    enabled && !claude.checking && claude.link === 'none' && !claude.created && !claude.pending && !claude.creating;
-  const { create } = claude;
-  useEffect(() => {
-    if (!shouldCreate || tried.current) return;
-    tried.current = true;
-    void create();
-  }, [shouldCreate, create]);
 }

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { workout } from '../testing/fakes.ts';
 import type { UUID } from '../types.ts';
 import type { FlatChange } from './output.ts';
+import { toWorkoutSteps } from './prescription.ts';
 import { tidyChanges } from './tidy.ts';
 
 const W3: UUID = 'a0000000-0000-4000-8000-000000000003';
@@ -47,4 +48,11 @@ test('several changes on one id merge into one', () => {
 test('unrelated changes and adds of other sessions are left alone', () => {
   const input = [change({ op: 'delete', workoutId: W3 }), change({ op: 'add', date: '2026-12-18', sport: 'swim', title: 'Técnica', durationMin: 45, intensity: 'recovery' })];
   assert.deepEqual(tidyChanges(input, workouts), input);
+});
+
+test('a shorter exercise table keeps the name and the reps of its exercises', () => {
+  const squat = { kind: 'work' as const, durationMin: 1.5, repeat: 4, intensity: 'endurance' as const, note: 'Sentadilla', dose: '12', cue: 'Espalda recta', exercise: 'squat', restSec: 45 };
+  const table = workout({ id: W3, sport: 'strength', title: 'Fuerza en casa', durationMin: 10, steps: [{ kind: 'warmup', durationMin: 4 }, squat] });
+  const [out] = tidyChanges([change({ op: 'update', workoutId: W3, durationMin: 5 })], [table]);
+  assert.deepEqual(toWorkoutSteps(out.steps)?.at(-1), { ...squat, repeat: 2 });
 });

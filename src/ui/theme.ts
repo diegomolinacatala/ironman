@@ -2,7 +2,7 @@
  * RoadTo design tokens, contract v5 «tinta y deporte» (docs/DESIGN.md).
  *
  * - Ink chrome: black, white and grey. The primary action, the selected state and the today marker
- *   are `accent` (ink). `accentInk` (blue) is only for text links and text actions.
+ *   are `accent` (ink). `accentInk` (blue) is only for text links, text actions and the «i» of technical words.
  * - Colour comes from the sport: `sport(s)` gives `base` (glyphs, dots, chart series), `tint`
  *   (small backgrounds) and `deep` (the one filled surface per screen: the session hero).
  * - Type: Barlow for hero / display / title / metric, Inter for everything else.

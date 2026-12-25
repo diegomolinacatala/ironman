@@ -1,4 +1,5 @@
 /** Quick templates for the workout editor (one tap fills the form). */
+import { HOME_TABLES } from '@/domain/homeTables';
 import type { Intensity, Sport, WorkoutStep } from '@/domain/types';
 
 export interface WorkoutTemplate {
@@ -77,7 +78,7 @@ const TEMPLATES: readonly WorkoutTemplate[] = [
     durationMin: 180,
     intensity: 'endurance',
     isKey: true,
-    description: 'Salida larga en Z2. Come 60-90 g/h de hidratos.',
+    description: 'Salida larga en Z2, comiendo y bebiendo desde la primera hora.',
     steps: [
       { kind: 'warmup', durationMin: 20, intensity: 'recovery' },
       { kind: 'work', durationMin: 150, intensity: 'endurance' },
@@ -158,6 +159,7 @@ const TEMPLATES: readonly WorkoutTemplate[] = [
     intensity: 'recovery',
     steps: [],
   },
+  ...HOME_TABLES,
 ];
 
 /** Templates for a sport (all when the sport has none). */

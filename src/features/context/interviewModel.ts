@@ -7,25 +7,31 @@
  */
 import {
   CONTEXT_SPORT_NAME,
+  CONTEXT_SPORTS,
   EMPTY_ATHLETE_CONTEXT,
   LIFE_LOAD_LABEL,
   LIFE_LOADS,
   OCCUPATION_LABEL,
   OCCUPATIONS,
+  PURPOSE_LABEL,
+  PURPOSES,
   SPORT_BACKGROUND_LABEL,
   SPORT_BACKGROUNDS,
   SPORT_GOAL_LABEL,
   SPORT_GOALS,
+  TRAINING_DAYS,
   TRAINING_TIME_LABEL,
   TRAINING_TIMES,
   WORK_SCHEDULE_LABEL,
   WORK_SCHEDULES,
   CONTEXT_MAX_NOTES,
   CONTEXT_NOTE_MAX,
+  CONTEXT_PERIOD_LABEL_MAX,
   CONTEXT_TEXT_MAX,
   periodRange,
 } from '@/domain/athleteContext';
-import type { AthleteContext, ContextHabits, ContextPeriod, ContextSport, LifeEventDraft, TrainableSport } from '@/domain/types';
+import { ATHLETE_LEVELS, levelLabel } from '@/domain/labels';
+import type { AthleteContext, AthleteLevel, ContextHabits, ContextPeriod, ContextSport, ISODate, LifeEventDraft, TrainableSport } from '@/domain/types';
 
 export type Section = 'sport' | 'life' | 'habits' | 'more';
 
@@ -48,6 +54,8 @@ interface BaseQuestion {
   section: Section;
   prompt: string;
   hint?: string;
+  /** Asked at sign-up and on every entry until answered, so without «Saltar». The rest are optional, in Tú › Sobre ti. */
+  required?: boolean;
 }
 
 export interface ChoiceQuestion extends BaseQuestion {
@@ -78,8 +86,8 @@ const options = <T extends string>(values: readonly T[], labels: Readonly<Record
   values.map((value) => ({ value, label: labels[value] }));
 
 const SPORT_PROMPT: Readonly<Record<ContextSport, { bg: string; goal: string }>> = {
-  swim: { bg: '¿Cuánto llevas nadando?', goal: 'En natación, ¿qué buscas para tu carrera?' },
-  bike: { bg: '¿Y en bici? ¿Cuánto llevas?', goal: 'En bici, ¿qué buscas?' },
+  swim: { bg: '¿Cuánto llevas nadando?', goal: 'En natación, ¿qué buscas?' },
+  bike: { bg: '¿Cuánto llevas montando en bici?', goal: 'En bici, ¿qué buscas?' },
   run: { bg: '¿Cuánto llevas corriendo?', goal: 'En carrera a pie, ¿qué buscas?' },
 };
 
@@ -104,9 +112,54 @@ function sportQuestions(sport: ContextSport): Question[] {
 }
 
 export const NONE = 'none';
+/** «¿Cuántos días…?»: the plan decides. */
+const AUTO_DAYS_LABEL = 'Decide tú';
+
+/** Exam periods still ahead: «¿menos tiempo?» asks about them first. */
+export function examPeriodsAhead(ctx: AthleteContext, today: ISODate): ContextPeriod[] {
+  return ctx.periods.filter((p) => p.kind === 'exams' && p.to >= today);
+}
+
+/** «Sí, con menos tiempo en exámenes»: the same dates as a period with less time. */
+export function lessTimeInExams(exam: ContextPeriod): ContextPeriod {
+  return { kind: 'busy', from: exam.from, to: exam.to, label: `Menos tiempo: ${exam.label}`.slice(0, CONTEXT_PERIOD_LABEL_MAX), eventId: null };
+}
 
 /** Every question, in order. Which ones apply depends on the athlete (`questionsFor`). */
 export const QUESTIONS: readonly Question[] = [
+  {
+    id: 'purpose',
+    section: 'sport',
+    kind: 'choice',
+    required: true,
+    prompt: '¿Para qué quieres usar la app?',
+    options: options(PURPOSES, PURPOSE_LABEL),
+  },
+  {
+    // Lives in `profile.level`, not in the context (`answeredLevel`).
+    id: 'level',
+    section: 'sport',
+    kind: 'choice',
+    required: true,
+    prompt: '¿Qué nivel tienes ahora?',
+    options: ATHLETE_LEVELS.map((value) => ({ value, label: levelLabel(value) })),
+  },
+  {
+    id: 'aim',
+    section: 'sport',
+    kind: 'choice',
+    required: true,
+    prompt: '¿Cuánto quieres mejorar?',
+    options: options(SPORT_GOALS, SPORT_GOAL_LABEL),
+  },
+  {
+    id: 'days',
+    section: 'sport',
+    kind: 'choice',
+    required: true,
+    prompt: '¿Cuántos días a la semana quieres entrenar?',
+    options: [...TRAINING_DAYS.map((d) => ({ value: String(d), label: `${d} días` })), { value: NONE, label: AUTO_DAYS_LABEL }],
+  },
   ...sportQuestions('swim'),
   ...sportQuestions('bike'),
   ...sportQuestions('run'),
@@ -114,7 +167,8 @@ export const QUESTIONS: readonly Question[] = [
     id: 'limitations',
     section: 'sport',
     kind: 'choice',
-    prompt: '¿Alguna lesión o molestia que deba tener en cuenta?',
+    required: true,
+    prompt: '¿Alguna lesión o molestia?',
     options: [{ value: NONE, label: 'Ninguna' }],
     text: { placeholder: 'Por ejemplo: la rodilla derecha si corro más de una hora' },
   },
@@ -141,7 +195,7 @@ export const QUESTIONS: readonly Question[] = [
     id: 'load',
     section: 'life',
     kind: 'choice',
-    prompt: '¿Cuánta carga te supone normalmente?',
+    prompt: '¿Qué carga te dan los estudios o el trabajo?',
     hint: 'Con carga alta, cada semana te preguntaré si quieres que el plan pida algo menos de horas.',
     options: options(LIFE_LOADS, LIFE_LOAD_LABEL),
   },
@@ -149,7 +203,7 @@ export const QUESTIONS: readonly Question[] = [
     id: 'schedule',
     section: 'life',
     kind: 'choice',
-    prompt: '¿Cómo es tu horario típico?',
+    prompt: '¿Qué horario tienes en los estudios o el trabajo?',
     options: options(WORK_SCHEDULES, WORK_SCHEDULE_LABEL),
   },
   {
@@ -217,6 +271,7 @@ export const QUESTIONS: readonly Question[] = [
     id: 'time',
     section: 'habits',
     kind: 'choice',
+    required: true,
     prompt: '¿Cuándo prefieres entrenar?',
     options: options(TRAINING_TIMES, TRAINING_TIME_LABEL),
   },
@@ -229,7 +284,10 @@ export const QUESTIONS: readonly Question[] = [
   },
 ];
 
-const CONTEXT_SPORTS_OF: readonly ContextSport[] = ['swim', 'bike', 'run'];
+/** For a race or a better level the goal is asked sport by sport; for the rest, once (`aim`), unless it was already told by sport. */
+function goalBySport(ctx: AthleteContext): boolean {
+  return ctx.purpose === null || ctx.purpose === 'race' || ctx.purpose === 'improve' || CONTEXT_SPORTS.some((s) => ctx.sports[s]?.goal);
+}
 
 function studies(ctx: AthleteContext): boolean {
   return ctx.occupation === 'study' || ctx.occupation === 'both';
@@ -241,8 +299,9 @@ function busyLife(ctx: AthleteContext): boolean {
 
 /** Whether a question applies to this athlete and what they already answered. */
 export function applies(q: Question, ctx: AthleteContext, sports: readonly TrainableSport[]): boolean {
-  const sport = CONTEXT_SPORTS_OF.find((s) => q.id === `${s}_bg` || q.id === `${s}_goal`);
-  if (sport) return sports.includes(sport);
+  const sport = sportOf(q.id);
+  if (sport) return sports.includes(sport) && (q.id === `${sport}_bg` || goalBySport(ctx));
+  if (q.id === 'aim') return !goalBySport(ctx);
   if (q.id === 'load' || q.id === 'schedule' || q.id === 'busy') return busyLife(ctx);
   if (q.id === 'exams') return studies(ctx);
   if (q.id === 'weekend_sleep') return ctx.habits.weekendsDiffer;
@@ -257,13 +316,35 @@ export function questionById(id: string): Question | null {
   return QUESTIONS.find((q) => q.id === id) ?? null;
 }
 
-/** The first applicable question not answered or skipped yet; null = interview done. */
-export function nextQuestion(ctx: AthleteContext, sports: readonly TrainableSport[]): Question | null {
-  return questionsFor(ctx, sports).find((q) => !ctx.answered.includes(q.id)) ?? null;
+/** The first applicable question not answered or skipped yet (`requiredOnly`: leaving out the optional ones); null = none left. */
+export function nextQuestion(ctx: AthleteContext, sports: readonly TrainableSport[], requiredOnly = false): Question | null {
+  return questionsFor(ctx, sports).find((q) => (q.required || !requiredOnly) && !ctx.answered.includes(q.id)) ?? null;
 }
 
-/** Questions an answer opens: occupation → load, schedule, exams, busy; weekend → weekend sleep. */
+/** Optional questions that one tap answers: what the guide asks on its own. Not `load`, which opens a weekly question. */
+const ONE_TAP = ['occupation', 'schedule', 'weekend', 'swim_bg', 'bike_bg', 'run_bg', 'races'] as const;
+
+/** The next of them still unanswered; `closed`: the ones the athlete did not want to answer in the guide. */
+export function nextOneTap(ctx: AthleteContext, sports: readonly TrainableSport[], closed: readonly string[] = []): ChoiceQuestion | null {
+  const open = questionsFor(ctx, sports).filter((q): q is ChoiceQuestion => q.kind === 'choice' && !ctx.answered.includes(q.id));
+  return ONE_TAP.filter((id) => !closed.includes(id)).flatMap((id) => open.find((q) => q.id === id) ?? [])[0] ?? null;
+}
+
+/** Sign-up: how much of its questions is done, the one on the screen included (0..1). */
+export function requiredProgress(ctx: AthleteContext, sports: readonly TrainableSport[]): number {
+  const list = questionsFor(ctx, sports).filter((q) => q.required && q.id !== 'purpose');
+  return (list.filter((q) => ctx.answered.includes(q.id)).length + 1) / (list.length + 1);
+}
+
+/** «Atrás» at sign-up: the last required answer, to be asked again; null = none but the purpose, which is the step before. */
+export function reopenLast(ctx: AthleteContext, sports: readonly TrainableSport[]): AthleteContext | null {
+  const last = questionsFor(ctx, sports).filter((q) => q.required && ctx.answered.includes(q.id)).at(-1);
+  return last && last.id !== 'purpose' ? { ...ctx, answered: ctx.answered.filter((id) => id !== last.id) } : null;
+}
+
+/** Questions an answer opens: purpose → aim; occupation → load, schedule, exams, busy; weekend → weekend sleep. */
 const FOLLOW_UPS: Readonly<Record<string, readonly string[]>> = {
+  purpose: ['aim'],
   occupation: ['load', 'schedule', 'exams', 'busy'],
   weekend: ['weekend_sleep'],
 };
@@ -342,8 +423,13 @@ function withOccupation(ctx: AthleteContext, occupation: AthleteContext['occupat
   };
 }
 
+/** The level an answer sets in the profile (null = the question was another one). */
+export function answeredLevel(id: string, a: Answer): AthleteLevel | null {
+  return id === 'level' ? oneOf(a.choice, ATHLETE_LEVELS) : null;
+}
+
 function applyValue(ctx: AthleteContext, id: string, a: Answer): AthleteContext {
-  const sport = CONTEXT_SPORTS_OF.find((s) => id === `${s}_bg` || id === `${s}_goal`);
+  const sport = sportOf(id);
   if (sport) {
     const current = ctx.sports[sport] ?? {};
     const updated = id.endsWith('_bg')
@@ -353,6 +439,15 @@ function applyValue(ctx: AthleteContext, id: string, a: Answer): AthleteContext 
     return { ...ctx, sports: { ...ctx.sports, [sport]: clean } };
   }
   switch (id) {
+    case 'purpose': {
+      const next = { ...ctx, purpose: oneOf(a.choice, PURPOSES) };
+      // Asked sport by sport from now on: the general aim would keep lowering the hours, out of sight.
+      return goalBySport(next) ? { ...next, aim: null, answered: ctx.answered.filter((q) => q !== 'aim') } : next;
+    }
+    case 'aim':
+      return { ...ctx, aim: oneOf(a.choice, SPORT_GOALS) };
+    case 'days':
+      return { ...ctx, days: TRAINING_DAYS.find((d) => String(d) === a.choice) ?? null };
     case 'limitations':
       return { ...ctx, limitations: a.choice === NONE && !clip(a.text) ? null : clip(a.text) };
     case 'races': {
@@ -372,7 +467,12 @@ function applyValue(ctx: AthleteContext, id: string, a: Answer): AthleteContext 
     case 'busy': {
       const kind = id === 'exams' ? 'exams' : 'busy';
       const others = ctx.periods.filter((p) => p.kind !== kind);
-      return { ...ctx, periods: [...others, ...(a.periods ?? []).filter((p) => p.kind === kind)].slice(0, 8) };
+      const mine = (a.periods ?? []).filter((p) => p.kind === kind);
+      // Exams that are gone take with them the «menos tiempo» of their dates, and that question is open again.
+      const gone = ctx.periods.filter((p) => kind === 'exams' && p.kind === 'exams' && !mine.some((m) => m.from === p.from && m.to === p.to));
+      const kept = others.filter((p) => !gone.some((g) => g.from === p.from && g.to === p.to));
+      const answered = kept.length < others.length ? ctx.answered.filter((q) => q !== 'busy') : ctx.answered;
+      return { ...ctx, answered, periods: [...kept, ...mine].slice(0, 8) };
     }
     case 'meals':
     case 'sleep':
@@ -415,7 +515,7 @@ export function removeNote(ctx: AthleteContext, index: number): AthleteContext {
 // ---------------------------------------------------------------------------
 
 function sportOf(id: string): ContextSport | null {
-  return CONTEXT_SPORTS_OF.find((s) => id === `${s}_bg` || id === `${s}_goal`) ?? null;
+  return CONTEXT_SPORTS.find((s) => id === `${s}_bg` || id === `${s}_goal`) ?? null;
 }
 
 function timesText(q: TimesQuestion, h: ContextHabits): string | null {
@@ -424,7 +524,7 @@ function timesText(q: TimesQuestion, h: ContextHabits): string | null {
 }
 
 /** What the athlete answered to `q`, as a short line; null = nothing (skipped). */
-export function answerText(q: Question, ctx: AthleteContext): string | null {
+export function answerText(q: Question, ctx: AthleteContext, level: AthleteLevel): string | null {
   const sport = sportOf(q.id);
   if (sport) {
     const s = ctx.sports[sport];
@@ -432,6 +532,14 @@ export function answerText(q: Question, ctx: AthleteContext): string | null {
     return s?.goal ? SPORT_GOAL_LABEL[s.goal] : null;
   }
   switch (q.id) {
+    case 'purpose':
+      return ctx.purpose ? PURPOSE_LABEL[ctx.purpose] : null;
+    case 'level':
+      return levelLabel(level);
+    case 'aim':
+      return ctx.aim ? SPORT_GOAL_LABEL[ctx.aim] : null;
+    case 'days':
+      return ctx.days ? `${ctx.days} días` : ctx.answered.includes('days') ? AUTO_DAYS_LABEL : null;
     case 'limitations':
       return ctx.limitations ?? (ctx.answered.includes('limitations') ? 'Ninguna' : null);
     case 'races':
@@ -467,6 +575,10 @@ export interface SummaryRow {
 }
 
 const SUMMARY_LABEL: Readonly<Record<string, string>> = {
+  purpose: 'Para qué usas la app',
+  level: 'Nivel',
+  aim: 'Cuánto mejorar',
+  days: 'Días por semana',
   limitations: 'Lesiones o molestias',
   races: 'Carreras previas',
   occupation: 'Estudias o trabajas',
@@ -492,13 +604,13 @@ function summaryLabel(q: Question): string {
 }
 
 /** Summary by section (questions that apply; «Sin responder» for the skipped ones). */
-export function summarySections(ctx: AthleteContext, sports: readonly TrainableSport[]): { section: Section; rows: SummaryRow[] }[] {
+export function summarySections(ctx: AthleteContext, sports: readonly TrainableSport[], level: AthleteLevel): { section: Section; rows: SummaryRow[] }[] {
   const list = questionsFor(ctx, sports).filter((q) => q.kind !== 'free');
   const sections: Section[] = ['sport', 'life', 'habits'];
   return sections
     .map((section) => ({
       section,
-      rows: list.filter((q) => q.section === section).map((q) => ({ id: q.id, label: summaryLabel(q), value: answerText(q, ctx) ?? 'Sin responder' })),
+      rows: list.filter((q) => q.section === section).map((q) => ({ id: q.id, label: summaryLabel(q), value: answerText(q, ctx, level) ?? 'Sin responder' })),
     }))
     .filter((s) => s.rows.length > 0);
 }
@@ -606,9 +718,4 @@ export function initialTimes(q: TimesQuestion, ctx: AthleteContext, watch: Watch
 export function watchPrefills(q: TimesQuestion, ctx: AthleteContext, watch: WatchSleep | null): boolean {
   if (!watch) return false;
   return q.fields.some((f) => !ctx.habits[f.field] && f.field in watch && watch[f.field as keyof WatchSleep] !== null);
-}
-
-/** Hoy asks about the interview until it is finished or the athlete closes the prompt. */
-export function shouldShowContextPrompt(ctx: AthleteContext | null | undefined): boolean {
-  return !ctx?.completedAt && !ctx?.promptDismissed;
 }

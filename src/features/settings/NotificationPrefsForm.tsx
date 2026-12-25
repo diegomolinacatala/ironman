@@ -7,6 +7,7 @@ import { useMetrics, useWorkouts } from '@/data/queries';
 import { addDays, startOfWeek, todayISO } from '@/domain/dates';
 import type { NotificationPrefs, Profile } from '@/domain/types';
 import { WAKE_HISTORY_DAYS } from '@/domain/wakeWindow';
+import { useMindsetRaces } from '@/features/races/useMindset';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
 import { useNotificationPermission } from '@/integrations/hooks';
 import { rescheduleLocalNotifications } from '@/integrations/notifications';
@@ -43,6 +44,8 @@ function TimeStepper({ label, value, onChange }: { label: string; value: string;
 /** Notification preferences (stored in the profile) + local notification rescheduling. */
 export function NotificationPrefsForm({ profile }: { profile: Profile }) {
   const [prefs, setPrefs] = useState<NotificationPrefs>(profile.notificationPrefs);
+  // Apart from the rest: sent only when changed here, so that a «No» given in a notice is never undone.
+  const [openings, setOpenings] = useState<boolean | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const permission = useNotificationPermission();
   const { mode } = useAuth();
@@ -58,15 +61,16 @@ export function NotificationPrefsForm({ profile }: { profile: Profile }) {
   const set = (patch: Partial<NotificationPrefs>) => setPrefs((prev) => ({ ...prev, ...patch }));
   // Today's bedtime reminder (stress costing sleep), kept when the schedule is rebuilt here.
   const bedtime = useBedtimeReminder(today);
+  const mindset = useMindsetRaces();
 
   const onSave = async () => {
     setWarning(null);
-    const updated = await save({ notificationPrefs: prefs });
+    const updated = await save({ notificationPrefs: { ...prefs, raceOpenings: openings ?? undefined } });
     if (!updated) return;
     // Without loaded workouts we skip: AppEffects reschedules on the next foreground anyway.
     if (Platform.OS !== 'web' && workouts.data) {
       try {
-        await rescheduleLocalNotifications({ workouts: workouts.data, profile: updated, today, serverWake: mode !== 'demo', bedtime });
+        await rescheduleLocalNotifications({ workouts: workouts.data, profile: updated, today, serverWake: mode !== 'demo', bedtime, mindset });
       } catch (err) {
         logger.warn('reschedule local notifications failed', err);
         setWarning('Guardado, pero no pudimos reprogramar los avisos de este móvil. Se reintentará al abrir la app.');
@@ -117,6 +121,7 @@ export function NotificationPrefsForm({ profile }: { profile: Profile }) {
         </SwitchRow>
         <SwitchRow title="Acuéstate antes" value={prefs.bedtimeReminder !== false} onChange={(bedtimeReminder) => set({ bedtimeReminder })} />
         <SwitchRow title="Planificar la semana" value={prefs.weeklyPlanReminder} onChange={(weeklyPlanReminder) => set({ weeklyPlanReminder })} />
+        <SwitchRow title="Avisos de inscripciones" value={openings ?? profile.notificationPrefs.raceOpenings !== false} onChange={setOpenings} />
         <SwitchRow title="Amigos y quedadas" value={prefs.social} onChange={(social) => set({ social })} />
       </List>
 

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 
 import TodayScreen from '@/app/(tabs)/today';
 import { completeKey, enqueueOffline, removeOfflineKey, resetOfflineQueueForTests } from '@/data/offline/offlineQueue';
 import { listenFlushRequests } from '@/data/offline/useOfflineSync';
+import { useFlag } from '@/features/guide/quiet';
 import { OFFLINE_NOTICE_TEXT } from '@/features/offline/OfflineNotice';
-import type { Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
+import type { NutritionProfile, Race, Thresholds, Workout, WorkoutPatch, WorkoutStep } from '@/domain/types';
 import type { WeatherForecast, WeatherHour } from '@/domain/weather';
 import { ME, makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
@@ -24,6 +25,8 @@ const mockEasierPatch = jest.fn((_w: Workout, _t: Thresholds | null): WorkoutPat
 let mockData: TodayData;
 let mockPending: PendingItem[] = [];
 let mockForecast: WeatherForecast | null = null;
+let mockRaces: Race[] = [];
+let mockFoodProfile: { data?: NutritionProfile | null; isPending: boolean; error?: Error; refetch?: () => void };
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -58,14 +61,30 @@ jest.mock('../ReadinessLine', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { ReadinessLine: () => <Text>línea de disposición</Text> };
 });
+jest.mock('../FoodRow', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { FoodRow: () => <Text>línea de comidas</Text> };
+});
 jest.mock('@/features/workouts/useWorkoutActions', () => ({ useWorkoutActions: () => mockActions }));
 jest.mock('@/features/workouts/coachAdapters', () => ({
   easierPatch: (w: Workout, t: Thresholds | null) => mockEasierPatch(w, t),
 }));
 const mockMorningRitual = jest.fn();
 jest.mock('@/features/morning/useMorningRitual', () => ({ useMorningRitual: (input: unknown) => mockMorningRitual(input) }));
+// The questions of «Sobre ti» open by themselves too: covered in context/__tests__/contextPrompt.test.tsx.
+jest.mock('@/features/context/useContextPrompt', () => ({ useContextPrompt: () => false }));
+// And the question about the heart rate: account/__tests__/heartRatePrompt.test.tsx.
+jest.mock('@/features/account/useHeartRatePrompt', () => ({ useHeartRatePrompt: () => undefined }));
+jest.mock('@/features/guide/guideStore', () => ({ useGuideState: () => null }));
+jest.mock('@/features/buddy/CoachSays', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { CoachOnTop: () => <Text>coach encima</Text> };
+});
+jest.mock('@/features/guide/stage', () => ({ useNewcomer: () => false }));
 // Monday's podium opens by itself from Hoy: covered in social/__tests__/mondayRanking.test.tsx.
 jest.mock('@/features/social/LeagueSection', () => ({ useMondayRanking: () => undefined }));
+// So does the mental preparation of a race: covered in races/__tests__/mindset.test.tsx.
+jest.mock('@/features/races/useMindset', () => ({ useMindsetPrompt: () => undefined }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
   useTrainingCalendar: () => ({ enabled: false, syncedWorkoutIds: [] }),
 }));
@@ -73,7 +92,10 @@ jest.mock('@/integrations/camera/mealPhoto', () => ({ mealPhotoUri: () => null }
 jest.mock('@/data/queries', () => ({
   useCompleteWorkout: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
   useBriefing: () => ({ data: null }),
+  useProfile: () => ({ data: null }),
   useWeather: () => ({ data: mockForecast }),
+  useRaces: () => ({ data: mockRaces }),
+  useNutritionProfile: () => mockFoodProfile,
 }));
 
 function data(overrides: Partial<TodayData> = {}): TodayData {
@@ -94,6 +116,7 @@ function data(overrides: Partial<TodayData> = {}): TodayData {
     racesReady: true,
     phase: null,
     checkinDone: false,
+    lastCheckin: '2026-10-24',
     checkinsReady: true,
     unread: 0,
     isLoading: false,
@@ -112,6 +135,8 @@ jest.setTimeout(30000);
 beforeEach(() => {
   jest.clearAllMocks();
   mockForecast = null;
+  mockRaces = [];
+  mockFoodProfile = { data: null, isPending: false };
   mockPending = [];
   mockEasierPatch.mockReturnValue(null);
 });
@@ -293,12 +318,93 @@ describe('Hoy · the session', () => {
   });
 });
 
+describe('Hoy · what to eat and drink', () => {
+  const FUTURE = '2999-01-01';
+  const series = () => makeWorkout({ id: 'h', date: FUTURE, title: 'Series 3×8', intensity: 'threshold', durationMin: 75, startTime: '19:00' });
+  const day = (...todayWorkouts: Workout[]) => data({ today: FUTURE, weekStart: '2998-12-31', todayWorkouts });
+  const strip = () => screen.queryByRole('button', { name: /\. Nutrición: / });
+
+  test('the icons of a hard session open what, how much and when; the card itself does not', async () => {
+    mockFoodProfile = { data: { weightKg: 70, diet: 'vegan', allergens: ['gluten'], dislikes: [], servings: 1 }, isPending: false };
+    mockData = day(series());
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Series 3×8. Nutrición: antes, comida con hidratos; durante, 2 geles; después, proteína e hidratos.' }));
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(screen.getByText('Antes, a las 17:30')).toBeTruthy();
+    expect(screen.getByText('70 g de hidratos')).toBeTruthy();
+    expect(screen.getByText('Durante, en los minutos 30 y 60')).toBeTruthy();
+    expect(screen.getByText('Por ejemplo, 1 patata, 2 dátiles y 1 plátano')).toBeTruthy();
+    expect(screen.queryByText(/pan de barra|tortita|huevo|miel/i)).toBeNull();
+    expect(screen.queryByText('Alergias y dieta')).toBeNull();
+  });
+
+  test('the forecast, the races and the clock reach the card', async () => {
+    const hot = dayForecast(false);
+    mockForecast = { ...hot, hours: hot.hours.map((h) => ({ ...h, date: FUTURE, tempC: 31 })) };
+    mockData = day(series());
+    const view = await render(<TodayScreen />);
+    expect(screen.getByRole('button', { name: /durante, 2 geles y electrolitos/ })).toBeTruthy();
+
+    mockRaces = [{ id: 'r', userId: ME, name: 'Olímpico', date: FUTURE, distance: 'olympic', priority: 'B' } as Race];
+    mockData = day({ ...series(), intensity: 'race', sport: 'brick' });
+    await view.rerender(<TodayScreen />);
+    expect(screen.getByRole('button', { name: /antes, comida con hidratos; durante, tus geles y electrolitos/ })).toBeTruthy();
+
+    const done = (minutesAgo: number) => ({ ...series(), status: 'completed' as const, completed: { completedAt: new Date(Date.now() - minutesAgo * 60_000).toISOString() } as Workout['completed'] });
+    mockData = day(done(5));
+    await view.rerender(<TodayScreen />);
+    expect(screen.getByRole('button', { name: 'Series 3×8. Nutrición: después, proteína e hidratos.' })).toBeTruthy();
+    // A lone icon says its moment in words.
+    expect(screen.getByText('Después', { includeHiddenElements: true })).toBeTruthy();
+    mockData = day(done(180));
+    await view.rerender(<TodayScreen />);
+    expect(strip()).toBeNull();
+  });
+
+  test('a short easy run shows nothing, and neither does a hard one while the diet loads', async () => {
+    mockData = day(makeWorkout({ id: 'e', date: FUTURE, durationMin: 45 }));
+    await render(<TodayScreen />);
+    expect(strip()).toBeNull();
+    mockFoodProfile = { isPending: true };
+    mockData = day(series());
+    await render(<TodayScreen />);
+    expect(strip()).toBeNull();
+  });
+
+  /** Opens the detail: amounts and the notes, but not one food. */
+  async function openWithoutFoods() {
+    mockData = day(series());
+    await render(<TodayScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /\. Nutrición: / }));
+    expect(screen.getByText('1 g de hidratos por kg de peso')).toBeTruthy();
+    expect(screen.queryByText(/Por ejemplo/)).toBeNull();
+    expect(screen.getByText(/comprueba siempre la etiqueta.*adultos sanos/)).toBeTruthy();
+  }
+
+  test('never told diet and allergies: no foods, and the row to fill them in closes the sheet first', async () => {
+    await openWithoutFoods();
+    await fireEvent.press(screen.getByRole('button', { name: 'Alergias y dieta. Sin rellenar' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/nutrition');
+    await waitFor(() => expect(screen.queryByText('Alergias y dieta')).toBeNull());
+  });
+
+  test('diet that cannot be read: no foods, and it says so with a retry', async () => {
+    const refetch = jest.fn();
+    mockFoodProfile = { isPending: false, error: new Error('sin red'), refetch };
+    await openWithoutFoods();
+    expect(screen.getByText('No se han podido comprobar tus alergias.')).toBeTruthy();
+    expect(screen.queryByText('Alergias y dieta')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+});
+
 describe('Hoy', () => {
-  test('shows the readiness line on today and the coach bar', async () => {
+  test('shows the readiness line on today, without a coach bar (the figure floats)', async () => {
     mockData = data();
     await render(<TodayScreen />);
     expect(screen.getByText('línea de disposición')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Habla con tu coach' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Habla con/ })).toBeNull();
   });
 
   test('tapping another day swaps the sessions and hides the readiness line', async () => {
@@ -315,7 +421,7 @@ describe('Hoy', () => {
     mockPending = [
       { kind: 'invite', key: 'i1' } as unknown as PendingItem,
       { kind: 'proposal', key: 'p1' } as unknown as PendingItem,
-      { kind: 'context', key: 'c1' } as unknown as PendingItem,
+      { kind: 'adapt', key: 'a1' } as unknown as PendingItem,
     ];
     mockData = data();
     await render(<TodayScreen />);
@@ -323,6 +429,21 @@ describe('Hoy', () => {
     expect(screen.queryByText('pendiente proposal')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: '2 más' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/notifications');
+  });
+
+  test('the floating coach may speak only when nothing is pending', async () => {
+    const { result } = await renderHook(() => useFlag('quiet'));
+    const { rerender } = await render(<TodayScreen />);
+    expect(result.current).toBe(false);
+    mockPending = [{ kind: 'relief', key: 'relief' }];
+    await rerender(<TodayScreen />);
+    expect(result.current).toBe(true);
+    // Two sessions fill Hoy: its bubble would cover the second one, so it speaks on top of them.
+    mockPending = [];
+    mockData = data({ todayWorkouts: [makeWorkout({ id: 'a' }), makeWorkout({ id: 'b' })] });
+    await rerender(<TodayScreen />);
+    expect(result.current).toBe(true);
+    expect(screen.getByText('coach encima')).toBeTruthy();
   });
 
   test('shows an error with retry', async () => {
@@ -337,7 +458,7 @@ describe('Hoy', () => {
   test('asks the morning ritual to open once the check-in is known', async () => {
     mockData = data({ checkinDone: false, checkinsReady: true });
     await render(<TodayScreen />);
-    expect(mockMorningRitual).toHaveBeenCalledWith({ today: '2026-10-25', ready: true, checkinDone: false });
+    expect(mockMorningRitual).toHaveBeenCalledWith({ today: '2026-10-25', ready: true, checkinDone: false, lastCheckin: '2026-10-24', newHere: false });
   });
 
   test('race countdown opens the races list', async () => {

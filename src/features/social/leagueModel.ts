@@ -8,8 +8,6 @@ import type { ISODate, UUID } from '@/domain/types';
 /** Weeks loaded: the ranked one plus the history behind streaks and «frente a tus últimas semanas». */
 export const LEAGUE_WEEKS = 12;
 
-export const LEAGUE_RULES = `Cuenta cuánto de tu plan hiciste (${LEAGUE.compliance}), lo bien que te salió (${LEAGUE.execution}) y los días que entrenaste (${LEAGUE.consistency}). Mínimo ${LEAGUE.minSessions} sesiones. Una lesión o enfermedad registrada no penaliza.`;
-
 const AWARD_LABEL: Record<LeagueAward, string> = { constant: 'El más constante', execution: 'Mejor ejecución', improved: 'El que más mejora' };
 
 /** Monday of the week the league ranks: the last one that is over. */
@@ -24,11 +22,14 @@ function nota(avg: number | null): string | null {
 export interface LeagueRow {
   title: string;
   subtitle: string;
-  value: string;
+  value?: string;
 }
 
 export function leagueRow(e: LeagueEntry, myId: UUID | null): LeagueRow {
-  const name = e.profile.id === myId ? 'Tú' : e.profile.displayName || `@${e.profile.username}`;
+  const isMe = e.profile.id === myId;
+  const name = isMe ? 'Tú' : e.profile.displayName || `@${e.profile.username}`;
+  // Privacy: injured and short friends read the same, or LEAGUE_RULES under the list would give the injury away.
+  if (!isMe && e.status !== 'ranked') return { title: name, subtitle: 'Esta semana no cuenta' };
   if (e.status === 'excused') return { title: name, subtitle: 'Lesión o enfermedad: esta semana no cuenta', value: 'De baja' };
   if (e.status === 'short') {
     const done = e.due > 0 ? `${e.completed} de ${e.due} sesiones` : 'Sin plan esa semana';

@@ -69,6 +69,24 @@ const OWN_TABLES: readonly OwnTable[] = [
     update: `note = 'Cambiada'`,
     key: 'week_start',
   },
+  {
+    table: 'nutrition_profiles',
+    insert: `insert into public.nutrition_profiles (weight_kg, allergens) values (70.5, '{gluten,milk}') returning user_id::text as key`,
+    update: `diet = 'vegan'`,
+    key: 'user_id',
+  },
+  {
+    table: 'meal_plans',
+    insert: `insert into public.meal_plans (week_start) values ('${isoMonday(1)}') returning week_start::text as key`,
+    update: `bought = '{"rice": 200}'`,
+    key: 'week_start',
+  },
+  {
+    table: 'gym_settings',
+    insert: `insert into public.gym_settings (goal, place, equipment, minutes, figure) values ('fit', 'home', '{band}', 30, 'woman') returning user_id::text as key`,
+    update: `minutes = 45`,
+    key: 'user_id',
+  },
 ];
 
 describe('RLS isolation between users', () => {

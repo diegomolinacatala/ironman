@@ -89,7 +89,7 @@ function easyDayFor(input: RestDayInput): DayState | undefined {
 
 function asEasyDay(d: DayState): DayState {
   const easy = { ...NO_RESTRICTION, maxIntensity: 'endurance' as const, noQuality: true, noLong: true, codes: ['L05_EASY_DAY'] };
-  return { ...d, dayCapMin: EASY_DAY_MAX_MIN, restriction: mergeRestrictions(d.restriction, easy) };
+  return { ...d, dayCapMin: Math.min(EASY_DAY_MAX_MIN, d.dayCapMin ?? EASY_DAY_MAX_MIN), restriction: mergeRestrictions(d.restriction, easy) };
 }
 
 function asRestDay(d: DayState): DayState {

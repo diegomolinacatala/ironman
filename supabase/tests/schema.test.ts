@@ -38,6 +38,8 @@ const AUTHENTICATED_RPCS = [
   'week_standings',
   'set_workout_score',
   'get_feed_activity',
+  'get_workout_streams',
+  'save_workout_heart',
   'register_push_token',
   'unregister_push_token',
   'mark_notifications_read',
@@ -49,6 +51,38 @@ const AUTHENTICATED_RPCS = [
   'claim_wake_briefing',
   'apply_plan_import',
   'delete_plan_import',
+  'answer_race_notice',
+  'feed_page',
+  'get_feed_post',
+  'delete_feed_post',
+  'like_event',
+  'set_event_reaction',
+  'my_reaction_photos',
+  'save_reaction_photo',
+  'delete_reaction_photo',
+  'get_feed_photo',
+  'delete_post_reaction',
+  'set_post_photo',
+  'publish_workout',
+  'my_hidden_sports',
+  'set_hidden_sports',
+  'set_post_muted',
+  'list_event_comments',
+  'add_event_comment',
+  'delete_event_comment',
+  'like_event_comment',
+  'set_friend_muted',
+  'list_muted_friends',
+  'link_watch_face',
+  'save_exercise_logs',
+  'create_gym_live',
+  'join_gym_live',
+  'leave_gym_live',
+  'put_gym_live',
+  'beat_gym_live',
+  'finish_gym_live',
+  'get_gym_live',
+  'list_gym_lives',
 ];
 
 const SERVICE_RPCS = [
@@ -64,6 +98,14 @@ const SERVICE_RPCS = [
   'svc_record_wake_check',
   'svc_send_morning_briefing',
   'svc_skip_morning_briefing',
+  'svc_claim_watch_delivery',
+  'svc_sync_races',
+  'svc_claim_race_checks',
+  'svc_save_race_check',
+  'svc_recent_race_openings',
+  'svc_race_audience',
+  'svc_send_race_notice',
+  'svc_watch_face',
 ];
 
 describe('schema, privileges and sign-up', () => {
@@ -149,7 +191,7 @@ describe('schema, privileges and sign-up', () => {
       `select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'private' and (has_function_privilege('anon', p.oid, 'execute')
          or (has_function_privilege('authenticated', p.oid, 'execute')
-             and p.proname not in ('are_friends', 'friend_ids', 'session_ids_for', 'is_session_participant')))`,
+             and p.proname not in ('are_friends', 'friend_ids', 'session_ids_for', 'is_session_participant', 'gym_live_ids')))`,
     );
     assert.deepEqual(rows, []);
   });

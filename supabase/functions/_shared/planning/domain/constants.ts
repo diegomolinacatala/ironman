@@ -479,4 +479,4 @@ export const CARDIAC_WARNING =
   'Con dolor en el pecho, palpitaciones, mareo o falta de aire, no entrenes: consulta a un médico, idealmente un cardiólogo, antes de volver.';
 
 export const FUELING_DISCLAIMER =
-  'Pautas generales para deportistas sanos; no sustituyen a un dietista-nutricionista ni a tu médico.';
+  'Son pautas generales para adultos sanos que entrenan. Si eres menor de edad, estás embarazada, tienes diabetes u otra enfermedad, o la relación con la comida te preocupa, háblalo con un médico o dietista.';

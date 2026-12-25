@@ -64,8 +64,8 @@ export interface RefreshSyncInput {
   healthReady: boolean;
 }
 
-/** What to pull before refetching: COROS data arrives through Apple Salud, Garmin through its API. */
+/** What to pull before refetching: Garmin through its API; any other watch, or a Garmin without its key, through Apple Salud. */
 export function refreshSyncFor({ watchBrand, garminConnected, healthReady }: RefreshSyncInput): RefreshSync {
-  if (watchBrand === 'coros') return healthReady ? 'health' : null;
-  return garminConnected ? 'garmin' : null;
+  if (watchBrand !== 'coros' && garminConnected) return 'garmin';
+  return healthReady ? 'health' : null;
 }

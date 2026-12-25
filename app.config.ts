@@ -18,14 +18,15 @@ const SCHEME = 'roadtoironman';
  * rejected with ITMS-90683). scripts/ios/check-info-plist.mjs guards the final Info.plist.
  */
 const MICROPHONE_PERMISSION =
-  'RoadTo usa el micrófono para que le cuentes a tu coach una lesión, un cambio de planes o lo que has comido.';
+  'RoadTo usa el micrófono para que le cuentes a tu coach una lesión, un cambio de planes o lo que has comido, y para que digas «hecha» al acabar una serie sin tocar el móvil.';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: APP_NAME,
   slug: 'road-to-ironman',
   version: '1.0.0',
-  orientation: 'portrait',
+  // Every screen is portrait except the guided gym session: the root Stack says so (src/app/_layout.tsx).
+  orientation: 'default',
   icon: './assets/images/icon.png',
   scheme: SCHEME,
   userInterfaceStyle: 'automatic',
@@ -46,6 +47,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // briefing only plays in the foreground (neuralSpeech: shouldPlayInBackground false).
       UIBackgroundModes: ['remote-notification'],
       CFBundleDevelopmentRegion: 'es',
+      // «Guardar imagen» in the share sheet (Tú › Esfera del reloj, COROS): iOS closes the app without it.
+      NSPhotoLibraryAddUsageDescription: 'RoadTo guarda en tus fotos el fondo para tu reloj cuando tú lo eliges.',
     },
   },
   android: {
@@ -94,14 +97,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         microphonePermission: MICROPHONE_PERMISSION,
         speechRecognitionPermission:
-          'RoadTo convierte tu voz en texto para que tu coach entienda lo que le cuentas y ajuste tu plan.',
+          'RoadTo convierte tu voz en texto para que tu coach entienda lo que le cuentas y ajuste tu plan, y para oír «hecha» al acabar una serie.',
       },
     ],
     [
       'expo-image-picker',
       {
-        cameraPermission: 'RoadTo usa la cámara para que hagas una foto a tu comida y calcule lo que llevas.',
-        photosPermission: 'RoadTo abre tus fotos para que elijas la de tu comida y calcule lo que llevas.',
+        cameraPermission: 'RoadTo usa la cámara para la foto de tu comida, la de tus entrenos y las de tu cara que envías como reacción a tus amigos.',
+        photosPermission: 'RoadTo abre tus fotos para que elijas la de tu perfil, la de tu comida o la de un entreno.',
         microphonePermission: MICROPHONE_PERMISSION,
       },
     ],
@@ -109,7 +112,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       '@kingstinct/react-native-healthkit',
       {
         NSHealthShareUsageDescription:
-          'RoadTo lee tus entrenos y su frecuencia cardiaca, sueño, VFC, pulso en reposo, respiración durante el sueño, VO2máx y pasos (los que tu reloj sincroniza con Salud) para marcar sesiones como hechas, avisarte si quizá te estás poniendo malo y ajustar tu plan.',
+          'RoadTo lee tus entrenos y su frecuencia cardiaca, sueño, VFC, pulso en reposo, respiración durante el sueño, VO2máx y pasos (los que tu reloj sincroniza con Salud) para marcar sesiones como hechas, enseñarte su pulso (y a tus amigos, si lo compartes), avisarte si quizá te estás poniendo malo y ajustar tu plan.',
         // Read-only, but the library links HealthKit's write APIs and App Store Connect rejects the
         // upload (ITMS-90683) without this key. iOS never shows it: the app never asks to write.
         NSHealthUpdateUsageDescription:

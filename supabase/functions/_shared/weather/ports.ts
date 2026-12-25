@@ -20,6 +20,8 @@ export interface AthletePlace {
   lat: number;
   lon: number;
   timezone: string;
+  /** The city the athlete is in on a date, when they have told it («Sitios y tiempo»); null = this one. */
+  cityOn?: (date: string) => { name: string; lat: number; lon: number } | null;
 }
 
 export interface PlaceStore {
@@ -82,7 +84,7 @@ export interface GeocodeCache {
 
 export interface ProviderThrottle {
   /** True when a call to `provider` may go now (and reserves it); false when the last one is too recent. */
-  reserve(provider: 'nominatim' | 'met_norway', minIntervalMs: number): Promise<boolean>;
+  reserve(provider: 'nominatim' | 'met_norway' | 'valhalla', minIntervalMs: number): Promise<boolean>;
 }
 
 export type WeatherErrorCode = 'rate_limited' | 'unavailable';

@@ -2,7 +2,7 @@
  * Realtime bridge: one channel per subscription with `postgres_changes`
  * bindings filtered to the current user, mapped to `ChangeTopic`s.
  */
-import type { RealtimeChannel } from '@supabase/supabase-js';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
 import { logger } from '@/lib/logger';
 
@@ -28,11 +28,14 @@ export const OWN_TABLE_TOPICS: Readonly<Record<string, ChangeTopic>> = {
 /** Extra topics implied by a new notification (e.g. a friend answered a quedada). */
 export function topicsForNotificationType(type: string | null): ChangeTopic[] {
   if (!type) return [];
+  // Also what a comment on a post of the feed sends.
+  if (type === 'joint_comment') return ['joint_sessions', 'feed'];
   if (type.startsWith('joint_')) return ['joint_sessions', 'workouts'];
   if (type === 'friend_request' || type === 'friend_accepted') return ['friends'];
   // Applied changes may delete sessions, and a DELETE event never matches the `user_id` filter: refetch the plan too.
   if (type === 'plan_updated') return ['proposals', 'workouts'];
   if (type === 'kudos' || type === 'friend_completed') return ['feed'];
+  if (type === 'gym_invite') return ['gym'];
   return [];
 }
 
@@ -84,5 +87,27 @@ export function subscribeRealtime(ctx: SupabaseCtx, onChange: (topic: ChangeTopi
       channel = null;
       ctx.client.removeChannel(current).catch((error: unknown) => logger.warn('realtime unsubscribe failed', error));
     }
+  };
+}
+
+/** One joint session (RLS: only who has joined hears of it). A beat only moves `seen_at`, so it is not a change. */
+export function subscribeGymLive(client: SupabaseClient, id: string, onChange: () => void): () => void {
+  const seen = new Map<unknown, string>();
+  const onMember = (payload: { new: object }) => {
+    const { seen_at: _seenAt, ...row } = payload.new as Record<string, unknown>;
+    const now = JSON.stringify(row);
+    if (seen.get(row.user_id) === now) return;
+    seen.set(row.user_id, now);
+    onChange();
+  };
+  const channel = client
+    .channel(`gym:${id}:${Date.now().toString(36)}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'gym_live', filter: `id=eq.${id}` }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'gym_live_members', filter: `live_id=eq.${id}` }, onMember)
+    .subscribe((status, error) => {
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') logger.warn(`realtime gym ${status}`, error?.message);
+    });
+  return () => {
+    client.removeChannel(channel).catch((error: unknown) => logger.warn('realtime unsubscribe failed', error));
   };
 }

@@ -6,7 +6,9 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { CheckinDraft, CompletedData, DailyCheckin, Workout } from '@/domain/types';
+import type { LiveResult, LiveSession } from '@/domain/gym/live';
+import type { ExerciseLogDraft } from '@/domain/gym/types';
+import type { CheckinDraft, CompletedData, DailyCheckin, Workout, WorkoutDraft } from '@/domain/types';
 import { makeWorkout } from '@/domain/__tests__/fixtures';
 
 import {
@@ -25,7 +27,7 @@ import {
   storageKeyFor,
   type OfflineItem,
 } from '../offline/offlineQueue';
-import { withPendingCompletion, withPendingCompletions } from '../offline/pendingOverlay';
+import { withPendingCompletion, withPendingCompletions, withPendingFinish, withPendingLogs } from '../offline/pendingOverlay';
 import { assertCheckinDraft } from '../demo/validation';
 import { GIVE_UP_AFTER_MS, completionToSend, flushOfflineQueue, isRetryableError, saveOrQueue, type FlushRepo, type SentValue } from '../offline/offlineSync';
 import { fromHttpStatus } from '../supabase/errors';
@@ -53,6 +55,14 @@ function fakeRepo(workouts: Workout[] = []) {
     server,
     upsertCheckin: jest.fn(async (draft: CheckinDraft): Promise<DailyCheckin> => ({ ...draft, userId: ME })),
     getWorkout: jest.fn(async (id: string): Promise<Workout | null> => server.get(id) ?? null),
+    saveExerciseLogs: jest.fn(async (_logs: ExerciseLogDraft[]): Promise<void> => undefined),
+    finishLive: jest.fn(async (_id: string, _results: readonly LiveResult[]): Promise<LiveSession | null> => null),
+    listWorkouts: jest.fn(async (): Promise<Workout[]> => [...server.values()]),
+    createWorkout: jest.fn(async (draft: WorkoutDraft): Promise<Workout> => {
+      const made = { ...makeWorkout({ id: `new${server.size}` }), ...draft, status: 'planned', completed: null } as Workout;
+      server.set(made.id, made);
+      return made;
+    }),
     completeWorkout: jest.fn(async (id: string, data: CompletedData): Promise<Workout> => {
       const current = server.get(id);
       if (!current) throw new RepositoryError('not_found', 'Ese entreno ya no existe.');
@@ -195,6 +205,42 @@ describe('completionToSend (a «Hecho» sent twice is safe)', () => {
     });
     const merged: CompletedData = { ...watch, rpe: 4, feel: 4, notes: 'Piernas pesadas' };
     expect(completionToSend({ ...planned, status: 'completed', completed: merged }, queued)).toBeNull();
+  });
+});
+
+describe('the end of a joint session', () => {
+  const result = (userId: string): LiveResult => ({ userId, logs: [{ exerciseId: 'plank', sets: [{ sec: 40 }], targetReps: null, feel: 'ok' }], durationMin: 40, sport: 'strength', completed: userId === ME ? { rpe: 7 } : {} });
+  const finish = { liveId: 'l1', results: [result(ME), result(OTHER)], userId: ME, workoutId: null, date: '2026-11-26', completedAt: '2026-11-26T08:00:00.000Z' };
+  const queue = () => enqueueOffline(ME, { kind: 'gym_finish', key: 'gym_finish:l1', finish });
+
+  test('is sent whole, with the part of the friend', async () => {
+    const repo = fakeRepo();
+    await queue();
+    expect(parseOfflineItems(JSON.stringify(getOfflineItems(ME)))).toHaveLength(1);
+    expect(await flushOfflineQueue({ repo, userId: ME })).toEqual({ sent: 1, dropped: 0, remaining: 0 });
+    expect(repo.finishLive).toHaveBeenCalledWith('l1', finish.results);
+    expect(repo.saveExerciseLogs).not.toHaveBeenCalled();
+  });
+
+  test('if the session is not there any more, my part makes one workout, also when an answer is lost', async () => {
+    const repo = fakeRepo();
+    repo.finishLive.mockRejectedValue(new RepositoryError('not_found', 'Ya no está.'));
+    repo.saveExerciseLogs.mockRejectedValueOnce(offline());
+    repo.completeWorkout.mockRejectedValueOnce(offline());
+    await queue();
+    for (const remaining of [1, 1, 0]) expect((await flushOfflineQueue({ repo, userId: ME })).remaining).toBe(remaining);
+    expect([...repo.server.values()]).toMatchObject([{ sport: 'strength', title: 'Fuerza', status: 'completed', completed: { rpe: 7, durationMin: 40, completedAt: finish.completedAt } }]);
+    const [mine] = [...repo.server.keys()];
+    expect(repo.saveExerciseLogs).toHaveBeenLastCalledWith([expect.objectContaining({ sessionId: 'l1', workoutId: mine, date: '2026-11-26', exerciseId: 'plank' })]);
+  });
+
+  test('while it waits, it shows as done', async () => {
+    await enqueueOffline(ME, { kind: 'gym_finish', key: 'gym_finish:l1', finish: { ...finish, workoutId: 'w1' } });
+    const items = getOfflineItems(ME);
+    expect(withPendingCompletion(makeWorkout({ id: 'w1' }), items)).toMatchObject({ status: 'completed', completed: { rpe: 7 } });
+    expect(withPendingLogs([], items)).toMatchObject([{ sessionId: 'l1', exerciseId: 'plank', date: '2026-11-26' }]);
+    const live = { id: 'l1', members: [{ userId: ME, finishedAt: null }, { userId: OTHER, finishedAt: null }] } as unknown as LiveSession;
+    expect(withPendingFinish(live, items, ME)!.members.map((m) => m.finishedAt !== null)).toEqual([true, false]);
   });
 });
 

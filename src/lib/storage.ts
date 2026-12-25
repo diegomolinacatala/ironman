@@ -14,6 +14,7 @@ export const StorageKeys = {
   pushToken: 'rti.push.token',
   coachHistory: 'rti.coach.history',
   thresholdSnoozes: 'rti.thresholds.snoozes.v1',
+  gymAthlete: 'rti.gym.athlete.v1',
 } as const;
 
 export async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -31,6 +32,16 @@ export async function writeJson(key: string, value: unknown): Promise<void> {
     await AsyncStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
     logger.warn(`storage write failed: ${key}`, error);
+  }
+}
+
+/** Everything a feature keeps under one prefix, whatever ids its keys carry. */
+export async function removeKeysOf(prefix: string): Promise<void> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(prefix));
+    if (keys.length > 0) await AsyncStorage.multiRemove(keys);
+  } catch (error) {
+    logger.warn(`storage cleanup failed: ${prefix}`, error);
   }
 }
 

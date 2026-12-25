@@ -14,6 +14,8 @@ let mockStandings: WeekStanding[] = [];
 
 jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href) }, usePathname: () => mockPath }));
 jest.mock('@/data/queries', () => ({ useWeekStandings: () => ({ data: mockStandings }) }));
+let mockFree = true;
+jest.mock('@/lib/entry', () => ({ useEntry: () => 1, claimEntry: () => mockFree }));
 jest.mock('@/features/today/pendingFlags', () => ({
   usePendingFlags: () => mockFlags,
   setPendingFlags: (patch: unknown) => mockSetFlags(patch),
@@ -43,6 +45,7 @@ describe('useMondayRanking', () => {
     mockSetFlags.mockClear();
     mockPath = '/today';
     mockFlags = {};
+    mockFree = true;
     mockStandings = [standing('me'), standing('a')];
   });
   afterEach(() => {
@@ -53,6 +56,13 @@ describe('useMondayRanking', () => {
     await open(MONDAY);
     expect(mockPush).toHaveBeenCalledWith('/ranking');
     expect(mockSetFlags).toHaveBeenCalledWith({ leagueSeen: '2026-10-19' });
+  });
+
+  test('after the morning sheet it waits for the next time the app is entered', async () => {
+    mockFree = false;
+    await open(MONDAY);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockSetFlags).not.toHaveBeenCalled();
   });
 
   test('not on another day, nor twice, nor alone, nor over another screen, nor before the flags load', async () => {

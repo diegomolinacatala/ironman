@@ -109,7 +109,7 @@ function Faces({ session, myId }: { session: JointSession; myId: UUID | null }) 
     <View style={styles.faces}>
       {others.slice(0, MAX_AVATARS).map((p, i) => (
         <View key={p.userId} style={i === 0 ? undefined : styles.overlap}>
-          <Avatar name={p.displayName} size={28} />
+          <Avatar name={p.displayName} photo={p.avatarUrl} size={28} />
         </View>
       ))}
     </View>
