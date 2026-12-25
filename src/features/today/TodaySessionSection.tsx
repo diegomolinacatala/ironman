@@ -6,6 +6,7 @@ import { Skeleton } from '@/features/briefing/Skeleton';
 import { useSessionWeather } from '@/features/weather/useSessionWeather';
 import { partnerNameFor } from '@/features/workouts/draft';
 import { SessionHero } from '@/features/workouts/SessionHero';
+import { useAthleteTargets } from '@/features/workouts/useAthleteTargets';
 import { errorMessage } from '@/lib/logger';
 import { ErrorNotice, FadeInView, Text, radius, space } from '@/ui';
 
@@ -24,6 +25,7 @@ export function TodaySessionSection({ data, date, onMore }: TodaySessionSectionP
   const workouts = workoutsOn(data.weekWorkouts, date);
   const sessions = workouts.filter((w) => w.sport !== 'rest');
   const plan = planForToday(data.weekWorkouts, date);
+  const athlete = useAthleteTargets();
   const weather = useSessionWeather(plan.hero, data.today);
   const partner = (w: Workout) => partnerNameFor(w, data.jointSessions, data.myId);
 
@@ -42,6 +44,7 @@ export function TodaySessionSection({ data, date, onMore }: TodaySessionSectionP
         <SessionHero
           key={w.id}
           workout={w}
+          athlete={athlete}
           partnerName={partner(w)}
           note={w.id === plan.hero?.id && weather?.onCard ? (weather.line ?? undefined) : undefined}
           onPress={open(w)}

@@ -104,6 +104,14 @@ describe('SessionHero', () => {
     expect(screen.getByText('No hecho')).toBeTruthy();
   });
 
+  test('shows the pace of the series once, and none without thresholds', async () => {
+    const view = await render(<SessionHero workout={w} onPress={jest.fn()} athlete={{ thresholds: { runThresholdPaceSecPerKm: 270 }, raceDistance: null }} />);
+    expect(screen.getAllByText('4:36 /km', { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getByRole('button').props.accessibilityLabel).toContain('objetivo 4:36 /km');
+    await view.rerender(<SessionHero workout={w} />);
+    expect(screen.queryByText(/\/km/, { includeHiddenElements: true })).toBeNull();
+  });
+
   test('a rest day has no graph or metrics', async () => {
     await render(<SessionHero workout={makeWorkout({ sport: 'rest', title: 'Día libre', durationMin: 0 })} />);
     expect(screen.getByText('Día libre')).toBeTruthy();

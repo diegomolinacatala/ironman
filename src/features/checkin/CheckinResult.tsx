@@ -58,7 +58,7 @@ export function CheckinResult({ readiness, date, plan, onDone }: CheckinResultPr
           </Text>
         </View>
       </View>
-      {session ? <SessionHero workout={session} onPress={() => router.replace(`/workout/${session.id}`)} /> : null}
+      {session ? <SessionHero workout={session} athlete={plan.prescription} onPress={() => router.replace(`/workout/${session.id}`)} /> : null}
       {advice.message ? <Text variant="body">{firstSentence(advice.message)}</Text> : null}
       {adjust.message ? (
         <Text variant="callout" color="textMuted">

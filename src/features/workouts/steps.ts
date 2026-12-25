@@ -21,6 +21,8 @@ export function stepKindLabel(kind: WorkoutStepKind): string {
 
 export interface StepSegment {
   key: string;
+  /** Index of the step it draws. */
+  step: number;
   intensity: Intensity;
   /** Relative width weight (minutes × repeats, or distance proxy). */
   weight: number;
@@ -54,6 +56,7 @@ export function stepSegments(steps: readonly WorkoutStep[], fallback: Intensity,
     const label = line ? [line.amount, line.label, line.zone].filter(Boolean).join(' · ') : stepLabel(step);
     return {
       key: `${index}-${step.kind}`,
+      step: index,
       intensity: line?.intensity ?? (step.intensity ?? (step.kind === 'work' ? fallback : 'recovery')),
       weight: stepWeight(step),
       label,
@@ -80,7 +83,7 @@ export function stepBlocks(steps: readonly WorkoutStep[], fallback: Intensity, s
     while (repeat > 1 && end < segments.length && repeatOf(end) === repeat) end += 1;
     for (let round = 0; round < repeat; round += 1) {
       for (const segment of segments.slice(start, end)) {
-        blocks.push({ key: `${segment.key}-${round}`, intensity: segment.intensity, weight: segment.weight / repeat });
+        blocks.push({ key: `${segment.key}-${round}`, step: segment.step, intensity: segment.intensity, weight: segment.weight / repeat });
       }
     }
     start = end;
