@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildPlanningContext } from '../planning/context.ts';
+import { EMPTY_ATHLETE_CONTEXT } from '../planning/domain/athleteContext.ts';
 import { emptyState, fakeStore, USER, workout } from '../testing/fakes.ts';
 import { approxTokens } from './dossier.ts';
 import { stateSection } from './dossier-state.ts';
@@ -10,8 +11,9 @@ import { messageText } from './ports.ts';
 
 const NOW = new Date('2026-12-15T15:01:00.000Z');
 
-async function dossierFor(message: string): Promise<string> {
+async function dossierFor(message: string, days: number | null = null): Promise<string> {
   const state = emptyState();
+  if (days) state.profiles = state.profiles.map((p) => ({ ...p, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, days } }));
   state.workouts.push(
     workout({ date: '2026-12-14', startTime: '07:00', title: 'Rodaje corto', durationMin: 35, status: 'completed', completed: { durationMin: 35, avgHr: 150, source: 'garmin' } }),
     workout({ date: '2026-12-15', startTime: '18:30', sport: 'swim', title: 'Técnica', durationMin: 45, intensity: 'recovery' }),
@@ -29,6 +31,11 @@ test('the dossier is text, under 2,000 tokens, with the sections in order', asyn
   assert.ok(order.every((i) => i >= 0), 'every section is there');
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(!text.trimStart().startsWith('{'), 'not a JSON blob');
+});
+
+test('the days a week the athlete wants are next to the availability', async () => {
+  assert.match(await dossierFor('Hola', 3), /quiere entrenar 3 días a la semana como mucho \(junta dos sesiones un día antes que abrir otro\)/);
+  assert.doesNotMatch(await dossierFor('Hola'), /a la semana como mucho/);
 });
 
 test('dates in the message are resolved by code', async () => {

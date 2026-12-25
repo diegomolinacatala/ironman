@@ -13,8 +13,7 @@ export type PendingItem =
   | { kind: 'injury'; key: string; event: LifeEvent }
   | { kind: 'relief'; key: string }
   | { kind: 'adapt'; key: string }
-  | { kind: 'question'; key: string; question: QuestionKind }
-  | { kind: 'context'; key: string };
+  | { kind: 'question'; key: string; question: QuestionKind };
 
 export interface PendingInput {
   invites: readonly JointSession[];
@@ -26,8 +25,6 @@ export interface PendingInput {
   /** The adaptation offer is showing (not dismissed). */
   adapt: boolean;
   question: QuestionKind | null;
-  /** The «cuéntale al coach cómo eres» interview is still open. */
-  context: boolean;
 }
 
 /** Newest first: an old pending proposal must never hide the one just created. */
@@ -35,7 +32,7 @@ function newestFirst(proposals: readonly PlanProposal[]): PlanProposal[] {
   return [...proposals].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 }
 
-/** Invite, plan proposal, injury follow-up, plan relief, adapt offer, week question, ride companion, context. */
+/** Invite, plan proposal, injury follow-up, plan relief, adapt offer, week question, ride companion. */
 export function rankPending(input: PendingInput): PendingItem[] {
   const items: PendingItem[] = [
     ...input.invites.map((session) => ({ kind: 'invite', key: `invite:${session.id}`, session }) as const),
@@ -45,7 +42,6 @@ export function rankPending(input: PendingInput): PendingItem[] {
   if (input.relief) items.push({ kind: 'relief', key: 'relief' });
   if (input.adapt) items.push({ kind: 'adapt', key: 'adapt' });
   if (input.question) items.push({ kind: 'question', key: `question:${input.question}`, question: input.question });
-  if (input.context) items.push({ kind: 'context', key: 'context' });
   return items;
 }
 

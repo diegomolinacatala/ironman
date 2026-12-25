@@ -3,7 +3,7 @@
  * WeekPlan draft it saves and the hours the plan gives each option.
  */
 import { phaseFor } from '@/domain/periodization';
-import { WEEK_PLAN_OPTIONS, applyWeekPlan, weeklyHoursFor, type SeasonWeek } from '@/domain/season';
+import { WEEK_PLAN_OPTIONS, applyWeekPlan, weekMinutesFor, weeklyHoursFor, type AutoVolume, type SeasonWeek } from '@/domain/season';
 import { WEEK_PLAN_KINDS, type AthleteLevel, type ISODate, type Race, type WeekPlanDraft, type WeekPlanKind } from '@/domain/types';
 import type { IconName } from '@/ui';
 
@@ -25,6 +25,8 @@ export interface AdjustContext {
   level?: AthleteLevel;
   /** Manual weekly hours; null = automatic availability (level × race distance). */
   weeklyHoursTarget: number | null;
+  /** The athlete's days and aim, as given to `buildSeason`. */
+  autoVolume?: AutoVolume;
   /** The athlete's volume before the current week, as given to `buildSeason` (short-notice plans). */
   recentWeeklyMinutes?: readonly number[];
 }
@@ -90,7 +92,9 @@ export function toWeekPlanDraft(form: AdjustForm, weekStart: ISODate): WeekPlanD
 /** Target minutes the plan gives the week with this option and no explicit hours (as `buildSeason`). */
 export function autoMinutes(weekStart: ISODate, kind: WeekPlanKind, ctx: AdjustContext): number {
   const raw = phaseFor(weekStart, ctx.races, { level: ctx.level, recentWeeklyMinutes: ctx.recentWeeklyMinutes });
-  const hours = weeklyHoursFor(ctx.weeklyHoursTarget, ctx.level, raw.targetRace?.distance ?? null);
-  const info = applyWeekPlan(raw, { weekStart, kind, targetMinutes: null }, hours);
-  return Math.max(0, Math.round((hours * 60 * info.volumeFactor) / 5) * 5);
+  const hours = weeklyHoursFor(ctx.weeklyHoursTarget, ctx.level, raw.targetRace?.distance ?? null, ctx.autoVolume);
+  const plan = { weekStart, kind, targetMinutes: null };
+  const info = applyWeekPlan(raw, plan, hours);
+  const minutes = weekMinutesFor({ weeklyHours: hours, info, auto: ctx.weeklyHoursTarget === null, plan, minMinutes: ctx.autoVolume?.minMinutes });
+  return Math.max(0, Math.round(minutes / 5) * 5);
 }

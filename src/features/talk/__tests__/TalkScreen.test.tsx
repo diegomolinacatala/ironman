@@ -157,6 +157,17 @@ describe('Talk — idle', () => {
     expect(screen.queryByRole('button', { name: 'Nueva conversación' })).toBeNull();
   });
 
+  test('empty chat: the coach greets, leads to Aspecto and takes meal photos', async () => {
+    await render(<TalkScreen />);
+    expect(screen.getByText('Hola, soy el coach')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Editar' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/coach-look?from=chat');
+    await fireEvent.press(screen.getByRole('button', { name: 'Foto de tu comida' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/meal?source=camera');
+    await sendTyped('Hola');
+    expect(screen.queryByText('Hola, soy el coach')).toBeNull();
+  });
+
   test('offers to continue in the athlete’s own Claude', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await render(<TalkScreen />);

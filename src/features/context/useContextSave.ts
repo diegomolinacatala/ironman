@@ -2,15 +2,15 @@ import { useRef, useState } from 'react';
 
 import { useCreateLifeEvent, useDeleteLifeEvent, useUpdateProfile } from '@/data/queries';
 import { isRetryableError } from '@/data/offline/offlineSync';
-import type { AthleteContext, ContextPeriod } from '@/domain/types';
+import type { AthleteContext, AthleteLevel, ContextPeriod } from '@/domain/types';
 import { athleteContextSchema, firstError } from '@/domain/validation';
 import { errorMessage, logger } from '@/lib/logger';
 
 import { periodEventDraft } from './interviewModel';
 
 export interface ContextSave {
-  /** Saves `next` (creating / deleting the life events of its periods); resolves to what was stored, null on error. */
-  save: (next: AthleteContext, previous: AthleteContext) => Promise<AthleteContext | null>;
+  /** Saves `next` (creating / deleting the life events of its periods) and the level just answered; resolves to what was stored, null on error. */
+  save: (next: AthleteContext, previous: AthleteContext, level?: AthleteLevel | null) => Promise<AthleteContext | null>;
   saving: boolean;
   error: string | null;
 }
@@ -37,6 +37,8 @@ export function useContextSave(): ContextSave {
   const created = useRef(new Map<string, string>());
   // Events of removed periods still to delete (a delete without connection waits for the next save).
   const orphans = useRef(new Set<string>());
+  // The level is not in the context: kept until a save stores it, so the next answer retries it too.
+  const unsavedLevel = useRef<AthleteLevel | null>(null);
 
   const syncPeriods = async (next: AthleteContext, previous: AthleteContext): Promise<ContextPeriod[]> => {
     const kept = new Set(next.periods.map((p) => p.eventId).filter((id): id is string => id !== null));
@@ -85,7 +87,9 @@ export function useContextSave(): ContextSave {
     try {
       const periods = await syncPeriods(next, previous);
       const stored: AthleteContext = { ...next, periods };
-      await update.mutateAsync({ athleteContext: stored });
+      const level = unsavedLevel.current;
+      await update.mutateAsync({ athleteContext: stored, ...(level ? { level } : {}) });
+      if (unsavedLevel.current === level) unsavedLevel.current = null;
       setError(null);
       return stored;
     } catch (err) {
@@ -100,7 +104,8 @@ export function useContextSave(): ContextSave {
 
   // Saves run one after another, so an older context can never land after a newer one.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const save = (next: AthleteContext, previous: AthleteContext): Promise<AthleteContext | null> => {
+  const save = (next: AthleteContext, previous: AthleteContext, level: AthleteLevel | null = null): Promise<AthleteContext | null> => {
+    if (level) unsavedLevel.current = level;
     const run = queue.current.then(() => persist(next, previous));
     queue.current = run.catch(() => null);
     return run;

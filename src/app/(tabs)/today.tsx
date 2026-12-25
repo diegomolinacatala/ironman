@@ -2,12 +2,15 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useProfile } from '@/data/queries';
 import type { ISODate, Workout } from '@/domain/types';
-import { CoachBar } from '@/features/accessory/CoachBar';
 import { useTabBottomPadding } from '@/features/accessory/useTabBottomPadding';
+import { useContextPrompt } from '@/features/context/useContextPrompt';
 import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
+import { useMindsetPrompt } from '@/features/races/useMindset';
 import { useMondayRanking } from '@/features/social/LeagueSection';
+import { CityPicker } from '@/features/today/CityPicker';
 import { BellButton } from '@/features/today/BellButton';
 import { GarminSyncNotice } from '@/features/today/GarminSyncNotice';
 import { moreSheetConfig } from '@/features/today/moreSheet';
@@ -28,8 +31,9 @@ import { Screen, Text, space, useSheetTarget } from '@/ui';
 
 /**
  * Hoy: what do I do today? Week strip, readiness line, the chosen day's sessions, the first
- * pending thing (the rest in Avisos) and the coach bar. The first visit of the morning opens the
- * check-in (`useMorningRitual`).
+ * pending thing (the rest in Avisos); the coach is the floating figure. The first visit of the morning opens the
+ * check-in (`useMorningRitual`); unanswered questions of «Sobre ti», on every entry (`useContextPrompt`); so does the
+ * mental preparation from the day before an important race until it is done (`useMindsetPrompt`).
  */
 export default function TodayScreen() {
   const data = useTodayData();
@@ -44,10 +48,13 @@ export default function TodayScreen() {
   const [pick, setPick] = useState<{ date: ISODate; on: ISODate } | null>(null);
   const selected = pick?.on === today ? pick.date : today;
   const countdown = data.racesReady ? raceCountdownLine(data.race, today) : null;
+  const twoCities = Boolean(useProfile().data?.places?.away);
   const first = pending.items[0];
   const more = moreLabel(pending.items.length);
+  useContextPrompt();
   useMorningRitual({ today, ready: data.checkinsReady, checkinDone: data.checkinDone });
   useMondayRanking(today);
+  useMindsetPrompt(today, data.todayWorkouts);
 
   const openMore = (workout: Workout) =>
     sheet.open(
@@ -65,9 +72,10 @@ export default function TodayScreen() {
       headerRight={<BellButton unread={data.unread} />}
       onRefresh={() => void data.refresh()}
       refreshing={data.isRefreshing}
-      contentStyle={[styles.content, bottomPadding != null ? { paddingBottom: bottomPadding } : null]}>
-      {countdown || data.garminNotice ? (
+      contentStyle={[styles.content, { paddingBottom: bottomPadding }]}>
+      {countdown || data.garminNotice || twoCities ? (
         <View style={styles.notices}>
+          {twoCities ? <CityPicker today={today} /> : null}
           {countdown ? (
             <Pressable accessibilityRole="link" hitSlop={8} onPress={() => router.push('/races')} style={({ pressed }) => pressed && styles.pressed}>
               <Text variant="callout" color="textMuted">
@@ -85,7 +93,6 @@ export default function TodayScreen() {
       {first ? (
         <PendingBlock key={first.key} item={first} state={pending} today={today} more={more ? { label: more, onPress: () => router.push('/notifications') } : null} />
       ) : null}
-      <CoachBar />
 
       {completing.value ? (
         <CompleteSheet

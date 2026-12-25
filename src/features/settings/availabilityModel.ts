@@ -109,6 +109,7 @@ export function normalizeAvailability(value: Partial<Availability> | null | unde
     longSessionDays: value?.longSessionDays ?? DEFAULT_AVAILABILITY.longSessionDays,
     windows: value?.windows ?? DEFAULT_AVAILABILITY.windows,
     poolDays: value?.poolDays ?? DEFAULT_AVAILABILITY.poolDays,
+    ...(value?.dayMaxMin ? { dayMaxMin: value.dayMaxMin } : {}),
   };
 }
 

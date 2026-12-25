@@ -3,6 +3,7 @@
  * coaching, plan changes, joint sessions). Pure; tolerate partial / malformed
  * input by dropping invalid parts instead of throwing.
  */
+import { parseDayMax } from '@/domain/dayCap';
 import {
   INTENSITIES,
   RACE_DISTANCES,
@@ -158,6 +159,7 @@ function parseWindow(value: unknown): TrainingWindow | null {
 export function parseAvailability(value: unknown): Availability {
   if (!isRecord(value)) return DEFAULT_AVAILABILITY;
   const manual = value.mode === 'manual';
+  const dayMaxMin = parseDayMax(value.dayMaxMin);
   const restDay = value.restDay === null ? null : isWeekday(value.restDay) ? value.restDay : 0;
   return {
     mode: manual ? 'manual' : 'auto',
@@ -172,6 +174,7 @@ export function parseAvailability(value: unknown): Availability {
           .filter((w): w is TrainingWindow => w !== null)
       : [],
     poolDays: weekdays(value.poolDays),
+    ...(dayMaxMin ? { dayMaxMin } : {}),
   };
 }
 

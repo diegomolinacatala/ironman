@@ -65,7 +65,7 @@ export interface PrivacySectionContent {
 const USES: PrivacySectionContent = {
   title: 'Qué usamos y para qué',
   points: [
-    { icon: 'profile', title: 'Tu cuenta', text: 'Email y nombre (o tu Apple ID anónimo) para entrar e identificarte ante tus amigos.' },
+    { icon: 'profile', title: 'Tu cuenta', text: 'Email y nombre (o tu Apple ID anónimo) para entrar e identificarte ante tus amigos. Y tu foto de perfil, si pones una.' },
     {
       icon: 'week',
       title: 'Tu entreno',

@@ -9,6 +9,7 @@ import type { MetricTrend, ProposalView, Trends } from '../planning/trends.ts';
 import { fields, figure, isRecord, minutesText, outOf5, signed, unit } from './dossier-format.ts';
 import type { FieldSpec } from './dossier-format.ts';
 import { runCapText } from './run-cap.ts';
+import { sportLabel } from '../planning/labels.ts';
 import { addDays } from '../dates.ts';
 import type { ISODate, Workout } from '../types.ts';
 
@@ -130,6 +131,17 @@ export function loadHistorySection(context: PlanningContext): string {
   if (weeks.length === 0) return '';
   const rows = weeks.map((w) => `  ${w.weekStart}: ${minutesText(w.completedMin)} en ${w.completedSessions} sesiones, carga ${figure(w.load, 0)}`);
   return `SEMANAS ANTERIORES:\n${rows.join('\n')}`;
+}
+
+/** What the athlete has set for the days ahead («Sitios y tiempo», «Máximo por día»); empty without limits. */
+export function dayLimitsSection(context: PlanningContext): string {
+  const rows = (context.dayLimits ?? []).map((l) => {
+    const place = l.noSports ? `está en ${l.city ?? 'otra ciudad'}: no puede hacer ${l.noSports.map((s) => sportLabel(s).toLowerCase()).join(', ')}` : '';
+    const max = l.maxMinutes === undefined ? '' : `máximo ${minutesText(l.maxMinutes)} en total`;
+    const trainer = l.onlyTrainer ? `en ${l.city ?? 'esa ciudad'} solo tiene rodillo` : '';
+    return `  ${dayLabel(l.date)}: ${[place, trainer, max].filter(Boolean).join(' · ')}`;
+  });
+  return rows.length > 0 ? `LÍMITES POR DÍA (respétalos):\n${rows.join('\n')}` : '';
 }
 
 export function lifeEventsSection(context: PlanningContext): string {

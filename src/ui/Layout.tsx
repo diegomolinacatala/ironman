@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Children, isValidElement, useEffect, useState, Fragment } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
@@ -299,8 +299,15 @@ export function Metric({ value, unit, label, size = 'large', align = 'left', ton
   );
 }
 
-export function Avatar({ name, size = 36, color }: { name: string; size?: number; color?: string }) {
+/** Profile photos travel inside `avatarUrl`; anything else (a remote address) is never loaded. */
+const PHOTO_PREFIX = 'data:image/jpeg;base64,';
+
+/** The person's photo, or their initials. */
+export function Avatar({ name, photo, size = 36, color }: { name: string; photo?: string | null; size?: number; color?: string }) {
   const { colors } = useTheme();
+  if (photo?.startsWith(PHOTO_PREFIX)) {
+    return <Image source={{ uri: photo }} accessibilityLabel={name} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+  }
   const initials = name
     .split(/\s+/)
     .filter(Boolean)

@@ -1,14 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 
-import { levelLabel, sportLabel } from '@/domain/labels';
+import { ATHLETE_LEVELS, levelLabel, sportLabel } from '@/domain/labels';
 import { TRAINABLE_SPORTS, type AthleteLevel, type TrainableSport } from '@/domain/types';
 import { Chip, Segmented, Text, space, useTheme } from '@/ui';
 
 import { FormLabel } from './FormLabel';
 
 import { toggleSport } from '../onboarding/onboardingModel';
-
-const LEVELS: readonly AthleteLevel[] = ['beginner', 'intermediate', 'advanced'];
 
 export interface SportsLevelPickerProps {
   sports: readonly TrainableSport[];
@@ -46,7 +44,7 @@ export function SportsLevelPicker({ sports, level, onChangeSports, onChangeLevel
         <FormLabel>Nivel</FormLabel>
         <Segmented
           accessibilityLabel="Nivel"
-          options={LEVELS.map((l) => ({ value: l, label: levelLabel(l) }))}
+          options={ATHLETE_LEVELS.map((l) => ({ value: l, label: levelLabel(l) }))}
           value={level}
           onChange={onChangeLevel}
         />
