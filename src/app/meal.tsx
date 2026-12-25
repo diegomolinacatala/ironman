@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { todayISO } from '@/domain/dates';
 import { HeaderCloseButton } from '@/features/coach/HeaderCloseButton';
+import { AiConsentSheet } from '@/features/coach/AiConsentSheet';
 import { DescribeMeal } from '@/features/meal/DescribeMeal';
 import { parseMealSource } from '@/features/meal/mealFlow';
 import { AnalyzingState, MealPhotoPreview } from '@/features/meal/MealPhotoPreview';
@@ -76,12 +77,12 @@ function Body({ flow, voice, onMic }: { flow: MealFlow; voice: VoiceInput; onMic
   }
 }
 
-/** Meal photo (or description) → estimate → editable result → saved to the nutrition log. */
+/** A photo is queued and the screen closes; a description → estimate → editable result → saved. */
 export default function MealScreen() {
   const params = useLocalSearchParams<{ source?: string; date?: string }>();
   const source = parseMealSource(params.source);
   const date = params.date && DATE_RE.test(params.date) ? params.date : todayISO();
-  const flow = useMealFlow(source, date);
+  const flow = useMealFlow(source, date, close);
   const voice = useVoiceInput();
 
   // `?source=camera|library` opens the picker at once (cancel → the chooser). Once, even if effects re-run.
@@ -121,6 +122,7 @@ export default function MealScreen() {
         {showPhoto && flow.state.photo ? <MealPhotoPreview photo={flow.state.photo} /> : null}
         <Body flow={flow} voice={voice} onMic={onMic} />
       </FormScreen>
+      <AiConsentSheet {...flow.consent.sheet} />
     </>
   );
 }

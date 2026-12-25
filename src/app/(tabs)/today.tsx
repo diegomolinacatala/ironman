@@ -9,6 +9,7 @@ import { OfflineNotice } from '@/features/offline/OfflineNotice';
 import { useMorningRitual } from '@/features/morning/useMorningRitual';
 import { useMondayRanking } from '@/features/social/LeagueSection';
 import { BellButton } from '@/features/today/BellButton';
+import { FoodRow } from '@/features/today/FoodRow';
 import { GarminSyncNotice } from '@/features/today/GarminSyncNotice';
 import { moreSheetConfig } from '@/features/today/moreSheet';
 import { moreLabel } from '@/features/today/pending';
@@ -27,7 +28,7 @@ import { useWorkoutActions } from '@/features/workouts/useWorkoutActions';
 import { Screen, Text, space, useSheetTarget } from '@/ui';
 
 /**
- * Hoy: what do I do today? Week strip, readiness line, the chosen day's sessions, the first
+ * Hoy: what do I do today? Week strip, readiness line, the chosen day's sessions, today's food in one row, the first
  * pending thing (the rest in Avisos) and the coach bar. The first visit of the morning opens the
  * check-in (`useMorningRitual`).
  */
@@ -82,6 +83,7 @@ export default function TodayScreen() {
       <WeekStrip workouts={data.weekWorkouts} weekStart={data.weekStart} today={today} selected={selected} onSelect={(date) => setPick({ date, on: today })} />
       {selected === today ? <ReadinessLine today={today} /> : null}
       <TodaySessionSection data={data} date={selected} onMore={openMore} />
+      {selected === today ? <FoodRow today={today} /> : null}
       {first ? (
         <PendingBlock key={first.key} item={first} state={pending} today={today} more={more ? { label: more, onPress: () => router.push('/notifications') } : null} />
       ) : null}

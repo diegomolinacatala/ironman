@@ -16,6 +16,7 @@ import { createCoachRequester } from './coach';
 import { inboxApi } from './inboxApi';
 import { integrationsApi } from './integrationsApi';
 import { mealApi } from './mealApi';
+import { nutritionApi } from './nutritionApi';
 import { planImportApi } from './planImportApi';
 import { speechApi } from './speechApi';
 import { planningApi } from './planningApi';
@@ -48,6 +49,7 @@ export function createSupabaseRepository(options: SupabaseRepositoryOptions = {}
     ...inboxApi(ctx),
     ...integrationsApi(ctx),
     ...mealApi(ctx),
+    ...nutritionApi(ctx),
     ...analysisApi(ctx),
     ...speechApi(ctx),
     ...weatherApi(ctx),

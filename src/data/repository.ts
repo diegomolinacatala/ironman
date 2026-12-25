@@ -40,9 +40,12 @@ import type {
   LifeEventDraft,
   MealAnalysis,
   MealAnalysisInput,
+  MealPlan,
   MetricsDraft,
   NutritionDraft,
   NutritionLog,
+  NutritionPatch,
+  NutritionProfile,
   PersonalToken,
   PlanChange,
   PlanProposal,
@@ -108,6 +111,8 @@ export type ChangeTopic =
   | 'checkins'
   | 'metrics'
   | 'nutrition'
+  | 'nutrition_profile'
+  | 'meal_plans'
   | 'friends'
   | 'joint_sessions'
   | 'feed'
@@ -221,7 +226,14 @@ export interface Repository {
   // Nutrition ----------------------------------------------------------------
   listNutrition(range: DateRange): Promise<NutritionLog[]>;
   createNutrition(draft: NutritionDraft): Promise<NutritionLog>;
+  updateNutrition(id: UUID, patch: NutritionPatch): Promise<NutritionLog>;
   deleteNutrition(id: UUID): Promise<void>;
+  /** «Tu alimentación»; null = not told yet. */
+  getNutritionProfile(): Promise<NutritionProfile | null>;
+  saveNutritionProfile(profile: NutritionProfile): Promise<NutritionProfile>;
+  /** The menu of the week starting on that Monday, or null. */
+  getMealPlan(weekStart: ISODate): Promise<MealPlan | null>;
+  saveMealPlan(plan: MealPlan): Promise<MealPlan>;
   /**
    * Estimates a meal from a photo and/or a description (Claude vision via the `meal` edge
    * function). Never throws for "AI unavailable": falls back to a rough local estimate with

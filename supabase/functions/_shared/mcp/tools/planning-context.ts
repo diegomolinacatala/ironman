@@ -11,7 +11,7 @@ const input = object({
   detail: optional(
     enumOf(
       ['concise', 'detailed'],
-      'concise (por defecto): lo necesario para planificar (8 semanas de season). detailed: añade la prescripción completa y los pasos de cada entreno, 16 semanas de season, 14 días de bienestar, sesiones recientes con plan frente a hecho y nutrición de los últimos 3 días.',
+      'concise (por defecto): lo necesario para planificar (8 semanas de season), con la dieta, las alergias y el objetivo de comida (food). detailed: añade la prescripción completa y los pasos de cada entreno, 16 semanas de season, 14 días de bienestar, sesiones recientes con plan frente a hecho y nutrición de los últimos 3 días.',
     ),
   ),
   include_next_week: optional(

@@ -16,6 +16,7 @@ import type {
   LifeEvent,
   LifeEventKind,
   NutritionLog,
+  NutritionProfile,
   PlanChange,
   Profile,
   ProposalDraft,
@@ -89,6 +90,8 @@ export interface PlanningReader {
   listCheckins(userId: UUID, from: ISODate, to: ISODate): Promise<DailyCheckin[]>;
   listMetrics(userId: UUID, from: ISODate, to: ISODate): Promise<DailyMetrics[]>;
   listNutrition(userId: UUID, from: ISODate, to: ISODate): Promise<NutritionLog[]>;
+  /** «Tu alimentación»; null when the athlete has not filled it in (or the migration is missing). */
+  getNutritionProfile(userId: UUID): Promise<NutritionProfile | null>;
   /** Joint sessions (quedadas) the user takes part in, dated in [from, to]. */
   listJointSessions(userId: UUID, from: ISODate, to: ISODate): Promise<JointSession[]>;
   /** Accepted friends only. */

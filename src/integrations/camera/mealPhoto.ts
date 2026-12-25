@@ -145,7 +145,35 @@ export function mealPhotoUri(nutritionId: UUID): string | null {
   }
 }
 
+/** Photos taken in this run: the only copy on web, and a spare one when the file could not be written. */
+const recent = new Map<UUID, string>();
+
+/** Keeps a photo until its meal is saved: in the documents and in memory. */
+export async function keepMealPhoto(id: UUID, photo: MealPhoto): Promise<void> {
+  recent.set(id, photo.base64);
+  await saveMealPhoto(id, photo);
+}
+
+/** The stored photo as the AI wants it, or null when it is gone. */
+export async function mealPhotoBase64(id: UUID): Promise<string | null> {
+  const kept = recent.get(id);
+  if (kept) return kept;
+  try {
+    const file = photoFile(id);
+    return file?.exists ? await file.base64() : null;
+  } catch (error) {
+    logger.warn('meal photo: could not read', error);
+    return null;
+  }
+}
+
+/** The meal is saved (or gone): only the file stays. */
+export function forgetMealPhoto(id: UUID): void {
+  recent.delete(id);
+}
+
 export async function deleteMealPhoto(nutritionId: UUID): Promise<void> {
+  recent.delete(nutritionId);
   try {
     const file = photoFile(nutritionId);
     if (file?.exists) file.delete();
@@ -156,6 +184,7 @@ export async function deleteMealPhoto(nutritionId: UUID): Promise<void> {
 
 /** Deletes every stored meal photo on this device (sign-out, account deletion). Web: no-op. */
 export async function clearMealPhotos(): Promise<void> {
+  recent.clear();
   if (isWeb) return;
   try {
     const dir = new Directory(Paths.document, MEALS_DIR);

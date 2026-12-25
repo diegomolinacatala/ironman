@@ -18,7 +18,9 @@ import type {
   JointComment,
   JointSession,
   LifeEvent,
+  MealPlan,
   NutritionLog,
+  NutritionProfile,
   ParticipantStatus,
   PersonalToken,
   PlanProposal,
@@ -100,6 +102,14 @@ export interface DemoPlanImport extends PlanImport {
   userId: UUID;
 }
 
+export interface DemoNutritionProfile extends NutritionProfile {
+  userId: UUID;
+}
+
+export interface DemoMealPlan extends MealPlan {
+  userId: UUID;
+}
+
 export interface DemoDb {
   version: number;
   /** "Today" when the data was seeded (all seed dates are relative to it). */
@@ -129,6 +139,9 @@ export interface DemoDb {
   weekPlans: DemoWeekPlan[];
   /** Imported plans (Tú › Importar un plan). Optional: older stored databases have none. */
   planImports?: DemoPlanImport[];
+  /** «Tu alimentación» and the weekly menus. Optional: older stored databases have none. */
+  nutritionProfiles?: DemoNutritionProfile[];
+  mealPlans?: DemoMealPlan[];
 }
 
 /** Clock + id factory injected into pure demo operations. */

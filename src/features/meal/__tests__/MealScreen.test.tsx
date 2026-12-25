@@ -12,6 +12,9 @@ const mockParams: { value: Record<string, string> } = { value: {} };
 const mockPhoto: MealPhoto = { uri: 'file:///meal.jpg', base64: 'QUJD', width: 1024, height: 768 };
 const mockPick = jest.fn(async (_source: MealPhotoSource): Promise<MealPhoto | null> => mockPhoto);
 const mockSavePhoto = jest.fn(async (_id: string, _photo: MealPhoto): Promise<string | null> => 'file:///meals/n1.jpg');
+const mockKeep = jest.fn(async (_id: string, _photo: MealPhoto): Promise<void> => undefined);
+const mockEnqueue = jest.fn(async (_user: string, _meal: { id: string; date: string; time: string }): Promise<void> => undefined);
+const mockConsent = { state: 'given', ready: true, consentAt: null, saving: false, grant: jest.fn(async (): Promise<string | null> => null), revoke: jest.fn() };
 const mockAnalyze = jest.fn(
   async (_input: MealAnalysisInput): Promise<MealAnalysis> => ({
     meal: 'lunch',
@@ -53,6 +56,7 @@ const mockVoice: VoiceInput = {
 };
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: () => undefined,
   get router() {
     return mockRouter;
   },
@@ -67,7 +71,14 @@ jest.mock('@/data/queries', () => ({
   useAnalyzeMeal: () => ({ mutateAsync: mockAnalyze, isPending: false }),
   useCreateNutrition: () => ({ mutateAsync: mockCreate, isPending: false }),
 }));
+jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'me' } }) }));
+jest.mock('@/features/coach/useAiConsent', () => ({ useAiConsent: () => mockConsent }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'photo-1' }));
+jest.mock('@/features/meal/mealQueue', () => ({
+  enqueueMeal: (user: string, meal: { id: string; date: string; time: string }) => mockEnqueue(user, meal),
+}));
 jest.mock('@/integrations/camera/mealPhoto', () => ({
+  keepMealPhoto: (id: string, photo: MealPhoto) => mockKeep(id, photo),
   pickMealPhoto: (source: MealPhotoSource) => mockPick(source),
   saveMealPhoto: (id: string, photo: MealPhoto) => mockSavePhoto(id, photo),
 }));
@@ -76,30 +87,44 @@ jest.mock('@/integrations/speech/useVoiceInput', () => ({ useVoiceInput: () => (
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams.value = {};
+  mockConsent.state = 'given';
   Object.assign(mockVoice, { state: 'idle', transcript: '', error: null, available: false });
 });
 
 describe('Meal — photo', () => {
-  test('opens the camera, analyses the photo and saves the edited result with its photo', async () => {
-    mockParams.value = { source: 'camera' };
+  test.each(['camera', 'library'] as const)('%s: the photo is kept and queued and the screen closes, with nothing to confirm', async (source) => {
+    mockParams.value = { source, date: '2026-10-26' };
     await render(<MealScreen />);
-    await waitFor(() => expect(mockAnalyze).toHaveBeenCalledTimes(1));
-    expect(mockPick).toHaveBeenCalledWith('camera');
-    expect(mockAnalyze.mock.calls[0]?.[0]).toMatchObject({ imageBase64: 'QUJD', time: expect.stringMatching(/^\d{2}:\d{2}$/) });
-
-    expect((await screen.findByLabelText('Descripción')).props.value).toBe('Pasta con atún');
-    expect(screen.getByLabelText('Foto de tu comida')).toBeTruthy();
-    expect(screen.getByText('Atún · 80 g')).toBeTruthy();
-    expect(screen.getByText('Buena recarga para el rodaje de esta tarde.')).toBeTruthy();
-    expect(screen.getByLabelText('Kcal en kilocalorías').props.value).toBe('640');
-    expect(screen.getByRole('button', { name: 'Comida' }).props.accessibilityState).toMatchObject({ selected: true });
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Sumar 50 kcal de Kcal' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Cena' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
-
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
-    expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ meal: 'dinner', description: 'Pasta con atún', kcal: 690, carbsG: 95, proteinG: 38, fatG: 14 });
+    expect(mockPick).toHaveBeenCalledWith(source);
+    expect(mockKeep).toHaveBeenCalledWith('photo-1', mockPhoto);
+    expect(mockEnqueue).toHaveBeenCalledWith('me', { id: 'photo-1', date: '2026-10-26', time: expect.stringMatching(/^\d{2}:\d{2}$/) });
+    expect(mockAnalyze).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  test('the first photo asks for the AI permission before leaving the phone', async () => {
+    mockParams.value = { source: 'camera' };
+    mockConsent.state = 'needed';
+    await render(<MealScreen />);
+    const accept = await screen.findByRole('button', { name: 'Aceptar y continuar' });
+    expect(mockEnqueue).not.toHaveBeenCalled();
+    await fireEvent.press(accept);
+    await waitFor(() => expect(mockEnqueue).toHaveBeenCalledTimes(1));
+    expect(mockConsent.grant).toHaveBeenCalledTimes(1);
+  });
+
+  test('without the permission the photo stays on the phone and the athlete writes the meal', async () => {
+    mockParams.value = { source: 'camera' };
+    mockConsent.state = 'needed';
+    await render(<MealScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Seguir sin IA (motor de reglas)' }));
+    expect(screen.getByLabelText('Foto de tu comida')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Descripción'), 'Pasta con atún');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(mockEnqueue).not.toHaveBeenCalled();
+    expect(mockAnalyze).not.toHaveBeenCalled();
     expect(mockSavePhoto).toHaveBeenCalledWith('n1', mockPhoto);
   });
 
@@ -124,7 +149,7 @@ describe('Meal — photo', () => {
   });
 
   test('low confidence and the rules engine are flagged', async () => {
-    mockParams.value = { source: 'library' };
+    mockParams.value = { source: 'text' };
     mockAnalyze.mockResolvedValueOnce({
       meal: 'snack',
       description: 'Algo de picar',
@@ -138,9 +163,10 @@ describe('Meal — photo', () => {
       engine: 'rules',
     });
     await render(<MealScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Tu comida'), 'Algo de picar');
+    await fireEvent.press(screen.getByRole('button', { name: 'Analizar' }));
     expect(await screen.findByText(/Estimación aproximada/)).toBeTruthy();
     expect(screen.getByText('Estimación automática (sin IA)')).toBeTruthy();
-    expect(mockPick).toHaveBeenCalledWith('library');
   });
 });
 

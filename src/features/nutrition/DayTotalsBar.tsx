@@ -1,37 +1,34 @@
 import { StyleSheet, View } from 'react-native';
 
+import type { DayTarget, Range } from '@/domain/nutritionTargets';
 import { formatDecimal } from '@/features/progress/format';
 import { Metric, ProgressBar, Text, space } from '@/ui';
 
 import type { DayTotals } from './nutritionModel';
+import { rangeText } from './targetCopy';
 
-export interface DayTargets {
-  kcal?: number | null;
-  carbsG?: number | null;
-}
-
-function Figure({ label, value, unit, target }: { label: string; value: number; unit: string; target?: number | null }) {
+function Figure({ label, value, unit, target }: { label: string; value: number; unit: string; target?: Range }) {
   const shown = unit === 'kcal' ? Math.round(value).toLocaleString('es-ES') : formatDecimal(value, 0);
   return (
     <View style={styles.figure}>
-      <Metric value={shown} unit={unit} label={target ? `${label} de ${Math.round(target).toLocaleString('es-ES')}` : label} />
-      {target ? <ProgressBar value={value / target} height={6} accessibilityLabel={`${label}: ${Math.round((value / target) * 100)} % del objetivo`} /> : null}
+      <Metric value={shown} unit={unit} label={target ? `${label} de ${rangeText(target, unit)}` : label} />
+      {target ? <ProgressBar value={value / target.min} height={6} accessibilityLabel={`${label}: ${Math.round((value / target.min) * 100)} % del objetivo`} /> : null}
     </View>
   );
 }
 
 /** The day's calories and carbs as two numbers, with a bar against the target when there is one. */
-export function DayTotalsBar({ totals, targets }: { totals: DayTotals; targets?: DayTargets }) {
-  if (!totals.hasMacros) return null;
-  const spoken = `Total del día: ${Math.round(totals.kcal)} kilocalorías, ${Math.round(totals.carbsG)} gramos de hidratos, ${Math.round(totals.proteinG)} de proteína y ${Math.round(totals.fatG)} de grasa.`;
+export function DayTotalsBar({ totals, target }: { totals: DayTotals; target: DayTarget | null }) {
+  if (!totals.hasMacros && !target) return null;
+  const spoken = `Total del día: ${Math.round(totals.kcal)} kilocalorías, ${Math.round(totals.carbsG)} gramos de hidratos, ${Math.round(totals.proteinG)} de proteína y ${Math.round(totals.fatG)} de grasa.${target ? ` Objetivo: ${rangeText(target.kcal, 'kilocalorías')} y ${rangeText(target.carbsG, 'gramos de hidratos')}.` : ''}`;
   return (
     <View style={styles.wrap} accessible accessibilityLabel={spoken}>
       <View style={styles.pair}>
-        <Figure label="Calorías" value={totals.kcal} unit="kcal" target={targets?.kcal} />
-        <Figure label="Hidratos" value={totals.carbsG} unit="g" target={targets?.carbsG} />
+        <Figure label="Calorías" value={totals.kcal} unit="kcal" target={target?.kcal} />
+        <Figure label="Hidratos" value={totals.carbsG} unit="g" target={target?.carbsG} />
       </View>
       <Text variant="caption" color="textMuted" style={styles.numbers}>
-        {`Proteína ${formatDecimal(totals.proteinG, 0)} g · Grasa ${formatDecimal(totals.fatG, 0)} g`}
+        {`Proteína ${formatDecimal(totals.proteinG, 0)}${target ? ` de ${rangeText(target.proteinG, 'g')}` : ' g'} · Grasa ${formatDecimal(totals.fatG, 0)} g`}
       </Text>
     </View>
   );

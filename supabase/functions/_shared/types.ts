@@ -517,6 +517,26 @@ export interface NutritionLog {
   fatG: number | null;
 }
 
+export const DIETS = ['omnivore', 'pescatarian', 'vegetarian', 'vegan'] as const;
+export type Diet = (typeof DIETS)[number];
+
+export const ALLERGENS = [
+  'gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk',
+  'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+
+export const FUEL_LEVELS = ['rest', 'easy', 'moderate', 'long', 'very_long', 'load'] as const;
+export type FuelLevel = (typeof FUEL_LEVELS)[number];
+
+/** «Tu alimentación» (`nutrition_profiles`), the part the coach and Claude read. */
+export interface NutritionProfile {
+  weightKg: number | null;
+  diet: Diet;
+  allergens: Allergen[];
+  dislikes: string[];
+}
+
 export interface FriendWeekItem {
   kind: 'workout' | 'busy' | 'event';
   id: UUID | null;

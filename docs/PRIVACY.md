@@ -15,6 +15,7 @@
 | Tus entrenos, escritos en un calendario «RoadTo» de tu iPhone | La app, solo si lo activas | Que veas tus sesiones en tu calendario con un aviso antes |
 | Lo que le dices o escribes a tu coach (la voz se convierte en texto **en el iPhone**) | Tú | Entender lesiones, cambios de planes y preferencias, y ajustar tu plan |
 | Fotos de tus comidas (se guardan **solo en tu iPhone**) y lo que apuntas que comes | Tú | Estimar lo que comes y darte consejos para entrenar |
+| Tu alimentación, si la rellenas: peso, dieta, **alergias e intolerancias**, lo que no te gusta, tu menú de la semana y tu lista de la compra | Tú | Calcular cuánto comer según lo que entrenas y proponerte recetas y menús que encajen contigo |
 | Informe de cada mañana (texto generado con tu sueño y tu plan del día) | La app | Contarte cómo has dormido y qué te toca; se lee en voz alta en el iPhone |
 | **Recorrido GPS** de tus entrenos al aire libre (solo los que grabas con un reloj Garmin conectado) | Tu clave personal de Garmin, solo si la conectas | Enseñarte el mapa del recorrido. Tus amigos lo ven sin la salida ni la llegada, y solo si compartes «todo» |
 | **Tu ciudad para el tiempo** (nombre y coordenadas de la ciudad que eliges; nunca la ubicación del iPhone) | Tú, solo si la añades en *Tú › Entrenamiento* | Mirar la previsión y proponerte entrenar en un hueco seco o a cubierto |
@@ -27,12 +28,14 @@
 ## Con quién se comparten
 
 - **Tus amigos en RoadTo**, solo lo que elijas en *Privacidad* (todo, resumen sin títulos o solo
-  ocupado). Nunca ven tus datos de salud, tus lesiones ni los títulos de tus eventos de calendario.
+  ocupado). Nunca ven tus datos de salud, tus lesiones, tu alimentación ni los títulos de tus eventos de calendario.
 - **Encargados del tratamiento** que hacen funcionar el servicio:
   - Supabase (base de datos y autenticación, servidores en la UE).
   - Apple (envío de notificaciones push).
   - **Cloudflare (Workers AI)**, solo si das tu permiso a la IA del coach: recibe un resumen de tu plan,
-    tu sueño y tus métricas, lo que le cuentas al coach y, cuando analizas una comida o importas un plan, la foto o el documento. Lo usa
+    tu sueño y tus métricas, lo que le cuentas al coach y, cuando analizas una comida o importas un plan, la foto o el documento. También tu dieta y tus
+    alergias, para que nunca te recomiende algo que no puedes tomar, y, si le preguntas por comida, tu objetivo
+    del día y lo que has apuntado. Lo usa
     solo para generar la respuesta: según Cloudflare, no guarda esas entradas ni salidas y no las usa
     para entrenar modelos. Nunca le enviamos los títulos de tus eventos del calendario. Puedes retirar el
     permiso en *Tú › Privacidad* y la app sigue funcionando con reglas automáticas.
