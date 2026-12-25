@@ -13,4 +13,10 @@
 
 **Verificado.** Tipos, 3.019 pruebas de la app, 212 de base de datos y 784 de funciones; pantalla de entrada vista en el navegador. Sin comprobar en un iPhone.
 
+**Enviado (23-12, 12:42).** RoadTo 1.0.0 (45), commit `050cf44`, en *Pendiente de revisión*, publicación automática al aprobarse. Hecho a mano en App Store Connect: compilación 45 en lugar de la 41, seis capturas del diseño actual, notas de `store/listing.json`, derechos de contenido = sí usa terceros, cuestionario de edad (9+) y respuesta al mensaje del 22-11 explicando que no hay emparejamiento que grabar.
+
+**Cuenta de revisión.** Se le añadieron 36 entrenos (15-12 a 24-01) y su carrera pasó al 30-05-2027, para que el revisor vea la app con datos.
+
+**Compilación 44.** Falló porque GitHub no tenía Mac libre (no llegó a empezar); la 45 esperó en cola y salió bien.
+
 **Pendiente.** Buscar marcas registradas parecidas. Tres franjas en una app de deporte pueden recordar a otras marcas.
