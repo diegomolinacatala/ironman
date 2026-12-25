@@ -29,7 +29,6 @@ import {
   parseActivityDetail,
   parseDailyHealth,
   parseRecovery,
-  parseRestingHr,
   parseSleepHrv,
   parseSleepOverview,
   parseSportRecords,
@@ -88,26 +87,35 @@ Anaerobic TE: 0.4
 Training Focus: Base
 Performance: Normal`;
 
-const DAILY_HEALTH = `Daily Health Data — Last 3 days | Resting HR: 48 bpm | HRV Baseline: 55 ms
+const DAILY_HEALTH = `Daily Health Data — Last 3 days | Resting HR (current): 48 bpm | HRV Baseline: 55 ms
 Note: sleep entries are dated by their wake-up day.
 
 --- 20261022 ---
 Steps: 1,204 | Calories: 300 kcal | Exercise: 0 min
-Stress: Avg 41
+Average Stress: 41
+Relaxed: No data
+Heart Rate: Avg 60 bpm | Min 45 bpm | Max 120 bpm
+Test RHR: 0 bpm
 Sleep Summary:
   Total: 1h 40min | Deep: 10 min | Light: 1h 10min | REM: 12 min | Awake: 8 min
   Sleep HR: Avg 55 bpm | Min 50 bpm | Max 60 bpm
 
 --- 20261023 ---
 Steps: 12,345 | Calories: 1,100 kcal | Exercise: 1h 5min
-Stress: Avg 28
+Average Stress: 28
+Relaxed: No data
+Heart Rate: Avg 58 bpm | Min 44 bpm | Max 151 bpm
+Test RHR: 49 bpm
 Sleep Summary:
   Total: 8h 20min | Deep: 1h 10min | Light: 4h 50min | REM: 1h 50min | Awake: 30 min
   Sleep HR: Avg 49 bpm | Min 44 bpm | Max 58 bpm
 
 --- 20261024 ---
 Steps: 3,456 | Calories: 600 kcal | Exercise: 52 min
-Stress: Avg 25
+Average Stress: 25
+Relaxed: No data
+Heart Rate: Avg 55 bpm | Min 43 bpm | Max 140 bpm
+Test RHR: 47 bpm
 Sleep Summary:
   Total: 7h 40min | Deep: 58 min | Light: 4h 32min | REM: 1h 40min | Awake: 30 min
   Sleep HR: Avg 48 bpm | Min 43 bpm | Max 57 bpm`;
@@ -157,13 +165,6 @@ Sleep HRV Time Series — Last 3 days
 2026-10-24:
   timestamp=1792800000, timezone=4, hrv=99 ms, status=4, confidence=100000`;
 
-const RESTING = `Resting Heart Rate — Last 3 days
-========================
-
-2026-10-24: 47 bpm
-2026-10-23: 49 bpm
-2026-10-22: 0 bpm`;
-
 const LOAD = `Training Load Assessment
 ========================
 
@@ -193,17 +194,18 @@ VO2max: 58
 Running Level: 80
 Threshold Pace: 4:20 /km`;
 
+/** Fixtures by tool; `queryEvoLab` answers a different report per section. */
 const TOOL_TEXT: Record<string, string> = {
   querySportRecords: SPORT_RECORDS,
-  getActivityDetail: DETAIL,
+  queryActivitySummary: DETAIL,
   queryDailyHealthData: DAILY_HEALTH,
   querySleepOverview: SLEEP_OVERVIEW,
   querySleepHrv: SLEEP_HRV,
-  queryRestingHeartRate: RESTING,
-  queryTrainingLoadAssessment: LOAD,
-  queryRecoveryStatus: RECOVERY,
-  queryFitnessAssessmentOverview: FITNESS,
+  'queryEvoLab:trainingLoad': LOAD,
+  'queryEvoLab:recovery': RECOVERY,
+  'queryEvoLab:overview': FITNESS,
 };
+const toolKey = (name: string, args: Record<string, unknown> = {}): string => (args.section ? `${name}:${args.section}` : name);
 
 function fakeMcp(overrides: Partial<Record<string, string | Error>> = {}): CorosMcp & { calls: { name: string; args: Record<string, unknown> }[] } {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -211,7 +213,8 @@ function fakeMcp(overrides: Partial<Record<string, string | Error>> = {}): Coros
     calls,
     async callTool(name, args) {
       calls.push({ name, args });
-      const value = name in overrides ? overrides[name] : TOOL_TEXT[name];
+      const key = toolKey(name, args);
+      const value = key in overrides ? overrides[key] : TOOL_TEXT[key];
       if (value instanceof Error) throw value;
       if (value === undefined) throw new CorosApiError(502, `unknown tool ${name}`);
       return value;
@@ -263,7 +266,7 @@ test('wellness reports merge into one row per wake-up day', () => {
   const daily = parseDailyHealth(DAILY_HEALTH);
   // A 1h40 "night" is a watch taken off: steps and stress stay, the stages do not.
   assert.deepEqual(daily[0], { date: '2026-10-22', steps: 1204, stressAvg: 41 });
-  assert.deepEqual(daily[1], { date: '2026-10-23', steps: 12345, stressAvg: 28, sleepDeepMin: 70, sleepLightMin: 290, sleepRemMin: 110, sleepAwakeMin: 30 });
+  assert.deepEqual(daily[1], { date: '2026-10-23', steps: 12345, stressAvg: 28, restingHr: 49, sleepDeepMin: 70, sleepLightMin: 290, sleepRemMin: 110, sleepAwakeMin: 30 });
 
   const sleep = parseSleepOverview(SLEEP_OVERVIEW, TZ);
   assert.deepEqual(sleep[0], {
@@ -278,10 +281,6 @@ test('wellness reports merge into one row per wake-up day', () => {
   assert.deepEqual(parseSleepHrv(SLEEP_HRV), [
     { date: '2026-10-24', hrvMs: 61 },
     { date: '2026-10-23', hrvMs: 64 },
-  ]);
-  assert.deepEqual(parseRestingHr(RESTING), [
-    { date: '2026-10-24', restingHr: 47 },
-    { date: '2026-10-23', restingHr: 49 },
   ]);
   assert.deepEqual(parseTrainingLoad(LOAD), [
     { date: '2026-10-24', trainingStatus: 'Optimized' },
@@ -475,6 +474,28 @@ test('sync: activities with training load, wellness merged per day (source coros
   assert.equal(again.activitiesImported, 0);
 });
 
+test('sync: activities imported while COROS gave no detail get their load and intensity on a later sync, once', async () => {
+  const state = emptyState();
+  const store = fakeStore(state);
+  const run = (mcp: CorosMcp) => syncCorosUser({ store, now: fixedNow, logger: silentLogger }, mcp, { userId: USER, timezone: TZ, days: 3 });
+  const planned = workout({ id: 'w-plan', userId: USER, date: '2026-10-24', sport: 'run', startTime: '08:00', durationMin: 50, status: 'planned', intensity: 'endurance' });
+  state.workouts.push(planned);
+  await run(fakeMcp({ queryActivitySummary: new CorosApiError(502, 'Tool not found') }));
+  assert.ok(state.workouts.length >= 3 && state.workouts.every((w) => w.completed?.source === 'coros' && w.completed.tss === undefined));
+
+  const later = fakeMcp({ queryActivitySummary: DETAIL.replace('Training Focus: Base', 'Training Focus: Threshold') });
+  await run(later);
+  assert.ok(state.workouts.every((w) => w.completed?.tss === 92));
+  // The planned session keeps the intensity of the plan; the unplanned ones get the watch's.
+  assert.equal(state.workouts.find((w) => w.id === 'w-plan')?.intensity, 'endurance');
+  assert.ok(state.workouts.filter((w) => w.id !== 'w-plan').every((w) => w.intensity === 'threshold'));
+  assert.equal(typeof later.calls.find((c) => c.name === 'queryActivitySummary')?.args.sportType, 'number');
+
+  const third = fakeMcp();
+  await run(third);
+  assert.equal(third.calls.filter((c) => c.name === 'queryActivitySummary').length, 0);
+});
+
 test('sync: a failing wellness report is skipped; an auth failure aborts', async () => {
   const state = emptyState();
   const ok = await syncCorosUser({ store: fakeStore(state), now: fixedNow, logger: silentLogger }, fakeMcp({ querySleepHrv: new CorosApiError(502, 'down') }), {
@@ -530,7 +551,7 @@ function corosServer(opts: { mcpStatus?: number } = {}): FetchLike {
     if (url === ENDPOINTS.resource) {
       if (opts.mcpStatus) return new Response('', { status: opts.mcpStatus });
       const { params, id } = JSON.parse(String(init?.body));
-      return Response.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(TOOL_TEXT[params.name] ?? '') }] } });
+      return Response.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(TOOL_TEXT[toolKey(params.name, params.arguments)] ?? '') }] } });
     }
     return oauth(url, init);
   };

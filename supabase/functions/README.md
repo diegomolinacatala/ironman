@@ -289,9 +289,10 @@ Errores: siempre JSON `{ "error": "<código>", "message": "<texto en español>" 
     (COROS ya no acepta el token; estado `expired`), `502 coros_unavailable`.
   - `{ action: 'disconnect' }` → borra los tokens. `{ action: 'sync_all' }` (solo `apikey` secreta,
     `pg_cron` `rti-coros-sync` a las 05:35 y 08:35 UTC) → `{ users, ok, expired, failed, skipped }`.
-  - Herramientas que usa: `querySportRecords`, `getActivityDetail` (carga y foco de las nuevas, máx. 30),
-    `queryDailyHealthData`, `querySleepOverview`, `querySleepHrv`, `queryRestingHeartRate`,
-    `queryTrainingLoadAssessment`, `queryRecoveryStatus`, `queryFitnessAssessmentOverview`. Devuelven
+  - Herramientas que usa: `querySportRecords`, `queryActivitySummary` (carga y foco de las nuevas y de las que
+    entraron sin carga, máx. 30), `queryDailyHealthData` (pasos, estrés, pulso en reposo y fases del sueño),
+    `querySleepOverview`, `querySleepHrv` y `queryEvoLab` (`trainingLoad`, `recovery`, `overview`). COROS cambia
+    estos nombres sin avisar (lo hizo el 17-12-2026): si falta un dato, busca `coros tool failed` en los logs. Devuelven
     informes en prosa: los lee `_shared/coros/parse.ts` de forma determinista (nunca pasan por un modelo).
     Fechas en `yyyyMMdd`. Actividades → `workouts` (`source 'coros'`, `external_id 'coros:<labelId>'`, la
     misma clave que escribe `log_completed_activity` desde Claude, así que nada se duplica; las copias de

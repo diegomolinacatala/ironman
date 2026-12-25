@@ -395,6 +395,20 @@ export function createPlanningStore(db: Db, now: () => Date = () => new Date()):
       );
       return rows.length > 0;
     },
+    async setImportedIntensity(userId, workoutId, externalId, intensity) {
+      const rows = rowsOf(
+        await db
+          .from('workouts')
+          .update({ intensity })
+          .eq('id', workoutId)
+          .eq('user_id', userId)
+          .eq('external_id', externalId)
+          .eq('intensity', 'endurance')
+          .select('id'),
+        'set imported intensity',
+      );
+      return rows.length > 0;
+    },
     findByExternalId,
     async insertCompletedWorkout(userId, w) {
       if (w.externalId && (await findByExternalId(userId, w.externalId, w.externalId.replace(/^garmin:/, '')))) return null;
