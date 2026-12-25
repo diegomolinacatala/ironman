@@ -65,3 +65,10 @@ A David le gustaron las diez anteriores. Su favorita es «Dos en un bolsillo», 
 - **Las tablas en casa** se enseñan en el vídeo y la app solo guarda la sesión. Ponerlas dentro de la app es la [PR 41](https://github.com/diegomolinacatala/ironman/pull/41), en borrador. Si sale, se pueden actualizar los vídeos 35 y 37.
 - **Comprobaciones:** `npm test`, 170 de 170, y cada vídeo medido con un programa y mirado en fotogramas. **Sin comprobar:** nadie los ha escuchado enteros.
 - **Pendiente:** el visto bueno de David para ponerles la voz de ElevenLabs, y el enlace para instalar la app en el perfil: lo piden 26 de los 40.
+
+**Por la tarde, diez técnicos con humor (40 a 49).** David los pidió para explicar qué es cada cosa y para qué sirve cada entreno: FTP, VO₂ máx. y series, rodaje suave, umbral, tirada larga, cuestas, zonas, técnica de natación, deriva cardiaca y semana de descarga. Con estos son 50.
+
+- **Enseñan la app cuatro** (40, 44, 46 y 49): los vatios de cada serie, para qué sirve cada sesión, la zona de cada parte y la semana de descarga en Temporada. Si cambian esas pantallas, hay que repetirlos.
+- **Ocho datos nuevos con fuente** en `investigacion/datos-deporte.md` de aquel repositorio.
+- **El plan de subida** llega ahora al 1 de febrero, con trece días de dos vídeos. El enlace del perfil lo piden 30 de los 50.
+- **Comprobaciones:** las mismas, `npm test` 170 de 170. **Sin comprobar:** nadie los ha escuchado enteros.
