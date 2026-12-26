@@ -72,3 +72,12 @@ A David le gustaron las diez anteriores. Su favorita es «Dos en un bolsillo», 
 - **Ocho datos nuevos con fuente** en `investigacion/datos-deporte.md` de aquel repositorio.
 - **El plan de subida** llega ahora al 1 de febrero, con trece días de dos vídeos. El enlace del perfil lo piden 30 de los 50.
 - **Comprobaciones:** las mismas, `npm test` 170 de 170. **Sin comprobar:** nadie los ha escuchado enteros.
+
+## 26-12: cinco de intriga (50 a 54)
+
+David mandó un [reel sobre contar historias](https://www.instagram.com/reel/Dgh0T2_KxNa/) y pidió cinco vídeos con esa técnica: algo en juego, una pregunta, un amago y la siguiente pregunta antes de cerrar la anterior. Con estos son 55.
+
+- **Enseñan cinco funciones que no habían salido:** plan del día de la carrera, hábitos que te afectan, importar un plan, «Más fácil» y la comparación con sesiones parecidas. Si cambian esas pantallas, hay que repetirlos.
+- **Nunca se menciona el enlace del perfil** (David), ni en voz ni escrito. La app se promociona resolviendo la historia. El enlace tiene que estar en el perfil igualmente, para quien entre a buscarla.
+- **El plan de subida** sigue acabando el 1 de febrero, ahora con dieciocho días de dos vídeos.
+- **Comprobaciones:** las mismas, `npm test` 170 de 170. **Sin comprobar:** nadie los ha escuchado enteros.
