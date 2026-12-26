@@ -56,9 +56,9 @@ export function applySentToCache(client: QueryClient, value: SentValue): void {
 
 const ROOTS: Record<SentValue['kind'], readonly string[]> = {
   checkin: ['checkins'],
-  complete: ['workouts', 'workout', 'feed', 'friend_week'],
+  complete: ['workouts', 'workout', 'feed', 'friend_week', 'week_standings', 'shared_streaks'],
   gym_logs: ['gym'],
-  gym_finish: ['gym', 'workouts', 'workout', 'feed', 'friend_week'],
+  gym_finish: ['gym', 'workouts', 'workout', 'feed', 'friend_week', 'week_standings', 'shared_streaks'],
 };
 
 interface SyncDeps {

@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useLifeEvents, useProfile, useRaces, useWorkouts } from '@/data/queries';
+import { addDays } from '@/domain/dates';
 import { nextRace } from '@/domain/periodization';
 import type { ISODate } from '@/domain/types';
 import { useReadiness } from '@/features/checkin/useReadiness';
@@ -18,7 +19,7 @@ const MAX_WIDTH = 280;
 /** Null while anything it depends on is still loading: a message never appears and then changes. */
 function useCheer(today: ISODate): Cheer | null {
   const day = { from: today, to: today };
-  const workouts = useWorkouts(day).data;
+  const workouts = useWorkouts({ from: addDays(today, -7), to: today }).data;
   const events = useLifeEvents(day).data;
   const races = useRaces().data;
   const profile = useProfile().data;
@@ -27,12 +28,15 @@ function useCheer(today: ISODate): Cheer | null {
   if (!workouts || !events || !races || !profile || isLoading || !flags) return null;
   // Symptoms without a red day (`possible_illness`) count too: «hoy mejor suave» and «tú puedes con todo» cannot go together.
   const unwell = readiness?.illness?.kind === 'possible_illness' || events.some((e) => e.kind === 'injury' || e.kind === 'illness');
+  // A week missed whole: Hoy offers a soft way back, so the coach does not ask for a hard day.
+  const past = workouts.filter((w) => w.date < today && w.sport !== 'rest');
+  const away = past.some((w) => w.status === 'planned') && !workouts.some((w) => w.status === 'completed');
   const cheer = cheerFor({
     today,
-    workouts,
+    workouts: workouts.filter((w) => w.date === today),
     race: nextRace(races, today),
     thresholds: profile.thresholds,
-    takeItEasy: readiness?.level === 'red' || unwell,
+    takeItEasy: readiness?.level === 'red' || unwell || away,
     unwell,
     phrases: flags.mindset,
   });

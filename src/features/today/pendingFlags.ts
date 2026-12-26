@@ -18,6 +18,8 @@ export interface PendingFlags {
   heartAsked?: UUID[];
   /** The last message of the coach figure closed on Hoy (`buddy/cheer.ts`). */
   cheerSeen?: string;
+  /** Last day «¿Una semana suave para volver?» was answered. */
+  returnAnswered?: ISODate;
   /** Races whose mental preparation is done (`races/mindsetModel.ts` › `mindsetKey`) → the phrase chosen for them. */
   mindset?: Record<string, string>;
 }

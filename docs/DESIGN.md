@@ -107,6 +107,10 @@ Every rule here exists because the athlete noticed its absence.
   know (FTP, VFC, Carga, Afinamiento…) are explained in a small sheet, never on the screen itself. Texts live in
   `domain/glossary.ts`: two or three sentences with what it is, what it is for and why it matters. One «i» per word and screen,
   beside the word; everyday words (sueño, distancia, ritmo) and what the screen already says get none.
+- **The streak** (2026-12-26, changed by David on 27-12): counted in weeks, in ink, no flame. «Te falta 1 sesión…» and «Tu racha…
+  peligra: te falta 1 sesión» are said only on a day with a session of the plan still to do, and only when true: never on a rest
+  day whatever was skipped, nor injured, ill, with symptoms or in red, nor when the week is already done or out of reach. In a
+  notification, only inside the reminder of that session. Never «pierdes» or «rota»; a streak that ended is not mentioned.
 - Accessibility labels may say more than the screen does.
 - Legal, health and AI-consent texts keep their meaning in full: shorten their surroundings, not them.
 
@@ -127,6 +131,7 @@ Every rule here exists because the athlete noticed its absence.
 | `StepGraph` (`features/workouts`) | blocks: width = time, height = intensity. Tones: `onDeep` (white at 35-100 %), `zones`. At most one small figure above the main set (pace or watts), only when the session is about speed: never on Z1-Z2, hills or strength |
 | `FuelStrip` (`features/workouts`) | what to eat and drink before, during and after, in that order with a hairline between them; when only one of the three is left, its word goes first («Después»). A number when there is more than one («gel 2»). Nothing on a session that asks for nothing. VoiceOver reads one sentence; a tap opens `FuelDetail`. On the cards of Hoy and in the rows of `/nutrition` (`ListRow.below`) |
 | `FuelDetail` (`features/workouts`) | a `List` with one row per icon: when, what, how much and a plate this athlete can eat. Without «Tu alimentación» there are amounts, no foods, and the row to fill it in. The label and health notes always close it |
+| `WeekLine` (`features/today`) | one centred `caption` under the week strip: «3 de 5 sesiones · 4 semanas seguidas», with a check in ink once the week counts, or «Tu racha con Álex peligra: te falta 1 sesión» on a session day (§5); a tap opens the sheet «Tu semana». No bar, ring or colour |
 
 ## 7. Screens
 
@@ -135,6 +140,7 @@ Header: title = weekday and date («Martes 15»), line under it «168 días para
 Bell at the right. Then, in order:
 1. **Week strip**: seven days, letter + number + up to three sport dots (filled = done). Tap = that day's
    sessions appear below. Today selected by default. Replaces «Tu semana», «Mañana» and «También hoy».
+   Under it, `WeekLine`. Injured or ill it reads «En pausa»; on a red day, only what is done.
 2. **Readiness line** (only today): ring 44 + one word («Listo», «Normal», «Cansado») + the report's
    headline on one or two lines → `/briefing`. Without check-in: «¿Cómo has dormido?» + button «Responder» → `/morning`.
 3. **Sessions of the chosen day**: every session as its own `SessionHero`, in time order (earliest on top); the weather line only on the next pending one.
@@ -142,7 +148,7 @@ Bell at the right. Then, in order:
    Rest day: the word «Descanso» in `title` and nothing else.
 4. **One pending thing** (`pending.ts`, one ranked list: invite, plan proposal, plan relief, adapt nudge,
    weekly questions, ride companion): the first one only, with its one or two actions, and
-   «2 más» → `/notifications`.
+   «2 más» → `/notifications`. After a week without training only the way back is asked («¿Una semana suave para volver?»), without naming what was missed.
 5. **Meals line** (only today, 2026-12-23): one row, «Comidas», with what was eaten against the day's range or the next dish of
    the menu → `/nutrition`. Numbers only, never red, never «te has pasado».
 No coach bar: the figure is the way to the coach. With a second city, the header has one more `callout` line with
@@ -160,7 +166,7 @@ Saving swaps the content (one 160 ms fade) for the result: ring, one word, one s
 ### Onboarding
 Five steps with a segmented bar on top, which moves with every answer, and one pinned button. Everything is a tap except
 the name. «¿Qué conectamos?» is one list, all off: three buttons for the watch and a switch each for the rest. Its second lines say what each one is for, the one place
-where a row may (App Review asks for the reason next to the switch).
+where a row may (App Review asks for the reason next to the switch). The plan ends with its own number as title: «3 sesiones esta semana» or «Empiezas el lunes».
 
 ### Before an important race (`/mindset`)
 Full screen, opens by itself from the day before until it is done. One thing per screen: breathing, what you trained, what went
@@ -188,6 +194,7 @@ Temporada: race and days on top, the volume chart by weeks coloured by phase, ta
 ### Workout
 Hero (same `SessionHero`, larger graph) that continues from the card tapped. Steps as a readable list with
 targets. Objective in one sentence, keys as a short list. «Nutrición»: `FuelDetail`, open, only when the session asks for something.
+The sheet «Hecho» shows the week («3 de 5») and, once, «Semana cumplida».
 Done: plan vs done in numbers, the coach's first sentence. One pinned button: «Hecho» (or «Analizar»). Everything else in the header «…» menu.
 An outdoor bike session ahead ends with «Rutas»: the best ride on a map (efforts in the sport's colour, the rest grey) and up to three
 rows with name, data and «Encaja», «Con pegas» or «No encaja». A tap opens the ride: map, why, profile, where each effort falls, «Compartir GPX».

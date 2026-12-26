@@ -11,3 +11,5 @@ Hipótesis de producto surgidas de la lectura del código el 22 de noviembre de 
 | 5 | **Vista previa de privacidad.** Al cambiar visibilidad, mostrar cómo vería David un día de ejemplo en cada nivel. | Ya existen tres niveles y un aviso explicativo. Una muestra visual permite decidir con más confianza. | Antes de guardar, pedir al atleta que prediga si el amigo verá hora, disciplina y detalle. Contrastar con la vista real de una segunda cuenta. |
 
 **Primera prueba recomendada.** Seguir a una pareja desde la invitación hasta que ambos puedan decir cuándo y qué van a entrenar. Registrar en qué pantalla abandonan, qué dato tienen que escribir dos veces y cuándo abren otra app para ponerse de acuerdo. Basta observar con su permiso y anotar resultados agregados.
+
+**Aplazadas por el comité de retención (26-12-2026).** Por orden: enlace de invitación sin premio, justo después de una semana cumplida; «N semanas entrenando juntos», que nunca baja; tabla mínima de uso, si Diego la aprueba. Reglas y motivos en `docs/retencion/2026-12-26-comite.md`.

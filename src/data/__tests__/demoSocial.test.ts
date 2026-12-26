@@ -215,6 +215,34 @@ describe('demo league', () => {
   });
 });
 
+describe('demo shared streak', () => {
+  it('the friend accepts, the week counts when both fulfil it, and an injury freezes it', async () => {
+    const repo = await signedInRepo();
+    await repo.proposeSharedStreak(DEMO_USERS.alex);
+    expect((await repo.listSharedStreaks())[0]).toMatchObject({ friendId: DEMO_USERS.alex, status: 'asked', weeks: 0 });
+    await waitForTopic(repo, 'friends');
+    expect((await repo.listSharedStreaks())[0]).toMatchObject({ status: 'active', weeks: 0 });
+    await repo.store.update((db) => ({
+      db: { ...db, workouts: db.workouts.map((w) => (w.date >= '2026-10-19' && w.date <= '2026-10-25' ? { ...w, status: 'completed' as const, source: 'manual' as const, externalId: null } : w)) },
+      result: undefined,
+    }));
+    const [streak] = await repo.listSharedStreaks();
+    expect(streak).toMatchObject({ weeks: 1, mine: 'done', theirs: 'done' });
+    await repo.store.update((db) => ({
+      db: {
+        ...db,
+        workouts: db.workouts.map((w) => (w.userId === DEMO_USERS.alex ? { ...w, status: 'planned' as const } : w)),
+        lifeEvents: [...db.lifeEvents, { ...db.lifeEvents[0]!, id: 'i', userId: DEMO_USERS.alex, kind: 'injury' as const, startDate: '2026-10-20', endDate: '2026-10-21' }],
+      },
+      result: undefined,
+    }));
+    expect((await repo.listSharedStreaks())[0]).toMatchObject({ weeks: 0, theirs: 'paused' });
+    await repo.endSharedStreak(streak!.id);
+    expect(await repo.listSharedStreaks()).toEqual([]);
+    await repo.store.dispose();
+  });
+});
+
 describe('demo moderation', () => {
   it('blocking a friend ends the friendship and stops their requests', async () => {
     const repo = await signedInRepo();

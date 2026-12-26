@@ -56,6 +56,12 @@ export const LEAGUE = {
   consistencySessions: 5,
   /** A week keeps the streak with this share of the plan done. */
   validWeek: 0.8,
+  /** From this many sessions on, all but one is enough too: with 80 % alone a plan of 3 or 4 forgives nothing. */
+  forgiveFrom: 3,
+  /** Weeks without a plan (holidays) freeze the streak; this many in a row end it. */
+  emptyWeeks: 3,
+  /** «Semanas cumplidas» looks at this many weeks with a plan. */
+  keptOf: 12,
   /** One missed week is forgiven every this many weeks (the wildcard). */
   wildcardEvery: 4,
   /** Weeks before the ranked one that «frente a tus últimas semanas» compares with. */
@@ -76,7 +82,7 @@ export interface LeagueEntry {
   /** Planned sessions that counted (excused ones left out). */
   due: number;
   avgScore: number | null;
-  /** Consecutive weeks with ≥ 80 % of the plan, up to and including this one. */
+  /** Consecutive weeks that count (`weekTarget`), up to and including this one. */
   streak: number;
   /** Points against the mean of the athlete's own previous weeks; null without history. */
   delta: number | null;
@@ -103,29 +109,60 @@ function statusOf(s: WeekStanding): LeagueStatus {
   return s.excusedDays > 0 ? 'excused' : 'short';
 }
 
+/** Sessions done that make a week of `due` count: 80 % of the plan, or all but one from three on. */
+export function weekTarget(due: number): number {
+  const share = Math.ceil(due * LEAGUE.validWeek);
+  return due >= LEAGUE.forgiveFrom ? Math.min(share, due - 1) : share;
+}
+
 function isValidWeek(s: WeekStanding): boolean {
   const due = dueOf(s);
-  return due > 0 && s.completed / due >= LEAGUE.validWeek;
+  return due > 0 && s.completed >= weekTarget(due);
+}
+
+/** Last week's count when it was a week that counts, else null: Monday never opens with a debt. */
+export function countedWeek(s: WeekStanding | undefined): { done: number; due: number } | null {
+  return s && isValidWeek(s) ? { done: s.completed, due: dueOf(s) } : null;
 }
 
 /**
  * Weeks in a row with the plan done, walking back from `weekStart`. A week with an injury or
- * illness freezes the streak (neither counts nor breaks it) and one missed week is forgiven every
- * `wildcardEvery` weeks. Stops at the first week without data.
+ * illness freezes the streak (neither counts nor breaks it), so do up to two weeks in a row without
+ * a plan, and one missed week is forgiven every `wildcardEvery` weeks. Stops at the first week
+ * without data. Only for weeks that are over: the current one is added in `features/today/weekProgress.ts`.
  */
 export function weekStreak(weeks: readonly WeekStanding[], weekStart: ISODate): number {
   const byWeek = new Map(weeks.map((w) => [w.weekStart, w]));
   let streak = 0;
   let sinceWildcard: number = LEAGUE.wildcardEvery;
+  let empty = 0;
   for (let week = weekStart; ; week = addDays(week, -7)) {
     const s = byWeek.get(week);
     if (!s) return streak;
+    if (s.excusedDays > 0 && !isValidWeek(s)) continue;
+    if (dueOf(s) === 0) {
+      empty += 1;
+      if (empty >= LEAGUE.emptyWeeks) return streak;
+      continue;
+    }
+    empty = 0;
     if (isValidWeek(s)) streak += 1;
-    else if (s.excusedDays > 0) continue;
     else if (sinceWildcard >= LEAGUE.wildcardEvery) sinceWildcard = 0;
     else return streak;
     sinceWildcard += 1;
   }
+}
+
+/**
+ * Of the last weeks with a plan, how many counted: what is left when the streak ends. Weeks of
+ * injury or illness that did not count are out of both numbers.
+ */
+export function keptWeeks(weeks: readonly WeekStanding[]): { kept: number; of: number } {
+  const judged = weeks
+    .filter((w) => dueOf(w) > 0 && (isValidWeek(w) || w.excusedDays === 0))
+    .sort((a, b) => b.weekStart.localeCompare(a.weekStart))
+    .slice(0, LEAGUE.keptOf);
+  return { kept: judged.filter(isValidWeek).length, of: judged.length };
 }
 
 function deltaOf(weeks: readonly WeekStanding[], weekStart: ISODate, points: number): number | null {

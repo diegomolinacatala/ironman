@@ -354,6 +354,7 @@ export const notificationPrefsSchema = z.object({
   wakeWindow: wakeWindowSchema.nullable().optional(),
   bedtimeReminder: z.boolean().optional(),
   raceOpenings: z.boolean().optional(),
+  streakReminder: z.boolean().optional(),
 });
 
 /** Same bounds as profiles_race_prefs_check. */

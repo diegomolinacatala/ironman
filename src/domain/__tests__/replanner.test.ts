@@ -268,6 +268,22 @@ describe('replanMissed', () => {
     expect(r.summary).toMatch(/quedada/);
   });
 
+  test('back after a week away: no quality and 75 % volume, without naming what was missed', () => {
+    const workouts = [
+      makeWorkout({ id: 'fri', date: '2026-10-30', sport: 'bike', intensity: 'threshold', durationMin: 80, isKey: true }),
+      makeWorkout({ id: 'long', date: TODAY, sport: 'bike', durationMin: 180, isKey: true }),
+      makeWorkout({ id: 'joint', date: '2026-10-31', sport: 'run', durationMin: 60, jointSessionId: 'joint1' }),
+      makeWorkout({ id: 'sun', date: '2026-11-01', sport: 'run', durationMin: 60 }),
+    ];
+    const r = replanMissed({ today: TODAY, weekWorkouts: workouts, profile, missed: [], gapDays: 9 });
+    expect(changeFor(r.changes, 'fri')).toMatchObject({ op: 'update', patch: { intensity: 'endurance' } });
+    expect(changeFor(r.changes, 'long')).toMatchObject({ op: 'update', patch: { durationMin: 45 } });
+    expect(changeFor(r.changes, 'sun')).toMatchObject({ op: 'update', patch: { durationMin: 45 } });
+    expect(changeFor(r.changes, 'joint')).toBeUndefined();
+    expect(r.summary).toMatch(/^Vuelta suave/);
+    expect(r.summary).not.toMatch(/saltaste/);
+  });
+
   test('3+ days without training: easy first day, 80 % volume, one quality', () => {
     const today = '2026-10-30';
     const workouts = [

@@ -188,6 +188,10 @@ export async function rescheduleLocalNotifications(input: {
   league?: boolean;
   /** Important races still without their mental preparation: a notice the evening before. */
   mindset?: readonly Race[];
+  /** The notice after a week away (not while injured or ill). */
+  comeback?: boolean;
+  /** «Te falta 1» / «Tu racha peligra» in the reminder of the next session. */
+  weekPush?: { date: ISODate; text: string } | null;
 }): Promise<number> {
   if (!isNative) return 0;
   return localQueue.run(async (isCurrent) => {
@@ -207,6 +211,8 @@ export async function rescheduleLocalNotifications(input: {
       bedtime: input.bedtime ?? null,
       league: input.league,
       mindset: input.mindset,
+      comeback: input.comeback,
+      weekPush: input.weekPush,
     });
     const results = await Promise.allSettled(specs.map((spec) => Notifications.scheduleNotificationAsync(toRequest(spec))));
     const failed = results.filter((r) => r.status === 'rejected');

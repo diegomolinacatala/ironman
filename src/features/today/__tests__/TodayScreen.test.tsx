@@ -61,6 +61,8 @@ jest.mock('../ReadinessLine', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { ReadinessLine: () => <Text>línea de disposición</Text> };
 });
+// Its own tests: weekProgress.test.ts and WeekLine.test.tsx.
+jest.mock('../WeekLine', () => ({ WeekLine: () => null }));
 jest.mock('../FoodRow', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { FoodRow: () => <Text>línea de comidas</Text> };

@@ -29,6 +29,7 @@ import type {
   FeedActivity,
   Sticker,
   WeekStanding,
+  SharedStreak,
   Friend,
   FriendWeekItem,
   IntegrationStatus,
@@ -333,6 +334,13 @@ export interface Repository {
    * ending with the week of `weekStart`. `domain/score.ts` turns them into points and streaks.
    */
   listWeekStandings(weekStart: ISODate, weeks?: number): Promise<WeekStanding[]>;
+  /** «Racha con un amigo»: mine, the invitations included. */
+  listSharedStreaks(): Promise<SharedStreak[]>;
+  /** Asks a friend (or accepts, if they had already asked). */
+  proposeSharedStreak(friendId: UUID): Promise<void>;
+  respondSharedStreak(id: UUID, accept: boolean): Promise<void>;
+  /** Leaves it for both, or takes the invitation back. */
+  endSharedStreak(id: UUID): Promise<void>;
 
   // Notifications ------------------------------------------------------------
   listNotifications(limit?: number): Promise<AppNotification[]>;

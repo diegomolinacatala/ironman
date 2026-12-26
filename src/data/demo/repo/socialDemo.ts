@@ -15,9 +15,12 @@ import {
   feedActivityFor,
   weekStandingsFor,
 } from '../socialOps';
+import { endStreak, listStreaksFor, proposeStreak, respondStreak } from '../streakOps';
 import { addComment, friendRacesFor, joinJoint, listCommentsFor, listOpenFor, updateJoint, updatedJointFor } from '../togetherOps';
 import { assertFriendRange, assertReport } from '../validation';
 import { requireMe, type DemoDeps } from './common';
+
+type StreakMethod = 'listSharedStreaks' | 'proposeSharedStreak' | 'respondSharedStreak' | 'endSharedStreak';
 
 type SocialMethods = Pick<
   Repository,
@@ -43,6 +46,7 @@ type SocialMethods = Pick<
   | 'getFeedActivity'
   | 'setWorkoutScore'
   | 'listWeekStandings'
+  | StreakMethod
 >;
 
 /** Simulated friends: they accept quedada invites after `friendDelayMs`. */
@@ -253,6 +257,35 @@ function feedMethods({ store }: DemoDeps): Pick<Repository, 'getFeedActivity' | 
   };
 }
 
+function streakMethods({ store, friendDelayMs }: DemoDeps): Pick<Repository, StreakMethod> {
+  return {
+    async listSharedStreaks() {
+      const me = await requireMe(store);
+      return listStreaksFor(await store.read(), me, store.clock().today);
+    },
+    async proposeSharedStreak(friendId) {
+      const me = await requireMe(store);
+      await store.update((db, clock) => ({ db: proposeStreak(db, me, friendId, clock), result: undefined }));
+      // Simulated friends say yes.
+      store.later(friendDelayMs, async () => {
+        await store.update((db, clock) => {
+          const asked = (db.streaks ?? []).find((s) => s.requesterId === me && s.addresseeId === friendId && !s.startedOn);
+          return { db: asked ? respondStreak(db, friendId, asked.id, true, clock) : db, result: undefined };
+        });
+        store.emit(['friends', 'notifications']);
+      });
+    },
+    async respondSharedStreak(id, accept) {
+      const me = await requireMe(store);
+      await store.update((db, clock) => ({ db: respondStreak(db, me, id, accept, clock), result: undefined }));
+    },
+    async endSharedStreak(id) {
+      const me = await requireMe(store);
+      await store.update((db) => ({ db: endStreak(db, me, id), result: undefined }));
+    },
+  };
+}
+
 export function socialDemo(deps: DemoDeps): SocialMethods {
-  return { ...friendMethods(deps), ...jointMethods(deps), ...togetherMethods(deps), ...feedMethods(deps) };
+  return { ...friendMethods(deps), ...jointMethods(deps), ...togetherMethods(deps), ...feedMethods(deps), ...streakMethods(deps) };
 }

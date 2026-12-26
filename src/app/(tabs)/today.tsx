@@ -27,6 +27,7 @@ import { dayTitle, raceCountdownLine } from '@/features/today/todayModel';
 import { TodaySessionSection } from '@/features/today/TodaySessionSection';
 import { usePending } from '@/features/today/usePending';
 import { useTodayData } from '@/features/today/useTodayData';
+import { WeekLine } from '@/features/today/WeekLine';
 import { WeekStrip } from '@/features/today/WeekStrip';
 import { useActionSheet } from '@/features/workouts/actionSheet';
 import { easierPatch } from '@/features/workouts/coachAdapters';
@@ -112,6 +113,7 @@ export default function TodayScreen() {
       ) : null}
       <OfflineNotice />
       <WeekStrip workouts={data.weekWorkouts} weekStart={data.weekStart} today={today} selected={selected} onSelect={(date) => setPick({ date, on: today })} />
+      <WeekLine today={today} />
       {selected === today ? <ReadinessLine today={today} /> : null}
       {fullDay && selected === today ? <CoachOnTop quiet={busy} /> : null}
       <TodaySessionSection data={data} date={selected} onMore={openMore} />

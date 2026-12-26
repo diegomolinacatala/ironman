@@ -38,16 +38,19 @@ export function usePending(data: TodayData): PendingState {
   const flags = usePendingFlags();
   const newcomer = useNewcomer();
   const injury = flags ? injuryToCheck(week.lifeEvents, data.today, flags.injuryAsked ?? {}) : null;
+  const showAdapt = !newcomer && Boolean(adapt.nudge || adapt.message);
+  // Coming back after a week away is one question, not three.
+  const returning = showAdapt && adapt.nudge?.kind === 'return';
   const settled = !data.isLoading;
   const items = settled
     ? rankPending({
         invites: data.invites,
         proposals: data.proposals,
         injury,
-        relief: reliefDue,
+        relief: reliefDue && !returning,
         // Whoever has just arrived does not know yet that a session is marked as done: it would only scold.
-        adapt: !newcomer && Boolean(adapt.nudge || adapt.message),
-        question: question?.kind ?? null,
+        adapt: showAdapt,
+        question: returning ? null : (question?.kind ?? null),
       })
     : [];
   return { items, weekStart: data.weekStart, week, adapt, question };

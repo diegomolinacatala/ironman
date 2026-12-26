@@ -774,6 +774,8 @@ export interface NotificationPrefs {
   bedtimeReminder?: boolean;
   /** Registration of a race near the athlete opens (§41). Absent = on. */
   raceOpenings?: boolean;
+  /** «Te falta 1» and «Tu racha peligra», only on days with a session of the plan. Absent = on. */
+  streakReminder?: boolean;
 }
 
 /** «Tu forma de entrenar»: how the intensity of the week is distributed. */
@@ -1178,6 +1180,21 @@ export interface WeekStanding {
   avgScore: number | null;
 }
 
+/** This week of one of the two: 'paused' = injury or illness logged, never said as such to the other. */
+export type StreakWeek = 'done' | 'open' | 'paused';
+
+/** «Racha con un amigo»: weeks in a row in which both fulfilled their own plan. */
+export interface SharedStreak {
+  id: UUID;
+  friendId: UUID;
+  friendName: string;
+  /** 'asked' = waiting for the friend; 'invited' = waiting for me. */
+  status: 'asked' | 'invited' | 'active';
+  weeks: number;
+  mine: StreakWeek;
+  theirs: StreakWeek;
+}
+
 // ---------------------------------------------------------------------------
 // Notifications (in-app inbox; also delivered as push)
 // ---------------------------------------------------------------------------
@@ -1200,6 +1217,10 @@ export const NOTIFICATION_TYPES = [
   'race_open',
   /** A friend invites them to do a table together (docs/GYM.md §3); opens the waiting room. */
   'gym_invite',
+  /** «Racha con un amigo»: asked, accepted, or frozen this week (never why). Open the friend. */
+  'streak_invite',
+  'streak_accepted',
+  'streak_paused',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

@@ -83,6 +83,10 @@ const AUTHENTICATED_RPCS = [
   'finish_gym_live',
   'get_gym_live',
   'list_gym_lives',
+  'list_shared_streaks',
+  'propose_shared_streak',
+  'respond_shared_streak',
+  'end_shared_streak',
 ];
 
 const SERVICE_RPCS = [

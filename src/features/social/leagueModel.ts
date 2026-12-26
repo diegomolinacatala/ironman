@@ -5,8 +5,11 @@ import { addDays, startOfWeek } from '@/domain/dates';
 import { LEAGUE, type LeagueAward, type LeagueEntry } from '@/domain/score';
 import type { ISODate, UUID } from '@/domain/types';
 
-/** Weeks loaded: the ranked one plus the history behind streaks and «frente a tus últimas semanas». */
-export const LEAGUE_WEEKS = 12;
+/**
+ * Weeks loaded: the ranked one plus the history behind streaks and «frente a tus últimas semanas».
+ * shortcut: a streak stops growing at the server's maximum (26), count it in SQL when somebody gets there.
+ */
+export const LEAGUE_WEEKS = 26;
 
 const AWARD_LABEL: Record<LeagueAward, string> = { constant: 'El más constante', execution: 'Mejor ejecución', improved: 'El que más mejora' };
 

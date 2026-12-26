@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { useFriendRaces, useJointSessions, useOpenJointSessions, useRaces } from '@/data/queries';
+import { useFriendRaces, useJointSessions, useOpenJointSessions, useRaces, useSharedStreaks } from '@/data/queries';
 import { addDays, diffDays, formatDayLabel } from '@/domain/dates';
 import { raceDistanceLabel } from '@/domain/labels';
 import { nextRace } from '@/domain/periodization';
@@ -12,6 +12,7 @@ import { raceShortName, splitRaces } from '@/features/races/raceModel';
 import { RaceRow } from '@/features/races/RaceRow';
 import { joinNames } from '@/features/social/feedText';
 import { firstName } from '@/features/social/friendModel';
+import { streakWeeksText } from '@/features/social/streakModel';
 import { errorMessage } from '@/lib/logger';
 import { Avatar, ErrorNotice, Icon, List, ListRow, Section, Text, haptics, space, useTheme } from '@/ui';
 
@@ -36,13 +37,15 @@ export function openRange(today: ISODate): DateRange {
 /** Avatars 56 pt with the first name below, «+» at the end. Tap → both agendas. */
 export function FriendsRow({ friends, onAdd }: { friends: readonly Friend[]; onAdd: () => void }) {
   const { colors } = useTheme();
+  const streaks = useSharedStreaks().data;
+  const weeksWith = (id: UUID) => streakWeeksText(streaks?.find((s) => s.friendId === id)?.weeks ?? 0);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friends} style={styles.bleed}>
       {friends.map((friend) => (
         <Pressable
           key={friend.friendshipId}
           accessibilityRole="button"
-          accessibilityLabel={`${friend.profile.displayName}, ver agendas`}
+          accessibilityLabel={[friend.profile.displayName, weeksWith(friend.profile.id)?.concat(' de racha juntos'), 'ver agendas'].filter(Boolean).join(', ')}
           onPress={() => {
             haptics.tap();
             openFriendWeek(friend.profile.id);
@@ -52,6 +55,11 @@ export function FriendsRow({ friends, onAdd }: { friends: readonly Friend[]; onA
           <Text variant="caption" numberOfLines={1} style={styles.name}>
             {firstName(friend.profile.displayName)}
           </Text>
+          {weeksWith(friend.profile.id) ? (
+            <Text variant="caption" color="textMuted" numberOfLines={1} style={styles.name}>
+              {weeksWith(friend.profile.id)}
+            </Text>
+          ) : null}
         </Pressable>
       ))}
       <Pressable

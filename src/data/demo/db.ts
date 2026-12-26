@@ -156,6 +156,14 @@ export interface DemoGymLive extends Omit<LiveSession, 'members' | 'myWorkoutId'
   members: DemoGymMember[];
 }
 
+/** A row of `shared_streaks`. */
+export interface DemoStreak {
+  id: UUID;
+  requesterId: UUID;
+  addresseeId: UUID;
+  startedOn: ISODate | null;
+}
+
 export interface DemoDb {
   version: number;
   /** "Today" when the data was seeded (all seed dates are relative to it). */
@@ -206,6 +214,7 @@ export interface DemoDb {
   gymSettings?: (GymSettings & { userId: UUID })[];
   exerciseLogs?: (ExerciseLog & { userId: UUID })[];
   gymLives?: DemoGymLive[];
+  streaks?: DemoStreak[];
 }
 
 /** Clock + id factory injected into pure demo operations. */

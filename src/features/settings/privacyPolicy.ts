@@ -103,7 +103,7 @@ const USES: PrivacySectionContent = {
 const FRIENDS_POINT: PrivacyPoint = {
   icon: 'together',
   title: 'Tus amigos',
-  text: 'Solo lo que elijas en Tú › Perfil y zonas. El pulso de tus entrenos, solo si dices que sí. Tus fotos de cara y de entrenos, solo tus amigos. Nunca tu sueño, tu recuperación, tus lesiones ni los títulos de tu calendario.',
+  text: 'Solo lo que elijas en Tú › Perfil y zonas. El pulso de tus entrenos, solo si dices que sí. Tus fotos de cara y de entrenos, solo tus amigos. Si empiezas una racha con alguien, verá si tu semana está cumplida, pendiente o en pausa, sin el motivo. Nunca tu sueño, tu recuperación, tus lesiones ni los títulos de tu calendario.',
 };
 
 const OPERATORS_POINT: PrivacyPoint = {

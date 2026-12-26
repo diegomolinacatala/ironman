@@ -27,6 +27,33 @@ function dateOf(spec: NotificationSpec | undefined): Date {
 }
 
 describe('buildSchedule', () => {
+  test('a week without opening the app gets one notice, with no streak or days lost in it', () => {
+    const build = (o: object = {}) => buildSchedule({ workouts: [], prefs, today: TODAY, now: NOW, comeback: true, ...o }).filter((s) => s.kind === 'comeback');
+    expect(build()).toHaveLength(1);
+    expect(dateOf(build()[0])).toEqual(new Date(2026, 10, 2, 19, 0));
+    expect(`${build()[0]?.title} ${build()[0]?.body}`).not.toMatch(/seguidas|perd|racha/i);
+    // Rebuilding cancels it: it only fires when nobody opens the app.
+    expect(isLocalNotificationKind('comeback')).toBe(true);
+    expect(build({ comeback: false })).toEqual([]);
+    expect(build({ prefs: { ...prefs, workoutReminders: false } })).toEqual([]);
+    // Opened on a Sunday: «Planifica tu semana» already goes out at that very time.
+    expect(build({ today: '2026-11-01', now: new Date(2026, 10, 1, 10, 0) })).toEqual([]);
+  });
+
+  test('«Tu racha peligra» goes in the first reminder of its day, and can be turned off', () => {
+    const day = '2026-10-27';
+    const workouts = [workout({ id: 'a', date: day, startTime: '18:00' }), workout({ id: 'b', date: day, startTime: '20:00' }), workout({ id: 'c', date: '2026-10-28', startTime: null })];
+    const bodies = (o: object = {}, p: object = {}) =>
+      buildSchedule({ workouts, prefs: { ...prefs, morningSummary: true, ...p }, today: TODAY, now: NOW, weekPush: { date: day, text: 'Tu racha peligra: te falta 1 sesión' }, ...o })
+        .filter((s) => s.kind === 'workout_reminder')
+        .map((s) => s.body.startsWith('Tu racha peligra: te falta 1 sesión. '));
+    expect(bodies()).toEqual([true, false]);
+    // A session without a time only has the morning report: it gets its own reminder that day.
+    expect(bodies({ weekPush: { date: '2026-10-28', text: 'Tu racha peligra: te falta 1 sesión' } })).toEqual([false, false, true]);
+    expect(bodies({}, { streakReminder: false })).toEqual([false, false]);
+    expect(bodies({}, { workoutReminders: false })).toEqual([]);
+  });
+
   test('schedules a reminder reminderMinutesBefore a timed workout', () => {
     const w = workout({ id: 'w1', date: TODAY, startTime: '18:30', title: 'Series 6x1000' });
     const specs = buildSchedule({ workouts: [w], prefs, today: TODAY, now: NOW });

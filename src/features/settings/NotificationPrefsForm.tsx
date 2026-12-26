@@ -9,6 +9,7 @@ import type { NotificationPrefs, Profile } from '@/domain/types';
 import { WAKE_HISTORY_DAYS } from '@/domain/wakeWindow';
 import { useMindsetRaces } from '@/features/races/useMindset';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
+import { useComebackNotice, useWeekPush } from '@/features/today/useWeekProgress';
 import { useNotificationPermission } from '@/integrations/hooks';
 import { rescheduleLocalNotifications } from '@/integrations/notifications';
 import { logger } from '@/lib/logger';
@@ -62,6 +63,8 @@ export function NotificationPrefsForm({ profile }: { profile: Profile }) {
   // Today's bedtime reminder (stress costing sleep), kept when the schedule is rebuilt here.
   const bedtime = useBedtimeReminder(today);
   const mindset = useMindsetRaces();
+  const comeback = useComebackNotice(today);
+  const weekPush = useWeekPush(today);
 
   const onSave = async () => {
     setWarning(null);
@@ -70,7 +73,7 @@ export function NotificationPrefsForm({ profile }: { profile: Profile }) {
     // Without loaded workouts we skip: AppEffects reschedules on the next foreground anyway.
     if (Platform.OS !== 'web' && workouts.data) {
       try {
-        await rescheduleLocalNotifications({ workouts: workouts.data, profile: updated, today, serverWake: mode !== 'demo', bedtime, mindset });
+        await rescheduleLocalNotifications({ workouts: workouts.data, profile: updated, today, serverWake: mode !== 'demo', bedtime, mindset, comeback, weekPush });
       } catch (err) {
         logger.warn('reschedule local notifications failed', err);
         setWarning('Guardado, pero no pudimos reprogramar los avisos de este móvil. Se reintentará al abrir la app.');
@@ -105,6 +108,9 @@ export function NotificationPrefsForm({ profile }: { profile: Profile }) {
             ))}
           </View>
         </SwitchRow>
+        {prefs.workoutReminders ? (
+          <SwitchRow title="Racha en peligro" value={prefs.streakReminder !== false} onChange={(streakReminder) => set({ streakReminder })} />
+        ) : null}
         <SwitchRow
           title="Informe de la mañana"
           value={prefs.morningSummary}

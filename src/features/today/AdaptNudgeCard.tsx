@@ -12,7 +12,7 @@ export type AdaptController = ReturnType<typeof useAdaptNudge>;
 /**
  * Hoy's quiet offer to adapt the plan by itself: today's hard session when the watch says the
  * athlete is tired (no check-in yet), stress that is costing sleep (ease the next days and
- * breathe), or a key session missed in the last two days. «Ahora no» hides it for the day; the
+ * breathe), a key session missed in the last two days, or a soft week after one without training. «Ahora no» hides it for the day; the
  * change is a proposal the athlete reviews.
  */
 export function AdaptNudgeView({ controller }: { controller: AdaptController }) {
@@ -36,6 +36,9 @@ export function AdaptNudgeView({ controller }: { controller: AdaptController }) 
               variant={nudge.action ? 'secondary' : 'primary'}
               onPress={() => router.push(BREATHING_PATH)}
             />
+          ) : null}
+          {nudge.kind === 'return' ? (
+            <Button label="Tengo molestias" size="sm" variant="secondary" onPress={() => router.push('/event/edit?kind=injury')} />
           ) : null}
           <Button label="Ahora no" size="sm" variant="ghost" onPress={dismiss} />
         </AnswerChips>

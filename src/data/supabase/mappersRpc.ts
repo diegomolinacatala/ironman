@@ -6,6 +6,7 @@ import {
   SPORTS,
   type CreatedToken,
   type FeedActivity,
+  type SharedStreak,
   type WeekStanding,
   type Friend,
   type FriendWeekItem,
@@ -64,6 +65,30 @@ export function rowToFriendWeekItem(row: FriendWeekRpcRow): FriendWeekItem {
     status: oneOf(row.status, WORKOUT_STATUSES),
     jointSessionId: row.joint_session_id,
   };
+}
+
+const STREAK_STATUSES = ['asked', 'invited', 'active'] as const;
+const STREAK_WEEKS = ['done', 'open', 'paused'] as const;
+
+/** `list_shared_streaks` (camelCase jsonb array); rows it does not understand are skipped. */
+export function parseSharedStreaks(value: unknown): SharedStreak[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((row): SharedStreak[] => {
+    if (!isRecord(row)) return [];
+    const id = asString(row.id);
+    const friendId = asString(row.friendId);
+    const status = oneOf(row.status, STREAK_STATUSES);
+    if (!id || !friendId || !status) return [];
+    return [{
+      id,
+      friendId,
+      friendName: asString(row.friendName) ?? 'Tu amigo',
+      status,
+      weeks: asNumber(row.weeks) ?? 0,
+      mine: oneOfOr(row.mine, STREAK_WEEKS, 'open'),
+      theirs: oneOfOr(row.theirs, STREAK_WEEKS, 'open'),
+    }];
+  });
 }
 
 /** `get_feed_activity` (camelCase jsonb) → FeedActivity; null when the event is not visible. */

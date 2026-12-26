@@ -187,6 +187,8 @@ jest.mock('@/integrations/hooks', () => ({
   useHealthIntegration: () => ({ ...mockHealth }),
 }));
 
+jest.mock('@/features/today/useWeekProgress', () => ({ useComebackNotice: () => true, useWeekPush: () => null }));
+
 jest.mock('@/integrations/notifications', () => ({
   rescheduleLocalNotifications: (input: unknown) => mockReschedule(input),
 }));

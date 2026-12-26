@@ -31,6 +31,7 @@ import { useGuideState } from '@/features/guide/guideStore';
 import { useGuideVisits } from '@/features/guide/useGuide';
 import { useMindsetRaces } from '@/features/races/useMindset';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
+import { useComebackNotice, useWeekPush } from '@/features/today/useWeekProgress';
 import { useCityWeather } from '@/features/weather/useCityWeather';
 import { useWeatherChecks } from '@/features/weather/useWeatherChecks';
 import { logger } from '@/lib/logger';
@@ -109,7 +110,10 @@ export function AppEffects(): null {
   const league = (friends ?? []).some((f) => f.status === 'accepted');
   // The evening before an important race: the five minutes of mental preparation.
   const mindset = useMindsetRaces();
-  usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime, league, mindset });
+  // A week away gets one notice, never with an injury or an illness.
+  const comeback = useComebackNotice(today);
+  const weekPush = useWeekPush(today);
+  usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime, league, mindset, comeback, weekPush });
   useWakeBriefing(ready, repo, userId, profile?.notificationPrefs ?? null);
   // Meal photos waiting for the AI (any platform).
   useMealQueue(signedInAndOnboarded ? userId : null);

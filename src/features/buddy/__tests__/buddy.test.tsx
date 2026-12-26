@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { todayISO } from '@/domain/dates';
+import { addDays, todayISO } from '@/domain/dates';
 import type { LifeEvent, Workout } from '@/domain/types';
 import { startState } from '@/features/guide/guideModel';
 import { resetGuide } from '@/features/guide/guideStore';
@@ -57,7 +57,7 @@ jest.mock('../CoachBubble', () => ({ CoachBubble: () => jest.requireActual<typeo
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 50, bottom: 30, left: 0, right: 0 }) }));
 
 const bounds = { width: 400, height: 800, top: 50, bottom: 30 };
-const workout = (patch: Partial<Workout>): Workout => ({ sport: 'run', status: 'planned', startTime: null, ...patch }) as Workout;
+const workout = (patch: Partial<Workout>): Workout => ({ date: todayISO(), sport: 'run', status: 'planned', startTime: null, ...patch }) as Workout;
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -232,6 +232,13 @@ describe('CoachBuddy', () => {
   test('injured, it does not push', async () => {
     mockWorkouts = [workout({ id: 'w1', sport: 'run', intensity: 'threshold', durationMin: 60, isKey: true })];
     mockEvents = [{ kind: 'injury' }];
+    await render(<CoachBuddy />);
+    await screen.findByTestId('coach-buddy');
+    expect(screen.queryByTestId('coach-cheer')).toBeNull();
+  });
+
+  test('back after a week without training, it does not push either', async () => {
+    mockWorkouts = [workout({ id: 'old', date: addDays(todayISO(), -3) }), workout({ id: 'w1', intensity: 'threshold', durationMin: 60, isKey: true })];
     await render(<CoachBuddy />);
     await screen.findByTestId('coach-buddy');
     expect(screen.queryByTestId('coach-cheer')).toBeNull();

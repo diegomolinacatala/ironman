@@ -2,6 +2,7 @@ import type {
   DateRange,
   FeedActivity,
   WeekStanding,
+  SharedStreak,
   Friend,
   FriendRace,
   JointComment,
@@ -19,10 +20,12 @@ import { RepositoryError, type Repository } from '../repository';
 import { assertFriendRange, assertJointDraft, assertReport } from '../demo/validation';
 import { run, runVoid, type SupabaseCtx } from './base';
 import { rowToPublicProfile } from './mappers';
-import { parseFeedActivity, rowToFriend, rowToFriendWeekItem, rowToWeekStanding } from './mappersRpc';
+import { parseFeedActivity, parseSharedStreaks, rowToFriend, rowToFriendWeekItem, rowToWeekStanding } from './mappersRpc';
 import { asString } from './narrow';
 import { parseFriendRaces, parseJointComment, parseJointComments, parseJointSession, parseJointSessions } from './parsers';
 import type { WeekStandingRpcRow, FriendRpcRow, FriendWeekRpcRow, PublicProfileRpcRow } from './rows';
+
+type StreakMethod = 'listSharedStreaks' | 'proposeSharedStreak' | 'respondSharedStreak' | 'endSharedStreak';
 
 type SocialMethods = Pick<
   Repository,
@@ -48,6 +51,7 @@ type SocialMethods = Pick<
   | 'getFeedActivity'
   | 'setWorkoutScore'
   | 'listWeekStandings'
+  | StreakMethod
 >;
 
 /**
@@ -272,6 +276,23 @@ function activityApi(ctx: SupabaseCtx): Pick<Repository, 'getFeedActivity' | 'se
   };
 }
 
+function streakApi({ client }: SupabaseCtx): Pick<Repository, StreakMethod> {
+  return {
+    async listSharedStreaks(): Promise<SharedStreak[]> {
+      return parseSharedStreaks(await run<unknown>('listSharedStreaks', client.rpc('list_shared_streaks')));
+    },
+    async proposeSharedStreak(friendId: UUID): Promise<void> {
+      await runVoid('proposeSharedStreak', client.rpc('propose_shared_streak', { p_friend: friendId }));
+    },
+    async respondSharedStreak(id: UUID, accept: boolean): Promise<void> {
+      await runVoid('respondSharedStreak', client.rpc('respond_shared_streak', { p_id: id, p_accept: accept }));
+    },
+    async endSharedStreak(id: UUID): Promise<void> {
+      await runVoid('endSharedStreak', client.rpc('end_shared_streak', { p_id: id }));
+    },
+  };
+}
+
 export function socialApi(ctx: SupabaseCtx): SocialMethods {
-  return { ...friendsApi(ctx), ...jointApi(ctx), ...togetherApi(ctx), ...activityApi(ctx) };
+  return { ...friendsApi(ctx), ...jointApi(ctx), ...togetherApi(ctx), ...activityApi(ctx), ...streakApi(ctx) };
 }

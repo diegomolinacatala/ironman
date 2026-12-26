@@ -12,6 +12,7 @@ import { startOfWeek, todayISO } from '@/domain/dates';
 import type { Friend, ISODate, ISOTime, UUID } from '@/domain/types';
 import { confirmAction, showActionMenu, showNotice } from '@/features/social/confirm';
 import { findAcceptedFriend, firstName } from '@/features/social/friendModel';
+import { SharedStreakSection } from '@/features/social/SharedStreakSection';
 import { useModeration } from '@/features/social/useModeration';
 import { defaultCompareWeek } from '@/features/together/compareModel';
 import { DayStrip } from '@/features/together/DayStrip';
@@ -216,6 +217,7 @@ export default function FriendWeekScreen() {
         />
       }>
       <Stack.Screen options={headerOptions} />
+      <SharedStreakSection friendId={friendId} friendName={name} />
       <FriendRacesSection friendId={friendId} today={today} />
       <WeekSwitcher weekStart={weekStart} today={today} onChange={(week) => router.setParams({ week })} />
       <VisibilityNotice friendName={name} visibility={data.visibility} />

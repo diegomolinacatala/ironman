@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useWorkouts } from '@/data/queries';
-import { addDays, formatDayLabel, startOfWeek, todayISO } from '@/domain/dates';
+import { addDays, formatDayLabel, formatDayLong, startOfWeek, todayISO } from '@/domain/dates';
+import type { Workout } from '@/domain/types';
+import { sessionsThisWeek } from '@/features/today/weekProgress';
 import { SessionRow } from '@/features/workouts/SessionRow';
 import { errorMessage, logger } from '@/lib/logger';
 import { ErrorNotice, List, Loading, Section, Text, haptics, space } from '@/ui';
@@ -33,6 +35,9 @@ export function PlanStep({ nav, plannedWeeks, onWeekPlanned, prepare, onFinish }
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
   const isSlow = useIsSlow(plan.phase === 'working', SLOW_PLAN_MS);
+  const from = startOfWeek(today);
+  const weeks = useWorkouts({ from, to: addDays(from, 7 * WEEKS_SHOWN - 1) });
+  const sessions = (weeks.data ?? []).filter((w) => w.sport !== 'rest' && w.date >= today).sort((a, b) => a.date.localeCompare(b.date));
 
   const finish = async () => {
     setFinishing(true);
@@ -51,19 +56,25 @@ export function PlanStep({ nav, plannedWeeks, onWeekPlanned, prepare, onFinish }
     <StepLayout
       nav={nav}
       busy
+      title={plan.phase === 'done' ? readyTitle(sessions, today) : undefined}
       primary={primaryFor(plan, finishing, finish)}
       secondary={secondaryFor(plan.phase, isSlow, finishing, finish)}>
-      <PlannedWeek today={today} phase={plan.phase} summary={plan.summary} />
+      <PlannedWeek sessions={sessions} today={today} phase={plan.phase} summary={plan.summary} />
       {plan.phase === 'error' ? <ErrorNotice message={plan.error ?? 'No hemos podido preparar tu plan.'} /> : null}
       {finishError ? <ErrorNotice message={finishError} /> : null}
     </StepLayout>
   );
 }
 
-function PlannedWeek({ today, phase, summary }: { today: string; phase: PlanGeneration['phase']; summary: readonly string[] }) {
-  const from = startOfWeek(today);
-  const week = useWorkouts({ from, to: addDays(from, 7 * WEEKS_SHOWN - 1) });
-  const sessions = (week.data ?? []).filter((w) => w.sport !== 'rest' && w.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+/** What the athlete will find on Hoy: this week's sessions, or the day it starts. */
+function readyTitle(sessions: readonly Workout[], today: string): string | undefined {
+  const [first] = sessions;
+  if (!first) return undefined;
+  const now = sessions.filter((w) => w.date <= addDays(startOfWeek(today), 6)).length;
+  return now > 0 ? sessionsThisWeek(now) : `Empiezas el ${formatDayLong(first.date).split(' ')[0]}`;
+}
+
+function PlannedWeek({ sessions, today, phase, summary }: { sessions: readonly Workout[]; today: string; phase: PlanGeneration['phase']; summary: readonly string[] }) {
   const days = [...new Set(sessions.map((w) => w.date))];
   return (
     <>

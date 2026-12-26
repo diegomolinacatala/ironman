@@ -16,7 +16,7 @@ import { raceShortName } from '@/features/races/raceModel';
 
 import { atLocal, parseTimeMinutes } from '../time';
 
-export const LOCAL_NOTIFICATION_KINDS = ['workout_reminder', 'morning_summary', 'evening_checkin', 'weekly_plan', 'bedtime', 'weekly_ranking', 'race_mindset'] as const;
+export const LOCAL_NOTIFICATION_KINDS = ['workout_reminder', 'morning_summary', 'evening_checkin', 'weekly_plan', 'bedtime', 'weekly_ranking', 'race_mindset', 'comeback'] as const;
 export type LocalNotificationKind = (typeof LOCAL_NOTIFICATION_KINDS)[number];
 
 /**
@@ -79,6 +79,10 @@ export interface ScheduleInput {
   league?: boolean;
   /** Important races whose mental preparation is not done (`useMindsetRaces`): the evening before (with `prefs.workoutReminders`). */
   mindset?: readonly Race[];
+  /** One notice after a week without opening the app (with `prefs.workoutReminders`); false/absent with an injury or an illness. */
+  comeback?: boolean;
+  /** «Te falta 1» / «Tu racha peligra»: said by the first reminder of that day (with `prefs.streakReminder`). */
+  weekPush?: { date: ISODate; text: string } | null;
 }
 
 export interface WeekQuestionReminders {
@@ -120,6 +124,8 @@ const WEEKLY_PLAN_MIN = 19 * 60;
 const WEEKLY_REMINDERS = 2;
 const WEEKLY_RANKING_MIN = 9 * 60;
 const MINDSET_MIN = 20 * 60;
+const COMEBACK_DAYS = 7;
+const COMEBACK_MIN = 19 * 60;
 const DEFAULT_MORNING_MIN = 7 * 60;
 const DEFAULT_EVENING_MIN = 21 * 60;
 const DEFAULT_LEAD_MIN = 30;
@@ -184,7 +190,7 @@ function jointReminder(w: Workout, start: number, leads: { joint: number; person
   };
 }
 
-function workoutReminder(w: Workout, ctx: ReminderContext): NotificationSpec | null {
+function workoutReminder(w: Workout, ctx: ReminderContext, always = false): NotificationSpec | null {
   const { prefs, now } = ctx;
   const start = parseTimeMinutes(w.startTime);
   const leadRaw = Number.isFinite(prefs.reminderMinutesBefore) ? prefs.reminderMinutesBefore : DEFAULT_LEAD_MIN;
@@ -192,7 +198,7 @@ function workoutReminder(w: Workout, ctx: ReminderContext): NotificationSpec | n
   if (w.jointSessionId && start != null) {
     return jointReminder(w, start, { joint: Math.max(lead, JOINT_LEAD_MIN), personal: lead }, ctx);
   }
-  if (start == null && prefs.morningSummary) return null; // the morning briefing already covers it
+  if (start == null && prefs.morningSummary && !always) return null; // the morning briefing already covers it
   const fireAt =
     start == null
       ? atLocal(w.date, UNTIMED_REMINDER_MIN)
@@ -352,6 +358,23 @@ function mindsetReminder(race: Race, now: Date): NotificationSpec | null {
   };
 }
 
+/**
+ * A week from today, once: every opening moves it, so it only fires after seven days away, just when
+ * the other reminders have run out. No streak, no days lost: only that the way back is easy.
+ */
+function comebackReminder(today: ISODate): NotificationSpec {
+  return {
+    id: 'rti.comeback',
+    kind: 'comeback',
+    title: 'Tu plan sigue aquí',
+    body: 'Si has parado unos días, puedes volver con una semana suave.',
+    url: '/today',
+    categoryId: 'weekly',
+    threadId: 'rti.comeback',
+    trigger: { type: 'date', date: atLocal(addDays(today, COMEBACK_DAYS), COMEBACK_MIN) },
+  };
+}
+
 /** The reminders input of the profile's questions (null while off). */
 export function weekQuestionRemindersOf(profile: Pick<Profile, 'weekQuestions' | 'places'>): WeekQuestionReminders | null {
   const q = profile.weekQuestions;
@@ -417,7 +440,14 @@ export function buildSchedule(input: ScheduleInput): NotificationSpec[] {
     raceDistance: input.raceDistance ?? null,
   };
   const reminders = prefs.workoutReminders
-    ? days.flatMap((date) => sessionsOn(workouts, date).map((w) => workoutReminder(w, ctx)))
+    ? days.flatMap((date) =>
+        sessionsOn(workouts, date).map((w, i) => {
+          // Before the first session of the day it is still true; later the watch may have marked it without opening the app.
+          const push = i === 0 && prefs.streakReminder !== false && input.weekPush?.date === date ? input.weekPush.text : null;
+          const reminder = workoutReminder(w, ctx, push !== null);
+          return reminder && push ? { ...reminder, body: `${push}. ${reminder.body}` } : reminder;
+        }),
+      )
     : [];
   // Wake mode: the server pushes the briefing after the wake-up (or at the fallback time).
   const fixedSummaries = prefs.morningSummary && !briefingByServer(prefs, input.serverWake);
@@ -434,8 +464,12 @@ export function buildSchedule(input: ScheduleInput): NotificationSpec[] {
   const lastDay = days[days.length - 1] ?? input.today;
   const mindset = prefs.workoutReminders ? (input.mindset ?? []).filter((r) => addDays(r.date, -1) <= lastDay).map((r) => mindsetReminder(r, now)) : [];
 
-  const dated = [...reminders, ...summaries, ...weekly, ...questions, ...bedtime, ...ranking, ...mindset]
-    .filter((s): s is NotificationSpec => s !== null)
+  const others = [...reminders, ...summaries, ...weekly, ...questions, ...bedtime, ...ranking, ...mindset].filter((s): s is NotificationSpec => s !== null);
+  const back = comebackReminder(input.today);
+  // On a Sunday (or a Wednesday) the week's own question already goes out at that time.
+  const comeback = input.comeback && prefs.workoutReminders && !others.some((s) => sortKey(s) === sortKey(back)) ? [back] : [];
+
+  const dated = [...others, ...comeback]
     .sort((a, b) => sortKey(a) - sortKey(b));
   return [...repeating, ...dated].slice(0, MAX_SCHEDULED);
 }

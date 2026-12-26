@@ -1,6 +1,6 @@
 # Política de privacidad de RoadTo
 
-**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 25 de diciembre de 2026
+**Responsable:** Diego Molina · Contacto: [diegomolinacatala@gmail.com](mailto:diegomolinacatala@gmail.com) · Última actualización: 27 de diciembre de 2026
 
 ## Qué datos tratamos y para qué
 
@@ -41,6 +41,10 @@
   ocupado). Nunca ven tu sueño, tu VFC, tu recuperación, tus lesiones, tu peso, tu alimentación ni los títulos de tus eventos de calendario.
   La clasificación de la semana no cuenta las sesiones que pierdes por una lesión o una enfermedad, y no dice por qué; un amigo que las compare
   con tu semana puede ver que faltan.
+- **Racha con un amigo** (opcional). Solo existe si uno la pide y el otro acepta. Mientras dure, tu amigo ve cuántas semanas
+  lleváis y si tu semana está cumplida, pendiente o en pausa, compartas lo que compartas de tu calendario. Si anotas una lesión
+  o una enfermedad que deja tu semana sin cumplir, recibe un aviso de que la racha está en pausa; no le decimos el motivo,
+  aunque puede imaginarlo. Se borra cuando uno de los dos la deja, o al dejar de ser amigos, bloquear o eliminar la cuenta.
 - **El pulso de tus entrenos** es un dato de salud y no se comparte hasta que dices que sí. La app te lo pregunta una vez; si no
   contestas, solo lo ves tú. Puedes cambiarlo cuando quieras en *Tú › Perfil y zonas › Compartir mi pulso*.
   Un «sí» solo cuenta si compartes «todo»: entonces tus amigos ven el pulso de la sesión con sus cifras y sus parciales, cuánto cambia a lo largo de ella, y

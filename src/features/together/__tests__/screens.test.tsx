@@ -18,7 +18,7 @@ import { AuthContext, RepositoryContext } from '@/data/context';
 import type { Repository } from '@/data/repository';
 import { addDays, todayISO, weekdayOf } from '@/domain/dates';
 import { weekdayLabel } from '@/domain/labels';
-import type { FeedPost, FriendRace, Race, JointSession, JointSessionDraft, Profile } from '@/domain/types';
+import type { FeedPost, FriendRace, Race, SharedStreak, JointSession, JointSessionDraft, Profile } from '@/domain/types';
 import * as confirm from '@/features/social/confirm';
 
 import { ALEX, feedItem, friend, friendItem, jointSession, ME, notification, participant, workout } from './fixtures';
@@ -110,6 +110,10 @@ function makeRepo() {
     listPostComments: jest.fn(async () => []),
     addPostComment: jest.fn(async (_id: string, _body: string) => undefined),
     listWeekStandings: jest.fn(async () => []),
+    listSharedStreaks: jest.fn(async (): Promise<SharedStreak[]> => []),
+    proposeSharedStreak: jest.fn(async (_friendId: string) => undefined),
+    respondSharedStreak: jest.fn(async (_id: string, _accept: boolean) => undefined),
+    endSharedStreak: jest.fn(async (_id: string) => undefined),
     setWorkoutScore: jest.fn(async () => undefined),
     getFeedActivity: jest.fn(async () => null),
     listNotifications: jest.fn(async () => [notification({ data: { url: '/joint/j-invite' }, createdAt: new Date().toISOString() })]),
@@ -255,6 +259,28 @@ describe('friend week', () => {
     const propose = await screen.findByRole('button', { name: 'Proponer quedada' });
     await fireEvent.press(propose);
     expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/joint/new' }));
+  });
+
+  test('a streak with a friend: what they will see is said before asking; then how both weeks go', async () => {
+    mockParams = { id: ALEX };
+    const { unmount } = await render(<FriendWeekScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Empezar una racha' }));
+    expect(await screen.findByText(/recibe un aviso de que está en pausa. No le decimos el motivo/)).toBeTruthy();
+    expect(repo.proposeSharedStreak).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Invitar a Álex' }));
+    await waitFor(() => expect(repo.proposeSharedStreak).toHaveBeenCalledWith(ALEX));
+    await unmount();
+    const streak: SharedStreak = { id: 's1', friendId: ALEX, friendName: 'Álex', status: 'invited', weeks: 0, mine: 'open', theirs: 'open' };
+    repo.listSharedStreaks.mockResolvedValue([streak]);
+    const invited = await render(<FriendWeekScreen />, { wrapper: Providers });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Responder' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Aceptar' }));
+    await waitFor(() => expect(repo.respondSharedStreak).toHaveBeenCalledWith('s1', true));
+    await invited.unmount();
+    repo.listSharedStreaks.mockResolvedValue([{ ...streak, status: 'active', weeks: 6, mine: 'done', theirs: 'paused' }]);
+    await render(<FriendWeekScreen />, { wrapper: Providers });
+    expect(await screen.findByLabelText(/6 semanas seguidas/)).toBeTruthy();
+    expect(screen.getByText('En pausa')).toBeTruthy();
   });
 
   test('unknown friend shows an empty state', async () => {

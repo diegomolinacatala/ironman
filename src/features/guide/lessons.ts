@@ -149,6 +149,15 @@ export const LESSONS: readonly Lesson[] = [
     needs: (f) => f.friends > 0,
   },
   {
+    id: 'streak',
+    phase: 'others',
+    title: 'Racha con un amigo',
+    tip: 'Abre a un amigo en Juntos y empezad una racha: suma si los dos cumplís.',
+    action: 'Ver',
+    href: () => '/together',
+    needs: (f) => f.friends > 0,
+  },
+  {
     id: 'meal',
     phase: 'more',
     title: 'Haz una foto a tu comida',

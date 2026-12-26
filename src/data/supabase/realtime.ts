@@ -36,6 +36,7 @@ export function topicsForNotificationType(type: string | null): ChangeTopic[] {
   if (type === 'plan_updated') return ['proposals', 'workouts'];
   if (type === 'kudos' || type === 'friend_completed') return ['feed'];
   if (type === 'gym_invite') return ['gym'];
+  if (type.startsWith('streak_')) return ['friends'];
   return [];
 }
 

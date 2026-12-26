@@ -93,6 +93,7 @@ export const qk = {
   jointComments: (id: UUID) => ['joint_comments', id] as const,
   friendRaces: ['friend_races'] as const,
   feed: ['feed'] as const,
+  sharedStreaks: ['shared_streaks'] as const,
   weekStandings: (weekStart: ISODate, weeks: number) => ['week_standings', weekStart, weeks] as const,
   notifications: ['notifications'] as const,
   proposals: (status?: ProposalStatus) => ['proposals', status ?? 'all'] as const,
@@ -113,16 +114,16 @@ export const qk = {
 
 /** Root keys invalidated for each change topic. */
 const TOPIC_KEYS: Record<ChangeTopic, readonly string[]> = {
-  workouts: ['workouts', 'workout', 'workout_analysis', 'friend_week', 'feed', 'week_standings'],
+  workouts: ['workouts', 'workout', 'workout_analysis', 'friend_week', 'feed', 'week_standings', 'shared_streaks'],
   races: ['races', 'friend_races'],
-  life_events: ['life_events', 'week_standings'],
+  life_events: ['life_events', 'week_standings', 'shared_streaks'],
   busy_blocks: ['busy_blocks', 'friend_week'],
   checkins: ['checkins'],
   metrics: ['metrics'],
   nutrition: ['nutrition'],
   nutrition_profile: ['nutrition_profile'],
   meal_plans: ['meal_plans'],
-  friends: ['friends', 'friend_week', 'profile_search', 'feed', 'open_joint_sessions', 'friend_races', 'week_standings'],
+  friends: ['friends', 'friend_week', 'profile_search', 'feed', 'open_joint_sessions', 'friend_races', 'week_standings', 'shared_streaks'],
   joint_sessions: ['joint_sessions', 'joint_session', 'workouts', 'workout', 'friend_week', 'open_joint_sessions', 'joint_comments'],
   feed: ['feed'],
   notifications: ['notifications', 'joint_comments', 'open_joint_sessions'],
@@ -874,6 +875,27 @@ export function useWeekStandings(weekStart: ISODate, weeks = 1) {
     queryFn: () => repo.listWeekStandings(weekStart, weeks),
     enabled: useSignedIn(),
   });
+}
+
+/** «Racha con un amigo»: mine, the invitations included. */
+export function useSharedStreaks() {
+  const repo = useRepository();
+  return useQuery({ queryKey: qk.sharedStreaks, queryFn: () => repo.listSharedStreaks(), enabled: useSignedIn() });
+}
+
+export function useProposeSharedStreak() {
+  const repo = useRepository();
+  return useRepoMutation((friendId: UUID) => repo.proposeSharedStreak(friendId), ['friends']);
+}
+
+export function useRespondSharedStreak() {
+  const repo = useRepository();
+  return useRepoMutation(({ id, accept }: { id: UUID; accept: boolean }) => repo.respondSharedStreak(id, accept), ['friends', 'notifications']);
+}
+
+export function useEndSharedStreak() {
+  const repo = useRepository();
+  return useRepoMutation((id: UUID) => repo.endSharedStreak(id), ['friends']);
 }
 
 // ---------------------------------------------------------------------------

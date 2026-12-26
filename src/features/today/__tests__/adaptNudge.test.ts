@@ -1,7 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import type { Readiness } from '@/domain/readiness';
-import { makeWorkout } from '@/domain/__tests__/fixtures';
+import { makeEvent, makeRace, makeWorkout } from '@/domain/__tests__/fixtures';
 
 import { adaptNudge, type AdaptNudgeInput } from '../adaptNudge';
 
@@ -52,5 +52,42 @@ describe('adaptNudge', () => {
     expect(adaptNudge(input({ dismissed: [`readiness:${TODAY}`] }))).toBeNull();
     // A dismissed readiness offer leaves room for the missed session.
     expect(adaptNudge(input({ workouts: [tempoToday, missedLong], dismissed: [`readiness:${TODAY}`] }))?.kind).toBe('missed');
+  });
+});
+
+describe('the way back after a week away', () => {
+  const missed = (date: string) => makeWorkout({ id: `m${date}`, date, intensity: 'threshold', isKey: true });
+  const last = makeWorkout({ id: 'last', date: '2026-10-19', status: 'completed', completed: { durationMin: 40 } });
+  const away = [last, missed('2026-10-22'), missed('2026-10-27'), tempoToday];
+
+  test('one offer, before any other, with the last session and no list of what was missed', () => {
+    expect(adaptNudge(input({ workouts: away }))).toMatchObject({
+      kind: 'return',
+      gapDays: 9,
+      title: '¿Una semana suave para volver?',
+      detail: 'Última sesión: lun 19 oct. Menos volumen, nada intenso y sin recuperar lo perdido.',
+    });
+    // Never trained: only once the plan is a week old.
+    expect(adaptNudge(input({ readiness: fine, workouts: [missed('2026-10-20'), missed('2026-10-22')] }))?.kind).toBe('return');
+    expect(adaptNudge(input({ readiness: fine, workouts: [missed('2026-10-24')] }))).toBeNull();
+  });
+
+  test('not after six days, any session counts, and a week off by plan is not an absence', () => {
+    const recent = { ...last, date: '2026-10-22', externalId: 'garmin:1' };
+    expect(adaptNudge(input({ readiness: fine, workouts: [...away, recent] }))?.kind).toBe('missed');
+    expect(adaptNudge(input({ readiness: fine, workouts: [last, tempoToday] }))).toBeNull();
+  });
+
+  test('injury, illness, symptoms and a race close by have their own rules', () => {
+    const kinds = (o: Partial<AdaptNudgeInput>) => adaptNudge(input({ readiness: fine, workouts: away, ...o }))?.kind;
+    expect(kinds({ lifeEvents: [makeEvent({ kind: 'illness', startDate: '2026-10-18', endDate: '2026-10-22' })] })).toBeUndefined();
+    expect(kinds({ lifeEvents: [makeEvent({ kind: 'work', startDate: '2026-10-18', endDate: '2026-10-22' })] })).toBe('return');
+    expect(kinds({ races: [makeRace({ date: '2026-11-08' })] })).toBeUndefined();
+    expect(kinds({ races: [makeRace({ date: '2027-05-08' })] })).toBe('return');
+  });
+
+  test('asked once per absence; answered, it does not scold for the missed ones either', () => {
+    expect(adaptNudge(input({ readiness: fine, workouts: away, returnAnswered: '2026-10-26' }))).toBeNull();
+    expect(adaptNudge(input({ readiness: fine, workouts: away, returnAnswered: '2026-10-05' }))?.kind).toBe('return');
   });
 });
