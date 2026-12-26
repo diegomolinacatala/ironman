@@ -68,13 +68,18 @@ describe('profiles.places and profiles.week_questions', () => {
     const badQuestions: [string, unknown][] = [
       ['not an object', [QUESTIONS]],
       ['enabled as a string', { enabled: 'sí', weeks: [] }],
+      ['weekend as a string', { enabled: true, weekend: 'sí', weeks: [] }],
       ['weeks as an object', { enabled: true, weeks: {} }],
-      ['too many weeks', { enabled: true, weeks: Array.from({ length: 9 }, () => QUESTIONS.weeks[0]) }],
-      ['too big', { enabled: true, weeks: [], notes: 'x'.repeat(9000) }],
+      ['too many weeks', { enabled: true, weeks: Array.from({ length: 17 }, () => QUESTIONS.weeks[0]) }],
+      ['too big', { enabled: true, weeks: [], notes: 'x'.repeat(17_000) }],
     ];
     for (const [label, value] of badQuestions) {
       await assert.rejects(set(user, user, 'week_questions', value), pgError({ code: '23514' }), label);
     }
+    // The 16 weeks the app keeps (it was 8 here: the ninth could not be saved).
+    const kept = { enabled: true, weekend: false, weeks: Array.from({ length: 16 }, () => ({ ...QUESTIONS.weeks[0], plans: 'á'.repeat(280) })) };
+    await set(user, user, 'week_questions', kept);
+    assert.deepEqual((await columnsOf(user))?.week_questions, kept);
     await set(user, user, 'week_questions', { enabled: false });
     assert.deepEqual((await columnsOf(user))?.week_questions, { enabled: false }, 'missing weeks = none');
   });

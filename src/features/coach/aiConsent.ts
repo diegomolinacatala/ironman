@@ -37,6 +37,7 @@ export const AI_SHARED_DATA: readonly SharedDataItem[] = [
   { icon: 'progress', label: 'Tu carga de entrenamiento' },
   { icon: 'bolt', label: 'Tus imprevistos, también molestias y lesiones' },
   { icon: 'moon', label: 'Tus check-ins diarios' },
+  { icon: 'brain', label: 'Lo que cuentas en «Sobre ti»: objetivo, estudios o trabajo y horarios' },
   { icon: 'health', label: 'Métricas de Apple Salud, Garmin y COROS: sueño, pulso, VFC…' },
   { icon: 'calendarBadge', label: 'Las horas ocupadas de tu calendario, SIN títulos' },
   { icon: 'food', label: 'Tu registro de nutrición' },

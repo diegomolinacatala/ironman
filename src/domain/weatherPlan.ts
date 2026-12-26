@@ -19,11 +19,13 @@
  * proposal is not offered twice.
  */
 import { addDays, maxDate, minDate, weekdayOf } from './dates';
+import { dayCapOn } from './dayCap';
 import { planningAvailability } from './availability';
 import { isHardDay } from './hardness';
 import { weekdayLabel } from './labels';
 import {
   allowedOn,
+  fitsDayCap,
   dayHard,
   freeTimeOn,
   hardPoints,
@@ -181,7 +183,7 @@ function dayAccepts(plan: WorkingPlan, ctx: ReplanCtx, w: Workout, date: ISODate
   if (!allowedOn(ctx, w, date)) return false;
   const there = others(plan, date, w.id);
   if (there.some((o) => o.status === 'completed' || o.sport === w.sport)) return false;
-  if (there.length >= MAX_SESSIONS_A_DAY) return false;
+  if (there.length >= MAX_SESSIONS_A_DAY || !fitsDayCap(ctx, w, date, there)) return false;
   const points = hardPoints(w);
   if (points > 0 && dayHard(plan, ctx, date, w.id) > 0) return false;
   if (!isHardDay(points)) return true;
@@ -218,10 +220,21 @@ function roomAfterStart(plan: WorkingPlan, ctx: ReplanCtx, w: Workout): number |
   return range ? range.end - start : null;
 }
 
+/** Longest indoor version: the time free after its start and what «máximo por día» leaves (never less than the session was). */
+function indoorMax(plan: WorkingPlan, ctx: ReplanCtx, w: Workout): number | null {
+  const room = roomAfterStart(plan, ctx, w);
+  const cap = dayCapOn(ctx.input.profile.availability, w.date);
+  if (cap === null) return room;
+  const left = Math.max(w.durationMin, cap - others(plan, w.date, w.id).reduce((sum, o) => sum + o.durationMin, 0));
+  return room === null ? left : Math.min(room, left);
+}
+
 function poolFits(plan: WorkingPlan, ctx: ReplanCtx, w: Workout): (swimMin: number) => boolean {
   return (swimMin) => {
     if (!ctx.input.profile.sports.includes('swim') || !poolOk(ctx, w.date)) return false;
-    if (others(plan, w.date, w.id).some((o) => o.sport === 'swim')) return false;
+    const there = others(plan, w.date, w.id);
+    if (there.some((o) => o.sport === 'swim')) return false;
+    if (swimMin > w.durationMin && !fitsDayCap(ctx, { durationMin: swimMin }, w.date, there)) return false;
     const need = swimMin + 30;
     const start = timeToMin(w.startTime);
     const free = freeTimeOn(plan, ctx, w.date, w.id).free;
@@ -237,7 +250,7 @@ function indoorReason(w: Workout, kind: IndoorKind, why: string): string {
 }
 
 function goIndoors(plan: WorkingPlan, ctx: ReplanCtx, w: Workout, why: string): { plan: WorkingPlan; outcome: Outcome } {
-  const version = indoorVersion(w, { why, poolFits: poolFits(plan, ctx, w), maxMin: roomAfterStart(plan, ctx, w), sessionCtx: sessionCtxOf(ctx) });
+  const version = indoorVersion(w, { why, poolFits: poolFits(plan, ctx, w), maxMin: indoorMax(plan, ctx, w), sessionCtx: sessionCtxOf(ctx) });
   if (!version) return { plan, outcome: { kind: 'none' } };
   const reason = indoorReason(w, version.kind, why);
   const next = record(plan, { op: 'update', workoutId: w.id, patch: version.patch, reason });

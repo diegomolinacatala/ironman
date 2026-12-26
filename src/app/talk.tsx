@@ -5,9 +5,14 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFriends } from '@/data/queries';
+import { openMealCamera } from '@/features/accessory/coachActions';
+import { useBuddyLook } from '@/features/buddy/buddyLook';
+import { buddySport } from '@/features/buddy/buddyModel';
+import { coachTitle } from '@/features/buddy/lookModel';
 import { AiConsentSheet } from '@/features/coach/AiConsentSheet';
 import { PreparedRequestCard } from '@/features/coach/PreparedRequestCard';
 import type { CoachRouteParams, PreparedRequest } from '@/features/coach/requests';
+import { CoachGreeting } from '@/features/talk/CoachGreeting';
 import { ThinkingCard } from '@/features/talk/LiveCards';
 import { friendPhrases } from '@/features/talk/friendMentions';
 import { TalkDock } from '@/features/talk/TalkDock';
@@ -61,6 +66,7 @@ export default function TalkScreen() {
   if (sending && !hasAsked) setHasAsked(true);
   const today = todayISO();
   const days = useWorkouts({ from: today, to: addDays(today, 1) });
+  const look = useBuddyLook();
   const examples = examplePrompts(days.data ?? [], today);
 
   useRoutePrefill(params, (prefill) => (prefill.kind === 'draft' ? session.prefill(prefill.text) : setPrepared(prefill.prepared)));
@@ -114,8 +120,8 @@ export default function TalkScreen() {
     <View style={[styles.root, { backgroundColor: colors.bg, paddingTop: insets.top + space.xs }]}>
       <View style={styles.header}>
         <IconButton icon="close" size={44} accessibilityLabel="Cerrar" onPress={close} />
-        <Text variant="heading" style={styles.title} accessibilityRole="header">
-          Tu coach
+        <Text variant="heading" style={styles.title} accessibilityRole="header" numberOfLines={1}>
+          {coachTitle(look)}
         </Text>
         <Button
           label="Claude"
@@ -154,6 +160,9 @@ export default function TalkScreen() {
               onDismiss={() => setPrepared(null)}
             />
           ) : null}
+          {hasConversation || prepared ? null : (
+            <CoachGreeting look={look} sport={buddySport((days.data ?? []).filter((w) => w.date === today))} onEdit={() => router.push('/settings/coach-look?from=chat')} />
+          )}
           {state.turns.map((turn, index) => (
             <TurnView
               key={turn.id}
@@ -189,6 +198,7 @@ export default function TalkScreen() {
             hint={hint}
             notice={state.notice}
             onMic={onMic}
+            onCamera={openMealCamera}
             onDraft={session.setDraft}
             onSendText={() => session.send(state.draft, 'text')}
             onMode={(mode) => {

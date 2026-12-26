@@ -30,14 +30,14 @@ export default function RankingScreen() {
       <Podium steps={steps} myId={myId} />
       {mine ? (
         <List>
-          <ListRow left={<Avatar name={mine.profile.displayName || mine.profile.username} size={36} />} title={myPlaceLine(mine, entries)} subtitle={leagueRow(mine, myId).subtitle} value={mine.status === 'ranked' ? `${mine.points} pts` : undefined} />
+          <ListRow left={<Avatar name={mine.profile.displayName || mine.profile.username} photo={mine.profile.avatarUrl} size={36} />} title={myPlaceLine(mine, entries)} subtitle={leagueRow(mine, myId).subtitle} value={mine.status === 'ranked' ? `${mine.points} pts` : undefined} />
         </List>
       ) : null}
       <Section title="Todos">
         <List inset={68}>
           {[...steps, ...rest].map((e) => {
             const row = leagueRow(e, myId);
-            return <ListRow key={e.profile.id} left={<Avatar name={e.profile.displayName || e.profile.username} size={36} />} title={row.title} subtitle={row.subtitle} value={row.value} />;
+            return <ListRow key={e.profile.id} left={<Avatar name={e.profile.displayName || e.profile.username} photo={e.profile.avatarUrl} size={36} />} title={row.title} subtitle={row.subtitle} value={row.value} />;
           })}
         </List>
         <Text variant="caption" color="textMuted">

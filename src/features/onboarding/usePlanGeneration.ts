@@ -20,6 +20,8 @@ export interface PlanGenerationOptions {
   /** Mondays already generated and applied (persisted): never planned twice, even after a retry or a restart. */
   plannedWeeks: readonly ISODate[];
   onWeekPlanned: (weekStart: ISODate) => void;
+  /** What the plan needs to know first. Fails like the plan does, with its «Reintentar». */
+  prepare: () => Promise<void>;
 }
 
 const FIRST_PLAN_MESSAGE = 'Acabo de empezar con RoadTo: prepárame el plan con lo que sabes de mí.';
@@ -30,7 +32,7 @@ const FIRST_PLAN_MESSAGE = 'Acabo de empezar con RoadTo: prepárame el plan con 
  * back to the rules engine when the AI coach is unavailable. A retry only runs
  * the weeks that are still missing.
  */
-export function usePlanGeneration(today: ISODate, { plannedWeeks, onWeekPlanned }: PlanGenerationOptions): PlanGeneration {
+export function usePlanGeneration(today: ISODate, { plannedWeeks, onWeekPlanned, prepare }: PlanGenerationOptions): PlanGeneration {
   const coach = useCoach();
   const apply = useApplyPlanChanges();
   const [phase, setPhase] = useState<PlanPhase>('working');
@@ -60,6 +62,7 @@ export function usePlanGeneration(today: ISODate, { plannedWeeks, onWeekPlanned 
     setPhase('working');
     setError(null);
     try {
+      await prepare();
       for (const weekStart of weeksToPlan(today)) {
         if (!done.current.has(weekStart)) await planWeek(weekStart);
       }
@@ -72,7 +75,7 @@ export function usePlanGeneration(today: ISODate, { plannedWeeks, onWeekPlanned 
       setError(errorMessage(err, 'No hemos podido preparar tu plan.'));
       setPhase('error');
     }
-  }, [planWeek, today]);
+  }, [planWeek, prepare, today]);
 
   useEffect(() => {
     if (started.current) return;

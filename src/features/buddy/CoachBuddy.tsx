@@ -6,17 +6,24 @@ import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useShare
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/data/context';
-import { useWorkouts } from '@/data/queries';
+import { useProfile, useWorkouts } from '@/data/queries';
 import { sportLabel } from '@/domain/labels';
 import { openTalk } from '@/features/accessory/coachActions';
+import { useGuideState } from '@/features/guide/guideStore';
+import { useSayFlag } from '@/features/guide/quiet';
+import { useNewcomer } from '@/features/guide/stage';
+import { useTour, useTouring } from '@/features/guide/tour';
 import { useToday } from '@/lib/useToday';
 import { haptics, timing, usePressMotion, useTheme } from '@/ui';
 
-import { loadBuddyLook, useBuddyLook } from './buddyLook';
-import { BUDDY_SIZE, buddyHidden, buddySport, clampPoint, parseBuddyPlace, placeToPoint, pointToPlace, type BuddyPlace } from './buddyModel';
+import { useBuddyLook } from './buddyLook';
+import { BUDDY_PLACE_STORAGE_KEY, BUDDY_SIZE, buddyHidden, buddySport, clampPoint, parseBuddyPlace, placeToPoint, pointToPlace, type BuddyPlace } from './buddyModel';
+import { CheerBubble } from './CheerBubble';
+import { CoachBubble } from './CoachBubble';
 import { CoachFigure } from './CoachFigure';
+import { coachName, coachTitle } from './lookModel';
+import { TourBubble } from './TourBubble';
 
-export const BUDDY_PLACE_STORAGE_KEY = 'rti.coachBuddy.place.v1';
 const DRAG_SLOP = 4;
 
 /**
@@ -28,17 +35,25 @@ const DRAG_SLOP = 4;
 export function CoachBuddy() {
   const { session } = useAuth();
   const pathname = usePathname();
-  if (buddyHidden(pathname, Boolean(session))) return null;
-  return <FloatingBuddy />;
+  const profile = useProfile().data;
+  // Until the sign-up ends there is no plan to talk about (its connections open screens where the figure would show).
+  if (buddyHidden(pathname, Boolean(session)) || (profile && !profile.onboardedAt)) return null;
+  return <FloatingBuddy speaks={pathname === '/today'} />;
 }
 
-function FloatingBuddy() {
+/** `speaks`: only on Hoy, but for the tour, which goes through the tabs. One voice: the tour, else the guide to whoever has just arrived, a cheer now and then to the rest. Pushed aside, nothing. */
+function FloatingBuddy({ speaks }: { speaks: boolean }) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const bounds = useMemo(() => ({ width, height, top, bottom }), [width, height, top, bottom]);
   const reduced = useReducedMotion();
   const look = useBuddyLook();
+  // Undefined while it is read: nothing is said yet.
+  const guide = useGuideState();
+  const newcomer = useNewcomer();
+  const tour = useTour(newcomer && guide?.tour === true);
+  const touring = useTouring();
   const today = useToday();
   const sport = buddySport(useWorkouts({ from: today, to: today }).data ?? []);
   const press = usePressMotion();
@@ -46,7 +61,6 @@ function FloatingBuddy() {
   // Null until the remembered place is read, so the figure never jumps after appearing.
   const [place, setPlace] = useState<BuddyPlace | null>(null);
   useEffect(() => {
-    void loadBuddyLook();
     AsyncStorage.getItem(BUDDY_PLACE_STORAGE_KEY)
       .catch(() => null)
       .then((raw) => setPlace((chosen) => chosen ?? parseBuddyPlace(raw)));
@@ -55,6 +69,12 @@ function FloatingBuddy() {
     setPlace(next);
     AsyncStorage.setItem(BUDDY_PLACE_STORAGE_KEY, JSON.stringify(next)).catch(() => undefined);
   }, []);
+
+  useSayFlag('aside', place?.tucked === true);
+  // Asked for from Tú › Guía while pushed aside: it comes back to give it.
+  useEffect(() => {
+    if (touring) setPlace((p) => (p?.tucked ? { ...p, tucked: false } : p));
+  }, [touring]);
 
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -112,37 +132,49 @@ function FloatingBuddy() {
   const toggleTuck = () => moveTo({ ...place, tucked: !tucked });
 
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={[styles.anchor, position]} {...pan.panHandlers}>
-        <Pressable
-          testID="coach-buddy"
-          accessibilityRole="button"
-          accessibilityLabel={tucked ? 'Coach apartado' : 'Habla con tu coach'}
-          accessibilityHint={
-            tucked ? 'Toca para traerlo de vuelta' : `Hoy toca ${sportLabel(sport).toLowerCase()}. Arrástralo para moverlo o sácalo por un lado para apartarlo`
-          }
-          accessibilityActions={[{ name: 'tuck', label: tucked ? 'Traer de vuelta' : 'Apartar' }]}
-          onAccessibilityAction={(event) => {
-            if (event.nativeEvent.actionName === 'tuck') toggleTuck();
-          }}
-          onPress={() => {
-            if (dragging.current) return;
-            if (tucked) toggleTuck();
-            else openTalk();
-          }}
-          onPressIn={press.onPressIn}
-          onPressOut={press.onPressOut}>
-          <Animated.View
-            style={[styles.bubble, { backgroundColor: theme.sport(sport).tint }, press.animatedStyle]}>
-            <CoachFigure sport={sport} look={look} size={BUDDY_SIZE} />
-          </Animated.View>
-        </Pressable>
+    <View pointerEvents="box-none" style={styles.layer}>
+      <Animated.View style={[styles.anchor, position]}>
+        {/* Only the figure is dragged: a tap that slips on the bubble still presses its button. */}
+        <View {...pan.panHandlers}>
+          <Pressable
+            testID="coach-buddy"
+            accessibilityRole="button"
+            accessibilityLabel={tucked ? `${coachTitle(look)}, apartado` : `Habla con ${coachName(look)}`}
+            accessibilityHint={
+              tucked ? 'Toca para traerlo de vuelta' : `Hoy toca ${sportLabel(sport).toLowerCase()}. Arrástralo para moverlo o sácalo por un lado para apartarlo`
+            }
+            accessibilityActions={[{ name: 'tuck', label: tucked ? 'Traer de vuelta' : 'Apartar' }]}
+            onAccessibilityAction={(event) => {
+              if (event.nativeEvent.actionName === 'tuck') toggleTuck();
+            }}
+            onPress={() => {
+              if (dragging.current) return;
+              if (tucked) toggleTuck();
+              else openTalk();
+            }}
+            onPressIn={press.onPressIn}
+            onPressOut={press.onPressOut}>
+            <Animated.View
+              style={[styles.bubble, { backgroundColor: theme.sport(sport).tint }, press.animatedStyle]}>
+              <CoachFigure sport={sport} look={look} size={BUDDY_SIZE} />
+            </Animated.View>
+          </Pressable>
+        </View>
+        {tucked || guide === undefined ? null : tour ? (
+          <TourBubble step={tour} place={place} bounds={bounds} />
+        ) : !speaks ? null : newcomer ? (
+          <CoachBubble place={place} bounds={bounds} />
+        ) : (
+          <CheerBubble today={today} place={place} screenWidth={width} dragging={dragging} />
+        )}
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // On the web a coach peeking from the edge would widen the page.
+  layer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   anchor: { position: 'absolute', left: 0, top: 0, userSelect: 'none' },
   bubble: { width: BUDDY_SIZE, height: BUDDY_SIZE, borderRadius: BUDDY_SIZE / 2 },
 });

@@ -89,7 +89,7 @@ describe('places', () => {
 
   test('parses and summarizes', () => {
     expect(parsePlaces({ home: { name: ' Valencia ', gear: { trainer: true, pool: 'sí' } }, away: { name: '' } })).toEqual({
-      home: { name: 'Valencia', gear: { roadBike: false, trainer: true, pool: false, gym: false } },
+      home: { name: 'Valencia', gear: { roadBike: false, trainer: true, pool: false, gym: false, run: true } },
       away: null,
     });
     expect(parsePlaces({ home: {} })).toBeNull();

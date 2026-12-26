@@ -14,6 +14,10 @@ export interface PendingFlags {
   leagueSeen?: ISODate;
   /** Injury (life event) id → last day its follow-up was answered. */
   injuryAsked?: Record<UUID, ISODate>;
+  /** The last message of the coach figure closed on Hoy (`buddy/cheer.ts`). */
+  cheerSeen?: string;
+  /** Races whose mental preparation is done (`races/mindsetModel.ts` › `mindsetKey`) → the phrase chosen for them. */
+  mindset?: Record<string, string>;
 }
 
 let flags: PendingFlags | null = null;

@@ -3,7 +3,7 @@
  * data (never the repository or Supabase directly), so caching and
  * invalidation stay consistent.
  */
-import { onlineManager, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { onlineManager, useIsMutating, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 
 import type {
@@ -36,7 +36,9 @@ import type {
   WorkoutPatch,
 } from '@/domain/types';
 
+import { addDays, todayISO } from '@/domain/dates';
 import type { PlanImportDraft, PlanParseInput } from '@/domain/planImport';
+import { cityOn } from '@/domain/whereabouts';
 
 import { useAuth, useRepository } from './context';
 import { checkinKey, completeKey, getOfflineItems, removeOfflineKey, useOfflineItems, type OfflineItem } from './offline/offlineQueue';
@@ -115,9 +117,10 @@ function useInvalidate() {
 }
 
 /** Mutation helper that invalidates the given topics on success. */
-function useRepoMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>, topics: readonly ChangeTopic[]) {
+function useRepoMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>, topics: readonly ChangeTopic[], mutationKey?: readonly string[]) {
   const invalidate = useInvalidate();
   return useMutation({
+    mutationKey,
     mutationFn: fn,
     onSuccess: () => invalidate(topics),
   });
@@ -205,7 +208,12 @@ export function useProfile() {
 
 export function useUpdateProfile() {
   const repo = useRepository();
-  return useRepoMutation((patch: ProfilePatch) => repo.upsertMyProfile(patch), ['profile']);
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (patch: ProfilePatch) => repo.upsertMyProfile(patch),
+    // A new photo also shows on the athlete's own rows in Juntos.
+    onSuccess: (_profile, patch) => invalidate(patch.avatarUrl === undefined ? ['profile'] : ['profile', 'friends', 'joint_sessions']),
+  });
 }
 
 export function useUsernameAvailable(username: string) {
@@ -847,11 +855,13 @@ export function useIntegrations() {
   return useQuery({ queryKey: qk.integrations, queryFn: () => repo.listIntegrations(), enabled: useSignedIn() });
 }
 
+const SYNC_WATCH_KEY = ['syncWatch'] as const;
+
 export function useConnectGarmin() {
   const repo = useRepository();
   return useRepoMutation(
     ({ apiKey, expiresAt }: { apiKey: string; expiresAt: string | null }) => repo.connectGarmin(apiKey, expiresAt),
-    ['integrations', 'metrics', 'workouts'],
+    ['integrations', 'metrics', 'workouts'], SYNC_WATCH_KEY,
   );
 }
 
@@ -860,9 +870,14 @@ export function useDisconnectGarmin() {
   return useRepoMutation(() => repo.disconnectGarmin(), ['integrations']);
 }
 
+/** Garmin or COROS being read, from any screen: the sign-up waits for the first read, started in their guide. */
+export function useIsSyncingWatch(): boolean {
+  return useIsMutating({ mutationKey: SYNC_WATCH_KEY }) > 0;
+}
+
 export function useSyncGarmin() {
   const repo = useRepository();
-  return useRepoMutation(() => repo.syncGarmin(), ['integrations', 'metrics', 'workouts', 'feed']);
+  return useRepoMutation(() => repo.syncGarmin(), ['integrations', 'metrics', 'workouts', 'feed'], SYNC_WATCH_KEY);
 }
 
 /** Returns the COROS authorization URL (empty in demo mode, where the connection is simulated). */
@@ -878,7 +893,7 @@ export function useDisconnectCoros() {
 
 export function useSyncCoros() {
   const repo = useRepository();
-  return useRepoMutation(() => repo.syncCoros(), ['integrations', 'metrics', 'workouts', 'feed']);
+  return useRepoMutation(() => repo.syncCoros(), ['integrations', 'metrics', 'workouts', 'feed'], SYNC_WATCH_KEY);
 }
 
 // ---------------------------------------------------------------------------
@@ -915,20 +930,24 @@ export function useRevokeToken() {
 /** How long a forecast stays fresh on the device (the server keeps MET's answer for longer). */
 export const WEATHER_STALE_MS = 30 * 60_000;
 
-/** Hourly forecast of the athlete's city; disabled (data undefined) without a city. */
+/** Hourly forecast of the city the athlete is in each day; disabled (data undefined) without a city. */
 export function useWeather() {
   const repo = useRepository();
-  const place = useProfile().data?.weatherPlace ?? null;
+  const profile = useProfile().data;
+  const place = profile?.weatherPlace ?? null;
+  const today = todayISO();
+  // Another city on any of the days ahead is another forecast.
+  const cities = profile ? Array.from({ length: 9 }, (_, i) => cityOn(profile, addDays(today, i))).map((c) => (c ? `${c.lat},${c.lon}` : '')).join('|') : '';
   const signedIn = useSignedIn();
   return useQuery({
-    queryKey: qk.weather(place ? `${place.lat},${place.lon}` : 'none'),
+    queryKey: qk.weather(place ? `${place.lat},${place.lon} ${cities}` : 'none'),
     queryFn: () => (repo.getWeather ? repo.getWeather() : Promise.resolve(null)),
     enabled: signedIn && place !== null && Boolean(repo.getWeather),
     staleTime: WEATHER_STALE_MS,
   });
 }
 
-/** City search of "Tu ciudad para el tiempo": only when the athlete taps Buscar (no autocomplete). */
+/** City search of «Sitios y tiempo»: once per finished name (no autocomplete). */
 export function useSearchWeatherPlaces() {
   const repo = useRepository();
   return useMutation({

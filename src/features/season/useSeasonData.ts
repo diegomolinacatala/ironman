@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { autoVolume } from '@/domain/athleteContext';
 import { buildSeason, manualWeeklyHours, type SeasonOverview, type SeasonWeek } from '@/domain/season';
 import { seasonWeekDetail } from '@/domain/seasonSessions';
 import type { ISODate, Profile, Race } from '@/domain/types';
@@ -61,6 +62,7 @@ export function useSeasonData(): SeasonData {
       races: raceList,
       level: athlete.level,
       weeklyHoursTarget: manualWeeklyHours(athlete.availability),
+      autoVolume: autoVolume(athlete.athleteContext),
       weekPlans: weekPlans.data ?? [],
       recentWeeklyMinutes: fitness,
     });
@@ -74,7 +76,13 @@ export function useSeasonData(): SeasonData {
   const adjustContext = useMemo<AdjustContext | null>(
     () =>
       athlete && raceList
-        ? { races: raceList, level: athlete.level, weeklyHoursTarget: manualWeeklyHours(athlete.availability), recentWeeklyMinutes: fitness }
+        ? {
+            races: raceList,
+            level: athlete.level,
+            weeklyHoursTarget: manualWeeklyHours(athlete.availability),
+            autoVolume: autoVolume(athlete.athleteContext),
+            recentWeeklyMinutes: fitness,
+          }
         : null,
     [athlete, raceList, fitness],
   );

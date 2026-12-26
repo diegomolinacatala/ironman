@@ -32,7 +32,7 @@ function generation(overrides: Partial<PlanGeneration> = {}): PlanGeneration {
 }
 
 async function renderStep() {
-  await render(<PlanStep nav={NAV} plannedWeeks={[]} onWeekPlanned={jest.fn()} onFinish={onFinish} />);
+  await render(<PlanStep nav={NAV} plannedWeeks={[]} onWeekPlanned={jest.fn()} prepare={async () => undefined} onFinish={onFinish} />);
 }
 
 beforeEach(() => {

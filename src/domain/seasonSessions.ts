@@ -60,7 +60,8 @@ const QUALITY_NAMES: Partial<Record<SessionCode, string>> = {
 function weekPhase(week: SeasonWeek, input: SeasonDetailInput): { info: PhaseInfo; freeWeek: boolean } {
   const raw = phaseFor(week.weekStart, input.races, { level: input.profile.level, recentWeeklyMinutes: input.recentWeeklyMinutes });
   const plan = activeWeekPlan(raw, week.plan, week.weekStart);
-  return { info: applyWeekPlan(raw, plan, normalWeekHours(input.profile.availability, input.profile.level, raw.targetRace?.distance ?? null)), freeWeek: plan?.kind === 'rest' };
+  const { availability, level, athleteContext } = input.profile;
+  return { info: applyWeekPlan(raw, plan, normalWeekHours(availability, level, raw.targetRace?.distance ?? null, athleteContext)), freeWeek: plan?.kind === 'rest' };
 }
 
 /** Race-week sessions plus the ideal sessions for the rest of the week's target minutes. */
@@ -90,6 +91,7 @@ function weekSpecs(week: SeasonWeek, input: SeasonDetailInput): SessionSpec[] {
     easyOnlyAllWeek: [],
     caps: { runLongMax: null, bikeLongMax: null },
     freeWeek,
+    days: profile.athleteContext?.days,
   });
   return [...pinned, ...enforceIntensityDistribution(specializeForRace(ideal, info.specificPrep), info.phase === 'race_week')];
 }

@@ -47,15 +47,12 @@ export function DateField({ label, value, onChange, minimumDate, error }: DateFi
   return <TextDateField label={label} value={value} onChange={onChange} error={error} />;
 }
 
-/** Default suggestion when no date is set yet: 12 weeks from today (a typical build block). */
-const DEFAULT_OFFSET_DAYS = 84;
-
 function IosDateField({ label, value, onChange, minimumDate, error }: DateFieldProps) {
   const { colors, isDark } = useTheme();
+  // The picker opens on today, or on the first day allowed when that comes later.
   const suggest = () => {
-    const d = new Date();
-    d.setDate(d.getDate() + DEFAULT_OFFSET_DAYS);
-    onChange(toISO(d));
+    const today = toISO(new Date());
+    onChange(minimumDate && minimumDate > today ? minimumDate : today);
   };
   return (
     <View style={styles.field}>

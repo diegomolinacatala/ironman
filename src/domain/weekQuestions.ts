@@ -1,5 +1,5 @@
 /**
- * The Sunday and Wednesday questions (Tú › Ajustes › Preguntas de la semana, off by default;
+ * The Sunday and Wednesday questions (Tú › Sitios y tiempo, a switch each, off by default;
  * pure, app only). Asked on Hoy, answered in one or two taps, stored in
  * `profiles.week_questions`:
  *
@@ -15,6 +15,7 @@
  */
 import { addDays, isISODate, startOfWeek, weekdayOf } from './dates';
 import type { ISODate, Profile, WeekAnswers, WeekLoad, WeekPriority, WeekQuestions, WeekRelief } from './types';
+import { weekendQuestionOn } from './whereabouts';
 
 export const WEEK_PRIORITIES: readonly WeekPriority[] = ['together', 'mix', 'flexible'];
 export const WEEK_LOADS: readonly WeekLoad[] = ['busy', 'normal', 'free'];
@@ -83,19 +84,24 @@ export function parseWeekQuestions(raw: unknown): WeekQuestions | null {
   if (!isRecord(raw)) return null;
   const weeks = (Array.isArray(raw.weeks) ? raw.weeks : []).map(parseAnswers).filter((w): w is WeekAnswers => w !== null);
   const unique = weeks.filter((w, i) => weeks.findIndex((x) => x.weekStart === w.weekStart) === i);
-  return { enabled: raw.enabled === true, weeks: unique.sort((a, b) => b.weekStart.localeCompare(a.weekStart)).slice(0, WEEK_ANSWERS_KEPT) };
+  return { enabled: raw.enabled === true, ...(typeof raw.weekend === 'boolean' ? { weekend: raw.weekend } : {}), weeks: unique.sort((a, b) => b.weekStart.localeCompare(a.weekStart)).slice(0, WEEK_ANSWERS_KEPT) };
 }
 
-/** The questions are on for this athlete. */
+/** The Sunday question is on for this athlete (the Wednesday one: `weekendQuestionOn`). */
 export function weekQuestionsOn(profile: Pick<Profile, 'weekQuestions'> | null | undefined): boolean {
   return profile?.weekQuestions?.enabled === true;
 }
 
-/** Answers for the week of `weekStart` (only while the questions are on). */
+/** Answers for the week of `weekStart`, each one only while its question is on. */
 export function answersFor(profile: Pick<Profile, 'weekQuestions'> | null | undefined, weekStart: ISODate): WeekAnswers | null {
-  if (!weekQuestionsOn(profile)) return null;
+  const sunday = weekQuestionsOn(profile);
+  const wednesday = weekendQuestionOn(profile);
+  if (!sunday && !wednesday) return null;
   const monday = startOfWeek(weekStart);
-  return profile?.weekQuestions?.weeks.find((w) => w.weekStart === monday) ?? null;
+  const found = profile?.weekQuestions?.weeks.find((w) => w.weekStart === monday);
+  if (!found) return null;
+  const { awayWeekend, awayRide, wednesdayDone, ...rest } = found;
+  return defined<WeekAnswers>({ ...(sunday ? rest : { weekStart: monday }), ...(wednesday ? { awayWeekend, awayRide, wednesdayDone } : {}) });
 }
 
 /** The stored questions with `patch` merged into the answers of `weekStart` (newest first, trimmed). */
@@ -107,7 +113,7 @@ export function withAnswers(current: WeekQuestions | null | undefined, weekStart
   const weeks = [merged, ...base.weeks.filter((w) => w.weekStart !== monday)]
     .sort((a, b) => b.weekStart.localeCompare(a.weekStart))
     .slice(0, WEEK_ANSWERS_KEPT);
-  return { enabled: base.enabled, weeks };
+  return { ...base, weeks };
 }
 
 export type WeekQuestionKind = 'sunday' | 'wednesday';
@@ -130,13 +136,13 @@ export function asksAboutRide(profile: Pick<Profile, 'places'>): boolean {
  * semana» for this week, only with a second place. One at a time; answered or dismissed = gone.
  */
 export function dueQuestion(profile: Pick<Profile, 'weekQuestions' | 'places'> | null | undefined, today: ISODate): DueQuestion | null {
-  if (!profile || !weekQuestionsOn(profile)) return null;
+  if (!profile) return null;
   const weekday = weekdayOf(today);
-  if (weekday === 6 || weekday === 0) {
+  if (weekQuestionsOn(profile) && (weekday === 6 || weekday === 0)) {
     const weekStart = weekday === 6 ? addDays(today, 1) : today;
     return answersFor(profile, weekStart)?.sundayDone ? null : { kind: 'sunday', weekStart };
   }
-  if ((weekday === 2 || weekday === 3) && profile.places?.away) {
+  if (weekendQuestionOn(profile) && (weekday === 2 || weekday === 3) && profile.places?.away) {
     const weekStart = startOfWeek(today);
     return answersFor(profile, weekStart)?.wednesdayDone ? null : { kind: 'wednesday', weekStart };
   }

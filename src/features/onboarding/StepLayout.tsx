@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/features/account/BrandMark';
-import { Button, IconButton, Text, space, useTheme, type IconName } from '@/ui';
+import { Button, ErrorNotice, IconButton, Text, space, useTheme, type IconName } from '@/ui';
 
 import type { OnboardingStep } from './onboardingModel';
 
@@ -22,6 +22,8 @@ export interface StepNav {
   step: OnboardingStep;
   index: number;
   total: number;
+  /** How much of this step is done (0..1), when it takes several screens. */
+  part?: number;
   next: () => void;
   /** Undefined where going back is not offered (first step, plan step). */
   back?: () => void;
@@ -35,7 +37,9 @@ export interface StepLayoutProps {
   primary: StepAction | ReactElement;
   /** Low-emphasis text action under the primary one. */
   secondary?: StepAction | null;
-  /** Overrides the step title (e.g. once the plan is ready). */
+  /** What stops the primary action: next to it, where it is always seen. */
+  error?: string | null;
+  /** Overrides the step title (e.g. once the plan is ready); '' = none, the content brings its own. */
   title?: string;
   children: ReactNode;
 }
@@ -50,7 +54,7 @@ function isAction(value: StepAction | ReactElement): value is StepAction {
  * keyboard-aware) and ONE primary action pinned above the bottom safe area,
  * with at most one quiet secondary action under it.
  */
-export function StepLayout({ nav, busy = false, primary, secondary, title, children }: StepLayoutProps) {
+export function StepLayout({ nav, busy = false, primary, secondary, error, title, children }: StepLayoutProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const onBack = busy ? undefined : nav.back;
@@ -63,7 +67,7 @@ export function StepLayout({ nav, busy = false, primary, secondary, title, child
         <View style={styles.backSlot}>
           {onBack ? <IconButton icon="chevronLeft" variant="filled" size={44} accessibilityLabel="Atrás" onPress={onBack} /> : null}
         </View>
-        <Progress index={nav.index} total={nav.total} />
+        <StepProgress index={nav.index} total={nav.total} part={nav.part} />
       </View>
       <ScrollView
         key={nav.step.id}
@@ -79,6 +83,7 @@ export function StepLayout({ nav, busy = false, primary, secondary, title, child
           styles.footer,
           { paddingBottom: insets.bottom + space.md, backgroundColor: colors.bg, borderTopColor: colors.border },
         ]}>
+        {error ? <ErrorNotice message={error} /> : null}
         {isAction(primary) ? <Button {...primary} size="lg" fullWidth /> : primary}
         {secondary ? <Button {...secondary} variant="ghost" fullWidth /> : null}
       </View>
@@ -86,8 +91,8 @@ export function StepLayout({ nav, busy = false, primary, secondary, title, child
   );
 }
 
-/** Segmented bar: done and current steps in the brand colour, the rest as hairline tracks. */
-function Progress({ index, total }: { index: number; total: number }) {
+/** Segmented bar: done and current steps in the brand colour (the current one up to `part`), the rest as hairline tracks. */
+export function StepProgress({ index, total, part = 1 }: { index: number; total: number; part?: number }) {
   const { colors } = useTheme();
   return (
     <View style={styles.progressWrap}>
@@ -98,10 +103,9 @@ function Progress({ index, total }: { index: number; total: number }) {
         accessibilityLabel={`Paso ${index + 1} de ${total}`}
         accessibilityValue={{ min: 1, max: total, now: index + 1 }}>
         {Array.from({ length: total }, (_, i) => (
-          <View
-            key={i}
-            style={[styles.segment, { backgroundColor: i <= index ? colors.accent : colors.border }]}
-          />
+          <View key={i} style={[styles.segment, { backgroundColor: colors.border }]}>
+            {i <= index ? <View style={[styles.fill, { width: `${(i < index ? 1 : part) * 100}%`, backgroundColor: colors.accent }]} /> : null}
+          </View>
         ))}
       </View>
     </View>
@@ -109,6 +113,7 @@ function Progress({ index, total }: { index: number; total: number }) {
 }
 
 function StepHeading({ step, title }: { step: OnboardingStep; title?: string }) {
+  if (title === '') return null;
   return (
     <View style={styles.heading}>
       {/* The first step introduces the brand: the mark above the title. */}
@@ -138,7 +143,8 @@ const styles = StyleSheet.create({
   backSlot: { width: 44, height: 44, justifyContent: 'center' },
   progressWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   progress: { flex: 1, flexDirection: 'row', gap: 4 },
-  segment: { flex: 1, height: 4, borderRadius: 2 },
+  segment: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 2 },
   scroll: {
     paddingHorizontal: space.lg,
     paddingTop: space.lg,

@@ -36,6 +36,7 @@ export function SwitchRow({ icon, title, subtitle, value, onChange, disabled, ch
         </View>
         <Switch
           accessibilityLabel={title}
+          accessibilityHint={subtitle}
           value={value}
           disabled={disabled}
           onValueChange={(next) => {

@@ -6,12 +6,9 @@ import { COROS_CLAUDE_PROMPTS, COROS_HEALTH_STEPS, COROS_MCP_EU_URL, COROS_MCP_U
 import {
   corosImportView,
   corosStatusView,
-  corosStepPhase,
   hasCorosSource,
   importedLine,
-  isCorosStepDone,
   type CorosHealthLike,
-  type CorosStepInput,
 } from '../corosModel';
 import { CLAUDE_PROMPTS, claudePrompts } from '../PromptList';
 import { watchBrandOf, watchName } from '../watchBrand';
@@ -91,42 +88,5 @@ describe('COROS status (Conexiones)', () => {
     const connected = corosStatusView(on, NOW);
     expect(connected).toMatchObject({ state: 'connected', tone: 'success', label: 'Conectado' });
     expect(connected.detail).toMatch(/^Última lectura .+ · por Apple Salud$/);
-  });
-});
-
-describe('onboarding "Tu reloj" › COROS', () => {
-  const base: CorosStepInput = {
-    available: true,
-    isDemo: false,
-    loaded: true,
-    enabled: false,
-    working: false,
-    simulated: false,
-    result: null,
-    attempted: false,
-    known: [],
-  };
-
-  test('phases: checking → intro → connecting → seen / waiting', () => {
-    expect(corosStepPhase({ ...base, loaded: false })).toBe('checking');
-    expect(corosStepPhase(base)).toBe('intro');
-    expect(corosStepPhase({ ...base, working: true })).toBe('connecting');
-    // On, but not read yet in this visit: the first read is about to start.
-    expect(corosStepPhase({ ...base, enabled: true })).toBe('connecting');
-    expect(corosStepPhase({ ...base, enabled: true, attempted: true, result: result({ sources: ['COROS'] }) })).toBe('seen');
-    expect(corosStepPhase({ ...base, enabled: true, attempted: true, result: result() })).toBe('waiting');
-    // The read failed (no result): waiting, never stuck on "connecting".
-    expect(corosStepPhase({ ...base, enabled: true, attempted: true })).toBe('waiting');
-  });
-
-  test('without Apple Salud: the demo simulates, a signed-in account is told it is iPhone only', () => {
-    expect(corosStepPhase({ ...base, available: false })).toBe('unavailable');
-    expect(corosStepPhase({ ...base, available: false, isDemo: true })).toBe('intro');
-    expect(corosStepPhase({ ...base, available: false, isDemo: true, simulated: true })).toBe('simulated');
-  });
-
-  test('done once Apple Salud is on (or simulated)', () => {
-    expect(['seen', 'waiting', 'simulated'].every((p) => isCorosStepDone(p as never))).toBe(true);
-    expect(['checking', 'unavailable', 'intro', 'connecting'].some((p) => isCorosStepDone(p as never))).toBe(false);
   });
 });

@@ -12,6 +12,7 @@
  * - wake mode of "Tu informe de hoy" with Apple Salud: watches last night's sleep (also in
  *   the background) to notify at wake-up + delay (`useWakeBriefing`).
  * - stores the nota of each session done (`useScoreSync`, any platform),
+ * - notes on the device which screens whoever has just signed up has opened (`useGuideVisits`, any platform),
  * - with a city set, checks the weather (weekly and each morning) and leaves a
  *   proposal to review when an outdoor session falls in the rain (any platform).
  * Widget deep links (roadtoironman://workout/<id>, roadtoironman://today) are handled by
@@ -25,7 +26,11 @@ import { useAuth, useRepository } from '@/data/context';
 import { useBriefing, useFriends, useJointSessions, useProfile, useRaces, useWorkouts } from '@/data/queries';
 import { maxDate, minDate, todayISO } from '@/domain/dates';
 import type { DateRange, ISODate } from '@/domain/types';
+import { useGuideState } from '@/features/guide/guideStore';
+import { useGuideVisits } from '@/features/guide/useGuide';
+import { useMindsetRaces } from '@/features/races/useMindset';
 import { useBedtimeReminder } from '@/features/stress/useBedtimeReminder';
+import { useCityWeather } from '@/features/weather/useCityWeather';
 import { useWeatherChecks } from '@/features/weather/useWeatherChecks';
 
 import { defaultBusyRange } from './calendar';
@@ -85,7 +90,9 @@ export function AppEffects(): null {
     void removeLegacyDeviceKeys();
   }, []);
 
-  usePushRegistration(ready, userId, repo);
+  // Whoever signed up on this device was offered the alerts there, and the guide offers them again: iOS never asks out of the blue.
+  const guide = useGuideState();
+  usePushRegistration(ready, userId, repo, guide === undefined ? null : guide === null);
   useNotificationRouting(ready);
   useForegroundSync(ready, repo, userId, onActive);
   useGarminForegroundSync(signedInAndOnboarded && isGarminWatch(profile), repo, userId);
@@ -96,12 +103,18 @@ export function AppEffects(): null {
   const bedtime = useBedtimeReminder(today);
   // With friends, Monday morning brings last week's ranking.
   const league = (friends ?? []).some((f) => f.status === 'accepted');
-  usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime, league });
+  // The evening before an important race: the five minutes of mental preparation.
+  const mindset = useMindsetRaces();
+  usePlanMirrors(ready, { workouts, races, jointSessions, profile, briefing, userId, today, tick, serverWake, bedtime, league, mindset });
   useWakeBriefing(ready, repo, userId, profile?.notificationPrefs ?? null);
   useSignedOutCleanup(isLoading, userId);
   useTimezoneSync(signedInAndOnboarded, profile);
+  // The guide of whoever has just signed up: opening a screen teaches it (any platform).
+  useGuideVisits();
   // The nota of each session done, stored for the feed and the weekly league (any platform).
   useScoreSync(signedInAndOnboarded, today);
+  // The weather follows the athlete's city, with nothing to switch on.
+  useCityWeather(signedInAndOnboarded, profile, tick);
   // Weekly (Monday / Sunday evening) and morning weather checks: a proposal to review, never applied.
   useWeatherChecks(signedInAndOnboarded, userId, profile, tick);
 
