@@ -12,6 +12,7 @@ import { openTalk } from '@/features/accessory/coachActions';
 import { useGuideState } from '@/features/guide/guideStore';
 import { useSayFlag } from '@/features/guide/quiet';
 import { useNewcomer } from '@/features/guide/stage';
+import { useTour, useTouring } from '@/features/guide/tour';
 import { useToday } from '@/lib/useToday';
 import { haptics, timing, usePressMotion, useTheme } from '@/ui';
 
@@ -21,6 +22,7 @@ import { CheerBubble } from './CheerBubble';
 import { CoachBubble } from './CoachBubble';
 import { CoachFigure } from './CoachFigure';
 import { coachName, coachTitle } from './lookModel';
+import { TourBubble } from './TourBubble';
 
 const DRAG_SLOP = 4;
 
@@ -39,7 +41,7 @@ export function CoachBuddy() {
   return <FloatingBuddy speaks={pathname === '/today'} />;
 }
 
-/** `speaks`: only on Hoy. One voice: the guide to whoever has just arrived, a cheer now and then to the rest. Pushed aside, nothing. */
+/** `speaks`: only on Hoy, but for the tour, which goes through the tabs. One voice: the tour, else the guide to whoever has just arrived, a cheer now and then to the rest. Pushed aside, nothing. */
 function FloatingBuddy({ speaks }: { speaks: boolean }) {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
@@ -50,6 +52,8 @@ function FloatingBuddy({ speaks }: { speaks: boolean }) {
   // Undefined while it is read: nothing is said yet.
   const guide = useGuideState();
   const newcomer = useNewcomer();
+  const tour = useTour(newcomer && guide?.tour === true);
+  const touring = useTouring();
   const today = useToday();
   const sport = buddySport(useWorkouts({ from: today, to: today }).data ?? []);
   const press = usePressMotion();
@@ -67,6 +71,10 @@ function FloatingBuddy({ speaks }: { speaks: boolean }) {
   }, []);
 
   useSayFlag('aside', place?.tucked === true);
+  // Asked for from Tú › Guía while pushed aside: it comes back to give it.
+  useEffect(() => {
+    if (touring) setPlace((p) => (p?.tucked ? { ...p, tucked: false } : p));
+  }, [touring]);
 
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -152,7 +160,13 @@ function FloatingBuddy({ speaks }: { speaks: boolean }) {
             </Animated.View>
           </Pressable>
         </View>
-        {!speaks || tucked || guide === undefined ? null : newcomer ? <CoachBubble place={place} bounds={bounds} /> : <CheerBubble today={today} place={place} screenWidth={width} dragging={dragging} />}
+        {tucked || guide === undefined ? null : tour ? (
+          <TourBubble step={tour} place={place} bounds={bounds} />
+        ) : !speaks ? null : newcomer ? (
+          <CoachBubble place={place} bounds={bounds} />
+        ) : (
+          <CheerBubble today={today} place={place} screenWidth={width} dragging={dragging} />
+        )}
       </Animated.View>
     </View>
   );

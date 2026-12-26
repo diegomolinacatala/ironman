@@ -1,6 +1,7 @@
 /**
- * What the app teaches, from the basics to the fine tuning (pure). One lesson = one function, one sentence and one
- * button that opens it. A lesson is learnt by doing: whoever finds the function alone is never told about it.
+ * What the app can do, by phases (pure): the index of Tú › Guía. What each tab is for is told by the quick tour
+ * (`tour.ts`); the coach teaches, day by day, only what nobody finds by looking: gestures, menus and hidden views
+ * (the rest is `indexOnly`). One lesson = one function, one sentence and one button that opens it. A lesson is learnt by doing: whoever finds the function alone is never told about it.
  */
 import type { AppPurpose } from '@/domain/types';
 
@@ -21,6 +22,8 @@ export interface GuideFacts {
   purpose: AppPurpose | null;
   /** Id of the next session still to do this week. */
   nextWorkoutId: string | null;
+  /** One of them is today's. */
+  trainsToday: boolean;
   /** The last session of this week, today's included, that nobody has marked. */
   dueWorkoutId: string | null;
   /** A session trained since the sign-up. */
@@ -37,6 +40,7 @@ export interface GuideFacts {
 export const NO_FACTS: GuideFacts = {
   purpose: null,
   nextWorkoutId: null,
+  trainsToday: false,
   dueWorkoutId: null,
   hasCompleted: false,
   hasRace: false,
@@ -52,7 +56,7 @@ export interface Lesson {
   /** What the coach says: one sentence, in its own voice. */
   tip: string;
   action: string;
-  /** Absent: it is done outside the app. */
+  /** Absent: a gesture, on this very screen or outside the app. */
   href?: (facts: GuideFacts) => string;
   /** Opening this screen by any way is having learnt it. Absent: a gesture, which visiting the screen does not teach. */
   screen?: RegExp;
@@ -62,7 +66,7 @@ export interface Lesson {
   needs?: (facts: GuideFacts) => boolean;
   /** Not the moment unless… */
   when?: (facts: GuideFacts) => boolean;
-  /** Only in Tú › Guía: the sign-up already offered it, or it asks for a permission. Nobody is asked twice. */
+  /** Only in Tú › Guía: the quick tour tells it, the sign-up already offered it, or it asks for a permission. */
   indexOnly?: true;
 }
 
@@ -78,7 +82,7 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Ver',
     href: (f) => workoutHref(f.nextWorkoutId),
     screen: /^\/workout\/(?!edit)/,
-    when: (f) => f.nextWorkoutId !== null,
+    indexOnly: true,
   },
   {
     id: 'done',
@@ -88,7 +92,7 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Abrir',
     href: (f) => workoutHref(f.dueWorkoutId ?? f.nextWorkoutId),
     done: (f) => f.hasCompleted || f.watchOn,
-    when: (f) => f.dueWorkoutId !== null,
+    indexOnly: true,
   },
   {
     id: 'talk',
@@ -98,6 +102,7 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Hablar',
     href: () => '/talk',
     screen: /^\/talk/,
+    indexOnly: true,
   },
   {
     id: 'move',
@@ -107,6 +112,30 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Ver plan',
     href: () => '/week',
     when: (f) => f.nextWorkoutId !== null,
+  },
+  {
+    id: 'easier',
+    phase: 'basics',
+    title: 'Haz más fácil un entreno',
+    tip: '¿Vas justo? En los tres puntos del entreno de hoy lo suavizas o lo saltas.',
+    action: 'Entendido',
+    when: (f) => f.trainsToday,
+  },
+  {
+    id: 'aside',
+    phase: 'basics',
+    title: 'Aparta a tu coach',
+    tip: '¿Te tapo algo? Arrástrame, o sácame por un lado y me aparto.',
+    action: 'Entendido',
+  },
+  {
+    id: 'event',
+    phase: 'fit',
+    title: 'Apunta un imprevisto',
+    tip: '¿Un viaje, una lesión o mucho trabajo? Apúntalo y ajustamos la semana.',
+    action: 'Apuntar',
+    href: () => '/event/edit',
+    screen: /^\/event\/edit/,
   },
   {
     id: 'season',
@@ -125,7 +154,17 @@ export const LESSONS: readonly Lesson[] = [
     tip: 'Ya tienes entrenos hechos. Mira cómo vas.',
     action: 'Ver',
     href: () => '/progress',
-    screen: /^\/progress/,
+    screen: /^\/progress$/,
+    indexOnly: true,
+  },
+  {
+    id: 'stats',
+    phase: 'fit',
+    title: 'Mira tus estadísticas',
+    tip: 'En Progreso, «Estadísticas» guarda tus récords y tu mes a mes.',
+    action: 'Ver',
+    href: () => '/progress?view=stats',
+    screen: /^\/progress\?view=stats/,
     needs: (f) => f.hasCompleted,
   },
   {
@@ -136,6 +175,7 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Añadir',
     href: () => '/friends/add',
     screen: /^\/friends\/add/,
+    indexOnly: true,
     done: (f) => f.friends > 0,
   },
   {
@@ -157,6 +197,22 @@ export const LESSONS: readonly Lesson[] = [
     href: () => '/meal',
     screen: /^\/meal/,
     needs: (f) => f.aiReady,
+  },
+  {
+    id: 'widget',
+    phase: 'more',
+    title: 'Pon el widget',
+    tip: 'Mantén pulsada la pantalla de bloqueo y añade el widget de RoadTo.',
+    action: 'Entendido',
+  },
+  {
+    id: 'look',
+    phase: 'more',
+    title: 'Cambia a tu coach',
+    tip: '¿Me pones nombre? También puedes cambiarme el pelo y la ropa.',
+    action: 'Cambiar',
+    href: () => '/settings/coach-look',
+    screen: /^\/settings\/coach-look/,
   },
   {
     id: 'watch',
@@ -186,14 +242,6 @@ export const LESSONS: readonly Lesson[] = [
     action: 'Elegir',
     href: () => '/settings/notifications',
     screen: /^\/settings\/notifications/,
-    indexOnly: true,
-  },
-  {
-    id: 'widget',
-    phase: 'more',
-    title: 'Pon el widget',
-    tip: 'Mantén pulsada la pantalla de bloqueo, toca «Personalizar» y añade el widget de RoadTo.',
-    action: '',
     indexOnly: true,
   },
   {
@@ -227,9 +275,6 @@ export const LAST_LESSON: Lesson = {
   action: 'Ver',
   href: () => '/guide',
 };
-
-/** The very first time it speaks, whatever it says. */
-export const INTRODUCTION = 'Soy tu coach.';
 
 export function lessonById(id: string): Lesson | null {
   return id === LAST_STEP ? LAST_LESSON : (LESSONS.find((l) => l.id === id) ?? null);

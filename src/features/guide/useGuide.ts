@@ -13,10 +13,11 @@ import { isTabPath } from '@/features/social/notificationModel';
 import { useHealthIntegration } from '@/integrations/hooks';
 import { useEntry } from '@/lib/entry';
 
-import { GUIDE_DAYS, LAST_STEP, close, dayOf, isActive, learn, offer, pastQuestions, questionStep, settle, upToDate } from './guideModel';
+import { GUIDE_DAYS, LAST_STEP, close, dayOf, isActive, learn, offer, pastQuestions, questionStep, upToDate } from './guideModel';
 import { updateGuide, useGuideState } from './guideStore';
 import { lessonAt, lessonById, openLessons, type GuideFacts, type Lesson } from './lessons';
 import { openPhases } from './stage';
+import { tourSpokeIn, useTouring } from './tour';
 
 /** A list that could not be read counts as empty: the guide never waits for it. */
 const listOf = <T>(query: { data: T[] | undefined; isError: boolean }): T[] | undefined => query.data ?? (query.isError ? NOTHING : undefined);
@@ -43,6 +44,7 @@ export function useGuideFacts(today: ISODate): GuideFacts | null {
     return {
       purpose: profile.athleteContext?.purpose ?? null,
       nextWorkoutId: planned.find((w) => w.date >= today)?.id ?? null,
+      trainsToday: planned.some((w) => w.date === today),
       dueWorkoutId: planned.filter((w) => w.date <= today).at(-1)?.id ?? null,
       hasCompleted: workouts.some((w) => w.status === 'completed' && (since === null || w.date >= since)),
       hasRace: races.some((r) => r.date >= today),
@@ -54,7 +56,7 @@ export function useGuideFacts(today: ISODate): GuideFacts | null {
 }
 
 export type GuideStep = { key: string; close: () => void } & (
-  | { kind: 'lesson'; lesson: Lesson; /** The first thing ever said. */ first: boolean; open: () => void }
+  | { kind: 'lesson'; lesson: Lesson; open: () => void }
   | { kind: 'question'; question: ChoiceQuestion; answered: () => void }
 );
 
@@ -69,10 +71,12 @@ let offeredIn = 0;
 
 /**
  * What the guide has to say now on Hoy: one lesson or one question about the athlete, or nothing. `quiet`: something
- * else is pending (an invitation, a proposal), and it always goes first.
+ * else is pending (an invitation, a proposal), and it always goes first. So does the quick tour, until it is answered.
  */
-export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
+export function useGuide(today: ISODate, hush: boolean): GuideStep | null {
   const state = useGuideState();
+  const touring = useTouring();
+  const quiet = hush || touring || state?.tour === true;
   const profileQuery = useProfile();
   const facts = useGuideFacts(today);
   const entry = useEntry();
@@ -90,15 +94,13 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
     return last ? [LAST_STEP] : openLessons(facts, active, openPhases(active, today)).map((l) => l.id);
   }, [active, facts, last, today]);
   const ready = onHoy && !quiet && lessons !== null && !profileQuery.isFetching;
-  // Signing up twice without leaving the app: the second guide does not wait either.
-  const untouched = active?.offered.count === 0;
   const questionId = question?.id ?? null;
 
   useEffect(() => {
-    if (!ready || (offeredIn === entry && !untouched)) return;
+    if (!ready || offeredIn === entry || tourSpokeIn(entry)) return;
     offeredIn = entry;
     updateGuide((s) => offer(s, { lessons, question: questionId }, today));
-  }, [ready, untouched, lessons, questionId, today, entry]);
+  }, [ready, lessons, questionId, today, entry]);
 
   // Kept, because the facts only look a few days back: marked once, «Marca un entreno» is learnt for good.
   const trained = state !== null && state !== undefined && facts?.hasCompleted === true;
@@ -118,12 +120,9 @@ export function useGuide(today: ISODate, quiet: boolean): GuideStep | null {
     key: id,
     kind: 'lesson',
     lesson,
-    // A session already done that day is learnt by itself, before the coach has said a word.
-    first: active?.past.every((p) => p.id === 'done') === true,
     close: dismiss,
     open: () => {
-      // What has a fact of its own («Hecho») is learnt by doing it, not by going to see it.
-      updateGuide((s) => (lesson.done ? settle(s, id, false) : learn(s, id)));
+      updateGuide((s) => learn(s, id));
       if (lesson.href) openHref(lesson.href(facts));
     },
   };

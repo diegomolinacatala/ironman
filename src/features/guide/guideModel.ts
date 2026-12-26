@@ -33,10 +33,12 @@ export interface GuideState {
   /** «Ver todo»: every phase in sight before its day (`stage.ts`). */
   all: boolean;
   ended: boolean;
+  /** Still to be asked whether they want the quick tour (`tour.ts`): the first thing of all. */
+  tour: boolean;
 }
 
 export function startState(today: ISODate): GuideState {
-  return { startedOn: today, past: [], current: null, offered: { on: today, count: 0 }, asked: null, closed: 0, all: false, ended: false };
+  return { startedOn: today, past: [], current: null, offered: { on: today, count: 0 }, asked: null, closed: 0, all: false, ended: false, tour: true };
 }
 
 const isDate = (v: unknown): v is ISODate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -57,6 +59,7 @@ export function parseGuideState(value: unknown): GuideState | null {
     closed: typeof v.closed === 'number' ? v.closed : 0,
     all: v.all === true,
     ended: v.ended === true,
+    tour: v.tour === true,
   };
 }
 

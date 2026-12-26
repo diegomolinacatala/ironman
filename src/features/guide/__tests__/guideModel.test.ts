@@ -142,6 +142,6 @@ describe('what is stored', () => {
 
   test('repairs what does not make sense', () => {
     const raw = { startedOn: DAY, past: [{ id: 'a', done: 'si' }, 4, 'b'], current: { id: 2 }, offered: 7, closed: 'x', ended: 'si' };
-    expect(parseGuideState(raw)).toEqual({ ...startState(DAY), past: [{ id: 'a', done: false }] });
+    expect(parseGuideState(raw)).toEqual({ ...startState(DAY), past: [{ id: 'a', done: false }], tour: false });
   });
 });

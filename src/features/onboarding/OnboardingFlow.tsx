@@ -7,6 +7,7 @@ import { todayISO } from '@/domain/dates';
 import type { Profile } from '@/domain/types';
 import { BUDDY_PLACE_STORAGE_KEY } from '@/features/buddy/buddyModel';
 import { startGuide } from '@/features/guide/guideStore';
+import { claimEntry } from '@/lib/entry';
 import { removeKey } from '@/lib/storage';
 import { Loading, Screen, haptics } from '@/ui';
 
@@ -71,6 +72,8 @@ export function OnboardingFlow({ profile, userId, isDemo, onFinishing }: Onboard
     await removeKey(BUDDY_PLACE_STORAGE_KEY);
     await updateProfile.mutateAsync({ onboardedAt: new Date().toISOString(), notificationPrefs: calmPrefs(profile.notificationPrefs, stateRef.current?.morning ?? null) });
     await progress.clear();
+    // The coach's question is what this entry asks: Garmin Connect in the middle makes it a new one.
+    claimEntry();
     haptics.success();
     router.replace('/today');
   }, [onFinishing, updateProfile, progress, userId, profile.notificationPrefs]);

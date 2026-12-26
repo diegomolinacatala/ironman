@@ -1,20 +1,17 @@
-import { useEffect } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { QuestionChips } from '@/features/guide/QuestionChips';
 import { useFlag } from '@/features/guide/quiet';
-import { INTRODUCTION } from '@/features/guide/lessons';
 import { useGuide, type GuideStep } from '@/features/guide/useGuide';
 import { useToday } from '@/lib/useToday';
 import { Button, FadeInView, IconButton, Text, radius, space, useTheme } from '@/ui';
 
+import { useAnnounce } from './Bubble';
+
 /** One sentence with its button, or one question with its answers, and a cross. In the bubble and on top of a full day. */
 export function CoachSays({ step }: { step: GuideStep }) {
-  const says = step.kind === 'question' ? step.question.prompt : `${step.first ? `${INTRODUCTION} ` : ''}${step.lesson.tip}`;
-  // It appears by itself, and the bubble comes after the tabs, where nobody would look for it.
-  useEffect(() => {
-    AccessibilityInfo.announceForAccessibility?.(says);
-  }, [says]);
+  const says = step.kind === 'question' ? step.question.prompt : step.lesson.tip;
+  useAnnounce(says);
   return (
     <>
       <View style={styles.head}>

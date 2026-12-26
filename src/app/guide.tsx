@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 
 import { useGuideState } from '@/features/guide/guideStore';
 import { LESSONS, NO_FACTS, PHASES, PHASE_TITLE, isLearnt } from '@/features/guide/lessons';
+import { startTour } from '@/features/guide/tour';
 import { useGuideFacts } from '@/features/guide/useGuide';
 import { isTabPath } from '@/features/social/notificationModel';
 import { useToday } from '@/lib/useToday';
@@ -20,6 +21,16 @@ export default function GuideScreen() {
   const state = useGuideState();
   return (
     <Screen inSheet>
+      <List>
+        <ListRow
+          title="Tutorial rápido"
+          subtitle="Para qué sirve cada pestaña"
+          onPress={() => {
+            router.dismissTo('/today');
+            startTour();
+          }}
+        />
+      </List>
       {PHASES.map((phase) => (
         <Section key={phase} title={PHASE_TITLE[phase]}>
           <List>

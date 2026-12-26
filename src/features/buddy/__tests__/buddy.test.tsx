@@ -221,7 +221,7 @@ describe('CoachBuddy', () => {
 
   test('one voice: whoever has just arrived gets the guide, not the cheers', async () => {
     mockWorkouts = [workout({ id: 'w1', sport: 'run', intensity: 'threshold', durationMin: 60, isKey: true })];
-    resetGuide(startState(todayISO()), 'u1');
+    resetGuide({ ...startState(todayISO()), tour: false }, 'u1');
     await render(<CoachBuddy />);
     expect(await screen.findByTestId('guide-says')).toBeTruthy();
     expect(screen.queryByTestId('coach-cheer')).toBeNull();

@@ -7,6 +7,7 @@ import { readUserJson } from '@/integrations/deviceState';
 
 import { learn, type GuideState } from '../guideModel';
 import { readGuide, resetGuide, startGuide, updateGuide } from '../guideStore';
+import { useTour } from '../tour';
 import { useGuide, useGuideVisits, type GuideStep } from '../useGuide';
 
 const DAY = '2026-12-23';
@@ -56,6 +57,7 @@ beforeEach(async () => {
   mockProfile = { ...mockProfile, athleteContext: { ...mockProfile.athleteContext, answered: REQUIRED } };
   resetGuide();
   await startGuide('u1', DAY);
+  updateGuide((s) => ({ ...s, tour: false }));
 });
 
 describe('useGuide', () => {
@@ -72,22 +74,18 @@ describe('useGuide', () => {
 
   test('after signing up: one lesson; tried, the next one waits for another entry', async () => {
     const { result, rerender } = await renderHook(() => useGuide(DAY, false));
-    expect(lessonId(result.current)).toBe('workout');
-    await open(result);
-    expect(mockPush).toHaveBeenCalledWith('/workout/w1');
-    expect(result.current).toBeNull();
-    mockEntry += 1;
-    await rerender(undefined);
-    expect(lessonId(result.current)).toBe('talk');
-    expect((await stored())?.past).toEqual([{ id: 'workout', done: true }]);
-  });
-
-  test('a tab is switched to, not stacked', async () => {
-    await act(async () => ['workout', 'talk'].forEach((id) => updateGuide((s) => learn(s, id))));
-    const { result } = await renderHook(() => useGuide(DAY, false));
+    // Hidden, but on a tab: it is switched to, not stacked.
     expect(lessonId(result.current)).toBe('move');
     await open(result);
     expect(mockNavigate).toHaveBeenCalledWith('/week');
+    expect(result.current).toBeNull();
+    mockEntry += 1;
+    await rerender(undefined);
+    expect(lessonId(result.current)).toBe('aside');
+    // A gesture on this very screen: read, and that is all.
+    await open(result);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect((await stored())?.past).toEqual([{ id: 'move', done: true }, { id: 'aside', done: true }]);
   });
 
   test('closed, it says nothing more until tomorrow', async () => {
@@ -98,17 +96,17 @@ describe('useGuide', () => {
     expect(result.current).toBeNull();
     mockEntry += 1;
     await rerender(addDays(DAY, 1));
-    expect(lessonId(result.current)).toBe('talk');
+    expect(lessonId(result.current)).toBe('aside');
   });
 
   test('after two lessons, another day, a question that one tap answers', async () => {
-    await act(async () => ['workout', 'talk'].forEach((id) => updateGuide((s) => learn(s, id))));
+    await act(async () => ['move', 'aside'].forEach((id) => updateGuide((s) => learn(s, id))));
     const { result } = await renderHook(() => useGuide(addDays(DAY, 1), false));
     expect(result.current).toMatchObject({ kind: 'question', question: { id: 'occupation' } });
   });
 
   test('a question left there yesterday gives way at once, not on the second visit', async () => {
-    await act(async () => ['workout', 'talk', 'move', 'friend', 'meal'].forEach((id) => updateGuide((s) => learn(s, id))));
+    await act(async () => ['move', 'aside', 'event', 'meal', 'widget', 'look'].forEach((id) => updateGuide((s) => learn(s, id))));
     const { result, rerender } = await renderHook((day: string) => useGuide(day, false), { initialProps: addDays(DAY, 1) });
     expect(lessonId(result.current)).toBe('q:occupation');
     mockEntry += 1;
@@ -118,9 +116,9 @@ describe('useGuide', () => {
 
   test('with the required questions put off it still teaches, but asks nothing else', async () => {
     mockProfile = { ...mockProfile, athleteContext: { ...mockProfile.athleteContext, answered: ['purpose'] } };
-    await act(async () => ['workout', 'talk'].forEach((id) => updateGuide((s) => learn(s, id))));
+    await act(async () => ['move', 'aside'].forEach((id) => updateGuide((s) => learn(s, id))));
     const { result } = await renderHook(() => useGuide(addDays(DAY, 1), false));
-    expect(lessonId(result.current)).toBe('move');
+    expect(lessonId(result.current)).toBe('event');
   });
 
   test('something else is pending: it goes first, and the guide says nothing', async () => {
@@ -128,7 +126,7 @@ describe('useGuide', () => {
     expect(result.current).toBeNull();
     expect((await stored())?.current).toBeNull();
     await rerender(false);
-    expect(lessonId(result.current)).toBe('workout');
+    expect(lessonId(result.current)).toBe('move');
   });
 
   test('a session marked once is learnt for good, even when that week is over', async () => {
@@ -152,14 +150,20 @@ describe('useGuide', () => {
     expect((await stored())?.current).toBeNull();
     mockPath = '/today';
     await rerender(undefined);
-    expect(lessonId(result.current)).toBe('workout');
+    expect(lessonId(result.current)).toBe('move');
   });
 
-  test('a second account signed up in the same visit has its guide too', async () => {
-    const { result } = await renderHook(() => useGuide(DAY, false));
-    expect(lessonId(result.current)).toBe('workout');
+  test('the quick tour goes first, and the lessons wait for another entry', async () => {
     await act(async () => startGuide('u1', DAY));
-    expect(lessonId(result.current)).toBe('workout');
+    const both = await renderHook(() => ({ guide: useGuide(DAY, false), tour: useTour(true) }));
+    expect(both.result.current.guide).toBeNull();
+    const ask = both.result.current.tour;
+    await act(async () => (ask?.kind === 'ask' ? ask.skip() : undefined));
+    expect((await stored())?.tour).toBe(false);
+    expect(both.result.current.guide).toBeNull();
+    mockEntry += 1;
+    await both.rerender(undefined);
+    expect(lessonId(both.result.current.guide)).toBe('move');
   });
 
   test('what was trained since the sign-up still counts on Monday', async () => {
