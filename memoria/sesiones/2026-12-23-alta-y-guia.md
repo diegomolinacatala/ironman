@@ -15,7 +15,7 @@
 - **Tú › Reloj** dice de dónde llegan los datos de verdad. Antes ponía «Garmin» sin nada conectado.
 - **Privacidad**: la política, `/privacy` y el permiso de la IA nombran lo que se cuenta en «Sobre ti» y que los títulos del calendario se guardan (solo los ve su dueño).
 
-**Cómo se enseña: «El coach te lo enseña».** En Hoy, si no hay nada pendiente, la figura del coach dice una frase con un botón, o hace una pregunta con sus respuestas. Se presenta con el primer entreno y se despide el quinto día. Una cosa por entrada y dos al día. Apartar al coach también lo calla.
+**Cómo se enseña: «El coach te lo enseña».** En Hoy, si no hay nada pendiente, la figura del coach dice una frase con un botón, o hace una pregunta con sus respuestas. Se despide el quinto día. Desde el 26-12 lo básico va en un tutorial aparte: [[2026-12-26-tutorial-rapido]]. Una cosa por entrada y dos al día. Apartar al coach también lo calla.
 
 **Decisiones y por qué.**
 - Lo que ha visto cada uno se guarda solo en su teléfono (`rti.guide.v1`): no hay migración, no sale nada de uso y al borrar la cuenta se borra. Quien ya tenía cuenta no ve ninguna guía.

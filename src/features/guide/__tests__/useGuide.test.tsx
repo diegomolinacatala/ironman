@@ -27,7 +27,7 @@ jest.mock('expo-router', () => ({
   usePathname: () => mockPath,
   useGlobalSearchParams: () => mockParams,
 }));
-jest.mock('@/lib/entry', () => ({ useEntry: () => mockEntry }));
+jest.mock('@/lib/entry', () => ({ useEntry: () => mockEntry, claimEntry: () => true }));
 jest.mock('@/data/context', () => ({ useAuth: () => ({ session: { userId: 'u1' }, mode: 'demo' }) }));
 jest.mock('@/data/queries', () => {
   const query = <T,>(data: T, isError = false) => ({ data, isFetching: false, isError });
@@ -74,7 +74,19 @@ describe('useGuide', () => {
 
   test('after signing up: one lesson; tried, the next one waits for another entry', async () => {
     const { result, rerender } = await renderHook(() => useGuide(DAY, false));
-    // Hidden, but on a tab: it is switched to, not stacked.
+    expect(lessonId(result.current)).toBe('zones');
+    await open(result);
+    expect(mockPush).toHaveBeenCalledWith('/workout/w1');
+    expect(result.current).toBeNull();
+    mockEntry += 1;
+    await rerender(undefined);
+    expect(lessonId(result.current)).toBe('move');
+    expect((await stored())?.past).toEqual([{ id: 'zones', done: true }]);
+  });
+
+  test('a tab is switched to, not stacked, and a gesture on this very screen is just read', async () => {
+    await act(async () => updateGuide((s) => learn(s, 'zones')));
+    const { result, rerender } = await renderHook(() => useGuide(DAY, false));
     expect(lessonId(result.current)).toBe('move');
     await open(result);
     expect(mockNavigate).toHaveBeenCalledWith('/week');
@@ -82,10 +94,9 @@ describe('useGuide', () => {
     mockEntry += 1;
     await rerender(undefined);
     expect(lessonId(result.current)).toBe('aside');
-    // A gesture on this very screen: read, and that is all.
     await open(result);
     expect(mockPush).not.toHaveBeenCalled();
-    expect((await stored())?.past).toEqual([{ id: 'move', done: true }, { id: 'aside', done: true }]);
+    expect((await stored())?.past.map((l) => l.id)).toEqual(['zones', 'move', 'aside']);
   });
 
   test('closed, it says nothing more until tomorrow', async () => {
@@ -96,17 +107,17 @@ describe('useGuide', () => {
     expect(result.current).toBeNull();
     mockEntry += 1;
     await rerender(addDays(DAY, 1));
-    expect(lessonId(result.current)).toBe('aside');
+    expect(lessonId(result.current)).toBe('move');
   });
 
   test('after two lessons, another day, a question that one tap answers', async () => {
-    await act(async () => ['move', 'aside'].forEach((id) => updateGuide((s) => learn(s, id))));
+    await act(async () => ['zones', 'move', 'aside'].forEach((id) => updateGuide((s) => learn(s, id))));
     const { result } = await renderHook(() => useGuide(addDays(DAY, 1), false));
     expect(result.current).toMatchObject({ kind: 'question', question: { id: 'occupation' } });
   });
 
   test('a question left there yesterday gives way at once, not on the second visit', async () => {
-    await act(async () => ['move', 'aside', 'event', 'meal', 'widget', 'look'].forEach((id) => updateGuide((s) => learn(s, id))));
+    await act(async () => ['zones', 'move', 'aside', 'event', 'meal', 'widget', 'look'].forEach((id) => updateGuide((s) => learn(s, id))));
     const { result, rerender } = await renderHook((day: string) => useGuide(day, false), { initialProps: addDays(DAY, 1) });
     expect(lessonId(result.current)).toBe('q:occupation');
     mockEntry += 1;
@@ -116,7 +127,7 @@ describe('useGuide', () => {
 
   test('with the required questions put off it still teaches, but asks nothing else', async () => {
     mockProfile = { ...mockProfile, athleteContext: { ...mockProfile.athleteContext, answered: ['purpose'] } };
-    await act(async () => ['move', 'aside'].forEach((id) => updateGuide((s) => learn(s, id))));
+    await act(async () => ['zones', 'move', 'aside'].forEach((id) => updateGuide((s) => learn(s, id))));
     const { result } = await renderHook(() => useGuide(addDays(DAY, 1), false));
     expect(lessonId(result.current)).toBe('event');
   });
@@ -126,7 +137,7 @@ describe('useGuide', () => {
     expect(result.current).toBeNull();
     expect((await stored())?.current).toBeNull();
     await rerender(false);
-    expect(lessonId(result.current)).toBe('move');
+    expect(lessonId(result.current)).toBe('zones');
   });
 
   test('a session marked once is learnt for good, even when that week is over', async () => {
@@ -150,7 +161,7 @@ describe('useGuide', () => {
     expect((await stored())?.current).toBeNull();
     mockPath = '/today';
     await rerender(undefined);
-    expect(lessonId(result.current)).toBe('move');
+    expect(lessonId(result.current)).toBe('zones');
   });
 
   test('the quick tour goes first, and the lessons wait for another entry', async () => {
@@ -163,7 +174,7 @@ describe('useGuide', () => {
     expect(both.result.current.guide).toBeNull();
     mockEntry += 1;
     await both.rerender(undefined);
-    expect(lessonId(both.result.current.guide)).toBe('move');
+    expect(lessonId(both.result.current.guide)).toBe('zones');
   });
 
   test('what was trained since the sign-up still counts on Monday', async () => {

@@ -209,7 +209,9 @@ of today (swim cap, goggles and racing swimwear: triangular briefs for him, one-
 edge = pushed aside, a tap brings it back. It is never closed. After the first five days, on Hoy it says one short line now and then in an ink bubble
 (`accent` with `onAccent` text, `bodyStrong`), closed with a tap. Tú › Aspecto (saved on the device): name («el coach» / «la coach» without one), man or woman, skin, a
 hairstyle of that body, hair colour, and the clothes, accessories and colours of each kit (`lookModel.ts`). iOS sheets cover it while open.
-For five days after signing up it speaks on Hoy (`CoachBubble.tsx`): a `surface` bubble with a hairline, the colour of
+Right after signing up it asks on Hoy «¿Te enseño la app en un minuto?» («Enséñame», «Ahora no»), and the quick tour goes tab by tab
+(`TourBubble.tsx`): the name of the tab, one or two short sentences, «Siguiente», «2 de 6» and a cross. The screen under it stays in use.
+For five days after signing up it speaks on Hoy (`CoachBubble.tsx`), only of what is hidden: a `surface` bubble with a hairline, the colour of
 what the coach says in the chat, that hangs from the figure, opens towards the free side and starts in the free space
 over the tabs. One sentence and one button, or one question with its chips, and a cross. Pushed aside, it says nothing.
 Here a sentence may explain a function: it is the one place, and it goes away for good once read.

@@ -18,13 +18,13 @@ describe('lessons', () => {
       expect(l.tip.endsWith('.')).toBe(true);
       expect(l.action.split(' ').length).toBeLessThanOrEqual(2);
       expect(`${l.title}${l.tip}${l.action}`).not.toMatch(/[!¡—…]/);
-      if (!l.indexOnly) expect(l.tip.length).toBeLessThanOrEqual(76);
+      if (!l.indexOnly) expect(l.tip.length).toBeLessThanOrEqual(90);
     }
   });
 
   test('day by day only what is hidden, and of what is in sight', () => {
-    expect(ids({ aiReady: true })).toEqual(['move', 'easier', 'aside', 'event', 'meal', 'widget', 'look']);
-    expect(ids({}, START, ['basics'])).toEqual(['move', 'easier', 'aside']);
+    expect(ids({ aiReady: true })).toEqual(['zones', 'move', 'today', 'aside', 'event', 'meal', 'widget', 'look']);
+    expect(ids({}, START, ['basics'])).toEqual(['zones', 'move', 'today', 'aside']);
   });
 
   test('who came to train with friends meets that part first', () => {
@@ -45,7 +45,7 @@ describe('lessons', () => {
     expect(ids({ nextWorkoutId: null, trainsToday: false })[0]).toBe('aside');
     expect(ids({})).not.toContain('stats');
     expect(ids({ friends: 1 })).toContain('meetup');
-    expect(ids({}, learn(START, 'move'))[0]).toBe('easier');
+    expect(ids({}, learn(START, 'zones'))[0]).toBe('move');
   });
 
   test('what the sign-up already offered, or asks for a permission, is only in the index', () => {

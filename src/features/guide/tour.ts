@@ -5,7 +5,7 @@
 import { router, usePathname } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 
-import { useEntry } from '@/lib/entry';
+import { claimEntry, useEntry } from '@/lib/entry';
 
 import { updateGuide } from './guideStore';
 
@@ -50,6 +50,8 @@ const answered = () => updateGuide((s) => (s.tour ? { ...s, tour: false } : s));
 /** On Hoy, or on the way there. */
 export function startTour(): void {
   answered();
+  // Nothing else opens by itself over it.
+  claimEntry();
   moveTo(0);
 }
 
@@ -77,7 +79,9 @@ export function useTour(asking: boolean): TourStep | null {
     return { kind: 'ask', key: 'ask', says: TOUR_QUESTION, start: startTour, skip };
   }
   // Whoever changes tab alone is told about that one, and goes on from there. Over any other screen it waits.
-  const index = STOPS[now]?.path === pathname ? now : STOPS.findIndex((s) => s.path === pathname);
+  // Hoy is the first one and the last: after Tú, the last.
+  const here = [now, now === STOPS.length - 2 ? now + 1 : 0].find((i) => STOPS[i]?.path === pathname);
+  const index = here ?? STOPS.findIndex((s) => s.path === pathname);
   const stop = STOPS[index];
   if (!stop) return null;
   const last = index === STOPS.length - 1;

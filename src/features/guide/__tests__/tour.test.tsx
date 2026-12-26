@@ -91,7 +91,10 @@ describe('the quick tour', () => {
     await view.rerender(app());
     await press('Siguiente');
     expect(mockNavigate).toHaveBeenLastCalledWith('/me');
+    // Hoy by its tab, instead of «Siguiente»: the last stop, not the first again.
+    mockPathname = '/today';
     await view.rerender(app());
+    expect(screen.getByText('6 de 6')).toBeTruthy();
     await press('Salir del tutorial');
     expect(screen.queryByTestId('tour-bubble')).toBeNull();
   });
