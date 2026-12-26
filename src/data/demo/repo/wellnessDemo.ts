@@ -1,12 +1,12 @@
-import type { CheckinDraft, DailyCheckin, DailyMetrics, DateRange, MetricsDraft, NutritionDraft, NutritionLog, UUID } from '@/domain/types';
+import type { CheckinDraft, DailyCheckin, DailyMetrics, DateRange, MetricsDraft, NutritionDraft, NutritionLog, NutritionPatch, UUID } from '@/domain/types';
 
-import type { Repository } from '../../repository';
+import { RepositoryError, type Repository } from '../../repository';
 import { assertNutrition } from '../validation';
 import { inRange, requireMe, type DemoDeps } from './common';
 
 type WellnessMethods = Pick<
   Repository,
-  'listCheckins' | 'upsertCheckin' | 'listMetrics' | 'upsertMetrics' | 'listNutrition' | 'createNutrition' | 'deleteNutrition'
+  'listCheckins' | 'upsertCheckin' | 'listMetrics' | 'upsertMetrics' | 'listNutrition' | 'createNutrition' | 'updateNutrition' | 'deleteNutrition'
 >;
 
 const byDate = <T extends { date: string }>(a: T, b: T): number => a.date.localeCompare(b.date);
@@ -53,8 +53,11 @@ export function wellnessDemo({ store }: DemoDeps): WellnessMethods {
       assertNutrition(draft);
       const me = await requireMe(store);
       return store.update((db, clock) => {
+        // Like the database: the same id is the same meal, not a second one.
+        const existing = draft.id ? db.nutrition.find((n) => n.id === draft.id) : undefined;
+        if (existing) return { db, result: existing };
         const log: NutritionLog = {
-          id: clock.newId(),
+          id: draft.id ?? clock.newId(),
           userId: me,
           date: draft.date,
           meal: draft.meal,
@@ -63,9 +66,21 @@ export function wellnessDemo({ store }: DemoDeps): WellnessMethods {
           carbsG: draft.carbsG ?? null,
           proteinG: draft.proteinG ?? null,
           fatG: draft.fatG ?? null,
+          ...(draft.needsReview ? { needsReview: true } : {}),
+          ...(draft.recipeId ? { recipeId: draft.recipeId } : {}),
           createdAt: clock.now,
         };
         return { db: { ...db, nutrition: [...db.nutrition, log] }, result: log };
+      });
+    },
+    async updateNutrition(id: UUID, patch: NutritionPatch): Promise<NutritionLog> {
+      if (patch.description !== undefined) assertNutrition({ description: patch.description });
+      const me = await requireMe(store);
+      return store.update((db) => {
+        const current = db.nutrition.find((n) => n.id === id && n.userId === me);
+        if (!current) throw new RepositoryError('not_found', 'Esa comida ya no existe.');
+        const updated: NutritionLog = { ...current, ...patch };
+        return { db: { ...db, nutrition: db.nutrition.map((n) => (n === current ? updated : n)) }, result: updated };
       });
     },
     async deleteNutrition(id: UUID): Promise<void> {

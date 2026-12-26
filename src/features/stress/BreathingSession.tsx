@@ -13,7 +13,7 @@ const SMALL = 0.5;
 const TICK_MS = 1000;
 
 /** The one place with continuous motion: grows while inhaling, shrinks while exhaling. */
-function BreathCircle({ phase, phaseLeft, active }: { phase: BreathPhase; phaseLeft: number; active: boolean }) {
+export function BreathCircle({ phase, phaseLeft, active }: { phase: BreathPhase; phaseLeft: number; active: boolean }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const scale = useSharedValue(SMALL);

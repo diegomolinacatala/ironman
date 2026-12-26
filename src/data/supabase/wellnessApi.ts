@@ -6,6 +6,7 @@ import type {
   MetricsDraft,
   NutritionDraft,
   NutritionLog,
+  NutritionPatch,
   UUID,
 } from '@/domain/types';
 
@@ -19,6 +20,7 @@ import {
   checkinDraftToRow,
   metricsDraftToRow,
   nutritionDraftToInsert,
+  nutritionPatchToRow,
   rowToCheckin,
   rowToMetrics,
   rowToNutrition,
@@ -33,6 +35,7 @@ type WellnessMethods = Pick<
   | 'upsertMetrics'
   | 'listNutrition'
   | 'createNutrition'
+  | 'updateNutrition'
   | 'deleteNutrition'
 >;
 
@@ -52,6 +55,13 @@ const METRICS_COLUMN_SETS = [METRICS_COLUMNS, METRICS_V2_COLUMNS, METRICS_V1_COL
  */
 export function isMissingColumn(error: unknown): boolean {
   return error instanceof RepositoryError && isRecord(error.cause) && (error.cause.code === '42703' || error.cause.code === 'PGRST204');
+}
+
+/** Columns of `20261224000100_nutrition.sql`. */
+const NUTRITION_V2_COLUMNS = ['needs_review', 'recipe_id'] as const;
+
+function isDuplicate(error: unknown): boolean {
+  return error instanceof RepositoryError && isRecord(error.cause) && error.cause.code === '23505';
 }
 
 function without<T extends object>(row: T, keys: readonly string[]): T {
@@ -163,17 +173,55 @@ export function wellnessApi(ctx: SupabaseCtx): WellnessMethods {
   async function createNutrition(draft: NutritionDraft): Promise<NutritionLog> {
     assertNutrition(draft);
     const me = await ctx.userId();
-    const row = await runOne<NutritionRow>(
+    const row = nutritionDraftToInsert(draft, me);
+    try {
+      return rowToNutrition(await insertNutrition(row));
+    } catch (error) {
+      if (isMissingColumn(error)) {
+        logger.warn('nutrition_logs without the nutrition migration');
+        return rowToNutrition(await insertNutrition(without(row, NUTRITION_V2_COLUMNS)));
+      }
+      // The first try did arrive and only its answer was lost: the meal is already there.
+      const saved = draft.id && isDuplicate(error) ? await nutritionById(me, draft.id) : null;
+      if (saved) return saved;
+      throw error;
+    }
+  }
+
+  function insertNutrition(row: Record<string, unknown>): Promise<NutritionRow> {
+    return runOne<NutritionRow>(
       'createNutrition',
-      client.from('nutrition_logs').insert(nutritionDraftToInsert(draft, me)).select('*').single(),
+      client.from('nutrition_logs').insert(row).select('*').single(),
       'No se ha podido guardar la comida.',
     );
-    return rowToNutrition(row);
+  }
+
+  async function nutritionById(me: UUID, id: UUID): Promise<NutritionLog | null> {
+    const row = await run<NutritionRow | null>('getNutrition', client.from('nutrition_logs').select('*').eq('user_id', me).eq('id', id).maybeSingle());
+    return row ? rowToNutrition(row) : null;
+  }
+
+  async function updateNutrition(id: UUID, patch: NutritionPatch): Promise<NutritionLog> {
+    if (patch.description !== undefined) assertNutrition({ description: patch.description });
+    const row = nutritionPatchToRow(patch);
+    const save = (values: Record<string, unknown>) =>
+      runOne<NutritionRow>(
+        'updateNutrition',
+        client.from('nutrition_logs').update(values).eq('id', id).select('*').maybeSingle(),
+        'Esa comida ya no existe.',
+      );
+    try {
+      return rowToNutrition(await save(row));
+    } catch (error) {
+      const plain = without(row, NUTRITION_V2_COLUMNS);
+      if (!isMissingColumn(error) || Object.keys(plain).length === 0) throw error;
+      return rowToNutrition(await save(plain));
+    }
   }
 
   async function deleteNutrition(id: UUID): Promise<void> {
     await runVoid('deleteNutrition', client.from('nutrition_logs').delete().eq('id', id));
   }
 
-  return { listCheckins, upsertCheckin, listMetrics, upsertMetrics, listNutrition, createNutrition, deleteNutrition };
+  return { listCheckins, upsertCheckin, listMetrics, upsertMetrics, listNutrition, createNutrition, updateNutrition, deleteNutrition };
 }

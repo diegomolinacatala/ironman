@@ -6,13 +6,13 @@
  * and a status update. Pure: builds text from the coach context and keyword
  * intents of the message (`coachIntents`).
  */
-import { diffDays, formatDuration, formatWeekRange } from '@/domain/dates';
-import { fuelingHint } from '@/domain/fueling';
+import { diffDays, formatDuration, formatWeekRange, parseISODate } from '@/domain/dates';
+import { workoutFuel } from '@/domain/fueling';
 import { phaseLabel, readinessLabel } from '@/domain/labels';
 import { weekSummary } from '@/domain/load';
 import { nextRace, phaseFor } from '@/domain/periodization';
 import { WEEK_PLAN_OPTIONS } from '@/domain/season';
-import type { WeekPlanDraft, Workout } from '@/domain/types';
+import type { NutritionProfile, WeekPlanDraft, Workout } from '@/domain/types';
 
 import { SORENESS_RE, detectIntent, type Intent, type WeekPlanRequest } from './coachIntents';
 import {
@@ -35,6 +35,8 @@ export interface ChatReplyInput {
   ctx: CoachContext;
   /** The injury in the message is already logged as an imprevisto (demo coach). */
   injuryLogged?: boolean;
+  /** «Tu alimentación», for the questions about food. */
+  nutrition?: NutritionProfile | null;
 }
 
 const INJURY_ADVICE = 'Si el dolor es agudo, aumenta o no mejora en 2–3 días, consulta a un profesional.';
@@ -86,12 +88,13 @@ function nextWorkoutLine(ctx: CoachContext): string | null {
   return `Tu próxima sesión: ${sessionHeadline(w, ctx.today)}${targets ? `. Clave: ${targets}` : ''}.`;
 }
 
-function nutritionLine(ctx: CoachContext): string {
+/** The same as the icons of the card. shortcut: no forecast here, load it when the coach has to talk about heat. */
+function nutritionLine(ctx: CoachContext, profile: NutritionProfile | null): string {
   const w = nextWorkout(ctx);
   if (!w) return 'Prioriza comida real, hidratos alrededor de los entrenos y proteína repartida en el día.';
-  const hint = fuelingHint({ sport: w.sport, durationMin: w.durationMin, intensity: w.intensity });
-  const during = hint.during ? ` Durante: ${hint.during}` : '';
-  return `Para «${w.title}» — Antes: ${hint.before}${during} Después: ${hint.after} (Orientación general, no es consejo médico.)`;
+  const day = { profile, hours: [], races: ctx.races, sessions: [...ctx.weekWorkouts, ...ctx.upcoming] };
+  const items = workoutFuel(w, day, parseISODate(ctx.today)).map((i) => `${i.when}: ${i.what}.`);
+  return `Para «${w.title}»: ${items.length > 0 ? items.join(' ') : 'nada especial, come y bebe como siempre.'} (Orientación general, no es consejo médico. Bebe según tu sed. Si tienes alergias, mira la etiqueta.)`;
 }
 
 // ---------------------------------------------------------------------------
@@ -252,7 +255,7 @@ function intentParagraphs(intent: Intent, input: ChatReplyInput): (string | null
     case 'other_sport':
       return [OTHER_SPORT_HINT, weekLine(ctx)];
     case 'nutrition':
-      return [nutritionLine(ctx)];
+      return [nutritionLine(ctx, input.nutrition ?? null)];
     case 'plan':
       return [PLAN_HINT, weekLine(ctx), raceLine(ctx)];
     default:

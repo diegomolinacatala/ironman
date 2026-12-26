@@ -98,6 +98,7 @@ export async function prepare(deps: CoachJobDeps, job: CoachJob, signal: AbortSi
       // Chat: the agenda, the last two weeks and the figures are enough (saves free neurons).
       detail: chat ? 'concise' : 'detailed',
       includeNextWeek: true,
+      includeNutrition: true,
     }),
     signal,
   );

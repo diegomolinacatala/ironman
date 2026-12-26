@@ -1,79 +1,44 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, type AlertButton } from 'react-native';
+import { Linking } from 'react-native';
 
 import OnboardingScreen from '@/app/onboarding';
+import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
 import { addDays, todayISO } from '@/domain/dates';
 import { weeksToPlan } from '@/features/onboarding/planSummary';
-import type { IntegrationStatus, PersonalToken, Profile } from '@/domain/types';
+import type { Profile } from '@/domain/types';
 
+const KEY = 'rti.onboarding.v2.u1';
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
-const mockState: {
-  profile: Profile | null;
-  integrations: IntegrationStatus[];
-  stored: Record<string, unknown>;
-  clipboard: string;
-  mode: 'demo' | 'supabase';
-} = { profile: null, integrations: [], stored: {}, clipboard: '', mode: 'supabase' };
+const mockState: { profile: Profile | null; stored: Record<string, unknown> } = { profile: null, stored: {} };
 
-/** The profile lives in a tiny store too: saving it (e.g. "Tu reloj") re-renders the screen, as React Query does. */
+/**
+ * The profile lives in a tiny store: saving it re-renders the screen, as React Query does, in a
+ * later task, so a step that opens right after a save still gets the old one from the flow.
+ */
 const mockProfileStore = {
   listeners: new Set<() => void>(),
   set(profile: Profile) {
     mockState.profile = profile;
-    this.listeners.forEach((l) => l());
+    setTimeout(() => this.listeners.forEach((l) => l()), 0);
   },
 };
 
-const COROS_RESULT = { metricsDays: 26, sleepNights: 26, activitiesFound: 12, workoutsCompleted: 3, activitiesImported: 9, sources: ['COROS'] };
-const NOTHING_FROM_COROS = { metricsDays: 3, sleepNights: 0, activitiesFound: 0, workoutsCompleted: 0, activitiesImported: 0, sources: ['Salud'] };
-
-/** Apple Salud on this device (how a COROS watch reaches us). `connect` turns it on, as the real hook does. */
-const mockHealth = {
-  available: true,
-  loaded: true,
-  enabled: false,
-  lastSync: null as string | null,
-  sources: [] as string[],
-  busy: false,
-  connect: jest.fn(async (_opts?: { days?: number }): Promise<typeof COROS_RESULT | null> => {
-    mockHealth.enabled = true;
-    return COROS_RESULT;
-  }),
-  syncNow: jest.fn(async (_opts?: { days?: number }) => COROS_RESULT),
-  disable: jest.fn(async () => undefined),
-};
-
-/** Tokens live in a tiny store so the polling screen re-renders when one gets used. */
-const mockTokenStore = {
-  tokens: [] as PersonalToken[],
-  listeners: new Set<() => void>(),
-  set(tokens: PersonalToken[]) {
-    this.tokens = tokens;
-    this.listeners.forEach((l) => l());
-  },
-};
-
-const NEW_TOKEN: PersonalToken = {
-  id: 'tNew',
-  scope: 'mcp',
-  label: 'Claude',
-  prefix: 'rb_abc',
-  createdAt: '2026-10-27T08:00:00Z',
-  lastUsedAt: null,
-  revokedAt: null,
-};
-const CONNECTOR_URL = 'https://x.supabase.co/functions/v1/mcp/u/rb_secret';
+/** What iOS answers, and what the app ends up with. */
+const mockDevice = { sources: ['COROS'], calendarAnswer: 'granted' as 'granted' | 'denied', alertsAnswer: 'granted' as 'granted' | 'denied' };
+const mockIntegrations: { provider: string; state: string }[] = [];
+const mockHealthConnect = jest.fn(async () => ({ activitiesFound: 12, sleepNights: 26, sources: mockDevice.sources }));
+const mockSetSelected = jest.fn(async (_ids: string[]) => undefined);
+const mockEnable = jest.fn(async () => true);
+const mockAlarm = jest.fn(async (_minutes: number) => undefined);
+const mockCalendars = [
+  { id: 'work', title: 'Trabajo' },
+  { id: 'bday', title: 'Cumpleaños' },
+];
 
 const mockUpdateProfile = jest.fn(async (patch: Partial<Profile>) => {
   if (mockState.profile) mockProfileStore.set({ ...mockState.profile, ...patch });
   return mockState.profile;
-});
-const mockCalendarRequest = jest.fn();
-const mockConnectGarmin = jest.fn(async (_vars: { apiKey: string; expiresAt: string | null }) => ({}));
-const mockCreateToken = jest.fn(async (_vars: { scope: string; label: string }) => {
-  mockTokenStore.set([...mockTokenStore.tokens, NEW_TOKEN]);
-  return { token: NEW_TOKEN, secret: 'rb_secret', url: CONNECTOR_URL };
 });
 const mockCoach = jest.fn(async (_req: Record<string, unknown>) => ({
   reply: 'ok',
@@ -92,9 +57,6 @@ const mockCoach = jest.fn(async (_req: Record<string, unknown>) => ({
   },
 }));
 const mockApply = jest.fn(async (_vars: Record<string, unknown>) => ({ applied: 1, failed: [], workouts: [] }));
-const mockSetString = jest.fn(async (_text: string) => true);
-const mockOpenBrowser = jest.fn(async (_url: string, _opts?: unknown) => ({ type: 'dismiss' }));
-const mockEnable = jest.fn(async () => true);
 
 jest.mock('expo-router', () => ({
   get router() {
@@ -106,16 +68,6 @@ jest.mock(
   () => (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: object }).default,
 );
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null, DateTimePickerAndroid: { open: jest.fn() } }));
-jest.mock('expo-clipboard', () => ({
-  isPasteButtonAvailable: false,
-  ClipboardPasteButton: () => null,
-  setStringAsync: (text: string) => mockSetString(text),
-  getStringAsync: async () => mockState.clipboard,
-}));
-jest.mock('expo-web-browser', () => ({
-  WebBrowserPresentationStyle: { PAGE_SHEET: 'pageSheet' },
-  openBrowserAsync: (url: string, opts?: unknown) => mockOpenBrowser(url, opts),
-}));
 jest.mock('@/lib/storage', () => ({
   readJson: async (key: string, fallback: unknown) => (key in mockState.stored ? mockState.stored[key] : fallback),
   writeJson: async (key: string, value: unknown) => {
@@ -126,7 +78,7 @@ jest.mock('@/lib/storage', () => ({
   },
 }));
 jest.mock('@/data/context', () => ({
-  useAuth: () => ({ session: { userId: 'u1', email: 'd@x.es' }, isLoading: false, auth: {}, mode: mockState.mode }),
+  useAuth: () => ({ session: { userId: 'u1', email: 'd@x.es' }, isLoading: false, auth: {}, mode: 'supabase' }),
 }));
 jest.mock('@/data/queries', () => {
   const { useSyncExternalStore } = jest.requireActual<typeof import('react')>('react');
@@ -147,64 +99,66 @@ jest.mock('@/data/queries', () => {
     useRaces: () => query([]),
     useCreateRace: () => mutation(jest.fn()),
     useUpdateRace: () => mutation(jest.fn()),
-    useIntegrations: () => query(mockState.integrations),
-    useConnectGarmin: () => mutation(mockConnectGarmin),
-    useMetrics: () => query([]),
     useWorkouts: () => query([]),
-    useTokens: () => {
-      const data = useSyncExternalStore(
-        (l: () => void) => {
-          mockTokenStore.listeners.add(l);
-          return () => mockTokenStore.listeners.delete(l);
-        },
-        () => mockTokenStore.tokens,
-      );
-      return query(data);
-    },
-    useCreateToken: () => mutation(mockCreateToken),
-    useRevokeToken: () => mutation(jest.fn(async () => undefined)),
+    useMetrics: () => query([]),
+    useTokens: () => query([]),
+    useIsSyncingWatch: () => false,
+    useIntegrations: () => query(mockIntegrations),
     useCoach: () => mutation(mockCoach),
     useApplyPlanChanges: () => mutation(mockApply),
+    useCreateLifeEvent: () => mutation(jest.fn()),
+    useDeleteLifeEvent: () => mutation(jest.fn()),
   };
 });
-jest.mock('@/integrations/hooks', () => ({
-  FIRST_HEALTH_IMPORT_DAYS: 28,
-  useNotificationPermission: () => ({ status: 'granted', request: async () => true }),
-  useCalendarIntegration: () => {
-    // The iOS sheet answers «No permitir»: the step then offers «Continuar sin calendario».
-    const [permission, setPermission] = jest.requireActual<typeof import('react')>('react').useState('undetermined');
-    return {
-      permission,
-      calendars: [],
-      selectedIds: [],
-      lastSync: null,
-      busy: false,
-      request: async () => {
-        mockCalendarRequest();
-        setPermission('denied');
-      },
-      setSelected: async () => undefined,
-      syncNow: async () => undefined,
-    };
-  },
-  useHealthIntegration: () => ({ ...mockHealth }),
+/** Each hook keeps its own state, as the real ones do. */
+jest.mock('@/integrations/hooks', () => {
+  const { useState } = jest.requireActual<typeof import('react')>('react');
+  return {
+    useNotificationPermission: () => {
+      const [status, setStatus] = useState('undetermined');
+      return {
+        status,
+        request: async () => {
+          setStatus(mockDevice.alertsAnswer);
+          return mockDevice.alertsAnswer === 'granted';
+        },
+      };
+    },
+    useCalendarIntegration: () => {
+      const [permission, setPermission] = useState('undetermined');
+      const [selectedIds, setSelectedIds] = useState<string[]>([]);
+      return {
+        permission,
+        calendars: permission === 'granted' ? mockCalendars : [],
+        selectedIds,
+        request: async () => setPermission(mockDevice.calendarAnswer),
+        setSelected: async (ids: string[]) => {
+          setSelectedIds(ids);
+          await mockSetSelected(ids);
+        },
+      };
+    },
+    useHealthIntegration: () => {
+      const [on, setOn] = useState(false);
+      return {
+        enabled: on,
+        sources: on ? mockDevice.sources : [],
+        connect: async () => {
+          const result = await mockHealthConnect();
+          setOn(true);
+          return result;
+        },
+        disable: async () => setOn(false),
+      };
+    },
+  };
+});
+jest.mock('@/integrations/calendar', () => ({
+  getCalendarPermission: async () => mockDevice.calendarAnswer,
+  listDeviceCalendars: async () => mockCalendars,
 }));
-jest.mock('@/integrations/calendar', () => ({ getCalendarPermission: async () => 'granted' }));
 jest.mock('@/integrations/calendar/trainingCalendar', () => ({
-  useTrainingCalendar: () => ({
-    available: true,
-    permission: 'undetermined',
-    enabled: false,
-    calendarTitle: null,
-    alarmMinutes: 30,
-    lastSync: null,
-    busy: false,
-    error: null,
-    enable: mockEnable,
-    disable: async () => undefined,
-    setAlarmMinutes: async () => undefined,
-    syncNow: async () => undefined,
-  }),
+  useTrainingCalendar: () => ({ enabled: false, error: null, enable: mockEnable, setAlarmMinutes: mockAlarm, disable: async () => undefined }),
 }));
 
 jest.setTimeout(30000);
@@ -223,9 +177,9 @@ function baseProfile(patch: Partial<Profile> = {}): Profile {
     notificationPrefs: {
       workoutReminders: true,
       reminderMinutesBefore: 30,
-      morningSummary: false,
+      morningSummary: true,
       morningTime: '07:30',
-      eveningCheckin: false,
+      eveningCheckin: true,
       eveningTime: '21:30',
       weeklyPlanReminder: true,
       social: true,
@@ -243,20 +197,15 @@ async function press(name: string | RegExp): Promise<void> {
   await fireEvent.press(await screen.findByRole('button', { name }));
 }
 
+const flip = (name: string) => fireEvent(screen.getByRole('switch', { name }), 'valueChange', true);
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockState.profile = baseProfile();
-  mockState.integrations = [];
   mockState.stored = {};
-  mockState.clipboard = '';
-  mockState.mode = 'supabase';
   mockProfileStore.listeners.clear();
-  mockTokenStore.tokens = [];
-  mockTokenStore.listeners.clear();
-  mockHealth.available = true;
-  mockHealth.loaded = true;
-  mockHealth.enabled = false;
-  mockHealth.sources = [];
+  mockIntegrations.length = 0;
+  Object.assign(mockDevice, { sources: ['COROS'], calendarAnswer: 'granted', alertsAnswer: 'granted' });
 });
 
 afterEach(() => {
@@ -264,166 +213,199 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-/** Native confirmations (Alert.alert) answered with the confirm button. */
-function confirmEverything(): void {
-  jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons?: AlertButton[]) => {
-    buttons?.[1]?.onPress?.();
-  });
-}
-
-describe('v2 onboarding', () => {
-  test('walks every step: Garmin and Claude connected, first plan applied, then Hoy', async () => {
-    mockState.clipboard = '  garmin-personal-api-key-1234567890  ';
+describe('onboarding', () => {
+  test('name, purpose, five questions, connections and plan, one tap each', async () => {
     await render(<OnboardingScreen />);
-
-    // 1 · Bienvenida (prefilled name)
     expect(await screen.findByText('¿Cómo te llamas?')).toBeTruthy();
     expect(screen.getByDisplayValue('Diego')).toBeTruthy();
-    expect(screen.getByRole('progressbar', { name: /^Paso 1 de \d+$/ })).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Paso 1 de 5' })).toBeTruthy();
     await press('Continuar');
-
-    // 2 · Objetivo, then the guided walkthrough of the connections
-    expect(await screen.findByText('¿Qué preparas?')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Sin carrera' }));
-    await press('Conectar primero');
-    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith(expect.objectContaining({ sports: ['swim', 'bike', 'run'] })));
-
-    // 3 · Garmin: no "Continuar" until connected
-    expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
-    await press('Abrir Garmin Connect');
-    expect(mockOpenBrowser).toHaveBeenCalledWith('https://connect.garmin.com/app/settings/personalApiToken', { presentationStyle: 'pageSheet' });
-    await press('Pegar clave');
-    await waitFor(() => expect(mockConnectGarmin).toHaveBeenCalledTimes(1));
-    expect(mockConnectGarmin.mock.calls[0]?.[0]).toEqual({ apiKey: 'garmin-personal-api-key-1234567890', expiresAt: addDays(todayISO(), 365) });
-    expect(await screen.findByText('Garmin conectado')).toBeTruthy();
-    expect(screen.getByTestId('success-check')).toBeTruthy();
-    expect(screen.queryByTestId('brand-mark', { includeHiddenElements: true })).toBeNull();
+    expect(await screen.findByText('¿Para qué quieres usar la app?')).toBeTruthy();
+    // The purpose cannot be left out.
     await press('Continuar');
-
-    // 4 · Claude: consent, then the link is created and copied, then live verification
-    expect(await screen.findByText('Tu permiso')).toBeTruthy();
-    expect(screen.getAllByText(/Cloudflare/).length).toBeGreaterThan(0);
-    await press('Acepto');
-    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ aiConsentAt: expect.any(String) }));
-    await waitFor(() => expect(mockCreateToken).toHaveBeenCalledWith({ scope: 'mcp', label: 'Claude' }));
-    await waitFor(() => expect(mockSetString).toHaveBeenCalledWith(CONNECTOR_URL));
-    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
-    await press('Abrir Claude');
-    expect(mockOpenBrowser).toHaveBeenLastCalledWith('https://claude.ai/settings/connectors', { presentationStyle: 'pageSheet' });
-    await act(async () => mockTokenStore.set([{ ...NEW_TOKEN, lastUsedAt: new Date().toISOString() }]));
-    expect(await screen.findByText('Claude conectado')).toBeTruthy();
+    expect(await screen.findByText('Elige para qué quieres usar la app')).toBeTruthy();
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    await press('Entrenar con amigos');
+    // Nobody is given sports they did not choose.
     await press('Continuar');
-
-    // 5 · Calendario and 6 · Informe (optional)
-    expect(await screen.findByText('Calendario')).toBeTruthy();
-    // App Review 5.1.1(iv): no «Permitir» / «Ahora no» before the iOS prompt, «Continuar» always shows it.
-    expect(screen.queryByRole('button', { name: 'Ahora no' })).toBeNull();
+    expect(await screen.findByText('Elige al menos un deporte')).toBeTruthy();
+    await press('Carrera');
     await press('Continuar');
-    await waitFor(() => expect(mockCalendarRequest).toHaveBeenCalledTimes(1));
-    await press('Continuar sin calendario');
-    expect(await screen.findByText('Informe de la mañana')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Ahora no' })).toBeNull();
+    // Five questions, one tap each: a longer sign-up is a decision, not an accident.
+    for (const [question, tap] of [
+      ['¿Qué nivel tienes ahora?', 'Principiante'],
+      ['¿Cuánto quieres mejorar?', 'Mantener'],
+      ['¿Cuántos días a la semana quieres entrenar?', '3 días'],
+      ['¿Alguna lesión o molestia?', 'Ninguna'],
+      ['¿Cuándo prefieres entrenar?', 'Por la mañana'],
+    ] as const) {
+      expect(await screen.findByRole('header', { name: question })).toBeTruthy();
+      expect(screen.queryByText('Saltar')).toBeNull();
+      await press(tap);
+    }
+    // Everything to connect fits in one screen, and none of it is needed.
+    expect(await screen.findByRole('header', { name: '¿Qué conectamos?' })).toBeTruthy();
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
+    expect(mockCoach).not.toHaveBeenCalled();
     await press('Continuar');
-    await waitFor(() =>
-      expect(mockUpdateProfile).toHaveBeenCalledWith({
-        notificationPrefs: expect.objectContaining({ morningSummary: true, morningTime: '07:00' }),
-      }),
-    );
-
-    // 7 · Plan: generated with the coach, applied automatically, summary, then Hoy
     expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
+    // The first plan is made with the last answer already stored.
+    expect(mockState.profile).toMatchObject({
+      level: 'beginner',
+      athleteContext: { purpose: 'friends', aim: 'maintain', days: 3, limitations: null, habits: { preferredTime: 'morning' } },
+    });
     expect(mockCoach).toHaveBeenCalledWith(expect.objectContaining({ mode: 'plan_week' }));
     expect(mockApply).toHaveBeenCalledWith({ changes: expect.any(Array), proposalId: 'p1' });
     await press('Empezar');
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/today'));
-    expect(mockUpdateProfile).toHaveBeenLastCalledWith({ onboardedAt: expect.any(String) });
-    expect(mockState.stored['rti.onboarding.v2.u1']).toBeUndefined();
+    // Only what «Avisos» says: the reminder before each session and the news of the friends.
+    expect(mockUpdateProfile).toHaveBeenLastCalledWith({
+      onboardedAt: expect.any(String),
+      notificationPrefs: expect.objectContaining({
+        workoutReminders: true,
+        social: true,
+        morningSummary: false,
+        eveningCheckin: false,
+        weeklyPlanReminder: false,
+        bedtimeReminder: false,
+      }),
+    });
+    expect(mockState.profile?.sports).toEqual(['run']);
+    expect(mockState.stored[KEY]).toBeUndefined();
+    // Whoever signs up here gets the guide.
+    expect(mockState.stored['rti.guide.v1.user.u1']).toMatchObject({ startedOn: todayISO(), ended: false });
   });
 
-  test('"Crear mi plan" skips the connections: name, goal and plan in three steps', async () => {
+  test('preparing a race without knowing which one yet does not stop the sign-up', async () => {
+    mockState.stored[KEY] = { version: 2, step: 'goal' };
     await render(<OnboardingScreen />);
-    expect(await screen.findByText('¿Cómo te llamas?')).toBeTruthy();
-    expect(screen.getByRole('progressbar', { name: 'Paso 1 de 3' })).toBeTruthy();
+    await press('Preparar una carrera');
+    await press('Carrera');
+    // Nothing to fill in until the athlete says they have one.
+    expect(screen.queryByText('Nombre de la carrera')).toBeNull();
+    await press('Añadir carrera (opcional)');
+    expect(screen.getByText('Nombre de la carrera')).toBeTruthy();
     await press('Continuar');
-    expect(await screen.findByText('¿Qué preparas?')).toBeTruthy();
-    await press('Crear plan');
-    expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
-    expect(screen.queryByRole('header', { name: 'Garmin' })).toBeNull();
-    expect(mockCoach).toHaveBeenCalledWith(expect.objectContaining({ mode: 'plan_week' }));
-    await press('Empezar');
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/today'));
+    expect(await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' })).toBeTruthy();
+    expect(mockState.profile?.athleteContext?.purpose).toBe('race');
   });
 
-  test('resumes at the saved step, but never past a required step that is no longer done', async () => {
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'morning', claudeDone: true };
+  test('«Atrás» goes back one question, and from the first one to what the app is for', async () => {
+    mockState.stored[KEY] = { version: 2, step: 'goal' };
     await render(<OnboardingScreen />);
-    // Garmin is not connected (anymore): back to the Garmin step.
-    expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
-    expect(screen.getByLabelText('Paso 3 de 7')).toBeTruthy();
-  });
-
-  test('resumes where the athlete left it when everything before is done', async () => {
-    mockState.integrations = [{ provider: 'garmin_personal', state: 'connected', expiresAt: null, lastSyncAt: null, lastError: null }];
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'calendar', claudeDone: true };
-    await render(<OnboardingScreen />);
-    expect(await screen.findByText('Calendario')).toBeTruthy();
+    await press('Preparar una carrera');
+    await press('Carrera');
+    await press('Continuar');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Principiante');
+    await screen.findByRole('header', { name: '¿Cuántos días a la semana quieres entrenar?' });
     await press('Atrás');
-    expect(await screen.findByText('Claude')).toBeTruthy();
-    await waitFor(() => expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ step: 'claude' }));
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Avanzado');
+    await screen.findByRole('header', { name: '¿Cuántos días a la semana quieres entrenar?' });
+    expect(mockState.profile?.level).toBe('advanced');
+    await press('Atrás');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Atrás');
+    expect(await screen.findByRole('header', { name: '¿Para qué quieres usar la app?' })).toBeTruthy();
   });
 
-  test('a rejected Garmin key explains how to fix it and keeps the step locked', async () => {
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'garmin', claudeDone: false };
-    mockConnectGarmin.mockRejectedValueOnce(new Error('Garmin no acepta esta clave.'));
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const ANSWERED = { ...EMPTY_ATHLETE_CONTEXT, purpose: 'fitness' as const, answered: ['purpose', 'level', 'aim', 'days', 'limitations', 'time'] };
+
+  test('«Atrás» from the connections opens the last question again', async () => {
+    mockState.profile = baseProfile({ athleteContext: ANSWERED });
+    mockState.stored[KEY] = { version: 2, step: 'connect' };
     await render(<OnboardingScreen />);
-    await press('Ya tengo la clave copiada');
-    await press('¿No se pega? Escríbela a mano');
-    await fireEvent.changeText(screen.getByPlaceholderText('Pega aquí tu clave'), 'abcdefghijklmnopqrstuvwxyz');
-    await press('Conectar');
-    expect(await screen.findByText('La clave no es válida o ha caducado: crea una nueva y vuelve a copiarla.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
-    // A failed attempt opens the discreet way out.
-    confirmEverything();
-    await press('Seguir sin reloj');
-    expect(await screen.findByText('Claude')).toBeTruthy();
-    expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ step: 'claude', garminSkipped: true });
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Atrás');
+    expect(await screen.findByRole('header', { name: '¿Cuándo prefieres entrenar?' })).toBeTruthy();
+    await press('Por la tarde-noche');
+    expect(await screen.findByRole('header', { name: '¿Qué conectamos?' })).toBeTruthy();
+  });
+
+  test('without a level the first plan is a beginner’s, and putting the questions off never waits for the network', async () => {
+    mockState.profile = baseProfile({ athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'fitness', answered: ['purpose'] } });
+    mockState.stored[KEY] = { version: 2, step: 'context' };
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
+    await press('Continuar');
+    await screen.findByRole('header', { name: 'Tu plan' });
+    await waitFor(() => expect(mockCoach).toHaveBeenCalled());
+    // Saved before asking for the plan, and still unanswered: it is asked another day.
+    expect(mockUpdateProfile.mock.calls[0]).toEqual([{ level: 'beginner' }]);
+    expect(mockUpdateProfile.mock.invocationCallOrder[0]).toBeLessThan(mockCoach.mock.invocationCallOrder[0]!);
+    expect(mockState.profile?.athleteContext?.answered).toEqual(['purpose']);
+  });
+
+  test('a level that was said is never lost: «Avanzado», «Atrás», «Ahora no»', async () => {
+    mockState.profile = baseProfile({ athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'race', answered: ['purpose'] } });
+    mockState.stored[KEY] = { version: 2, step: 'context' };
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Avanzado');
+    await screen.findByRole('header', { name: '¿Cuántos días a la semana quieres entrenar?' });
+    await press('Atrás');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    // Also coming back and putting them off again.
+    await press('Atrás');
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Continuar');
+    await waitFor(() => expect(mockCoach).toHaveBeenCalled());
+    expect(mockState.profile?.level).toBe('advanced');
+  });
+
+  test('a level that could not be stored is not taken for known: the plan is still a gentle one', async () => {
+    mockState.profile = baseProfile({ athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'race', answered: ['purpose'] } });
+    mockState.stored[KEY] = { version: 2, step: 'context' };
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockUpdateProfile.mockRejectedValueOnce(new Error('offline'));
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué nivel tienes ahora?' });
+    await press('Principiante');
+    await screen.findByRole('header', { name: '¿Cuántos días a la semana quieres entrenar?' });
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Continuar');
+    await waitFor(() => expect(mockCoach).toHaveBeenCalled());
+    expect(mockState.profile?.level).toBe('beginner');
     warn.mockRestore();
   });
 
-  test('"Seguir sin reloj" is offered right away (App Review: no watch must never get stuck)', async () => {
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'garmin', claudeDone: false };
+  test('an answer that is stored late never takes the athlete back: the plan is made once', async () => {
+    mockState.profile = baseProfile({ athleteContext: { ...ANSWERED, answered: ANSWERED.answered.filter((id) => id !== 'time') } });
+    mockState.stored[KEY] = { version: 2, step: 'context' };
+    let store: () => void = () => undefined;
+    const saveNow = mockUpdateProfile.getMockImplementation()!;
+    mockUpdateProfile.mockImplementationOnce(async (patch) => {
+      await new Promise<void>((resolve) => {
+        store = resolve;
+      });
+      return saveNow(patch);
+    });
     await render(<OnboardingScreen />);
-    expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
-    confirmEverything();
-    await press('Seguir sin reloj');
-    expect(await screen.findByText('Claude')).toBeTruthy();
-  });
-
-  test('a skipped Garmin does not send the athlete back on resume', async () => {
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'calendar', claudeDone: true, garminSkipped: true };
-    await render(<OnboardingScreen />);
-    expect(await screen.findByText('Calendario')).toBeTruthy();
-  });
-
-  test('after a restart the recent unused Claude link is reused, not minted again', async () => {
-    mockState.profile = baseProfile({ aiConsentAt: '2026-10-27T08:00:00Z' });
-    mockState.integrations = [{ provider: 'garmin_personal', state: 'connected', expiresAt: null, lastSyncAt: null, lastError: null }];
-    mockTokenStore.tokens = [{ ...NEW_TOKEN, id: 'tRecent', createdAt: new Date(Date.now() - 2 * 60_000).toISOString() }];
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'claude', claudeDone: false, claudeTokenId: 'tRecent' };
-    await render(<OnboardingScreen />);
-    expect(await screen.findByText(/Enlace sin estrenar/)).toBeTruthy();
-    expect(screen.getByText(/Esperando a Claude/)).toBeTruthy();
-    expect(mockCreateToken).not.toHaveBeenCalled();
-    expect(mockSetString).not.toHaveBeenCalled();
-    await act(async () => mockTokenStore.set([{ ...mockTokenStore.tokens[0]!, lastUsedAt: new Date().toISOString() }]));
-    expect(await screen.findByText('Claude conectado')).toBeTruthy();
+    await screen.findByRole('header', { name: '¿Cuándo prefieres entrenar?' });
+    await press('Me da igual');
+    await press('Ahora no');
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Continuar');
+    await screen.findByRole('header', { name: 'Tu plan' });
+    await act(async () => {
+      store();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByRole('header', { name: 'Tu plan' })).toBeTruthy();
+    expect(new Set(mockCoach.mock.calls.map((c) => c[0]?.weekStart)).size).toBe(mockCoach.mock.calls.length);
   });
 
   test('weeks already planned are never generated or applied again (restart on the plan step)', async () => {
-    mockState.integrations = [{ provider: 'garmin_personal', state: 'connected', expiresAt: null, lastSyncAt: null, lastError: null }];
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'plan', claudeDone: true, plannedWeeks: weeksToPlan(todayISO()) };
+    mockState.stored[KEY] = { version: 2, step: 'plan', plannedWeeks: weeksToPlan(todayISO()) };
     await render(<OnboardingScreen />);
     expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
     expect(mockCoach).not.toHaveBeenCalled();
@@ -432,8 +414,7 @@ describe('v2 onboarding', () => {
 
   test('a retry after a partial failure only plans the weeks still missing (Friday: two weeks)', async () => {
     jest.useFakeTimers({ now: new Date('2026-10-30T10:00:00') });
-    mockState.integrations = [{ provider: 'garmin_personal', state: 'connected', expiresAt: null, lastSyncAt: null, lastError: null }];
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'plan', claudeDone: true };
+    mockState.stored[KEY] = { version: 2, step: 'plan' };
     const firstCall = mockCoach.getMockImplementation();
     mockCoach.mockImplementationOnce(async (req) => firstCall!(req)).mockRejectedValueOnce(new Error('Sin conexión'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -442,137 +423,107 @@ describe('v2 onboarding', () => {
     expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
     expect(mockCoach.mock.calls.map((c) => c[0]?.weekStart)).toEqual(['2026-10-26', '2026-11-02', '2026-11-02']);
     expect(mockApply).toHaveBeenCalledTimes(2);
-    expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ plannedWeeks: ['2026-10-26', '2026-11-02'] });
+    expect(mockState.stored[KEY]).toMatchObject({ plannedWeeks: ['2026-10-26', '2026-11-02'] });
     warn.mockRestore();
-  });
-
-  test('"Saltar por ahora" is offered right away while waiting for Claude', async () => {
-    mockState.profile = baseProfile({ aiConsentAt: '2026-10-27T08:00:00Z' });
-    mockState.integrations = [{ provider: 'garmin_personal', state: 'connected', expiresAt: null, lastSyncAt: null, lastError: null }];
-    mockState.stored['rti.onboarding.v2.u1'] = { version: 2, step: 'claude', claudeDone: false };
-    await render(<OnboardingScreen />);
-    await waitFor(() => expect(mockCreateToken).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(/Esperando a Claude/)).toBeTruthy();
-    expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ claudeTokenId: 'tNew' });
-    await press('Saltar por ahora');
-    expect(await screen.findByText('Calendario')).toBeTruthy();
-    expect(mockState.stored['rti.onboarding.v2.u1']).toMatchObject({ step: 'calendar', claudeDone: true });
   });
 
   test('an already onboarded profile goes straight to Hoy', async () => {
     mockState.profile = baseProfile({ onboardedAt: '2026-10-01T10:00:00Z' });
     await render(<OnboardingScreen />);
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/today'));
-    expect(screen.queryByText('Tu coach de bolsillo')).toBeNull();
   });
 });
 
-describe('Tu reloj › COROS', () => {
-  const KEY = 'rti.onboarding.v2.u1';
-
-  test('choosing COROS saves it; Apple Salud imports 4 weeks; the Claude step adds the COROS connector', async () => {
-    mockState.profile = baseProfile({ aiConsentAt: '2026-10-27T08:00:00Z' });
-    mockState.stored[KEY] = { version: 2, step: 'garmin', claudeDone: false };
-    await render(<OnboardingScreen />);
-    expect(await screen.findByRole('header', { name: 'Garmin' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'COROS' }));
-    await waitFor(() => expect(mockUpdateProfile).toHaveBeenCalledWith({ watchBrand: 'coros' }));
-    expect(await screen.findByRole('header', { name: 'COROS' })).toBeTruthy();
-    expect(screen.getByText(/Perfil › Ajustes › Apps de terceros › Apple Health/)).toBeTruthy();
-    expect(screen.getByText(/La VFC, la recuperación y la carga de COROS llegan por tu Claude/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
-    // App Review 5.1.1(iv): the Apple Salud primer never lets you put off its iOS prompt.
-    expect(screen.queryByText('Seguir sin reloj')).toBeNull();
-
-    await press('Conectar Apple Salud');
-    await waitFor(() => expect(mockHealth.connect).toHaveBeenCalledWith({ days: 28 }));
-    expect(await screen.findByText('COROS conectado')).toBeTruthy();
-    expect(screen.getByText('12 entrenos y 26 noches de sueño de tus últimas 4 semanas.')).toBeTruthy();
-    await press('Continuar');
-
-    expect(await screen.findByText('Añade también COROS a tu Claude')).toBeTruthy();
-    expect(screen.getByText('https://mcp.coros.com/mcp')).toBeTruthy();
-    expect(screen.getByText('https://mcpeu.coros.com/mcp')).toBeTruthy();
-    expect(screen.getByText('Permitir siempre')).toBeTruthy();
-    expect(screen.getByText('Bloqueado')).toBeTruthy();
-    expect(mockState.stored[KEY]).toMatchObject({ step: 'claude', garminSkipped: false });
+describe('¿Qué conectamos?', () => {
+  beforeEach(() => {
+    mockState.stored[KEY] = { version: 2, step: 'connect' };
   });
 
-  test('nothing from COROS yet: what to check, «Comprobar otra vez», and the step is already done', async () => {
-    mockState.profile = baseProfile({ watchBrand: 'coros' });
-    mockState.stored[KEY] = { version: 2, step: 'garmin', claudeDone: false };
-    mockHealth.connect.mockImplementationOnce(async () => {
-      mockHealth.enabled = true;
-      return NOTHING_FROM_COROS;
-    });
+  test('one tap connects: the watch by Apple Salud (and says whose data it is), the calendar, the alerts and the report', async () => {
     await render(<OnboardingScreen />);
-    await press('Conectar Apple Salud');
-    expect(await screen.findByText('Aún no vemos datos de COROS')).toBeTruthy();
-    expect(screen.getByText(/Salud › tu foto › Apps › COROS/)).toBeTruthy();
-    expect(screen.getByText(/Salud › tu foto › Apps › RoadTo/)).toBeTruthy();
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Apple Watch');
+    // Apple Salud says who wrote the data, whatever they tapped.
+    await waitFor(() => expect(screen.getAllByText('COROS')).toHaveLength(2));
+    expect(mockUpdateProfile).toHaveBeenCalledWith({ watchBrand: 'coros' });
+    await flip('Calendario');
+    await waitFor(() => expect(mockSetSelected).toHaveBeenCalledWith(['work']));
+    expect(mockEnable).toHaveBeenCalledTimes(1);
+    await flip('Avisos');
+    await waitFor(() => expect(screen.getAllByRole('switch').map((s) => s.props.value)).toEqual([true, true, false]));
+    await flip('Informe de la mañana');
+    expect(await screen.findByText('¿A qué hora te despiertas?')).toBeTruthy();
+    expect(mockState.stored[KEY]).toMatchObject({ morning: '07:30' });
+    // One alarm is enough: the calendar gets none of its own.
+    expect(mockAlarm).toHaveBeenCalledWith(0);
+    // Which calendars are read is in sight, and each one can be left out.
+    await press('Cumpleaños');
+    await waitFor(() => expect(mockSetSelected).toHaveBeenLastCalledWith(['work', 'bday']));
+    await press('Trabajo');
+    await waitFor(() => expect(mockSetSelected).toHaveBeenLastCalledWith(['bday']));
+    await press(/^Claude/);
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/claude');
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
-    await press('Comprobar otra vez');
-    await waitFor(() => expect(mockHealth.syncNow).toHaveBeenCalledWith({ days: 28 }));
-    expect(await screen.findByText('COROS conectado')).toBeTruthy();
   });
 
-  test('resume waits for the Apple Salud opt-in: on → never sent back to "Tu reloj"', async () => {
-    mockState.profile = baseProfile({ watchBrand: 'coros' });
-    mockState.stored[KEY] = { version: 2, step: 'calendar', claudeDone: true };
-    mockHealth.loaded = false;
-    const view = await render(<OnboardingScreen />);
-    expect(screen.getByLabelText('Preparando tu bienvenida')).toBeTruthy();
-    mockHealth.loaded = true;
-    mockHealth.enabled = true;
-    await view.rerender(<OnboardingScreen />);
-    expect(await screen.findByText('Calendario')).toBeTruthy();
-  });
-
-  test('resume with Apple Salud off goes back to "Conecta tu COROS"', async () => {
-    mockState.profile = baseProfile({ watchBrand: 'coros' });
-    mockState.stored[KEY] = { version: 2, step: 'calendar', claudeDone: true };
+  test('a permission denied leaves the switch off, says where to change it and never blocks', async () => {
+    Object.assign(mockDevice, { calendarAnswer: 'denied', alertsAnswer: 'denied' });
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     await render(<OnboardingScreen />);
-    expect(await screen.findByRole('header', { name: 'COROS' })).toBeTruthy();
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await flip('Calendario');
+    await screen.findByText('Sin permiso. Actívalo en Ajustes');
+    expect(mockEnable).not.toHaveBeenCalled();
+    await flip('Avisos');
+    expect(await screen.findAllByText('Sin permiso. Actívalo en Ajustes')).toHaveLength(3);
+    // iOS does not ask twice: from then on the switch opens Ajustes.
+    await flip('Calendario');
+    await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
+    expect(screen.getAllByRole('switch').map((s) => s.props.value)).toEqual([false, false, false]);
+    await press('Continuar');
+    expect(await screen.findByRole('header', { name: 'Tu plan' })).toBeTruthy();
   });
 
-  test('a failed COROS connection still offers «Seguir sin reloj»', async () => {
-    mockState.profile = baseProfile({ watchBrand: 'coros' });
-    mockState.stored[KEY] = { version: 2, step: 'garmin', claudeDone: false };
-    mockHealth.connect.mockRejectedValueOnce(new Error('No se pudo pedir acceso a Apple Salud. Revisa Ajustes > Salud > RoadTo.'));
+  test('Garmin and COROS open their guide on their own page, and once linked it says so', async () => {
+    const view = await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Reloj Garmin');
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/settings/integrations'));
+    expect(mockUpdateProfile).toHaveBeenLastCalledWith({ watchBrand: 'garmin' });
+    // Opened by mistake: the other one, and nothing is connected until its guide ends.
+    await press('Reloj COROS');
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenLastCalledWith({ watchBrand: 'coros' }));
+    expect(screen.queryByText(/conectado$/)).toBeNull();
+    mockIntegrations.push({ provider: 'garmin_personal', state: 'connected' });
+    await view.rerender(<OnboardingScreen />);
+    // The other guide, out of curiosity: the watch kept is the one connected.
+    await press('Reloj COROS');
+    expect(await screen.findByText('Garmin conectado')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reloj Garmin, conectado' })).toBeTruthy();
+    await press('Continuar');
+    await waitFor(() => expect(mockUpdateProfile).toHaveBeenLastCalledWith({ watchBrand: 'garmin' }));
+  });
+
+  test('the report is only on with the permission: denied, it says where to change it', async () => {
+    mockDevice.alertsAnswer = 'denied';
+    await render(<OnboardingScreen />);
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await flip('Informe de la mañana');
+    expect(await screen.findAllByText('Sin permiso. Actívalo en Ajustes')).toHaveLength(2);
+    expect(screen.queryByText('¿A qué hora te despiertas?')).toBeNull();
+  });
+
+  test('a watch that has sent nothing yet, and one that fails, say what to do', async () => {
+    mockDevice.sources = [];
+    mockHealthConnect.mockRejectedValueOnce(new Error('No se pudo pedir acceso a Apple Salud.'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await render(<OnboardingScreen />);
-    await press('Conectar Apple Salud');
-    expect(await screen.findByText(/No se pudo pedir acceso a Apple Salud/)).toBeTruthy();
-    confirmEverything();
-    await press('Seguir sin reloj');
-    expect(await screen.findByText('Claude')).toBeTruthy();
-    expect(mockState.stored[KEY]).toMatchObject({ step: 'claude', garminSkipped: true });
+    await screen.findByRole('header', { name: '¿Qué conectamos?' });
+    await press('Apple Watch');
+    expect(await screen.findByText('No se pudo pedir acceso a Apple Salud.')).toBeTruthy();
+    await press('Apple Watch');
+    expect(await screen.findByText('No llegan datos. Revisa Apple Salud en la app de tu reloj')).toBeTruthy();
+    expect(mockUpdateProfile).not.toHaveBeenCalled();
     warn.mockRestore();
-  });
-
-  test('signed in without Apple Salud (web): «Solo en el iPhone» and the way out at once', async () => {
-    mockState.profile = baseProfile({ watchBrand: 'coros' });
-    mockState.stored[KEY] = { version: 2, step: 'garmin', claudeDone: false };
-    mockHealth.available = false;
-    await render(<OnboardingScreen />);
-    expect(await screen.findByText('Solo en el iPhone')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Conectar Apple Salud' })).toBeNull();
-    confirmEverything();
-    await press('Seguir sin reloj');
-    expect(await screen.findByText('Claude')).toBeTruthy();
-  });
-
-  test('the web demo simulates COROS like the other steps, and resume keeps it', async () => {
-    mockState.mode = 'demo';
-    mockState.profile = baseProfile({ watchBrand: 'coros' });
-    mockState.stored[KEY] = { version: 2, step: 'garmin', claudeDone: false };
-    mockHealth.available = false;
-    await render(<OnboardingScreen />);
-    await press('Conectar Apple Salud');
-    expect(await screen.findByText(/Modo demo: simulamos que COROS ha traído/)).toBeTruthy();
-    expect(mockHealth.connect).not.toHaveBeenCalled();
-    await press('Continuar');
-    expect(await screen.findByText('Claude')).toBeTruthy();
-    expect(mockState.stored[KEY]).toMatchObject({ step: 'claude', garminSkipped: true });
   });
 });

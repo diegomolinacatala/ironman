@@ -1,99 +1,43 @@
 /**
  * «Mis sitios» (pure, app only): the athlete's main city and the city they go back to at
- * weekends, each with its gear (bici de carretera, rodillo, piscina, gimnasio). The athlete is
- * at home every day except the weekend they said they go back («¿Este fin de semana vuelves a
- * Castellón?», `weekQuestions.ts`). On each day:
+ * weekends, each with what they can do there (nadar, bici, rodillo, correr, gimnasio). Which
+ * city counts each day: `whereabouts.ts`. On each day:
  * - no road bike and no trainer → no bike or brick that day (like «viaje sin bici»);
  * - only the trainer → bike sessions are on the rodillo;
  * - only the road bike → bike sessions are outside (never a rodillo session);
- * - no pool → no swim that day;
+ * - no swimming → no swim that day; no running → no run or brick;
  * - no gym → strength with bands and body weight.
+ *   (the table of `homeTables.ts`: no bands needed)
  * The restrictions feed the planner and the re-planner (`weekContext.ts`), like the ones of
  * the imprevistos (`restrictions.ts`).
  */
-import { weekdayOf } from './dates';
-import type { DayRestriction } from './restrictions';
-import type { ISODate, PlaceGear, Profile, Sport, TrainingPlace, TrainingPlaces, WorkoutDraft } from './types';
+import type { ISODate, PlaceGear, Profile, TrainableSport, TrainingPlace, TrainingPlaces, WorkoutDraft } from './types';
 import { isOutdoorSession } from './weather';
+import { withHomeStrength } from './homeTables';
 import { rodilloTitle } from './weatherIndoor';
-import { answersFor } from './weekQuestions';
+import { bikeModeOf, placeOn, type BikeMode } from './whereabouts';
 
-export const PLACE_NAME_MAX = 60;
-export const NO_GEAR: PlaceGear = { roadBike: false, trainer: false, pool: false, gym: false };
-export const GEAR_KEYS: readonly (keyof PlaceGear)[] = ['roadBike', 'trainer', 'pool', 'gym'];
+export { bikeModeOf, parsePlaces, placeKeyOn, placeOn, placeRestrictionOn, PLACE_NAME_MAX, type BikeMode, type PlaceKey } from './whereabouts';
+
+export const NO_GEAR: PlaceGear = { roadBike: false, trainer: false, pool: false, gym: false, run: true };
+export const GEAR_KEYS: readonly (keyof PlaceGear)[] = ['pool', 'roadBike', 'trainer', 'run', 'gym'];
 export const GEAR_LABELS: Readonly<Record<keyof PlaceGear, string>> = {
   roadBike: 'Bici de carretera',
   trainer: 'Rodillo',
-  pool: 'Piscina',
+  pool: 'Natación',
   gym: 'Gimnasio',
+  run: 'Correr',
 };
 
-export type PlaceKey = 'home' | 'away';
-export type BikeMode = 'outdoor' | 'indoor' | 'either' | 'none';
+/** What each chip of a city is about: only the ones of the athlete's sports are shown (strength always: bands work anywhere). */
+const GEAR_SPORT: Readonly<Record<keyof PlaceGear, TrainableSport>> = { pool: 'swim', roadBike: 'bike', trainer: 'bike', run: 'run', gym: 'strength' };
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
+export function gearKeysFor(sports: readonly TrainableSport[]): (keyof PlaceGear)[] {
+  return GEAR_KEYS.filter((k) => k === 'gym' || sports.includes(GEAR_SPORT[k]));
 }
 
-function parseGear(raw: unknown): PlaceGear {
-  const r = isRecord(raw) ? raw : {};
-  return { roadBike: r.roadBike === true, trainer: r.trainer === true, pool: r.pool === true, gym: r.gym === true };
-}
-
-function parsePlace(raw: unknown): TrainingPlace | null {
-  if (!isRecord(raw) || typeof raw.name !== 'string') return null;
-  const name = raw.name.trim().slice(0, PLACE_NAME_MAX);
-  return name ? { name, gear: parseGear(raw.gear) } : null;
-}
-
-/** `profiles.places` → TrainingPlaces; null without a usable main city (nothing set). */
-export function parsePlaces(raw: unknown): TrainingPlaces | null {
-  if (!isRecord(raw)) return null;
-  const home = parsePlace(raw.home);
-  return home ? { home, away: parsePlace(raw.away) } : null;
-}
-
-export function bikeModeOf(gear: PlaceGear): BikeMode {
-  if (gear.roadBike && gear.trainer) return 'either';
-  if (gear.roadBike) return 'outdoor';
-  if (gear.trainer) return 'indoor';
-  return 'none';
-}
-
-/** Where the athlete is on `date`: the other place on a weekend they said they go back, else home. */
-export function placeKeyOn(profile: Pick<Profile, 'places' | 'weekQuestions'>, date: ISODate): PlaceKey {
-  if (!profile.places?.away) return 'home';
-  const weekday = weekdayOf(date);
-  if (weekday !== 5 && weekday !== 6) return 'home';
-  return answersFor(profile, date)?.awayWeekend === true ? 'away' : 'home';
-}
-
-/** The place of `date` (null when «Mis sitios» is not set). */
-export function placeOn(profile: Pick<Profile, 'places' | 'weekQuestions'>, date: ISODate): TrainingPlace | null {
-  const places = profile.places;
-  if (!places) return null;
-  return placeKeyOn(profile, date) === 'away' && places.away ? places.away : places.home;
-}
-
-/** Restriction of the place of `date` (null when nothing is limited there or no places are set). */
-export function placeRestrictionOn(profile: Pick<Profile, 'places' | 'weekQuestions'>, date: ISODate): Partial<DayRestriction> | null {
-  const place = placeOn(profile, date);
-  if (!place) return null;
-  const blocked: Sport[] = [];
-  const codes: string[] = [];
-  const notes: string[] = [];
-  if (bikeModeOf(place.gear) === 'none') {
-    blocked.push('bike', 'brick');
-    codes.push('PLACE_NO_BIKE');
-    notes.push(`En ${place.name} no tienes bici ni rodillo: esos días van sin bici.`);
-  }
-  if (!place.gear.pool) {
-    blocked.push('swim');
-    codes.push('PLACE_NO_POOL');
-    notes.push(`En ${place.name} no tienes piscina: esos días van sin natación.`);
-  }
-  return blocked.length > 0 ? { blockedSports: blocked, codes, notes } : null;
-}
+/** A city just added: everything but the trainer, so that nothing leaves the plan until the athlete says so. */
+export const NEW_PLACE_GEAR: PlaceGear = { roadBike: true, trainer: false, pool: true, gym: true, run: true };
 
 /** The bike of `date` (null = no places set: anything goes). */
 export function bikeModeOn(profile: Pick<Profile, 'places' | 'weekQuestions'>, date: ISODate): BikeMode | null {
@@ -112,7 +56,7 @@ function withSentence(text: string | null | undefined, sentence: string): string
 /**
  * A planned session fitted to the gear of the place of its day: on the rodillo where there is
  * only the trainer, outside where there is only the road bike, strength without a gym with
- * bands. Unchanged when no places are set or nothing needs to change.
+ * the home table. Unchanged when no places are set or nothing needs to change.
  */
 export function adaptDraftToPlace<T extends Pick<WorkoutDraft, 'date' | 'sport' | 'title' | 'description'>>(draft: T, profile: Pick<Profile, 'places' | 'weekQuestions'>): T {
   const place = placeOn(profile, draft.date);
@@ -129,7 +73,7 @@ export function adaptDraftToPlace<T extends Pick<WorkoutDraft, 'date' | 'sport' 
     return draft;
   }
   if (draft.sport === 'strength' && !place.gear.gym) {
-    return { ...draft, description: withSentence(draft.description, `Sin gimnasio en ${place.name}: con gomas y peso corporal.`) };
+    return { ...withHomeStrength(draft), description: `Sin gimnasio en ${place.name}: con tu peso corporal.` };
   }
   return draft;
 }

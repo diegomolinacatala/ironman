@@ -22,7 +22,7 @@ const HOW_TO: Readonly<Record<WatchBrand, string>> = {
   garmin:
     'Con el conector de Garmin, sube cada garminWorkouts y prográmalo en su scheduledDate (esta herramienta no escribe en el reloj). Sin conector, el atleta puede copiarlo en Garmin Connect › Entrenamiento › Entrenamientos.',
   coros:
-    'Con el conector oficial de COROS, crea en su calendario cada corosWorkouts con coros "connector" (carrera y bici) con estos pasos y objetivos; llegan al reloj al sincronizar. Los marcados "manual" (natación, fuerza…) se crean a mano en la app de COROS (Perfil › Biblioteca de entrenamientos › «+»). El conector aún no mueve ni borra entrenos: si uno cambia, avisa de borrar el antiguo a mano. Los umbrales (FC máx, FC umbral, ritmo umbral, FTP) deben ser los mismos en las dos apps.',
+    'Con COROS conectado en la app (Tú › Reloj), RoadTo ya pone en su calendario la carrera y la bici de hoy y de mañana y las actualiza si cambia el plan: no las crees tú. Para los demás días, con el conector oficial de COROS, crea en su calendario cada corosWorkouts con coros "connector" (carrera y bici) con estos pasos y objetivos; llegan al reloj al sincronizar. Los marcados "manual" (natación, fuerza…) se crean a mano en la app de COROS (Perfil › Biblioteca de entrenamientos › «+»). Si uno cambia, modifícalo con updateScheduledWorkout en lugar de crear otro; el conector no mueve ni borra entrenos: eso se hace a mano en la app de COROS. Los umbrales (FC máx, FC umbral, ritmo umbral, FTP) deben ser los mismos en las dos apps.',
 };
 
 const byDateTime = (a: Workout, b: Workout): number => (a.date + (a.startTime ?? '99')).localeCompare(b.date + (b.startTime ?? '99'));
@@ -49,7 +49,7 @@ export const getPlanForDeviceTool: RegisteredTool = defineTool({
   description: [
     'Devuelve los próximos entrenos planificados (no completados) con su estructura lista para el reloj del usuario (Garmin o COROS), con los mismos objetivos que muestra la app:',
     'las series van en UN bloque de repetición (trabajo + recuperación), un brick se separa en bici y carrera según sus pasos, y cada paso lleva su objetivo explícito o, si no, el de las zonas del atleta.',
-    'watch=garmin: garminWorkouts en JSON compatible con Garmin Connect (sport RUNNING/CYCLING/LAP_SWIMMING/STRENGTH_TRAINING/OTHER, WARMUP/ACTIVE/RECOVERY/COOLDOWN, segundos o metros, potencia en vatios o FC en ppm; ritmo, RPE y sensaciones en la descripción) para subirlos con el conector de Garmin.',
+    'watch=garmin: garminWorkouts en JSON compatible con Garmin Connect (sport RUNNING/CYCLING/LAP_SWIMMING/STRENGTH_TRAINING/OTHER, WARMUP/ACTIVE/RECOVERY/COOLDOWN, segundos o metros, potencia en vatios, FC en ppm o ritmo en m/s; RPE y sensaciones en la descripción) para subirlos con el conector de Garmin.',
     'watch=coros: corosWorkouts con pasos neutros (durationSec o distanceM por repetición, FC en ppm y en % de la FC umbral, ritmo en segundos enteros por km o por 100 m, vatios, RPE y cue) para crearlos con el conector oficial de COROS; natación y fuerza van marcadas «créalo a mano en COROS».',
     'Esta herramienta no escribe en ningún reloj; howTo explica los pasos.',
   ].join(' '),

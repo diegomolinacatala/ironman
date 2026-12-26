@@ -275,7 +275,7 @@ const long: SessionRecipe = {
         [
           'Ritmo de conversación también al final: si el pulso sube, frena o camina en las cuestas.',
           `Z2${paren(main.nums)} todo el rato.`,
-          d >= 75 ? 'Lleva agua y algo de hidratos (un gel o unos dátiles) a partir de la hora.' : 'Bebe antes de salir y, si hace calor, lleva agua.',
+          d >= 90 ? 'Lleva agua y algo de hidratos, y tómalos antes de tener hambre.' : 'Bebe antes de salir y, si hace calor, lleva agua.',
           'Cuando llegue el cansancio, acorta la zancada y mantén la postura alta.',
         ],
         `Toda la tirada en Z2${paren(firstNum(main.nums))} y, a igual ritmo, el pulso no sube más de 5 ppm en la última media hora.`,
@@ -287,7 +287,7 @@ const long: SessionRecipe = {
       [
         'Z2 paciente hasta el final: el bloque a ritmo de carrera es lo importante.',
         `Últimos ${RACE_FINISH_MIN}' a ritmo de carrera${paren(main.nums)}.`,
-        'Toma un gel o bebida con hidratos antes del bloque final, como harás en carrera.',
+        d >= 90 ? 'Toma hidratos antes del bloque final, los mismos que en carrera.' : 'Bebe antes de salir y, si hace calor, lleva agua.',
       ],
       `Los últimos ${RACE_FINISH_MIN}' a ritmo de carrera${paren(main.nums)} sin perder la técnica, sabiendo que podías seguir.`,
       planB,

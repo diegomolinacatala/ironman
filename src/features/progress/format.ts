@@ -3,6 +3,8 @@
  * typographic minus). Pure.
  */
 
+import { groupThousands } from '@/domain/dates';
+
 const MINUS = '−';
 
 /** 450 → "7,5 h"; 0 → "0 h". */
@@ -14,11 +16,11 @@ export function formatHours(minutes: number, digits: 0 | 1 = 1): string {
   return `${fixed.replace('.', ',')} h`;
 }
 
-/** Rounded integer with typographic minus: -18.4 → "−18". */
+/** Rounded integer with typographic minus and thousands: -18.4 → "−18", 1845 → "1.845". */
 export function formatInt(value: number): string {
   const rounded = Math.round(value);
   if (Object.is(rounded, -0) || rounded === 0) return '0';
-  return rounded < 0 ? `${MINUS}${Math.abs(rounded)}` : `${rounded}`;
+  return rounded < 0 ? `${MINUS}${groupThousands(-rounded)}` : groupThousands(rounded);
 }
 
 /** Signed integer: 4 → "+4", -3 → "−3", 0 → "0". */

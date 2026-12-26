@@ -83,14 +83,18 @@ function StepRow({ index, step, workoutIntensity, brick, target, onChange, onCue
   return (
     <Card variant="tinted" padding="md" style={styles.card}>
       <View style={styles.header}>
-        <Text variant="heading">{`Paso ${n}`}</Text>
+        <Text variant="heading" style={styles.flex}>
+          {step.dose ? `${step.note ?? `Paso ${n}`} · ${step.dose}` : `Paso ${n}`}
+        </Text>
         <IconButton icon="trash" accessibilityLabel={`Quitar paso ${n}`} onPress={onRemove} size={36} />
       </View>
-      <View style={styles.wrap}>
-        {STEP_KINDS.map((kind) => (
-          <Chip key={kind} label={stepKindLabel(kind)} selected={step.kind === kind} onPress={() => onChange({ kind })} />
-        ))}
-      </View>
+      {step.dose ? null : (
+        <View style={styles.wrap}>
+          {STEP_KINDS.map((kind) => (
+            <Chip key={kind} label={stepKindLabel(kind)} selected={step.kind === kind} onPress={() => onChange({ kind })} />
+          ))}
+        </View>
+      )}
       {brick ? (
         <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={`Tramo del paso ${n}`}>
           {LEGS.map((leg) => (
@@ -99,7 +103,7 @@ function StepRow({ index, step, workoutIntensity, brick, target, onChange, onCue
         </View>
       ) : null}
       <StepAmounts step={step} onChange={onChange} />
-      <IntensityPicker value={stepIntensity(step, workoutIntensity)} onChange={(i) => onChange({ intensity: i })} />
+      {step.dose ? null : <IntensityPicker value={stepIntensity(step, workoutIntensity)} onChange={(i) => onChange({ intensity: i })} />}
       {target ? (
         <Text variant="caption" color="textMuted" style={styles.tabular}>
           {target}
@@ -119,6 +123,8 @@ function StepRow({ index, step, workoutIntensity, brick, target, onChange, onCue
 function StepAmounts({ step, onChange }: { step: WorkoutStep; onChange: (patch: Partial<WorkoutStep>) => void }) {
   const byDistance = step.durationMin == null && step.distanceM != null;
   const minutes = step.durationMin ?? 10;
+  // An exercise of a table: only its sets change here.
+  if (step.dose) return <RepeatStepper label="Series" step={step} onChange={onChange} />;
   return (
     <View style={styles.steppers}>
       <View style={styles.flex}>
@@ -137,17 +143,23 @@ function StepAmounts({ step, onChange }: { step: WorkoutStep; onChange: (patch: 
         )}
       </View>
       <View style={styles.flex}>
-        <Stepper
-          label="Repeticiones"
-          value={step.repeat ?? 1}
-          onChange={(repeat) => onChange({ repeat: repeat > 1 ? repeat : undefined })}
-          step={1}
-          min={1}
-          max={40}
-          format={(r) => `${r}×`}
-        />
+        <RepeatStepper label="Repeticiones" step={step} onChange={onChange} />
       </View>
     </View>
+  );
+}
+
+function RepeatStepper({ label, step, onChange }: { label: string; step: WorkoutStep; onChange: (patch: Partial<WorkoutStep>) => void }) {
+  return (
+    <Stepper
+      label={label}
+      value={step.repeat ?? 1}
+      onChange={(repeat) => onChange({ repeat: repeat > 1 ? repeat : undefined })}
+      step={1}
+      min={1}
+      max={40}
+      format={(r) => `${r}×`}
+    />
   );
 }
 

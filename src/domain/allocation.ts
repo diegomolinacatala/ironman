@@ -80,6 +80,10 @@ export interface AllocationInput {
   prefs?: TrainingPrefs | null;
   /** «Tu contexto»: sports to keep (fewer sessions, a bit less time) or to improve a lot (one more, a bit more time). */
   focus?: Partial<Record<Endurance, SportFocus>>;
+  /** «Sobre ti» › días por semana: the days these minutes go to (null = the plan decides; see `fitToDays`). */
+  days?: number | null;
+  /** Sessions of each sport lately: with more sports than days, they take turns. */
+  trained?: Partial<Record<Sport, number>>;
 }
 
 type Endurance = 'swim' | 'bike' | 'run';
@@ -114,12 +118,17 @@ function countsFor(hours: number, kind: DistanceKind): Record<Endurance | 'stren
   return { swim: row?.swim ?? 2, bike: row?.bike ?? 2, run: row?.run ?? 2, strength: row?.strength ?? 1 };
 }
 
-function strengthPlan(info: PhaseInfo, tableCount: number, minutes: number, freeWeek: boolean, light: boolean, wanted?: number): SessionSpec[] {
+/** Sessions a week when strength is the only sport and the athlete did not say how many days. [H] */
+const STRENGTH_ONLY_SESSIONS = 3;
+
+/** `only` = sessions when strength is the athlete's only sport: also in a descarga (lighter sessions, the same days). */
+function strengthPlan(info: PhaseInfo, tableCount: number, minutes: number, freeWeek: boolean, light: boolean, wanted?: number, only?: number): SessionSpec[] {
   const byPhase: Record<PhaseInfo['phase'], number> = { prep: 2, base: 2, build: 1, peak: 1, taper: 1, race_week: 0, recovery: 0, transition: 0 };
   const easy = info.isRecoveryWeek || freeWeek;
   // The athlete's own number, except in race and post-race weeks (no strength there).
   let count = wanted !== undefined && byPhase[info.phase] > 0 ? wanted : Math.min(byPhase[info.phase], tableCount, minutes < 300 ? 1 : 2);
   if (easy && count > 0) count = 1;
+  if (only !== undefined && !freeWeek) count = only;
   const heavy = info.phase === 'base' && !easy && !light;
   return Array.from({ length: count }, () => ({
     code: heavy ? 'ST_HEAVY' : 'ST_MAINT',
@@ -212,6 +221,8 @@ function longCap(sport: 'bike' | 'run', input: AllocationInput): number {
 interface SportPlanInput {
   sport: Endurance;
   minutes: number;
+  /** Shortest useful session (`minSession`). */
+  min: number;
   count: number;
   qualities: SessionCode[];
   wantLong: boolean;
@@ -240,6 +251,14 @@ function longShare(sport: Endurance, count: number): number {
   return count <= 2 ? 0.55 : count === 3 ? 0.45 : LONG_SHARE.run;
 }
 
+/** A sport needs at least this part of its shortest useful session to get one. */
+const MIN_ROOM = 0.8;
+
+/** Shortest useful session of the sport; a bit shorter for an athlete who chose their days, so few hours still reach every sport. [H] */
+function minSession(sport: Endurance, input: AllocationInput): number {
+  return input.days ? round5(MIN_SESSION_MIN[sport] * 0.8) : MIN_SESSION_MIN[sport];
+}
+
 /** Session count for the sport: table count, limited by minimum useful duration, ≥ 2 when time allows (§8). */
 function sessionCount(p: SportPlanInput, min: number): number {
   const byTime = Math.max(1, Math.floor(p.minutes / min));
@@ -256,8 +275,8 @@ function longDuration(p: SportPlanInput, count: number): number {
 }
 
 function sportSessions(p: SportPlanInput): SessionSpec[] {
-  const min = MIN_SESSION_MIN[p.sport];
-  if (p.count <= 0 || p.minutes < min * 0.8) return [];
+  const { min } = p;
+  if (p.count <= 0 || p.minutes < min * MIN_ROOM) return [];
   let count = sessionCount(p, min);
   let longDur = longDuration(p, count);
   while (p.keepLong && longDur === 0 && count > 1) {
@@ -443,6 +462,61 @@ function withFreedRunMinutes(minutes: Record<Endurance, number>, freed: number, 
   return { ...minutes, swim: minutes.swim + (freed * minutes.swim) / others, bike: minutes.bike + (freed * minutes.bike) / others };
 }
 
+/** With few days, strength gives way when the week would leave each sport less than this. [H] */
+const MIN_SPORT_MIN = 30;
+
+function strengthFits(input: AllocationInput, strength: readonly SessionSpec[]): boolean {
+  if (!input.days) return true;
+  const sports = input.sports.filter((s) => s === 'swim' || s === 'bike' || s === 'run').length;
+  return input.minutes - strength.reduce((s, x) => s + x.durationMin, 0) >= Math.min(input.days, sports) * MIN_SPORT_MIN;
+}
+
+/** Average length of a training day from which a second session goes in it. [H] */
+const DOUBLE_DAY_MIN = 60;
+
+type PerSport = Record<Endurance, number>;
+
+/**
+ * «Sobre ti» › días por semana: as many sessions as days, and up to two a day when the week has the hours.
+ * With more sports than days the ones trained least lately keep their place, and a sport without time for a
+ * session leaves it to the others too. The athlete's own number of sessions stays; strength shares a day.
+ */
+function fitToDays(input: AllocationInput, usual: PerSport, split: PerSport, strength: number): { split: PerSport; counts: PerSport } {
+  const { days } = input;
+  if (!days) return { split, counts: usual };
+  const minutes = { ...split };
+  const own = (s: Endurance): boolean => input.prefs?.sessionsPerWeek[s] !== undefined;
+  const room = (s: Endurance): number => minutes[s] / minSession(s, input);
+  const active = (): Endurance[] => (['run', 'bike', 'swim'] as const).filter((s) => minutes[s] > 0);
+  const leaveToOthers = (sport: Endurance): void => {
+    const others = active().filter((s) => s !== sport);
+    const rest = others.reduce((sum, s) => sum + minutes[s], 0);
+    for (const s of others) minutes[s] += (minutes[sport] * minutes[s]) / rest;
+    minutes[sport] = 0;
+  };
+  const turn = (s: Endurance): number => (own(s) ? -1 : (input.trained?.[s] ?? 0));
+  active().sort((a, b) => turn(a) - turn(b)).slice(days).filter((s) => !own(s)).forEach(leaveToOthers);
+  const tightest = (): Endurance | undefined => (active().length > 1 ? active().sort((a, b) => room(a) - room(b))[0] : undefined);
+  for (let sport = tightest(); sport && room(sport) < MIN_ROOM; sport = tightest()) leaveToOthers(sport);
+  const counts: PerSport = { swim: 0, bike: 0, run: 0 };
+  for (const s of active()) counts[s] = own(s) ? usual[s] : Math.max(1, Math.min(usual[s], Math.floor(room(s))));
+  const total = (): number => counts.swim + counts.bike + counts.run + strength;
+  const byLength = (can: (s: Endurance) => boolean): Endurance[] =>
+    active().filter((s) => !own(s) && can(s)).sort((a, b) => minutes[a] / counts[a] - minutes[b] / counts[b]);
+  const most = Math.max(days, Math.min(days * 2, Math.floor(input.minutes / DOUBLE_DAY_MIN)));
+  while (total() > most) {
+    const shortest = byLength((s) => counts[s] > 1)[0];
+    if (!shortest) break;
+    counts[shortest] -= 1;
+  }
+  while (total() < days) {
+    const longest = byLength((s) => room(s) >= counts[s] + 1).pop();
+    if (!longest) break;
+    counts[longest] += 1;
+  }
+  return { split: minutes, counts };
+}
+
 interface BrickPlan {
   runMin: number;
   shortBikeMin: number;
@@ -481,18 +555,21 @@ export function allocateWeek(input: AllocationInput): AllocationResult {
   const free = input.freeWeek === true;
   const light = input.lightStrength === true || input.level === 'beginner';
   const wanted = input.prefs?.sessionsPerWeek ?? {};
-  const strength = input.sports.includes('strength') && !input.blockedAllWeek.includes('strength') ? strengthPlan(info, counts.strength, input.minutes, free, light, wanted.strength) : [];
+  const strengthOnly = !input.sports.some((s) => s === 'swim' || s === 'bike' || s === 'run') ? (wanted.strength ?? input.days ?? STRENGTH_ONLY_SESSIONS) : undefined;
+  const usualStrength = input.sports.includes('strength') && !input.blockedAllWeek.includes('strength') ? strengthPlan(info, counts.strength, input.minutes, free, light, wanted.strength, strengthOnly) : [];
+  const strength = strengthFits(input, usualStrength) ? usualStrength : [];
   const strengthMin = strength.reduce((s, x) => s + x.durationMin, 0);
   const enduranceMin = Math.max(0, input.minutes - strengthMin);
   const shares = normalizeSplit(focusedSplit(weightedSplit(splitFor(info, kind, distance), counts, wanted), input.focus, wanted), input.sports);
   const focus = input.focus ?? {};
   const base: Record<Endurance, number> = { swim: enduranceMin * shares.swim, bike: enduranceMin * shares.bike, run: enduranceMin * shares.run };
-  const { minutes: split, easyOnly } = applySubstitutes(base, input);
-  const sportCounts: Record<Endurance, number> = {
-    swim: split.swim > 0 ? (wanted.swim ?? focusedSessionCount(Math.max(counts.swim, input.blockedAllWeek.length > 0 ? 2 : 0), focus.swim)) : 0,
-    bike: split.bike > 0 ? (wanted.bike ?? focusedSessionCount(Math.max(counts.bike, 1), focus.bike)) : 0,
-    run: split.run > 0 ? (wanted.run ?? focusedSessionCount(Math.max(counts.run, 1), focus.run)) : 0,
+  const { minutes: wholeSplit, easyOnly } = applySubstitutes(base, input);
+  const usualCounts: PerSport = {
+    swim: wholeSplit.swim > 0 ? (wanted.swim ?? focusedSessionCount(Math.max(counts.swim, input.blockedAllWeek.length > 0 ? 2 : 0), focus.swim)) : 0,
+    bike: wholeSplit.bike > 0 ? (wanted.bike ?? focusedSessionCount(Math.max(counts.bike, 1), focus.bike)) : 0,
+    run: wholeSplit.run > 0 ? (wanted.run ?? focusedSessionCount(Math.max(counts.run, 1), focus.run)) : 0,
   };
+  const { split, counts: sportCounts } = fitToDays(input, usualCounts, wholeSplit, strength.length);
   const q: QualityAssignment = info.phase === 'race_week' ? { bike: [], run: [], shortBrick: false, longBrick: false, left: 0 } : assignQualities(input, sportCounts);
   // Swim CSS is extra quality for most athletes; beginners and capped weeks (exams, work) count it in the budget.
   const cssRoom = (input.level !== 'beginner' && input.qualityCap === null) || q.left > 0;
@@ -502,6 +579,7 @@ export function allocateWeek(input: AllocationInput): AllocationResult {
   const planInput = (sport: Endurance, qualities: SessionCode[], wantLong: boolean, minutesFor: number, longPriority: number): SportPlanInput => ({
     sport,
     minutes: minutesFor,
+    min: minSession(sport, input),
     count: sportCounts[sport],
     qualities,
     wantLong,

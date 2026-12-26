@@ -9,7 +9,7 @@ export interface PlanAddMenuOptions {
   onPlanWeek: () => void;
 }
 
-/** The «+» of Plan: Entreno, Imprevisto, Planificar semana, Importar plan. */
+/** The «+» of Plan: Entreno, Fuerza y movilidad, Imprevisto, Planificar semana, Importar plan. */
 export function usePlanAddMenu({ defaultDate, onPlanWeek }: PlanAddMenuOptions): { open: () => void; element: ReactNode } {
   const sheet = useActionSheet();
   return {
@@ -18,6 +18,7 @@ export function usePlanAddMenu({ defaultDate, onPlanWeek }: PlanAddMenuOptions):
         title: 'Añadir',
         actions: [
           { label: 'Entreno', icon: 'add', onPress: () => router.push(`/workout/edit?date=${defaultDate}`) },
+          { label: 'Fuerza y movilidad', icon: 'strength', onPress: () => router.push('/gym') },
           { label: 'Imprevisto', icon: 'warning', onPress: () => router.push(`/event/edit?date=${defaultDate}`) },
           { label: 'Planificar semana', icon: 'week', onPress: onPlanWeek },
           { label: 'Importar plan', icon: 'clipboard', onPress: () => router.push('/plan-import') },

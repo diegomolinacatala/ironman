@@ -65,6 +65,19 @@ describe('workout editor', () => {
     expect(mockRouter.back).toHaveBeenCalled();
   });
 
+  test('a home table is saved with its exercises, and its sets can change', async () => {
+    mockParams = { date: '2026-10-27', sport: 'strength' };
+    await render(<WorkoutEditScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: "Fuerza en casa 30'" }));
+    expect(screen.getByText('Plancha · 30"')).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Sumar: Series' })[0]!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir' }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    const draft = mockCreate.mock.calls[0]?.[0];
+    expect(draft).toMatchObject({ sport: 'strength', durationMin: 30, source: 'manual' });
+    expect(draft?.steps?.[1]).toMatchObject({ note: 'Sentadilla', dose: '12', repeat: 4 });
+  });
+
   test('a failed save stays open and shows the error above the button', async () => {
     mockCreate.mockRejectedValueOnce(new Error('Sin conexión'));
     await render(<WorkoutEditScreen />);

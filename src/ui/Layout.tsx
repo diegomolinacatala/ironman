@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { Children, isValidElement, useEffect, useState, Fragment } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
+import type { TermId } from '@/domain/glossary';
+
 import { haptics } from './haptics';
 import { Icon, type IconName } from './Icon';
+import { InfoButton } from './InfoButton';
 import { PRESS_OPACITY, useGlidingFraction } from './motion';
 import { Text } from './Text';
 import { readableTextOn } from './color';
@@ -25,15 +28,27 @@ export function Stack({ children, gap = 'sm', style }: { children: ReactNode; ga
 export interface SectionHeaderProps {
   title: string;
   action?: { label: string; onPress: () => void };
+  /** Technical word of the title: adds its «i» (§5). */
+  info?: TermId;
 }
 
 /** Section title in sentence case (`heading`), with an optional text action in `accentInk`. */
-export function SectionHeader({ title, action }: SectionHeaderProps) {
+export function SectionHeader({ title, action, info }: SectionHeaderProps) {
+  const heading = (
+    <Text variant="heading" accessibilityRole="header" style={styles.sectionTitle}>
+      {title}
+    </Text>
+  );
   return (
     <View style={styles.sectionHeader}>
-      <Text variant="heading" accessibilityRole="header" style={styles.sectionTitle}>
-        {title}
-      </Text>
+      {info ? (
+        <Row gap="xs" style={styles.sectionTitle}>
+          {heading}
+          <InfoButton term={info} />
+        </Row>
+      ) : (
+        heading
+      )}
       {action ? (
         <Pressable
           accessibilityRole="button"
@@ -52,15 +67,17 @@ export function SectionHeader({ title, action }: SectionHeaderProps) {
 export interface SectionProps {
   title?: string;
   action?: { label: string; onPress: () => void };
+  /** Technical word of the title: adds its «i» (§5). */
+  info?: TermId;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Title (`heading`) + optional text action, 12 pt, then the content. Sections sit 32 pt apart in `Screen`. */
-export function Section({ title, action, children, style }: SectionProps) {
+export function Section({ title, action, info, children, style }: SectionProps) {
   return (
     <View style={[styles.section, style]}>
-      {title ? <SectionHeader title={title} action={action} /> : null}
+      {title ? <SectionHeader title={title} action={action} info={info} /> : null}
       {children}
     </View>
   );
@@ -191,6 +208,8 @@ export interface ListRowProps {
   title: string;
   /** Second line: data («1 h · 2.300 m»), not a description. */
   subtitle?: string;
+  /** Drawn under the lines of text; `label` is what VoiceOver reads for it. */
+  below?: { element: ReactNode; label: string };
   /** Bare glyph, 22 pt (no tile). */
   icon?: IconName;
   /** Glyph colour (default `textMuted`; sports: `sport.base`). */
@@ -205,12 +224,19 @@ export interface ListRowProps {
   onPress?: () => void;
   showChevron?: boolean;
   destructive?: boolean;
+  /** A row that is ticked and unticked (shopping list): read as a checkbox. */
+  checked?: boolean;
+  /** Read instead of title, subtitle and value, when they need more words. */
+  accessibilityLabel?: string;
+  /** The second line takes the lines it needs instead of two. */
+  wrap?: boolean;
 }
 
 /** 52 pt minimum. Pressed = `surfacePressed` background. */
 export function ListRow({
   title,
   subtitle,
+  below,
   icon,
   iconColor,
   left,
@@ -219,6 +245,9 @@ export function ListRow({
   onPress,
   showChevron,
   destructive,
+  checked,
+  accessibilityLabel,
+  wrap,
 }: ListRowProps) {
   const { colors } = useTheme();
   const glyph = iconColor ?? (destructive ? colors.danger : colors.textMuted);
@@ -230,10 +259,11 @@ export function ListRow({
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" color="textMuted" numberOfLines={2}>
+          <Text variant="caption" color="textMuted" numberOfLines={wrap ? undefined : 2}>
             {subtitle}
           </Text>
         ) : null}
+        {below ? <View style={styles.rowBelow}>{below.element}</View> : null}
       </View>
       {right ??
         (value ? (
@@ -244,11 +274,13 @@ export function ListRow({
       {(showChevron ?? Boolean(onPress)) ? <Icon name="chevronRight" size={14} color={colors.textFaint} /> : null}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{body}</View>;
-  const label = [title, subtitle, value].filter(Boolean).join('. ');
+  const label = accessibilityLabel ?? [title, subtitle, below?.label, value].filter(Boolean).join('. ');
+  // Only data: VoiceOver reads the row at once. With a control of its own inside, each part is on its own.
+  if (!onPress) return left || right ? <View style={styles.row}>{body}</View> : <View style={styles.row} accessible accessibilityLabel={label}>{body}</View>;
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? 'button' : 'checkbox'}
+      accessibilityState={checked === undefined ? undefined : { checked }}
       accessibilityLabel={label}
       onPress={() => {
         haptics.tap();
@@ -269,17 +301,19 @@ export interface MetricProps {
   align?: 'left' | 'center';
   /** Colour of the number: `text` (default) or `onDeep` (white, for the session hero). */
   tone?: 'text' | 'onDeep';
+  /** Technical word of the label: adds its «i» (§5). */
+  info?: TermId;
 }
 
 const WHITE = '#FFFFFF';
 
 /** Number + unit + small label, tabular (Barlow). */
-export function Metric({ value, unit, label, size = 'large', align = 'left', tone = 'text' }: MetricProps) {
+export function Metric({ value, unit, label, size = 'large', align = 'left', tone = 'text', info }: MetricProps) {
   const center = align === 'center';
   const deep = tone === 'onDeep';
   const spoken = [value, unit, label].filter((part) => part !== undefined && part !== '').join(' ');
-  return (
-    <View accessible accessibilityLabel={spoken} style={center ? styles.metricCenter : undefined}>
+  const figure = (
+    <View accessible accessibilityLabel={spoken} style={[center && styles.metricCenter, info && styles.metricFigure]}>
       <View style={styles.metricLine}>
         <Text variant={size === 'large' ? 'metric' : 'metricSmall'} style={deep ? { color: WHITE } : undefined}>
           {value}
@@ -297,10 +331,30 @@ export function Metric({ value, unit, label, size = 'large', align = 'left', ton
       ) : null}
     </View>
   );
+  if (!info) return figure;
+  return (
+    <Row gap="xs" style={styles.metricInfo}>
+      {figure}
+      <View style={styles.metricInfoLine}>
+        {/* An empty caption line centres the «i» on the label, at any text size. */}
+        <Text variant="caption" aria-hidden>
+          {'\u200B'}
+        </Text>
+        <InfoButton term={info} />
+      </View>
+    </Row>
+  );
 }
 
-export function Avatar({ name, size = 36, color }: { name: string; size?: number; color?: string }) {
+/** Profile photos travel inside `avatarUrl`; anything else (a remote address) is never loaded. */
+const PHOTO_PREFIX = 'data:image/jpeg;base64,';
+
+/** The person's photo, or their initials. */
+export function Avatar({ name, photo, size = 36, color }: { name: string; photo?: string | null; size?: number; color?: string }) {
   const { colors } = useTheme();
+  if (photo?.startsWith(PHOTO_PREFIX)) {
+    return <Image source={{ uri: photo }} accessibilityLabel={name} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+  }
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -422,9 +476,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   rowText: { flex: 1, gap: 2 },
+  rowBelow: { paddingTop: space.xs },
   rowValue: { flexShrink: 1, maxWidth: '55%', textAlign: 'right' },
   metricLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
   metricCenter: { alignItems: 'center' },
+  metricInfo: { alignItems: 'flex-end' },
+  metricInfoLine: { flexDirection: 'row', alignItems: 'center' },
+  metricFigure: { flexShrink: 1 },
   metricUnit: { fontFamily: fonts.bodyMedium },
   avatar: { alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,4 +1,4 @@
-import { fuelingSchedule, intakeSchedule } from '../fueling';
+import { intakeSchedule } from '../fueling';
 import { BIKE_FTP_PCT, bikePowerRange, raceFamily, runPaceRange, typicalLegMinutes } from '../raceDay';
 import { buildRacePlan, racePlanHint, type RacePlan } from '../racePlan';
 import type { Thresholds } from '../types';
@@ -78,7 +78,7 @@ describe('buildRacePlan — Media distancia with every threshold', () => {
     expect(p.fuel.carbsPerHour).toEqual({ min: 60, max: 90 });
     expect(p.fuel.targetCarbsPerHour).toBe(70);
     expect(p.fuel.sodiumMgPerHour).toEqual({ min: 300, max: 600 });
-    expect(p.fuel.bike).toEqual({ minutes: [20, 40, 60, 80, 95, 115, 135, 155], gramsPerServing: 25, totalCarbsG: 198, drinkCarbsG: 0, fluidMl: 1800 });
+    expect(p.fuel.bike).toEqual({ minutes: [20, 40, 60, 80, 95, 115, 135, 155], gramsPerServing: 25, totalCarbsG: 198, drinkCarbsG: 0, fluidMl: 1700 });
     expect(p.fuel.run?.minutes).toEqual([30, 55, 80, 105]);
     expect(p.fuel.before).toMatch(/3 h antes/);
   });
@@ -159,11 +159,6 @@ describe('buildRacePlan — per distance', () => {
 });
 
 describe('fueling intake schedule', () => {
-  it('fuelingSchedule keeps its band-based behaviour on top of intakeSchedule', () => {
-    const session = { sport: 'bike' as const, durationMin: 180, intensity: 'endurance' as const };
-    expect(fuelingSchedule(session)).toEqual(intakeSchedule('bike', 180, { carbsPerHour: 75 }));
-  });
-
   it('intakeSchedule needs carbs and a moving sport', () => {
     expect(intakeSchedule('bike', 120, { carbsPerHour: 0 })).toBeNull();
     expect(intakeSchedule('strength', 120, { carbsPerHour: 60 })).toBeNull();

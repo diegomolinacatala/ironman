@@ -13,8 +13,10 @@ import { agendaSection, mentionsSection, nowSection, pendingQuedadasSection, rec
 import { athleteSection, knowsSection } from './dossier-athlete.ts';
 import { undoSection } from './undo.ts';
 import {
+  dayLimitsSection,
   lifeEventsSection,
   loadHistorySection,
+  dietSection,
   nutritionSection,
   proposalsSection,
   seasonSection,
@@ -63,6 +65,7 @@ export function buildDossier(input: DossierInput): string {
     recentSection(context.recentSessions),
     stateSection(context),
     weekSection(context, input.workouts),
+    dayLimitsSection(context),
     seasonSection(context, withSeason),
     withSeason || topics.has('status') ? loadHistorySection(context) : '',
     athleteSection(context, withZones),
@@ -70,7 +73,8 @@ export function buildDossier(input: DossierInput): string {
     lifeEventsSection(context),
     proposalsSection(context.proposals),
     topics.has('undo') ? undoSection(context.proposals, context.agenda, ids, input.history) : '',
-    topics.has('nutrition') ? nutritionSection(context) : '',
+    // Allergies always: a question about food can come in words nobody foresaw.
+    topics.has('food') ? nutritionSection(context) : dietSection(context),
   ];
   return sections.filter(Boolean).join('\n\n');
 }

@@ -15,6 +15,8 @@ const COLUMN_GAP = 6;
 export interface DualDayTimelineProps {
   day: CompareDay;
   myName: string;
+  myPhoto?: string | null;
+  friendPhoto?: string | null;
   friendName: string;
   /** Tap on one of your friend's entries (only workouts can be proposed). */
   onFriendEntry: (entry: LaneEntry) => void;
@@ -35,7 +37,7 @@ function nowMinutes(): number {
  * colour, busy time hatched, and the time you both have free as a soft band across both columns
  * ("Libres los dos"). Every block is a button: your friend's sessions offer to train together.
  */
-export function DualDayTimeline({ day, myName, friendName, onFriendEntry, onMyEntry, onSlot, isActionable }: DualDayTimelineProps) {
+export function DualDayTimeline({ day, myName, friendName, myPhoto, friendPhoto, onFriendEntry, onMyEntry, onSlot, isActionable }: DualDayTimelineProps) {
   const { colors } = useTheme();
   const range = dayHourRange(day);
   const hours = range.endHour - range.startHour;
@@ -48,8 +50,8 @@ export function DualDayTimeline({ day, myName, friendName, onFriendEntry, onMyEn
     <View style={styles.root}>
       <View style={styles.heads}>
         <View style={{ width: GUTTER }} />
-        <ColumnHead name={myName} label="Tú" />
-        <ColumnHead name={friendName} label={friendName} />
+        <ColumnHead name={myName} photo={myPhoto} label="Tú" />
+        <ColumnHead name={friendName} photo={friendPhoto} label={friendName} />
       </View>
       {mineUntimed.length > 0 || theirsUntimed.length > 0 ? (
         <View style={styles.untimedRow}>
@@ -95,10 +97,10 @@ export function DualDayTimeline({ day, myName, friendName, onFriendEntry, onMyEn
   );
 }
 
-function ColumnHead({ name, label }: { name: string; label: string }) {
+function ColumnHead({ name, photo, label }: { name: string; photo?: string | null; label: string }) {
   return (
     <View style={styles.head}>
-      <Avatar name={name} size={20} />
+      <Avatar name={name} photo={photo} size={20} />
       <Text variant="bodyStrong" numberOfLines={1} style={styles.flexShrink}>
         {label}
       </Text>

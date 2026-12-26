@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import type { TermId } from '@/domain/glossary';
 import { Button, Metric, Section, Text } from '@/ui';
 import { router } from 'expo-router';
 
@@ -13,13 +14,16 @@ import {
   type RecoverySeries,
 } from './recoveryModel';
 
+/** Sueño needs no explanation. */
+const INFO: Partial<Record<RecoverySeries['key'], TermId>> = { hrvMs: 'hrv', restingHr: 'restingHr' };
+
 function SeriesDetail({ series }: { series: RecoverySeries }) {
   const [picked, setPicked] = useState<number | null>(null);
   const value = picked != null ? series.values[picked] : series.latest;
   const when = picked != null ? formatDayMonth(series.dates[picked] ?? '') : series.latestDate ? formatDayMonth(series.latestDate) : null;
   const delta = picked == null ? deltaText(series.deltaPct) : null;
   return (
-    <Section title={series.label}>
+    <Section title={series.label} info={INFO[series.key]}>
       <Metric
         value={value != null ? formatRecoveryValue(series, value) : '—'}
         unit={value != null ? series.unit : undefined}

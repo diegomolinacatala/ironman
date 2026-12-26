@@ -184,6 +184,14 @@ describe('registerForPush', () => {
     expect(await AsyncStorage.getItem(StorageKeys.pushToken)).toBeNull();
   });
 
+  test('does not ask for permission when it may not', async () => {
+    mockPermission = async () => ({ status: 'undetermined' });
+    const repo = { registerPushToken: jest.fn(async () => undefined) };
+    expect(await registerForPush(repo as never, false)).toBeNull();
+    expect(mockDeviceToken).not.toHaveBeenCalled();
+    expect(await registerForPush(repo as never)).toBe(APNS_TOKEN);
+  });
+
   test('ignores an unexpected token without storing or registering it', async () => {
     mockDeviceToken.mockResolvedValueOnce({ type: 'android', data: 'fcm-token' });
     const repo = { registerPushToken: jest.fn(async () => undefined) };

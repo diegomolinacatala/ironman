@@ -3,12 +3,15 @@
  * "Ironman"/"70.3"; TrainingPeaks metric names are not used in copy.
  */
 import type { Compliance } from './load';
+import { ALLERGEN_LABEL, DIET_LABEL } from './nutritionTargets';
 import type { Phase } from './periodization';
 import type { ReadinessLevel } from './readiness';
 import type {
+  Allergen,
   AthleteLevel,
   BodyArea,
   CalendarVisibility,
+  Diet,
   Intensity,
   JointStatus,
   LifeEventKind,
@@ -208,6 +211,14 @@ const MEAL_LABELS: Record<MealSlot, string> = {
   post: 'Después de entrenar',
 };
 
+export function dietLabel(d: Diet): string {
+  return DIET_LABEL[d];
+}
+
+export function allergenLabel(a: Allergen): string {
+  return ALLERGEN_LABEL[a];
+}
+
 export function mealLabel(m: MealSlot): string {
   return MEAL_LABELS[m] ?? 'Comida';
 }
@@ -219,8 +230,8 @@ const VISIBILITY_LABELS: Record<CalendarVisibility, string> = {
 };
 
 const VISIBILITY_HELP: Record<CalendarVisibility, string> = {
-  full: 'Tus amigos ven tus entrenos con título, deporte, hora y duración.',
-  summary: 'Ven deporte, hora, duración e intensidad, pero no títulos ni notas.',
+  full: 'Ven tus entrenos con título, hora, cifras, gráficas y mapa, sin los 200 m del principio ni del final.',
+  summary: 'Ven deporte, hora, duración, distancia e intensidad, pero no títulos, mapas ni pulso.',
   busy: 'Solo ven cuándo estás ocupado, sin ningún detalle.',
 };
 
@@ -231,6 +242,8 @@ export function visibilityLabel(v: CalendarVisibility): string {
 export function visibilityHelp(v: CalendarVisibility): string {
   return VISIBILITY_HELP[v] ?? '';
 }
+
+export const ATHLETE_LEVELS: readonly AthleteLevel[] = ['beginner', 'intermediate', 'advanced'];
 
 const LEVEL_LABELS: Record<AthleteLevel, string> = {
   beginner: 'Principiante',

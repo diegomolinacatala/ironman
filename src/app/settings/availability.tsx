@@ -2,13 +2,14 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { autoWeeklyHours, isAutoAvailability } from '@/domain/availability';
+import { isAutoAvailability, normalWeekHours } from '@/domain/availability';
 import { todayISO } from '@/domain/dates';
 import { nextRace } from '@/domain/periodization';
 import type { Availability, Profile } from '@/domain/types';
 import { useRaces } from '@/data/queries';
 import { AvailabilityEditor } from '@/features/settings/AvailabilityEditor';
 import { formatHours, normalizeAvailability, setAvailabilityMode } from '@/features/settings/availabilityModel';
+import { DayMaxEditor } from '@/features/settings/DayMaxEditor';
 import { ProfileGate } from '@/features/settings/ProfileGate';
 import { SwitchRow } from '@/features/settings/SwitchRow';
 import { useProfileSave } from '@/features/settings/useProfileSave';
@@ -18,11 +19,11 @@ export default function AvailabilitySettingsScreen() {
   return <ProfileGate>{(profile) => <AvailabilityForm profile={profile} />}</ProfileGate>;
 }
 
-/** Hours of a normal load week automatic mode aims for (level × next race distance). */
+/** Hours of a normal load week automatic mode aims for (level × next race distance, with the days and the aim of «Sobre ti»). */
 function useAutoHours(profile: Profile): number {
   const races = useRaces();
   const race = nextRace(races.data ?? [], todayISO());
-  return autoWeeklyHours(profile.level, race?.distance ?? null);
+  return normalWeekHours({ ...profile.availability, mode: 'auto' }, profile.level, race?.distance ?? null, profile.athleteContext);
 }
 
 function AvailabilityForm({ profile }: { profile: Profile }) {
@@ -57,10 +58,11 @@ function AvailabilityForm({ profile }: { profile: Profile }) {
           value={auto}
           onChange={(on) => {
             if (on) setManualDraft(auto ? null : value);
-            setValue(!on && manualDraft ? manualDraft : setAvailabilityMode(value, on ? 'auto' : 'manual', autoHours));
+            setValue(!on && manualDraft ? { ...manualDraft, dayMaxMin: value.dayMaxMin } : setAvailabilityMode(value, on ? 'auto' : 'manual', autoHours));
           }}
         />
       </List>
+      <DayMaxEditor value={value.dayMaxMin} onChange={(dayMaxMin) => setValue({ ...value, dayMaxMin })} />
       {auto ? null : (
         <Section title="Tu semana tipo">
           <AvailabilityEditor value={value} onChange={setValue} />

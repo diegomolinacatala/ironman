@@ -39,7 +39,7 @@ function MacroInput({ field, value, onChange }: { field: MacroField; value: stri
           value={value}
           onChangeText={onChange}
           keyboardType="number-pad"
-          placeholder="—"
+          placeholder="0"
           placeholderTextColor={colors.textFaint}
           selectionColor={colors.accentInk}
           accessibilityLabel={`${field.label} en ${field.unit === 'g' ? 'gramos' : 'kilocalorías'}`}

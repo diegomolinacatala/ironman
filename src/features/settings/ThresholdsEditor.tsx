@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { TermId } from '@/domain/glossary';
 import type { Sport, Thresholds } from '@/domain/types';
 import { ZoneTag } from '@/features/workouts/IntensityTag';
-import { Card, Divider, Segmented, Text, TextField, space } from '@/ui';
+import { Card, Divider, SectionHeader, Segmented, Text, TextField, space } from '@/ui';
 
 import {
   ZONE_PREVIEW_SPORTS,
@@ -22,6 +23,7 @@ interface FieldSpec {
   label: string;
   placeholder: string;
   hint: string;
+  info: TermId;
   numeric: boolean;
 }
 
@@ -32,6 +34,7 @@ const FIELDS: readonly FieldSpec[] = [
     label: 'FTP bici (W)',
     placeholder: '230',
     hint: 'Potencia que aguantas ~1 h. En tu reloj (Garmin o COROS): FTP o potencia umbral.',
+    info: 'ftp',
     numeric: true,
   },
   {
@@ -40,6 +43,7 @@ const FIELDS: readonly FieldSpec[] = [
     label: 'Ritmo umbral carrera (min/km)',
     placeholder: '4:30',
     hint: 'El ritmo de un 10K a tope, aprox. Formato mm:ss. En tu reloj (Garmin o COROS): ritmo umbral.',
+    info: 'thresholdPace',
     numeric: false,
   },
   {
@@ -48,6 +52,7 @@ const FIELDS: readonly FieldSpec[] = [
     label: 'CSS natación (min/100 m)',
     placeholder: '1:45',
     hint: 'Ritmo crítico: test de 400 m y 200 m. Formato mm:ss.',
+    info: 'css',
     numeric: false,
   },
   {
@@ -56,6 +61,7 @@ const FIELDS: readonly FieldSpec[] = [
     label: 'FC máxima (ppm)',
     placeholder: '190',
     hint: 'La más alta que hayas visto en un esfuerzo máximo.',
+    info: 'maxHr',
     numeric: true,
   },
   {
@@ -64,6 +70,7 @@ const FIELDS: readonly FieldSpec[] = [
     label: 'FC umbral (ppm)',
     placeholder: '172',
     hint: "Media de los últimos 20' de un test de 30' a tope. En tu reloj (Garmin o COROS): FC de umbral de lactato.",
+    info: 'thresholdHr',
     numeric: true,
   },
   {
@@ -72,6 +79,7 @@ const FIELDS: readonly FieldSpec[] = [
     label: 'FC en reposo (ppm)',
     placeholder: '48',
     hint: 'Al despertar, antes de levantarte. Tu reloj (Garmin o COROS) la mide cada noche.',
+    info: 'restingHr',
     numeric: true,
   },
 ];
@@ -99,6 +107,7 @@ export function ThresholdsEditor({ value, onChange }: ThresholdsEditorProps) {
               maxLength={field.numeric ? 4 : 5}
               error={errors[field.key] ?? null}
               hint={field.hint}
+              info={field.info}
               onChangeText={(text) => onChange({ ...value, [field.key]: text })}
             />
           </View>
@@ -116,9 +125,7 @@ function ZonesPreview({ thresholds }: { thresholds: Thresholds }) {
   const note = useMemo(() => zonePreviewNote(thresholds, sport), [thresholds, sport]);
   return (
     <View style={styles.zones}>
-      <Text variant="heading" accessibilityRole="header">
-        Tus zonas
-      </Text>
+      <SectionHeader title="Tus zonas" info="zones" />
       <Segmented options={[...ZONE_PREVIEW_SPORTS]} value={sport} onChange={setSport} accessibilityLabel="Deporte de las zonas" />
       <Card padding="md" style={styles.zoneList}>
         {rows.map((row, index) => (

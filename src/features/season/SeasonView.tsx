@@ -40,7 +40,7 @@ export function SeasonView() {
       title="Plan"
       onRefresh={() => void data.refresh()}
       refreshing={data.isRefreshing}
-      contentStyle={bottomPadding != null ? { paddingBottom: bottomPadding } : undefined}>
+      contentStyle={{ paddingBottom: bottomPadding }}>
       <PlanViewSwitch value="general" />
       <SeasonBody data={data} onAdjust={openAdjust} />
       <AdjustWeekSheet request={adjust} context={data.adjustContext} onClose={() => setAdjust(null)} />

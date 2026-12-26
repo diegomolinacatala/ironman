@@ -1,7 +1,5 @@
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { AI_PROVIDER_DETAIL, AI_TERMS_NOTE } from '@/features/coach/aiConsent';
-import { AiSharedDataList } from '@/features/coach/AiSharedDataList';
 import { Button, Card, ErrorNotice, Icon, Loading, Text, iconSize, radius, space, useTheme } from '@/ui';
 
 import { formatRelativeTime } from '../../settings/format';
@@ -17,40 +15,29 @@ export const CLAUDE_GUIDE: readonly GuideItem[] = [
   { text: 'En un chat, pulsa «+» y activa RoadTo' },
 ];
 
-/** (a) Consent before anything reaches the AI provider (names it, the data and how to withdraw it). */
-export function ClaudeConsentCard() {
-  return (
-    <Card padding="lg">
-      <View style={styles.wrap}>
-        <Text variant="heading">Tu permiso</Text>
-        <Text variant="callout">
-          {`Tu coach entiende lo que le cuentas con la IA gratuita de ${AI_PROVIDER_DETAIL}. Para ayudarte le enviamos un resumen de:`}
-        </Text>
-        <AiSharedDataList />
-        <Text variant="caption" color="textMuted">
-          {`${AI_TERMS_NOTE} Puedes retirar el permiso cuando quieras en Tú › Privacidad.`}
-        </Text>
-      </View>
-    </Card>
-  );
-}
-
-/** (b) Personal link (copied when fresh), the steps in claude.ai and the live verification status. */
-export function ClaudeConnectPanel({ claude, isDemo, showOpenButton = false }: { claude: ClaudeConnect; isDemo: boolean; showOpenButton?: boolean }) {
+/** Personal link (copied when fresh), the steps in claude.ai and the live verification status. */
+export function ClaudeConnectPanel({ claude, isDemo }: { claude: ClaudeConnect; isDemo: boolean }) {
   const { colors } = useTheme();
   if (claude.checking || (claude.creating && !claude.created)) return <Loading label="Preparando tu enlace" />;
   if (!claude.created && !claude.pending) {
     return claude.error ? (
       <ErrorNotice message={claude.error} onRetry={() => void claude.create()} />
     ) : (
-      <Button label="Crear mi enlace" icon="link" size="lg" fullWidth onPress={() => void claude.create()} />
+      <View style={styles.wrapLg}>
+        <Text variant="callout" color="textMuted">
+          Claude, de Anthropic, podrá leer tu plan, entrenos, sueño, pulso, comidas, lesiones, horas ocupadas, lo que cuentas en «Sobre ti», tu chat
+          con el coach y la semana que tus amigos comparten contigo. Puede proponerte cambios y, si se lo pides, hacerlos, apuntar lo que haces y enviar
+          quedadas. Lo desconectas aquí cuando quieras.
+        </Text>
+        <Button label="Crear mi enlace" icon="link" size="lg" fullWidth onPress={() => void claude.create()} />
+      </View>
     );
   }
   return (
     <View style={styles.wrapLg}>
       {claude.created ? <LinkBox claude={claude} /> : <PendingLinkBox claude={claude} />}
       <NumberedSteps items={CLAUDE_GUIDE} />
-      {showOpenButton ? <Button label="Abrir Claude" icon="externalLink" size="lg" fullWidth onPress={() => void claude.open()} /> : null}
+      <Button label="Abrir Claude" icon="externalLink" size="lg" fullWidth onPress={() => void claude.open()} />
       <StatusLine
         icon="clock"
         busy

@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
+import { todayISO } from '@/domain/dates';
 import type { CompletedData, Workout } from '@/domain/types';
+import type { WeekProgress } from '@/features/today/weekProgress';
 
 import { CompleteSheet } from '../CompleteSheet';
 import { makeWorkout } from './fixtures';
 
 const mockComplete = jest.fn(
-  async (vars: { id: string; data: CompletedData }): Promise<Workout> =>
-    makeWorkout({ id: vars.id, status: 'completed', completed: vars.data }),
+  async (vars: { id: string; data: CompletedData; workout?: Workout }): Promise<Workout> =>
+    makeWorkout({ ...vars.workout, id: vars.id, status: 'completed', completed: vars.data }),
 );
 
 jest.mock(
@@ -21,10 +23,14 @@ jest.mock('@/data/queries', () => ({
   useCompleteWorkout: () => ({ mutateAsync: mockComplete, isPending: false, error: null }),
 }));
 
+let mockProgress: WeekProgress | null = null;
+jest.mock('@/features/today/useWeekProgress', () => ({ useWeekProgress: () => mockProgress }));
+
 jest.setTimeout(30000);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockProgress = null;
 });
 
 describe('CompleteSheet', () => {
@@ -62,6 +68,19 @@ describe('CompleteSheet', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Analizar' }));
     expect(onAnalyze).toHaveBeenCalledWith(expect.objectContaining({ id: 'w9', status: 'completed' }));
     expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  test('after saving it says how the week is going, and once that it is done', async () => {
+    const workout = makeWorkout({ date: todayISO(), durationMin: 45 });
+    mockProgress = { done: 3, due: 5, target: 4, streak: 4, kept: { kept: 4, of: 6 }, last: null, mood: 'ok', next: null, breaks: false };
+    const { rerender } = await render(<CompleteSheet workout={workout} visible onClose={() => undefined} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByLabelText('3 de 5 sesiones esta semana')).toBeTruthy();
+    expect(screen.getByText('Hecho')).toBeTruthy();
+    mockProgress = { ...mockProgress, done: 4, streak: 5 };
+    await rerender(<CompleteSheet workout={workout} visible onClose={() => undefined} />);
+    expect(screen.getByText('Semana cumplida')).toBeTruthy();
+    expect(screen.getByLabelText('4 de 5 5 semanas seguidas')).toBeTruthy();
   });
 
   test('the effort is optional and strength shows its planned effort', async () => {

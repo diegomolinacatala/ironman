@@ -38,7 +38,7 @@ export function cleanMealInput(input: MealAnalysisInput): MealAnalysisInput {
 export function mealApi(ctx: SupabaseCtx, timeoutMs = MEAL_TIMEOUT_MS): Pick<Repository, 'analyzeMeal'> {
   async function analyzeMeal(raw: MealAnalysisInput): Promise<MealAnalysis> {
     const input = cleanMealInput(raw);
-    if (!env.aiCoachEnabled) return estimateMealLocally(input);
+    if (!env.aiCoachEnabled) return { ...estimateMealLocally(input), fallbackReason: 'disabled' };
     const result = await invokeAiFunction(ctx, {
       name: 'meal',
       body: { ...input },
@@ -48,12 +48,12 @@ export function mealApi(ctx: SupabaseCtx, timeoutMs = MEAL_TIMEOUT_MS): Pick<Rep
     });
     if (result.kind === 'fallback') {
       logger.warn('meal: using the local estimate', result.reason);
-      return estimateMealLocally(input);
+      return { ...estimateMealLocally(input), fallbackReason: result.reason };
     }
     const analysis = parseMealAnalysis(result.data, input);
     if (analysis) return analysis;
     logger.warn('meal: unexpected response, using the local estimate');
-    return estimateMealLocally(input);
+    return { ...estimateMealLocally(input), fallbackReason: 'bad_output' };
   }
 
   return { analyzeMeal };

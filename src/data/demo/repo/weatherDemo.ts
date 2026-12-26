@@ -9,6 +9,7 @@
 import { addDays } from '@/domain/dates';
 import type { ISODate, WeatherPlaceOption } from '@/domain/types';
 import type { WeatherForecast, WeatherHour } from '@/domain/weather';
+import { cityOn } from '@/domain/whereabouts';
 
 import { RepositoryError, type Repository } from '../../repository';
 import { requireMe, type DemoDeps } from './common';
@@ -98,10 +99,18 @@ export function weatherDemo({ store }: DemoDeps): WeatherMethods {
   return {
     async getWeather() {
       const me = await requireMe(store);
-      const place = (await store.read()).profiles.find((p) => p.id === me)?.weatherPlace ?? null;
-      if (!place) return null;
+      const profile = (await store.read()).profiles.find((p) => p.id === me);
+      const place = profile?.weatherPlace ?? null;
+      if (!profile || !place) return null;
       const clock = store.clock();
-      return demoForecast(place.name, clock.today, new Date(clock.now));
+      const forecast = demoForecast(place.name, clock.today, new Date(clock.now));
+      // Like the server: each day, the city the athlete is in.
+      const other = Array.from({ length: FORECAST_DAYS }, (_, i) => addDays(clock.today, i)).flatMap((date) => {
+        const city = cityOn(profile, date);
+        return city && city.name !== place.name ? demoForecast(city.name, clock.today, new Date(clock.now)).hours.filter((h) => h.date === date) : [];
+      });
+      const moved = new Set(other.map((h) => h.date));
+      return { ...forecast, hours: [...forecast.hours.filter((h) => !moved.has(h.date)), ...other].sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour) };
     },
     async searchWeatherPlaces(query) {
       await requireMe(store);

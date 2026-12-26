@@ -121,6 +121,7 @@ describe('runRulesCoach with a chat edit', () => {
       listCheckins: async () => [],
       listMetrics: async () => [],
       listWeekPlans: async () => [],
+      getNutritionProfile: async () => null,
       createProposal: async (draft) => {
         created.push(draft);
         return { ...draft, id: 'p1', userId: 'me', status: 'pending', model: null, createdAt: '2026-10-27T10:00:00' };
@@ -154,6 +155,15 @@ describe('runRulesCoach with a chat edit', () => {
     expect(response.reply).toMatch(/^La IA gratuita ha llegado a su límite de hoy\.\n\nPaso «Rodaje Z2»/);
     expect(response.reply).toMatch(/Te he preparado 1 cambio/);
     expect(r.created).toHaveLength(1);
+  });
+
+  test('a question about food is answered with the diet; when it cannot be read, still answered', async () => {
+    const request: CoachRequest = { mode: 'chat', weekStart: '2026-10-26', message: '¿Qué como antes de entrenar?' };
+    const long = makeWorkout({ id: 'long', date: TODAY, sport: 'run', title: 'Tirada', intensity: 'endurance', durationMin: 90 });
+    const ask = async (getNutritionProfile: RulesCoachRepo['getNutritionProfile']) =>
+      (await runRulesCoach({ ...repo(), listWorkouts: async () => [long], getNutritionProfile }, request, { today: TODAY })).reply;
+    expect(await ask(async () => ({ weightKg: 70, diet: 'omnivore', allergens: [], dislikes: ['gel'], servings: 1 }))).toContain('1 dulce de guayaba');
+    expect(await ask(async () => Promise.reject(new Error('sin red')))).toContain('1 g de hidratos por kg de peso');
   });
 
   test('rules first (AI on): exact changes for concrete requests, the AI for the rest', async () => {

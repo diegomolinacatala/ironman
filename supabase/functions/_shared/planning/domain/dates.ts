@@ -82,3 +82,12 @@ export function isoWeekNumber(date: ISODate): number {
   const week1Monday = startOfWeek(jan4);
   return Math.floor(diffDays(thursday, week1Monday) / 7) + 1;
 }
+
+/** 45 → "45'", 75 → "1h 15'", 120 → "2h". */
+export function formatDuration(min: number): string {
+  const total = Number.isFinite(min) ? Math.max(0, Math.round(min)) : 0;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m}'`;
+  return m === 0 ? `${h}h` : `${h}h ${m}'`;
+}

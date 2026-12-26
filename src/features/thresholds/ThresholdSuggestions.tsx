@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 
-import { TuneLine } from '@/features/progress/TuneLine';
+import type { TermId } from '@/domain/glossary';
+import type { ThresholdField } from '@/domain/thresholdSuggestions';
 import type { ISODate } from '@/domain/types';
+import { TuneLine } from '@/features/progress/TuneLine';
 
 import { useThresholdSuggestions } from './useThresholdSuggestions';
+
+const INFO: Readonly<Record<ThresholdField, TermId>> = { ftpW: 'ftp', runThresholdPaceSecPerKm: 'thresholdPace', maxHr: 'maxHr' };
 
 export interface ThresholdSuggestionsProps {
   today: ISODate;
@@ -21,6 +25,7 @@ export function ThresholdSuggestions({ today, fallback = null }: ThresholdSugges
       key={first.field}
       text={first.message}
       detail={first.evidence}
+      info={INFO[first.field]}
       error={error}
       primary={{ label: 'Actualizar', onPress: () => void accept(first), busy }}
       dismiss={{ label: 'Ahora no', onPress: () => snooze(first) }}

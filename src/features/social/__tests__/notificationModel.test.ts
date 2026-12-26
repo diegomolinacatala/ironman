@@ -37,6 +37,7 @@ describe('notificationHref', () => {
     expect(notificationHref(notification({ data: { url: 'roadtoironman://workout/9' } }))).toBe('/workout/9');
     expect(notificationHref(notification({ data: { url: 'https://evil.example/x', jointSessionId: 'j7' } }))).toBe('/joint/j7');
     expect(notificationHref(notification({ data: { url: '//evil.example' } }))).toBeNull();
+    expect(notificationHref(notification({ type: 'gym_invite', data: { url: '/gym/live/l1', gymLiveId: 'l1' } }))).toBe('/gym/live/l1');
   });
 
   test('falls back to ids in data and then to the type', () => {
@@ -44,6 +45,7 @@ describe('notificationHref', () => {
     expect(notificationHref(notification({ type: 'friend_completed', data: { workoutId: 'w1' } }))).toBe('/workout/w1');
     expect(notificationHref(notification({ type: 'friend_request', data: {} }))).toBe('/together');
     expect(notificationHref(notification({ type: 'kudos', data: {} }))).toBe('/together');
+    expect(notificationHref(notification({ type: 'kudos', data: { url: '/together', eventId: 'e1' } }))).toBe('/post/e1');
     expect(notificationHref(notification({ type: 'joint_cancelled', data: {} }))).toBeNull();
   });
 

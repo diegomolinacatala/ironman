@@ -97,12 +97,32 @@ export function localHours(points: readonly ForecastPoint[], tz: string, from: D
 /** The athlete's forecast (local hours) for the app, the briefing and the coach. */
 export async function forecastForPlace(deps: ForecastDeps, place: AthletePlace): Promise<WeatherForecast> {
   const row = await cachedForecast(deps, place.lat, place.lon);
-  return {
-    place: place.name,
-    source: 'met_norway',
-    updatedAt: row.issuedAt ?? row.fetchedAt,
-    hours: localHours(row.points, place.timezone, deps.now(), FORECAST_DAYS),
-  };
+  const hours = localHours(row.points, place.timezone, deps.now(), FORECAST_DAYS);
+  const { hours: byDay, names } = await hoursByCity(deps, place, hours);
+  return { place: [place.name, ...names].join('; '), source: 'met_norway', updatedAt: row.issuedAt ?? row.fetchedAt, hours: byDay };
+}
+
+/** Each day with the forecast of the city the athlete is in that day («Castellón (2026-12-26, 2026-12-27)»). */
+async function hoursByCity(deps: ForecastDeps, place: AthletePlace, hours: WeatherHour[]): Promise<{ hours: WeatherHour[]; names: string[] }> {
+  const other = new Map<string, { city: { name: string; lat: number; lon: number }; dates: string[] }>();
+  for (const date of new Set(hours.map((h) => h.date))) {
+    const city = place.cityOn?.(date);
+    if (!city || (city.lat === place.lat && city.lon === place.lon)) continue;
+    const entry = other.get(city.name) ?? { city, dates: [] };
+    entry.dates.push(date);
+    other.set(city.name, entry);
+  }
+  let out = hours;
+  const names: string[] = [];
+  for (const { city, dates } of other.values()) {
+    // Those days never keep the weather of a city the athlete is not in: without the right one, they have none.
+    const theirs = await cachedForecast(deps, city.lat, city.lon)
+      .then((row) => localHours(row.points, place.timezone, deps.now(), FORECAST_DAYS).filter((h) => dates.includes(h.date)))
+      .catch((): WeatherHour[] => []);
+    out = [...out.filter((h) => !dates.includes(h.date)), ...theirs];
+    if (theirs.length > 0) names.push(`${city.name} (${dates.join(', ')})`);
+  }
+  return { hours: other.size > 0 ? out.sort((a, b) => a.date.localeCompare(b.date) || a.hour - b.hour) : hours, names };
 }
 
 export interface WeatherReader {

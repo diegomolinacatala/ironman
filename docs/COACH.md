@@ -88,7 +88,9 @@ Lo usan el coach y el MCP. Devuelve **solo lo que los cambios empeoran**: un pro
 ```ts
 export type PlanWarningCode =
   | 'hard_days_in_a_row' | 'two_hard_same_day' | 'same_sport_twice' | 'busy_clash' | 'session_overlap'
-  | 'quedada_touched' | 'key_session_removed' | 'run_cap' | 'over_target' | 'under_target' | 'no_easy_day' | 'duplicate_session';
+  | 'quedada_touched' | 'key_session_removed' | 'run_cap' | 'over_target' | 'under_target' | 'no_easy_day' | 'duplicate_session'
+  | 'too_many_days'
+  | 'sport_unavailable' | 'day_too_long' | 'week_over_max'; // ciudad del día y máximos del atleta (ARCHITECTURE §35)
 export interface PlanWarning { code: PlanWarningCode; severity: 'fix' | 'note'; date: ISODate | null; text: string /* español, con relativeDay */ }
 export interface WeekTotalsView { weekStart: ISODate; beforeMin: number; afterMin: number; targetMin: number | null }
 export interface PlanCheck { after: Workout[]; weeks: WeekTotalsView[]; warnings: PlanWarning[] }
@@ -96,7 +98,7 @@ export function applyChangesTo(workouts: readonly Workout[], changes: readonly P
 export function checkPlan(workouts: readonly Workout[], changes: readonly PlanChange[], context: PlanningContext, now: LocalNow): PlanCheck;
 ```
 
-`fix` = el coach debe corregirlo (reparación). `note` = se puede contar al atleta. `over_target`: más de un 10 % sobre el objetivo de la semana. `under_target`: menos del 70 % y los cambios quitan más de 45 min. Los días duros salen de `domain/hardness.ts` (añadirlo al espejo).
+`fix` = el coach debe corregirlo (reparación). `note` = se puede contar al atleta. `over_target`: más de un 10 % sobre el objetivo de la semana. `under_target`: menos del 70 % y los cambios quitan más de 45 min. `too_many_days`: los cambios abren más días de entreno de los que el atleta quiere (`phase.maxDays`, de «Sobre ti»); es `fix` si la propuesta trae varios cambios y `note` si trae uno solo, porque entonces es lo que ha pedido. Cuentan los días hechos y los que quedan, no los fallados. Los días duros salen de `domain/hardness.ts` (añadirlo al espejo).
 
 ### 4.3 `planning/context.ts` y el store (sesión «ficha»)
 
@@ -108,7 +110,7 @@ Métodos nuevos de `PlanningReader`: `listRecentProposals(userId, sinceIso)` y `
 
 `resolveDates(message, today): { text: string; date: ISODate; endDate?: ISODate }[]` entiende hoy, mañana, pasado (mañana), ayer, días de la semana («el jueves» = el próximo, o hoy si es hoy; con un verbo en pasado en su misma frase, el anterior; el pasado se decide por frase, no por mensaje, y si una frase admite las dos lecturas o «el jueves que viene» puede ser esta semana o la otra, la fecha no se resuelve), «de esta semana», «el jueves 24», «este finde» y «el finde que viene», «la semana que viene», «en dos semanas», «el 20», «el día 20», «el 20 de diciembre» (o «dic»), «20/12/2027». No confunde «mañana» (día) con «por la mañana».
 
-`topicsOf(message, context): Set<'change' | 'health' | 'friends' | 'weather' | 'season' | 'status' | 'nutrition'>` decide qué bloques de reglas viajan. Ante la duda, incluye el bloque.
+`topicsOf(message, context): Set<'change' | 'health' | 'friends' | 'weather' | 'season' | 'status' | 'nutrition'>` decide qué bloques de reglas viajan. Ante la duda, incluye el bloque. El tema `food` no elige reglas: decide si viajan los datos de alimentación del deportista (objetivo de hoy y mañana y comidas de los últimos días). La dieta y las alergias van siempre que haya algo que respetar (`dietSection`). Es más estricto que `nutrition`, que también salta con «¿cómo…?».
 
 ### 4.5 `coach/dossier.ts` (sesión «cerebro»)
 
@@ -153,6 +155,7 @@ El modelo es pequeño y gratuito: se equivoca. Estas reglas no dependen de él.
 
 - **Nunca llega una propuesta que pisa el calendario, dos sesiones a la vez o el tope de carrera.** Si tras la reparación sigue el fallo, ese cambio se quita y se dice por qué.
 - **Un día que el atleta no puede, queda libre** (`blocked.ts`). «El domingo tengo una boda» bloquea el domingo entero; «cena el jueves» o «pádel a las 19:00», solo esa franja.
+- **Planificar una semana nunca pasa de los días que el atleta quiere entrenar.** Lo que siga sobrando tras la reparación se quita, empezando por lo menos importante y nunca la carrera. En el chat, el día de más que pide él se queda, con su aviso.
 - **Un deporte que no puede hacer falta solo esos días** (`sport-off.ts`). «Sin bici hasta el lunes»: no queda bici antes del lunes y la de después no se toca. Sin fecha, o por lluvia, no hace nada.
 - **El dolor con número tiene su escalón calculado** (`pain.ts`): hasta 3 sobre 10, −30 % y sin calidad 7 días; de 4 a 6, tres días sin ese deporte; de 7 en adelante, descanso. Siempre recomienda ir a un médico o fisioterapeuta. Sin número, manda la regla general del prompt.
 - **Cada sesión habla las unidades de su deporte** (`sport-fit.ts`). Al pasar de correr a bici, la prescripción se rehace con las zonas de bici.

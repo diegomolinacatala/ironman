@@ -75,7 +75,7 @@ export function QuestionCard({
 export function QuietLink({ label, onPress }: QuestionLink) {
   const { colors } = useTheme();
   return (
-    <Pressable accessibilityRole="link" hitSlop={8} onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="link" hitSlop={12} onPress={onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
       <Text variant="callout" style={{ color: colors.accentInk }}>
         {label}
       </Text>

@@ -14,7 +14,7 @@ import type { LocalNow } from './agenda.ts';
 import type { PlanningContext } from './context.ts';
 import { isHardDay, workoutHardPoints } from './domain/hardness.ts';
 import { formatMinutes, sportLabel } from './labels.ts';
-import { isActive, volumeWarnings, weekViews } from './week-volume.ts';
+import { daysWarnings, isActive, volumeWarnings, weekViews } from './week-volume.ts';
 
 export type PlanWarningCode =
   | 'hard_days_in_a_row'
@@ -25,10 +25,14 @@ export type PlanWarningCode =
   | 'quedada_touched'
   | 'key_session_removed'
   | 'run_cap'
+  | 'too_many_days'
   | 'over_target'
   | 'under_target'
   | 'no_easy_day'
-  | 'duplicate_session';
+  | 'duplicate_session'
+  | 'sport_unavailable'
+  | 'day_too_long'
+  | 'week_over_max';
 
 export interface PlanWarning {
   code: PlanWarningCode;
@@ -36,6 +40,8 @@ export interface PlanWarning {
   date: ISODate | null;
   /** Spanish, with relative days. */
   text: string;
+  /** Minutes over the limit, when the limit is minutes. */
+  excess?: number;
 }
 
 export interface WeekTotalsView {
@@ -208,6 +214,32 @@ function busyFindings(list: readonly Workout[], env: Env): Finding[] {
     });
 }
 
+/** A sport that cannot be trained in the city of that day. */
+function limitFindings(days: ReadonlyMap<ISODate, Workout[]>, env: Env): Finding[] {
+  return (env.context.dayLimits ?? []).flatMap((limit) => {
+    const { date } = limit;
+    const planned = (days.get(date) ?? []).filter((w) => w.status === 'planned' && w.sport !== 'rest');
+    const away = planned.filter((w) => limit.noSports?.includes(w.sport)).map((w) => ({
+      key: `place|${date}|${w.id}|${w.sport}`,
+      warning: { code: 'sport_unavailable' as const, severity: 'fix' as const, date, text: `${when(date, env)} está en ${limit.city ?? 'otra ciudad'} y allí no puede hacer ${quoted(w)} (${sportName(w)}).` },
+    }));
+    return away;
+  });
+}
+
+/** Days the changes make longer than the athlete's maximum for them (a race lasts what it lasts). */
+function dayMaxWarnings(before: readonly Workout[], after: readonly Workout[], env: Env): PlanWarning[] {
+  const was = groupByDate(before);
+  const will = groupByDate(after);
+  const total = (list: readonly Workout[] | undefined): number => (list ?? []).reduce((sum, w) => sum + w.durationMin, 0);
+  return (env.context.dayLimits ?? []).flatMap(({ date, maxMinutes }) => {
+    const minutes = total(will.get(date));
+    if (maxMinutes === undefined || minutes <= maxMinutes || minutes <= total(was.get(date)) || will.get(date)?.some((w) => w.intensity === 'race')) return [];
+    const text = `${when(date, env)} sumaría ${formatMinutes(minutes)} y su máximo ese día es ${formatMinutes(maxMinutes)}.`;
+    return [{ code: 'day_too_long' as const, severity: 'fix' as const, date, text, excess: minutes - maxMinutes }];
+  });
+}
+
 /** Light enough to count as an easy day: nothing hard and at most this many minutes. */
 const EASY_DAY_MAX_MIN = 30;
 const DAYS_PER_WEEK = 7;
@@ -230,7 +262,7 @@ function noEasyDayFindings(days: ReadonlyMap<ISODate, Workout[]>, env: Env): Fin
 /** Findings of one version of the plan; days already past are not actionable. */
 function findingsOf(list: readonly Workout[], env: Env): Finding[] {
   const days = groupByDate(list);
-  return [...hardFindings(days, env), ...pairFindings(days, env), ...busyFindings(list, env), ...noEasyDayFindings(days, env)].filter(
+  return [...hardFindings(days, env), ...pairFindings(days, env), ...busyFindings(list, env), ...noEasyDayFindings(days, env), ...limitFindings(days, env)].filter(
     (f) => f.warning.date === null || f.warning.date >= env.now.date,
   );
 }
@@ -287,6 +319,6 @@ export function checkPlan(workouts: readonly Workout[], changes: readonly PlanCh
   const known = new Set(findingsOf(workouts, env).map((f) => f.key));
   const caused = findingsOf(after, env).filter((f) => !known.has(f.key));
   const weeks = weekViews(workouts, after, context);
-  const warnings = [...caused.map((f) => f.warning), ...changeWarnings(workouts, changes, env), ...volumeWarnings(weeks, workouts, after, context, now)];
+  const warnings = [...caused.map((f) => f.warning), ...changeWarnings(workouts, changes, env), ...dayMaxWarnings(workouts, after, env), ...volumeWarnings(weeks, workouts, after, context, now), ...daysWarnings(weeks, workouts, after, changes.length, context, now)];
   return { after, weeks, warnings: warnings.sort(order) };
 }

@@ -49,7 +49,7 @@ function powerLines(w: Workout): string[] {
   if (!c || w.sport !== 'bike') return [];
   const lines: string[] = [];
   if (c.normalizedPowerW !== undefined) {
-    lines.push(`Potencia normalizada ${c.normalizedPowerW} W${c.intensityFactor !== undefined ? ` · IF ${decimal(c.intensityFactor)}` : ''}.`);
+    lines.push(`Potencia media ponderada ${c.normalizedPowerW} W${c.intensityFactor !== undefined ? ` · intensidad ${Math.round(c.intensityFactor * 100)} %` : ''}.`);
   }
   const curve: [string, number | undefined][] = [
     ['1 min', c.bestPower1MinW],

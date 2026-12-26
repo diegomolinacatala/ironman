@@ -16,8 +16,9 @@ function repsOf(step: WorkoutStep): number {
   return step.repeat && step.repeat > 1 ? step.repeat : 1;
 }
 
+/** Continuous time that can shrink or stretch; one set of an exercise (`dose`) cannot. */
 function isBlock(step: WorkoutStep): boolean {
-  return repsOf(step) === 1 && (step.durationMin ?? 0) > 0;
+  return repsOf(step) === 1 && (step.durationMin ?? 0) > 0 && !step.dose;
 }
 
 /** Fewer repetitions for sets (floor, at least one); fewer metres for single distance steps. */
@@ -91,7 +92,7 @@ export function stepsTotal(steps: readonly { durationMin?: number | null; repeat
 function stretchSteps(steps: readonly WorkoutStep[], toMin: number): WorkoutStep[] {
   const total = stepsTotal(steps);
   if (total === null || total >= toMin) return [...steps];
-  const blocks = steps.map((s, i) => ({ i, m: (s.repeat ?? 1) === 1 ? (s.durationMin ?? 0) : 0 }));
+  const blocks = steps.map((s, i) => ({ i, m: isBlock(s) ? (s.durationMin ?? 0) : 0 }));
   const longest = blocks.reduce((a, b) => (b.m > a.m ? b : a), blocks[0]);
   if (!longest || longest.m <= 0) return [...steps];
   return steps.map((s, i) => (i === longest.i ? { ...s, durationMin: Math.round((longest.m + toMin - total) * 100) / 100 } : s));

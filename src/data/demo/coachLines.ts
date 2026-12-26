@@ -5,6 +5,7 @@
  * pace and watts; an easier version for a bad day; and the next weeks of the
  * season plan. Spanish (Spain), tú. Pure.
  */
+import { autoVolume } from '@/domain/athleteContext';
 import { formatDayLabel, formatDuration, formatWeekRange } from '@/domain/dates';
 import { raceDistanceLabel, sportLabel } from '@/domain/labels';
 import { nextRace } from '@/domain/periodization';
@@ -151,6 +152,7 @@ export function seasonOf(ctx: CoachContext): SeasonOverview {
     races: ctx.races,
     level: ctx.profile.level,
     weeklyHoursTarget: manualWeeklyHours(ctx.profile.availability),
+    autoVolume: autoVolume(ctx.profile.athleteContext),
     weekPlans: ctx.weekPlans,
     recentWeeklyMinutes: ctx.fitnessWeeklyMinutes,
   });

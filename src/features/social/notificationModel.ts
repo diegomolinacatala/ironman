@@ -78,6 +78,9 @@ const INBOX_PATH = /^\/notifications\/?(?:[?#].*)?$/;
 /** Where tapping a notification should go, or null when there is nothing to open. */
 export function notificationHref(notification: AppNotification): string | null {
   const { data, type } = notification;
+  // Likes, reactions and comments open their post; installed builds without that screen follow `url`.
+  const post = type === 'kudos' || type === 'joint_comment' ? readId(data, 'eventId') : null;
+  if (post) return `/post/${post}`;
   const url = data.url;
   if (typeof url === 'string') {
     const internal = toInternalPath(url);

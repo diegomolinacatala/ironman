@@ -45,6 +45,8 @@ export interface PlacementContext {
   /** Preferred days of the long ride (and long bricks) and of the long run. */
   longRideDays?: readonly number[];
   longRunDays?: readonly number[];
+  /** «Sobre ti» › días por semana: the athlete's days and how many without sessions may still get one; null = no limit. */
+  trainingDays?: { perWeek: number; toOpen: number } | null;
 }
 
 export interface Dropped {
@@ -137,6 +139,21 @@ function dayMinutes(s: State, i: number): number {
 
 function hardDays(s: State): number {
   return s.days.reduce((n, _d, i) => n + (isHard(s, i) ? 1 : 0), 0);
+}
+
+/** The athlete's own sessions on the day (padel or football do not make it a training day). */
+function hasOwnSession(s: State, i: number): boolean {
+  return (s.days[i]?.fixed ?? []).some((f) => !f.isOtherSport);
+}
+
+function trains(s: State, i: number): boolean {
+  return hasOwnSession(s, i) || placedOn(s, i).length > 0;
+}
+
+/** Days without sessions that may still get one («días por semana»). */
+function daysLeft(s: State, ctx: PlacementContext): number {
+  if (!ctx.trainingDays) return Number.POSITIVE_INFINITY;
+  return ctx.trainingDays.toOpen - s.days.filter((_d, i) => !hasOwnSession(s, i) && placedOn(s, i).length > 0).length;
 }
 
 interface Slot {
@@ -285,6 +302,8 @@ function canPlace(s: State, ctx: PlacementContext, i: number, spec: SessionSpec,
   const day = s.days[i];
   if (!day || !day.plannable) return no;
   if (spec.allowedDates && !spec.allowedDates.includes(day.date)) return no;
+  // A race and its last easy sessions have their own date, whatever the days a week.
+  if (!spec.allowedDates && !trains(s, i) && daysLeft(s, ctx) <= 0) return no;
   const sport = specSport(spec);
   const cls = specClass(spec);
   const sized = { ...spec, durationMin: duration };
@@ -294,7 +313,8 @@ function canPlace(s: State, ctx: PlacementContext, i: number, spec: SessionSpec,
   if (sport === 'swim' && !day.isPoolDay) return no;
   if (placedOn(s, i).some((p) => specClass(p.spec) === 'RACE')) return no;
   if ((cls === 'LONG' || cls === 'BRICK') && hasLongSession(s, i)) return no;
-  if (day.dayCapMin !== undefined && day.dayCapMin !== null && dayMinutes(s, i) + duration > day.dayCapMin) return no;
+  // The race lasts what it lasts.
+  if (cls !== 'RACE' && day.dayCapMin !== undefined && day.dayCapMin !== null && dayMinutes(s, i) + duration > day.dayCapMin) return no;
   const count = sessionCount(s, i);
   const light = spec.code === 'ST_MAINT' || spec.code === 'MOB';
   if (count >= 3 || (count >= 2 && !light)) return no;
@@ -346,13 +366,24 @@ function reservedForOther(ctx: PlacementContext, sport: Sport, weekday: number):
   return (Object.keys(days) as (keyof typeof days)[]).some((other) => other !== sport && (days[other] ?? []).includes(weekday));
 }
 
+/** «Días por semana»: every day is used before one gets two sessions (then the shortest one does), … */
+const DOUBLE_UP_PENALTY = 20;
+/** … and they are spread out: cost of training next to another training day, per rest day of the week. [H] */
+const NEXT_DAY_PENALTY = 2.5;
+
+function trainingDaysPenalty(s: State, ctx: PlacementContext, i: number): number {
+  if (!ctx.trainingDays) return 0;
+  if (trains(s, i)) return daysLeft(s, ctx) > 0 ? DOUBLE_UP_PENALTY : dayMinutes(s, i) / 30;
+  return [i - 1, i + 1].filter((j) => trains(s, j)).length * (7 - ctx.trainingDays.perWeek) * NEXT_DAY_PENALTY;
+}
+
 function penalty(s: State, ctx: PlacementContext, i: number, spec: SessionSpec, duration: number, pendingBikeLong: boolean): number {
   const day = s.days[i];
   if (!day) return Number.POSITIVE_INFINITY;
   const cls = specClass(spec);
   const sport = specSport(spec);
   const capacity = day.free.reduce((sum, r) => sum + (r.end - r.start), 0);
-  let p = i * 0.01 + sessionCount(s, i) * 2;
+  let p = i * 0.01 + sessionCount(s, i) * 2 + trainingDaysPenalty(s, ctx, i);
   const preferred = preferredFor(ctx, spec);
   if (preferred && !preferred.includes(day.weekday)) p += OFF_PREFERENCE_PENALTY;
   // A day the athlete keeps for another sport (swim Mon/Wed…) is left free for it when another day works.
@@ -473,7 +504,10 @@ function queueOrder(a: SessionSpec, b: SessionSpec): number {
 export function placeSessions(specs: readonly SessionSpec[], days: readonly DayState[], ctx: PlacementContext): PlacementResult {
   let state: State = { days: days.map((d) => ({ ...d, free: [...d.free] })), placed: days.map(() => []), bigWeekendUsed: false };
   const dropped: Dropped[] = [];
-  const queue = [...specs].sort(queueOrder);
+  // «Máximo por día» on every day: a session longer than the roomiest one is cut to it instead of left out.
+  const roomiest = Math.max(0, ...days.filter((d) => d.plannable).map((d) => d.dayCapMin ?? Infinity));
+  const fitted = specs.map((s) => (s.allowedDates || roomiest <= 0 || s.durationMin <= roomiest ? s : { ...s, durationMin: roomiest }));
+  const queue = fitted.sort(queueOrder);
   queue.forEach((spec, idx) => {
     const pendingBikeLong = queue.slice(idx + 1).some((x) => BIKE_LONGS.includes(x.code));
     const next = tryPlace(state, ctx, spec, pendingBikeLong);

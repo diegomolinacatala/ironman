@@ -27,6 +27,7 @@ import type {
   JointSession,
   LifeEvent,
   LifeEventDraft,
+  NutritionProfile,
   PlanChange,
   ProposalKind,
   Profile,
@@ -56,6 +57,7 @@ export type RulesCoachRepo = Pick<
   | 'listCheckins'
   | 'listMetrics'
   | 'listWeekPlans'
+  | 'getNutritionProfile'
   | 'createProposal'
   | 'createLifeEvent'
 >;
@@ -336,12 +338,23 @@ function changesSentence(count: number): string {
     : `Te he preparado ${count} cambios: revísalos y acepta los que te encajen.`;
 }
 
+/** «Tu alimentación» when the question is about food. A failed read means amounts without foods, never a lost reply. */
+async function nutritionFor(repo: RulesCoachRepo, message: string): Promise<NutritionProfile | null> {
+  if (detectIntent(message) !== 'nutrition') return null;
+  try {
+    return await repo.getNutritionProfile();
+  } catch (error) {
+    logger.warn('rules coach could not read the nutrition profile', error instanceof RepositoryError ? error.code : 'unknown');
+    return null;
+  }
+}
+
 /** A chat answer: the season-plan suggestion asked for, else the coach's reply to the message. */
-function chatResponse(request: CoachRequest, ctx: CoachContext, options: RulesCoachOptions): CoachResponse {
+async function chatResponse(repo: RulesCoachRepo, request: CoachRequest, ctx: CoachContext, options: RulesCoachOptions): Promise<CoachResponse> {
   const message = request.message ?? '';
   const weekRequest = options.injuryLogged ? null : detectWeekPlanRequest(message, ctx.today);
   const suggestion = weekRequest ? weekPlanSuggestion(weekRequest, ctx) : null;
-  const reply = suggestion?.reply ?? buildChatReply({ message, ctx, injuryLogged: options.injuryLogged });
+  const reply = suggestion?.reply ?? buildChatReply({ message, ctx, injuryLogged: options.injuryLogged, nutrition: await nutritionFor(repo, message) });
   const weekPlans = suggestion?.draft ? { weekPlans: [suggestion.draft] } : {};
   return { reply: withNotice(options.notice, reply), proposal: null, engine: 'rules', ...NOTHING_REMEMBERED, ...weekPlans };
 }
@@ -462,7 +475,7 @@ export async function runRulesCoach(
   const plan = planForRequest(request, ctx);
   if (!plan) {
     const edit = chatEditFor(request, ctx, options);
-    return edit ? editResponse(repo, ctx, edit, options.notice) : chatResponse(request, ctx, options);
+    return edit ? editResponse(repo, ctx, edit, options.notice) : chatResponse(repo, request, ctx, options);
   }
   if (plan.changes.length === 0) {
     const summary = plan.summary || 'Tu semana ya está bien encajada: no veo cambios necesarios.';

@@ -1,5 +1,5 @@
 import { injuryAnswerPatch, injuryToCheck } from '../injuryCheck';
-import { buildLeague, weekPoints, weekStreak, workoutScore } from '../score';
+import { buildLeague, countedWeek, keptWeeks, weekPoints, weekStreak, weekTarget, workoutScore } from '../score';
 import type { CompletedData, Thresholds, WeekStanding, Workout } from '../types';
 import { makeEvent, makeWorkout } from './fixtures';
 
@@ -62,6 +62,24 @@ describe('weekly league', () => {
     const at = (weekStart: string, completed: number, excusedDays = 0) => week('a', 5, completed, { weekStart, excusedDays });
     const weeks = [at(W, 5), at('2026-12-07', 0, 5), at('2026-11-30', 4), at('2026-11-23', 1), at('2026-11-16', 5), at('2026-11-09', 1), at('2026-11-02', 5)];
     expect(weekStreak(weeks, W)).toBe(3);
+  });
+
+  test('a week counts with 80 % or, from three sessions on, all but one', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 10].map(weekTarget)).toEqual([1, 2, 2, 3, 4, 5, 6, 8]);
+    expect(countedWeek(week('a', 4, 3))).toEqual({ done: 3, due: 4 });
+    expect(countedWeek(week('a', 2, 1))).toBeNull();
+    expect(countedWeek(week('a', 0, 0))).toBeNull();
+  });
+
+  test('two weeks without a plan freeze the streak, the third ends it', () => {
+    const at = (weekStart: string, planned: number) => week('a', planned, planned, { weekStart });
+    expect(weekStreak([at(W, 5), at('2026-12-07', 0), at('2026-11-30', 0), at('2026-11-23', 5)], W)).toBe(2);
+    expect(weekStreak([at(W, 5), at('2026-12-07', 0), at('2026-11-30', 0), at('2026-11-23', 0), at('2026-11-16', 5)], W)).toBe(1);
+  });
+
+  test('«semanas cumplidas» leaves out the weeks off sick and the ones without a plan', () => {
+    const rows = [week('a', 5, 5), week('a', 5, 1, { weekStart: '2026-12-07' }), week('a', 5, 0, { weekStart: '2026-11-30', excusedDays: 6 }), week('a', 0, 0, { weekStart: '2026-11-23' })];
+    expect(keptWeeks(rows)).toEqual({ kept: 1, of: 2 });
   });
 
   test('awards go to the one who stands out, and delta compares with the own past', () => {

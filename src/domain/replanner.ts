@@ -36,7 +36,8 @@ import {
   type WorkingPlan,
 } from './replanCore';
 import { replanIllness, replanInjury, replanOtherSport, replanSocial, replanStress, replanTravel, resolveTimeConflicts } from './replanEvents';
-import { applyWeekPlan, manualWeeklyHours, weeklyHoursFor } from './season';
+import { applyWeekPlan } from './season';
+import { normalWeekHours } from './availability';
 import type { ISODate, LifeEvent, Sport, WeekPlan, Workout } from './types';
 
 export type { ReplanResult } from './replanCore';
@@ -170,22 +171,23 @@ export function replanForReadiness(input: ReplanInput & { readiness: Readiness }
 // Missed sessions §11.2
 // ---------------------------------------------------------------------------
 
-function longAbsence(plan: WorkingPlan, ctx: ReplanCtx, gapDays: number): WorkingPlan {
+function longAbsence(plan: WorkingPlan, ctx: ReplanCtx, gapDays: number, keep: (w: Workout) => boolean): WorkingPlan {
   let p = plan;
   const sessions = pending(p, ctx);
   const factor = gapDays >= 7 ? 0.75 : 0.8;
   const qualities = sessions.filter(isQualityWorkout);
   const keepQuality = gapDays >= 7 ? 0 : 1;
   const first = sessions[0];
-  if (first && isKeyish(first) && !isProtected(first)) {
+  if (first && isKeyish(first) && !keep(first)) {
     p = downgrade(p, ctx, first, { sport: first.sport === 'brick' ? 'bike' : first.sport, durationMin: Math.min(first.durationMin, 45) }, 'Primer día de vuelta tras varios días sin entrenar: empieza suave');
   }
+  const why = keepQuality === 0 ? 'Volvemos poco a poco: esta semana, nada intenso' : 'Volvemos poco a poco: como mucho una sesión de calidad esta semana';
   for (const w of qualities.slice(keepQuality)) {
-    if (isProtected(w)) continue;
-    p = downgrade(p, ctx, w, { sport: w.sport === 'brick' ? 'bike' : w.sport, durationMin: w.durationMin * factor }, 'Volvemos poco a poco: como mucho una sesión de calidad esta semana');
+    if (keep(w)) continue;
+    p = downgrade(p, ctx, w, { sport: w.sport === 'brick' ? 'bike' : w.sport, durationMin: w.durationMin * factor }, why);
   }
   for (const w of pending(p, ctx)) {
-    if (!isProtected(w)) p = shorten(p, ctx, w, factor, `Volvemos poco a poco: esta semana al ${Math.round(factor * 100)} % del volumen`);
+    if (!keep(w)) p = shorten(p, ctx, w, factor, `Volvemos poco a poco: esta semana al ${Math.round(factor * 100)} % del volumen`);
   }
   return note(p, 'No recuperamos lo perdido: volver de golpe es la forma más fácil de lesionarse.');
 }
@@ -213,7 +215,8 @@ function placeMissed(plan: WorkingPlan, ctx: ReplanCtx, w: Workout): WorkingPlan
 function todayPhase(input: ReplanInput, today: ISODate): { phase: PhaseInfo; weekPlan: WeekPlan | null } {
   const raw = phaseFor(today, input.races ?? [], { level: input.profile.level, recentWeeklyMinutes: input.fitnessWeeklyMinutes });
   const weekPlan = activeWeekPlan(raw, input.weekPlan, startOfWeek(today));
-  return { phase: applyWeekPlan(raw, weekPlan, weeklyHoursFor(manualWeeklyHours(input.profile.availability), input.profile.level, raw.targetRace?.distance ?? null)), weekPlan };
+  const { availability, level, athleteContext } = input.profile;
+  return { phase: applyWeekPlan(raw, weekPlan, normalWeekHours(availability, level, raw.targetRace?.distance ?? null, athleteContext)), weekPlan };
 }
 
 function easyWeekNote(phase: PhaseInfo, weekPlan: WeekPlan | null): string {
@@ -222,8 +225,11 @@ function easyWeekNote(phase: PhaseInfo, weekPlan: WeekPlan | null): string {
   return 'Semana de descarga: no hace falta recuperar nada.';
 }
 
-/** Missed sessions: no cramming; key ones move ±2-3 days or shrink, easy ones are not recovered. */
-export function replanMissed(input: ReplanInput & { missed: Workout[] }): ReplanResult {
+/**
+ * Missed sessions: no cramming; key ones move ±2-3 days or shrink, easy ones are not recovered.
+ * `gapDays` = days without any session when the caller already knows it (the return after a week or more).
+ */
+export function replanMissed(input: ReplanInput & { missed: Workout[]; gapDays?: number }): ReplanResult {
   const ctx = makeCtx(input);
   let plan = startPlan(input);
   const missed = input.missed
@@ -233,9 +239,10 @@ export function replanMissed(input: ReplanInput & { missed: Workout[] }): Replan
   const dates = [...new Set(missed.map((w) => w.date))].sort();
   const firstMissed = dates[0];
   const doneSince = firstMissed ? input.weekWorkouts.some((w) => w.status === 'completed' && w.date >= firstMissed && w.date < ctx.today) : true;
-  const gap = firstMissed && !doneSince ? diffDays(ctx.today, firstMissed) : 0;
+  const gap = input.gapDays ?? (firstMissed && !doneSince ? diffDays(ctx.today, firstMissed) : 0);
   if (gap >= 3) {
-    plan = longAbsence(plan, ctx, gap);
+    // Back after a week away, the key sessions are the ones to ease first: only quedadas stay.
+    plan = longAbsence(plan, ctx, gap, input.gapDays ? isJoint : isProtected);
   } else if (phase.phase === 'race_week' || phase.isRecoveryWeek) {
     plan = note(plan, easyWeekNote(phase, weekPlan));
   } else {
@@ -245,6 +252,6 @@ export function replanMissed(input: ReplanInput & { missed: Workout[] }): Replan
       else plan = placeMissed(plan, ctx, w);
     }
   }
-  const headline = missed.length === 1 ? 'Te saltaste 1 sesión.' : `Te saltaste ${missed.length} sesiones.`;
+  const headline = input.gapDays ? 'Vuelta suave tras unos días sin entrenar.' : missed.length === 1 ? 'Te saltaste 1 sesión.' : `Te saltaste ${missed.length} sesiones.`;
   return finish(plan, headline, 'No muevo nada: seguimos con el plan.');
 }

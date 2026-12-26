@@ -65,6 +65,54 @@ export function pickSpanishVoice<T extends VoiceLike>(voices: readonly T[]): T |
   return rankSpanishVoices(voices)[0] ?? null;
 }
 
+/** expo-speech does not say the gender of a voice: the names of the Spanish ones of iOS, Android (web) and Windows do. */
+const VOICE_NAMES = {
+  man: ['jorge', 'juan', 'diego', 'carlos', 'pablo', 'raúl', 'raul', 'álvaro', 'alvaro', 'enrique', 'andrés', 'andres', 'eddy', 'reed', 'rocko', 'grandpa', 'abuelo'],
+  woman: [
+    'mónica', 'monica', 'marisol', 'paulina', 'angélica', 'angelica', 'isabela', 'francisca', 'soledad', 'jimena', 'ximena', 'paloma',
+    'helena', 'laura', 'sabina', 'elvira', 'conchita', 'lucía', 'lucia', 'flo', 'sandy', 'shelley', 'grandma', 'abuela',
+  ],
+} as const;
+
+export type VoiceBody = keyof typeof VOICE_NAMES;
+
+/** Null when the name does not tell. */
+function voiceBody(voice: VoiceLike): VoiceBody | null {
+  const words = voice.name.toLowerCase().split(/[^\p{L}]+/u);
+  const has = (body: VoiceBody) => VOICE_NAMES[body].some((name) => words.includes(name));
+  return has('man') ? 'man' : has('woman') ? 'woman' : null;
+}
+
+/** Pitch that takes a voice (`from`) towards the other body. Unknown = the usual Spanish default, a woman. */
+const PITCH: Record<VoiceBody, Record<VoiceBody, number>> = { man: { man: 1, woman: 0.78 }, woman: { woman: 1, man: 1.3 } };
+
+export interface BodyVoice<T extends VoiceLike> {
+  /** Null = the system's own Spanish voice. */
+  voice: T | null;
+  pitch: number;
+}
+
+/** How much a coach who has to share a voice moves away from it: the second lower, the third higher. */
+const SHARED = [1, 0.86, 1.14, 0.76];
+const firstName = (voice: VoiceLike): string => voice.name.toLowerCase().split(/[^\p{L}]+/u)[0] ?? '';
+
+/**
+ * The best Spanish voice of a man or a woman. Without a natural one of that body, the best of the
+ * other with its pitch changed: it sounds better than a robotic one, and two coaches still differ.
+ * `nth`: how many coaches of that body come before this one. Each gets another voice of that body, or
+ * the same with another pitch when there are not enough.
+ */
+export function pickBodyVoice<T extends VoiceLike>(voices: readonly T[], body: VoiceBody, nth = 0): BodyVoice<T> {
+  const ranked = rankSpanishVoices(voices);
+  const natural = ranked.filter((voice) => voiceTier(voice) > 0);
+  // The same person in another quality is not another voice.
+  const own = (list: readonly T[]) => list.filter((voice, i) => voiceBody(voice) === body && list.findIndex((v) => firstName(v) === firstName(voice)) === i);
+  const mine = own(natural);
+  const voice = mine[nth % Math.max(1, mine.length)] ?? natural[0] ?? own(ranked)[0] ?? ranked[0] ?? null;
+  const shared = SHARED[Math.floor(nth / Math.max(1, mine.length)) % SHARED.length] ?? 1;
+  return { voice, pitch: PITCH[body][(voice && voiceBody(voice)) ?? 'woman'] * shared };
+}
+
 /** "Mónica (mejorada)", "Marisol (prémium)", "Jorge". */
 export function voiceDisplayName(voice: VoiceLike): string {
   const tier = voiceTier(voice);

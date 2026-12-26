@@ -1,5 +1,5 @@
-import { useState, type ReactNode, type Ref } from 'react';
-import { RefreshControl, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState, type ReactElement, type ReactNode, type Ref } from 'react';
+import { RefreshControl, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -29,6 +29,11 @@ export interface ScreenProps {
   overline?: string;
   /** Element rendered at the right of the title row (buttons). */
   headerRight?: ReactNode;
+  /**
+   * A long list instead of the scroll view: return an `Animated.FlatList` with these props. The title
+   * and `children` go above the rows, 32 pt between all of them; the rest works as in any screen.
+   */
+  renderList?: (props: ScrollViewProps & { ListHeaderComponent: ReactElement }) => ReactElement;
   /** Scrollable by default; set false for screens managing their own list. */
   scroll?: boolean;
   /** Fixed element pinned to the bottom (e.g. a primary CTA). */
@@ -55,6 +60,7 @@ export function Screen({
   overline,
   headerRight,
   scroll = true,
+  renderList,
   footer,
   onRefresh,
   refreshing = false,
@@ -105,23 +111,33 @@ export function Screen({
 
   const padding = { paddingTop: top, paddingBottom: footer ? Math.max(FOOTER_ROOM, footerHeight) : insets.bottom + space.xxxl };
 
+  const scrollProps: ScrollViewProps = {
+    onScroll: compactBar ? onScroll : undefined,
+    scrollEventThrottle: 16,
+    contentContainerStyle: [styles.content, padding, contentStyle],
+    keyboardShouldPersistTaps: 'handled',
+    keyboardDismissMode: 'interactive',
+    // Native scroll-to-focused-input and bottom inset when the keyboard opens (iOS).
+    automaticallyAdjustKeyboardInsets: true,
+    // Native headers on iOS 26+ are transparent (Liquid Glass): let iOS inset content below them.
+    contentInsetAdjustmentBehavior: inSheet ? 'automatic' : 'never',
+    refreshControl: onRefresh ? <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textMuted} /> : undefined,
+  };
+
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} accessibilityLabel={accessibilityLabel}>
-      {scroll ? (
-        <Animated.ScrollView
-          ref={scrollRef}
-          onScroll={compactBar ? onScroll : undefined}
-          scrollEventThrottle={16}
-          contentContainerStyle={[styles.content, padding, contentStyle]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          // Native scroll-to-focused-input and bottom inset when the keyboard opens (iOS).
-          automaticallyAdjustKeyboardInsets
-          // Native headers on iOS 26+ are transparent (Liquid Glass): let iOS inset content below them.
-          contentInsetAdjustmentBehavior={inSheet ? 'automatic' : 'never'}
-          refreshControl={
-            onRefresh ? <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textMuted} /> : undefined
-          }>
+      {renderList ? (
+        renderList({
+          ...scrollProps,
+          ListHeaderComponent: (
+            <View style={styles.listHeader}>
+              {header}
+              {children}
+            </View>
+          ),
+        })
+      ) : scroll ? (
+        <Animated.ScrollView ref={scrollRef} {...scrollProps}>
           {header}
           {children}
         </Animated.ScrollView>
@@ -165,6 +181,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   fill: { flex: 1 },
   content: { paddingHorizontal: gutter, gap: sectionGap, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  listHeader: { gap: sectionGap },
   header: {
     flexDirection: 'row',
     // The buttons line up with the first line of a title that takes two.

@@ -76,6 +76,7 @@ export interface SeasonInput {
    * availability (`autoWeeklyHours` for the level and each week's target race).
    */
   weeklyHoursTarget: number | null;
+  autoVolume?: AutoVolume;
   weekPlans?: readonly WeekPlan[];
   /** Weeks to show without a target race (default 8). */
   horizonWeeks?: number;
@@ -132,9 +133,23 @@ export function manualWeeklyHours(source: WeeklyHoursSource | null | undefined):
   return typeof hours === 'number' && Number.isFinite(hours) && hours >= 0 ? hours : null;
 }
 
-/** Hours of a normal week: the manual hours, else the automatic ones for the level and distance. */
-export function weeklyHoursFor(manual: number | null | undefined, level: AthleteLevel | null | undefined, distance: RaceDistance | null | undefined): number {
-  return typeof manual === 'number' && Number.isFinite(manual) && manual >= 0 ? manual : autoWeeklyHours(level, distance);
+/** What the athlete's days a week and aim do to the automatic hours (`autoVolume`, athleteContext.ts); absent = nothing told. */
+export interface AutoVolume {
+  /** Part of the automatic hours. */
+  share: number;
+  /** Least minutes of a normal week or a descarga. */
+  minMinutes: number;
+}
+
+/** Hours of a full load week: the manual maximum, else the automatic ones for the level, the distance and the athlete's days and aim. */
+export function weeklyHoursFor(
+  manual: number | null | undefined,
+  level: AthleteLevel | null | undefined,
+  distance: RaceDistance | null | undefined,
+  volume?: AutoVolume,
+): number {
+  if (typeof manual === 'number' && Number.isFinite(manual) && manual >= 0) return manual;
+  return Math.round(autoWeeklyHours(level, distance) * (volume?.share ?? 1) * 10) / 10;
 }
 
 /** Target minutes of a week (multiple of 5): weekly hours (manual or automatic) × its volume factor. */
@@ -163,21 +178,22 @@ export function habitualWeeklyMinutes(recent: readonly number[] | null | undefin
  * Automatic availability: a normal prep/base/build week never asks for less
  * than the athlete's habitual volume (the average of the recent weeks) and a
  * descarga never for less than 60 % of it, both capped by the automatic peak
- * hours (`weeklyHours`). 0 = no floor: no history, taper/race/post-race weeks,
- * or a week the athlete set to «Semana libre» or to explicit minutes. The
- * planner's ramp cap still applies on top.
+ * hours (`weeklyHours`), nor less than `minMinutes` (`AutoVolume`). 0 = no floor:
+ * nothing known, taper/race/post-race weeks, or a week the athlete set to
+ * «Semana libre» or to explicit minutes. The planner's ramp cap still applies on top.
  */
 export function habitualFloorMinutes(
   info: Pick<PhaseInfo, 'phase' | 'isRecoveryWeek'>,
   weeklyHours: number,
   recent: readonly number[] | null | undefined,
   plan?: Pick<WeekPlan, 'kind' | 'targetMinutes'> | null,
+  minMinutes = 0,
 ): number {
-  const habitual = habitualWeeklyMinutes(recent);
-  if (habitual === null || NO_HABITUAL_FLOOR.includes(info.phase)) return 0;
+  if (NO_HABITUAL_FLOOR.includes(info.phase)) return 0;
   if (plan && (plan.kind === 'rest' || (typeof plan.targetMinutes === 'number' && Number.isFinite(plan.targetMinutes)))) return 0;
+  const habitual = habitualWeeklyMinutes(recent) ?? 0;
   const floor = info.isRecoveryWeek ? habitual * HABITUAL_RECOVERY_SHARE : habitual;
-  return Math.max(0, Math.min(floor, weeklyHours * 60));
+  return Math.max(minMinutes, Math.min(floor, weeklyHours * 60));
 }
 
 export interface WeekMinutesInput {
@@ -190,13 +206,19 @@ export interface WeekMinutesInput {
   /** Completed minutes of the weeks before the current one (oldest first). */
   recentWeeklyMinutes?: readonly number[] | null;
   plan?: Pick<WeekPlan, 'kind' | 'targetMinutes'> | null;
+  /** Automatic availability: least minutes of the week (`AutoVolume`). */
+  minMinutes?: number;
 }
 
-/** Target minutes of a week before rounding: weekly hours × factor, lifted to the habitual floor in automatic mode. */
+/** Target minutes of a week before rounding: weekly hours × factor, lifted to the habitual floor in automatic mode, never over the athlete's own hours in manual. */
 export function weekMinutesFor(input: WeekMinutesInput): number {
   const curve = input.weeklyHours * 60 * input.info.volumeFactor;
-  if (!input.auto) return curve;
-  return Math.max(curve, habitualFloorMinutes(input.info, input.weeklyHours, input.recentWeeklyMinutes, input.plan));
+  if (!input.auto) {
+    // The athlete's hours are a maximum: only minutes set for that very week go over them.
+    const explicit = typeof input.plan?.targetMinutes === 'number' && Number.isFinite(input.plan.targetMinutes);
+    return explicit ? curve : Math.min(curve, input.weeklyHours * 60);
+  }
+  return Math.max(curve, habitualFloorMinutes(input.info, input.weeklyHours, input.recentWeeklyMinutes, input.plan, input.minMinutes));
 }
 
 /** Labels and help for the override picker. */
@@ -443,10 +465,17 @@ export function buildSeason(input: SeasonInput): SeasonOverview {
     raw.warnings.forEach((w) => warnings.add(w));
     const editable = canOverride(raw);
     const plan = editable ? (plans.get(weekStart) ?? null) : null;
-    const hours = weeklyHoursFor(input.weeklyHoursTarget, input.level, raw.targetRace?.distance ?? null);
+    const hours = weeklyHoursFor(input.weeklyHoursTarget, input.level, raw.targetRace?.distance ?? null, input.autoVolume);
     const info = applyWeekPlan(raw, plan, hours);
     const targetMinutes = round5(
-      weekMinutesFor({ weeklyHours: hours, info, auto: input.weeklyHoursTarget === null, recentWeeklyMinutes: input.recentWeeklyMinutes, plan }),
+      weekMinutesFor({
+        weeklyHours: hours,
+        info,
+        auto: input.weeklyHoursTarget === null,
+        recentWeeklyMinutes: input.recentWeeklyMinutes,
+        plan,
+        minMinutes: input.autoVolume?.minMinutes,
+      }),
     );
     const prev = weeks[weeks.length - 1] ?? null;
     const trend = prev && prev.targetMinutes > 0 ? round2((targetMinutes - prev.targetMinutes) / prev.targetMinutes) : null;

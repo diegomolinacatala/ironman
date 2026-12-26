@@ -11,16 +11,17 @@ import type { SlotGroup } from './nutritionModel';
 function macrosText(log: NutritionLog): string | undefined {
   const parts = [
     log.kcal != null ? `${Math.round(log.kcal)} kcal` : null,
-    log.carbsG != null ? `${formatDecimal(log.carbsG)} g HC` : null,
+    log.carbsG != null ? `${formatDecimal(log.carbsG)} g hidratos` : null,
     log.proteinG != null ? `${formatDecimal(log.proteinG)} g prot.` : null,
     log.fatG != null ? `${formatDecimal(log.fatG)} g grasa` : null,
   ].filter((p): p is string => p !== null);
+  if (log.needsReview) parts.unshift('Por revisar');
   return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 export interface MealGroupProps {
   group: SlotGroup;
-  /** Tapping an entry opens it (where it is deleted). */
+  /** Tapping an entry opens it (to correct or delete it). */
   onOpen: (log: NutritionLog) => void;
 }
 

@@ -7,6 +7,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale/es';
 
 import { addDays, diffDays, parseISODate, startOfWeek } from '@/domain/dates';
+import type { TermId } from '@/domain/glossary';
 import { buildSeason, type SeasonOverview, type SeasonWeek, type SeasonWeekKind } from '@/domain/season';
 import type { DateRange, ISODate, Race } from '@/domain/types';
 import { countdown, type Countdown } from '@/features/races/raceModel';
@@ -100,6 +101,14 @@ export function weekCaption(week: SeasonWeek): string {
 /** The override's note when there is one, else the coach's why. */
 export function weekWhy(week: SeasonWeek): string {
   return week.plan?.note?.trim() || week.why;
+}
+
+/** What the «i» of a week explains; none for the weeks whose name says it all (race, week off, recovery after a race). */
+export function weekTerm({ kind, phase }: Pick<SeasonWeek, 'kind' | 'phase'>): TermId | undefined {
+  // The easy week after a race and «Pico» share a kind with Descarga and Afinamiento, not the meaning.
+  if (kind === 'recovery') return phase === 'recovery' ? undefined : 'recoveryWeek';
+  if (kind === 'taper') return phase === 'peak' ? 'phases' : 'taper';
+  return kind === 'load' || kind === 'push' ? 'phases' : undefined;
 }
 
 /** Glyph of a week (row tile and picker). */

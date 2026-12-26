@@ -9,6 +9,7 @@
 import {
   isHealthDataAvailable,
   queryCategorySamples,
+  queryQuantitySamples,
   queryStatisticsCollectionForQuantity,
   queryStatisticsForQuantity,
   queryWorkoutSamples,
@@ -23,6 +24,7 @@ import type { ISODate, MetricsDraft } from '@/domain/types';
 import { logger } from '@/lib/logger';
 
 import { assertSessionUser, sessionUserId } from './deviceState';
+import { saveHeartSeries, type HeartSample } from './health/heart';
 import { importActivities, isCorosSource, toImportCandidate, type HealthActivity, type ImportCandidate, type ImportResult } from './health/importer';
 import {
   buildMetricsDrafts,
@@ -283,6 +285,18 @@ async function readActivities(from: Date, to: Date): Promise<HealthActivity[]> {
   }
 }
 
+/** The pulse during an activity: the readings of the app that wrote it when it left any, whoever's otherwise. */
+async function readHeartRate({ start, end, sourceName }: HealthActivity): Promise<HeartSample[]> {
+  const samples = await queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', {
+    limit: 0,
+    ascending: true,
+    filter: { date: { startDate: start, endDate: end } },
+    unit: 'count/min',
+  });
+  const own = samples.filter((s) => s.sourceRevision?.source?.name === sourceName);
+  return (own.length > 1 ? own : samples).map((s) => ({ at: s.startDate, bpm: s.quantity }));
+}
+
 interface SyncFindings {
   drafts: readonly MetricsDraft[];
   candidates: readonly ImportCandidate[];
@@ -337,6 +351,7 @@ async function runSync(repo: Repository, days: number): Promise<HealthSyncResult
   const range = { from: dates[0] ?? localDate(now), to: localDate(now) };
   const imported = await importActivities(repo, candidates, { range, knownIds });
   await rememberImportedHealthIds(userId, knownIds, imported.handledIds);
+  await safely('heart rate of the sessions', undefined, () => saveHeartSeries(repo, activities, range, readHeartRate));
   const sources = distinctSourceNames([...daily.sleepSources, ...activities.map((a) => a.sourceName)]);
   await rememberHealthSources(userId, sources);
   await setHealthLastSync(userId, new Date().toISOString());

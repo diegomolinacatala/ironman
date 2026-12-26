@@ -8,14 +8,18 @@ import { StyleSheet, View } from 'react-native';
 
 import { FlatQuestions } from '@/features/weekQuestions/QuestionCard';
 
-import { useMarkNotificationsRead, useNotifications } from '@/data/queries';
-import type { AppNotification } from '@/domain/types';
+import { useFeedPages, useMarkNotificationsRead, useNotifications } from '@/data/queries';
+import type { AppNotification, FeedPost } from '@/domain/types';
+import { noticeQuestion } from '@/features/races/nearModel';
+import { RaceNoticeAnswer } from '@/features/races/RaceNoticeAnswer';
 import { PendingBlock } from '@/features/today/PendingBlock';
 import { usePending } from '@/features/today/usePending';
 import { useTodayData } from '@/features/today/useTodayData';
 import { showNotice } from '@/features/social/confirm';
 import { groupNotifications, isTabPath, notificationHref, unreadCount, withoutPending } from '@/features/social/notificationModel';
+import { LikeBackRow } from '@/features/social/LikeBackRow';
 import { NotificationRow } from '@/features/social/NotificationRow';
+import { postToLikeBack } from '@/features/social/postModel';
 import { errorMessage, logger } from '@/lib/logger';
 import { EmptyState, ErrorNotice, List, Loading, Screen, Section, radius, space, useTheme } from '@/ui';
 
@@ -25,6 +29,7 @@ export default function NotificationsScreen() {
   const data = useTodayData();
   const pending = usePending(data);
   const { colors } = useTheme();
+  const posts: FeedPost[] = useFeedPages(null).data?.pages.flat() ?? [];
   const items = notifications.data ?? [];
   const answering = new Set(pending.items.flatMap((item) => (item.kind === 'invite' ? [`/joint/${item.session.id}`] : item.kind === 'proposal' ? [`/proposal/${item.proposal.id}`] : [])));
   const groups = groupNotifications(withoutPending(items, answering));
@@ -79,9 +84,20 @@ export default function NotificationsScreen() {
       {groups.map((group, index) => (
         <Section key={group.key} title={group.title} action={index === 0 && unread > 0 ? { label: 'Leído todo', onPress: () => void markAll() } : undefined}>
           <List>
-            {group.items.map((notification) => (
-              <NotificationRow key={notification.id} notification={notification} onPress={() => open(notification)} />
-            ))}
+            {group.items.map((notification) => {
+              const post = group.key === 'older' ? null : postToLikeBack(notification, posts);
+              const row = { notification, onPress: () => open(notification) };
+              return (
+                <View key={notification.id}>
+                  {post ? <LikeBackRow post={post} {...row} /> : <NotificationRow {...row} />}
+                  {noticeQuestion(notification) ? (
+                    <View style={styles.answer}>
+                      <RaceNoticeAnswer notification={notification} />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </List>
         </Section>
       ))}
@@ -91,5 +107,6 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   pending: { borderRadius: radius.lg, borderCurve: 'continuous', paddingHorizontal: space.lg, overflow: 'hidden' },
+  answer: { paddingHorizontal: space.lg, paddingBottom: space.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
 });

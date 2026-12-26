@@ -4,7 +4,7 @@
  * goes through the same validation as the manual entry.
  */
 import { minutesToTime } from '@/domain/dates';
-import type { ISODate, ISOTime, MealAnalysis, MealAnalysisInput, MealSlot } from '@/domain/types';
+import type { ISODate, ISOTime, MealAnalysis, MealAnalysisInput, MealSlot, NutritionLog } from '@/domain/types';
 import { emptyNutritionForm, parseOptionalNumber, type NutritionFormState } from '@/features/nutrition/nutritionModel';
 import type { MealPhoto } from '@/integrations/camera/mealPhoto';
 
@@ -20,7 +20,7 @@ export interface MacroField {
 
 export const MACRO_FIELDS: readonly MacroField[] = [
   { key: 'kcal', label: 'Kcal', unit: 'kcal', max: 10_000 },
-  { key: 'carbsG', label: 'HC', unit: 'g', max: 2000 },
+  { key: 'carbsG', label: 'Hidratos', unit: 'g', max: 2000 },
   { key: 'proteinG', label: 'Proteína', unit: 'g', max: 1000 },
   { key: 'fatG', label: 'Grasa', unit: 'g', max: 1000 },
 ];
@@ -42,6 +42,12 @@ export function formFromAnalysis(analysis: MealAnalysis): NutritionFormState {
     proteinG: numberText(analysis.proteinG),
     fatG: numberText(analysis.fatG),
   };
+}
+
+/** The same form for a meal already saved. */
+export function formFromLog(log: NutritionLog): NutritionFormState {
+  const { meal, description, kcal, carbsG, proteinG, fatG } = log;
+  return { meal, description, kcal: numberText(kcal), carbsG: numberText(carbsG), proteinG: numberText(proteinG), fatG: numberText(fatG) };
 }
 
 /** Empty form for manual entry, keeping what the athlete already described. */

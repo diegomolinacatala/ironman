@@ -39,15 +39,15 @@ export function WednesdayCard({
   workouts,
   friends,
   onSave,
-  onAway,
+  onAnswered,
 }: {
   profile: Profile;
   weekStart: ISODate;
   workouts: readonly Workout[];
   friends: readonly FriendOption[];
   onSave: Save;
-  /** The athlete goes back: fit the weekend to the gear there (gets the saved profile). */
-  onAway: (saved: Profile) => void;
+  /** Where the weekend is: fit its sessions to what can be trained there (gets the saved profile). */
+  onAnswered: (saved: Profile) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -66,13 +66,17 @@ export function WednesdayCard({
   if (step === 'away') {
     const yes = async () => {
       const saved = await save({ awayWeekend: true, ...(asksAboutRide(profile) ? {} : { wednesdayDone: true }) });
-      if (saved) onAway(saved);
+      if (saved) onAnswered(saved);
+    };
+    const no = async () => {
+      const saved = await save({ awayWeekend: false, wednesdayDone: true });
+      if (saved) onAnswered(saved);
     };
     return (
       <QuestionCard testID="week-question-wednesday" title="Tu fin de semana" detail={`¿Este fin de semana vuelves a ${away}?`} onDismiss={dismiss}>
         <AnswerChips>
           <Chip label={`Sí, a ${away}`} disabled={busy} onPress={() => void yes()} />
-          <Chip label="No, me quedo" disabled={busy} onPress={() => void save({ awayWeekend: false, wednesdayDone: true })} />
+          <Chip label="No, me quedo" disabled={busy} onPress={() => void no()} />
         </AnswerChips>
         {failed ? <SaveFailed /> : null}
       </QuestionCard>

@@ -23,6 +23,8 @@ export interface ButtonProps {
   disabled?: boolean;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** When the label alone does not say which one («Hacer foto», six times). */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
 }
 
@@ -67,6 +69,7 @@ export function Button({
   disabled = false,
   fullWidth = false,
   style,
+  accessibilityLabel = label,
   accessibilityHint,
 }: ButtonProps) {
   const { colors } = useTheme();
@@ -80,7 +83,7 @@ export function Button({
   return (
     <AnimatedPressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}

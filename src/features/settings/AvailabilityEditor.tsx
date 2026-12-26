@@ -40,7 +40,7 @@ export function AvailabilityEditor({ value, onChange }: AvailabilityEditorProps)
     <View style={styles.wrap}>
       <View style={styles.block}>
         <Stepper
-          label="Horas por semana"
+          label="Máximo de horas por semana"
           value={value.weeklyHoursTarget}
           step={WEEKLY_HOURS_STEP}
           min={MIN_WEEKLY_HOURS}

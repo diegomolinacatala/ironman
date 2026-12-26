@@ -53,7 +53,7 @@ export function fuelBefore(family: RaceFamily): string {
   if (family === 'sprint' || family === 'run_5k' || family === 'run_10k') {
     return "Desayuno ligero 2–3 h antes, rico en hidratos. Un gel 10–15' antes de la salida es opcional.";
   }
-  return "Desayuno 3 h antes con 2–3 g de hidratos por kilo (pan, arroz, plátano), poca fibra y poca grasa. Un gel 15' antes de la salida.";
+  return "Desayuno 3 h antes con 2–3 g de hidratos por kilo, poca fibra y poca grasa. Un gel 15' antes de la salida.";
 }
 
 export function fuelNotes(input: { family: RaceFamily; beginner: boolean; highCarbs: boolean }): string[] {
@@ -64,7 +64,7 @@ export function fuelNotes(input: { family: RaceFamily; beginner: boolean; highCa
   if (input.family === 'sprint' || input.family === 'run_5k' || input.family === 'run_10k') {
     notes.push('Con agua basta; si hace calor, un bidón de bebida isotónica.');
   } else {
-    notes.push('Si hace calor, bebe hacia la parte alta del rango y añade sal.');
+    notes.push('Si hace calor, bebe algo más según tu sed, sin pasar de 700 ml por hora, y añade sal.');
   }
   return notes;
 }

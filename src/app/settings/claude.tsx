@@ -34,7 +34,7 @@ export default function ConnectClaudeScreen() {
           <Button label="Conectar otra cuenta" variant="secondary" fullWidth loading={claude.creating} onPress={() => void claude.create()} />
         </>
       ) : (
-        <ClaudeConnectPanel claude={claude} isDemo={isDemo} showOpenButton />
+        <ClaudeConnectPanel claude={claude} isDemo={isDemo} />
       )}
       {/* COROS athletes add COROS's own connector too (HRV, recovery, workouts on the watch). */}
       {brand === 'coros' ? <CorosClaudeCard /> : null}

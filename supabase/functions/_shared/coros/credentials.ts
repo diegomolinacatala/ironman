@@ -42,8 +42,8 @@ export interface CorosCredentialDeps extends CorosSyncDeps {
   fetch: FetchLike;
 }
 
-async function markState(
-  deps: CorosCredentialDeps,
+export async function markState(
+  deps: Pick<CorosCredentialDeps, 'credentials'>,
   c: CorosCredential,
   state: IntegrationStatus['state'],
   lastError: string | null,
@@ -56,6 +56,8 @@ async function markState(
 export interface SyncOptions {
   /** Days back to sync; default 28 for a connection that never synced, else 14. */
   days?: number;
+  /** Activity files to read (default MAX_PER_SYNC of garmin/analysis.ts). */
+  maxFiles?: number;
 }
 
 /**
@@ -63,11 +65,13 @@ export interface SyncOptions {
  * mean a concurrent sync (cron or user) spent the token first, so the stored bundle is re-read and used once
  * more before the connection is given up.
  */
-async function currentBundle(deps: CorosCredentialDeps, c: CorosCredential): Promise<CorosTokenBundle> {
+export async function currentBundle(deps: Pick<CorosCredentialDeps, 'credentials' | 'tokenSecret' | 'fetch' | 'now'>, c: CorosCredential): Promise<CorosTokenBundle> {
   const attempt = async (ciphertext: string): Promise<CorosTokenBundle> => {
     const stored = await decryptBundle(ciphertext, deps.tokenSecret, c.userId);
     const { bundle, refreshed } = await freshBundle(deps.fetch, stored, deps.now().getTime());
     if (refreshed) {
+      // Disconnected while COROS answered: saving would connect it again.
+      if (!(await deps.credentials.getCredential(c.userId))) throw new CorosApiError(401, 'COROS no está conectado.');
       await deps.credentials.saveCredential(c.userId, { ciphertext: await encryptBundle(bundle, deps.tokenSecret, c.userId), keyExpiresAt: null });
     }
     return bundle;
@@ -89,7 +93,7 @@ export async function syncWithCredential(deps: CorosCredentialDeps, c: CorosCred
   try {
     const bundle = await currentBundle(deps, c);
     const mcp = createCorosMcp({ resource: bundle.endpoints.resource, accessToken: bundle.accessToken, fetch: deps.fetch });
-    const result = await syncCorosUser(deps, mcp, { userId: c.userId, timezone: tz, days });
+    const result = await syncCorosUser(deps, mcp, { userId: c.userId, timezone: tz, days, maxFiles: options.maxFiles });
     return { ok: true, result, status: await markState(deps, c, 'connected', null, deps.now().toISOString()) };
   } catch (error) {
     if (error instanceof CorosApiError && (error.status === 401 || error.status === 403)) {

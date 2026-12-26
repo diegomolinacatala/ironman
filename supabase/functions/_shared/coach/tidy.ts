@@ -13,6 +13,7 @@
 import { resizedSteps, stepsTotal } from '../planning/domain/stepScale.ts';
 import type { Workout, WorkoutStep } from '../types.ts';
 import type { FlatChange } from './output.ts';
+import { exerciseOf } from './prescription.ts';
 
 const BASE_KEYS = ['op', 'workoutId', 'reason', 'date', 'startTime'] as const;
 const DURATION_TOLERANCE_MIN = 5;
@@ -110,6 +111,7 @@ const toFlatStep = (s: WorkoutStep): FlatStep => ({
   intensity: s.intensity ?? null,
   cue: s.cue ?? null,
   leg: s.leg ?? null,
+  ...exerciseOf(s),
 });
 
 const withoutPrescription = (change: FlatChange): FlatChange => ({ ...change, steps: null, objective: null, keys: null, success: null, planB: null });

@@ -47,7 +47,11 @@ const DEFAULT_LEAD_DAYS = 90;
  * `isFirstRace`: the athlete has no race yet, so this one is the season goal (A).
  * Afterwards a new race defaults to B.
  */
-export function initialRaceForm(race: Race | null, today: ISODate, isFirstRace = false): RaceFormState {
+/** Note of a race added before its day is published; it goes away with the day. */
+export const DATE_TO_CONFIRM = 'Fecha por confirmar';
+
+/** `preset`: a race of «Cerca de ti» about to be added. */
+export function initialRaceForm(race: Race | null, today: ISODate, isFirstRace = false, preset: Partial<RaceFormState> = {}): RaceFormState {
   if (!race) {
     return {
       name: '',
@@ -58,6 +62,7 @@ export function initialRaceForm(race: Race | null, today: ISODate, isFirstRace =
       goal: '',
       notes: '',
       prep: null,
+      ...preset,
     };
   }
   return {

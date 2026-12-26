@@ -100,6 +100,14 @@ function supersede(): void {
   reset?.();
 }
 
+/** The guided gym session takes the audio: whatever is being read stops. Resolves once it is free. */
+export function silenceSpeaker(): Promise<void> {
+  if (!resetOwner) return Promise.resolve();
+  currentUtterance += 1;
+  supersede();
+  return stopEverything().then(releaseSpeechPlayback);
+}
+
 export function useSpeaker(): Speaker {
   const repository = useContext(RepositoryContext);
   const synthesize: Synthesize | null = repository?.synthesizeSpeech ? (input) => repository.synthesizeSpeech!(input) : null;

@@ -33,17 +33,21 @@ export interface AvailabilityPlan {
   weekTargetMinutes: number | null;
 }
 
-const AUTO_HOW =
-  'Automática: el atleta no fija horas, día de descanso ni franjas y quiere entrenar lo máximo posible con cabeza. ' +
-  'Llena el tiempo libre de su calendario (busy) hasta weekTargetMinutes, respeta la rampa de carga y al menos un día de descanso o suave, ' +
+/** `days` = «Sobre ti» › días por semana: then the week fills those days instead of the calendar. */
+const autoHow = (days: number | null): string =>
+  (days
+    ? `Automática: el atleta no fija horas, día de descanso ni franjas, y quiere entrenar ${days} días a la semana como mucho. ` +
+      'Reparte weekTargetMinutes en esos días, separados cuando se pueda (dos sesiones el mismo día antes que abrir otro), respeta la rampa de carga '
+    : 'Automática: el atleta no fija horas, día de descanso ni franjas y quiere entrenar lo máximo posible con cabeza. ' +
+      'Llena el tiempo libre de su calendario (busy) hasta weekTargetMinutes, respeta la rampa de carga y al menos un día de descanso o suave, ') +
   'y pon hora a cada sesión en un hueco libre (mañana antes de lo ocupado o tarde después; las largas, por la mañana del finde).';
 
-function availabilityView(a: Availability, plan?: AvailabilityPlan): Record<string, unknown> {
+function availabilityView(a: Availability, days: number | null, plan?: AvailabilityPlan): Record<string, unknown> {
   const volume = plan ? { normalWeekHours: plan.normalWeekHours, weekTargetMinutes: plan.weekTargetMinutes } : {};
   if (a.mode !== 'manual') {
     return {
       mode: 'auto',
-      how: AUTO_HOW,
+      how: autoHow(days),
       ...volume,
       restDay: null,
       longSessionDays: dayNames(a.longSessionDays),
@@ -52,6 +56,7 @@ function availabilityView(a: Availability, plan?: AvailabilityPlan): Record<stri
   }
   return {
     mode: 'manual',
+    how: 'weeklyHoursTarget son las horas a la semana que puede entrenar como mucho: un máximo, no un objetivo.',
     ...volume,
     weeklyHoursTarget: a.weeklyHoursTarget,
     restDay: a.restDay == null ? null : WEEKDAYS_ES[a.restDay],
@@ -124,7 +129,7 @@ export function athleteView(p: Profile, raceDistance: RaceDistance | null, plan?
     thresholds: p.thresholds,
     zones: zonesView(p.thresholds, raceDistance),
     watchBrand: watchBrandOf(p),
-    availability: availabilityView(p.availability, plan),
+    availability: availabilityView(p.availability, p.athleteContext?.days ?? null, plan),
     trainingPrefs: trainingPrefsView(p.trainingPrefs),
     context: athleteContextView(p.athleteContext),
     coachNotes: p.coachNotes,

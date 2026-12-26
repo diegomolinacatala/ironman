@@ -15,6 +15,8 @@ const mockRouter = { push: jest.fn(), setParams: jest.fn(), back: jest.fn(), rep
 const mockPlan = jest.fn(async (_weekStart: string, _data: WeekData) => undefined);
 let mockData: WeekData;
 
+// Everything in sight: the phases of whoever has just signed up have their own test (guide/stage).
+jest.mock('@/features/guide/stage', () => ({ useInSight: () => () => true, useNewcomer: () => false }));
 jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;

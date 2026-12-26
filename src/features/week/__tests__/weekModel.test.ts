@@ -171,6 +171,7 @@ describe('weekPhaseOf (Plan → General override in the week view)', () => {
 
   test('only ?view=general leaves the week view', () => {
     expect(parsePlanView('general')).toBe('general');
+    expect(parsePlanView('meals')).toBe('meals');
     expect(parsePlanView(undefined)).toBe('week');
     expect(parsePlanView(['general'])).toBe('week');
   });

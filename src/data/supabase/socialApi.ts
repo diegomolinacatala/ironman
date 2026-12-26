@@ -1,9 +1,8 @@
 import type {
   DateRange,
   FeedActivity,
-  FeedItem,
-  Sticker,
   WeekStanding,
+  SharedStreak,
   Friend,
   FriendRace,
   JointComment,
@@ -21,10 +20,12 @@ import { RepositoryError, type Repository } from '../repository';
 import { assertFriendRange, assertJointDraft, assertReport } from '../demo/validation';
 import { run, runVoid, type SupabaseCtx } from './base';
 import { rowToPublicProfile } from './mappers';
-import { parseFeedActivity, rowToFeedItem, rowToFriend, rowToFriendWeekItem, rowToWeekStanding } from './mappersRpc';
+import { parseFeedActivity, parseSharedStreaks, rowToFriend, rowToFriendWeekItem, rowToWeekStanding } from './mappersRpc';
 import { asString } from './narrow';
 import { parseFriendRaces, parseJointComment, parseJointComments, parseJointSession, parseJointSessions } from './parsers';
-import type { FeedRpcRow, WeekStandingRpcRow, FriendRpcRow, FriendWeekRpcRow, PublicProfileRpcRow } from './rows';
+import type { WeekStandingRpcRow, FriendRpcRow, FriendWeekRpcRow, PublicProfileRpcRow } from './rows';
+
+type StreakMethod = 'listSharedStreaks' | 'proposeSharedStreak' | 'respondSharedStreak' | 'endSharedStreak';
 
 type SocialMethods = Pick<
   Repository,
@@ -47,11 +48,10 @@ type SocialMethods = Pick<
   | 'listJointComments'
   | 'addJointComment'
   | 'listFriendRaces'
-  | 'listFeed'
   | 'getFeedActivity'
   | 'setWorkoutScore'
-  | 'reactToFeedItem'
   | 'listWeekStandings'
+  | StreakMethod
 >;
 
 /**
@@ -260,21 +260,14 @@ function togetherApi(ctx: SupabaseCtx): TogetherMethods {
   };
 }
 
-function feedApi(ctx: SupabaseCtx): Pick<Repository, 'listFeed' | 'getFeedActivity' | 'setWorkoutScore' | 'reactToFeedItem' | 'listWeekStandings'> {
+function activityApi(ctx: SupabaseCtx): Pick<Repository, 'getFeedActivity' | 'setWorkoutScore' | 'listWeekStandings'> {
   const { client } = ctx;
   return {
-    async listFeed(limit = 30): Promise<FeedItem[]> {
-      const rows = await run<FeedRpcRow[] | null>('listFeed', client.rpc('list_feed', { p_limit: limit }));
-      return (rows ?? []).map(rowToFeedItem);
-    },
     async setWorkoutScore(id: UUID, score: number): Promise<void> {
       await runVoid('setWorkoutScore', client.rpc('set_workout_score', { p_workout_id: id, p_score: Math.round(score) }));
     },
     async getFeedActivity(feedItemId: UUID): Promise<FeedActivity | null> {
       return parseFeedActivity(await run<unknown>('getFeedActivity', client.rpc('get_feed_activity', { p_event_id: feedItemId })));
-    },
-    async reactToFeedItem(feedItemId: UUID, sticker: Sticker | null): Promise<void> {
-      await runVoid('reactToFeedItem', client.rpc('react_to_event', { p_event_id: feedItemId, p_sticker: sticker }));
     },
     async listWeekStandings(weekStart: ISODate, weeks = 1): Promise<WeekStanding[]> {
       const rows = await run<WeekStandingRpcRow[] | null>('listWeekStandings', client.rpc('week_standings', { p_week_start: weekStart, p_weeks: weeks }));
@@ -283,6 +276,23 @@ function feedApi(ctx: SupabaseCtx): Pick<Repository, 'listFeed' | 'getFeedActivi
   };
 }
 
+function streakApi({ client }: SupabaseCtx): Pick<Repository, StreakMethod> {
+  return {
+    async listSharedStreaks(): Promise<SharedStreak[]> {
+      return parseSharedStreaks(await run<unknown>('listSharedStreaks', client.rpc('list_shared_streaks')));
+    },
+    async proposeSharedStreak(friendId: UUID): Promise<void> {
+      await runVoid('proposeSharedStreak', client.rpc('propose_shared_streak', { p_friend: friendId }));
+    },
+    async respondSharedStreak(id: UUID, accept: boolean): Promise<void> {
+      await runVoid('respondSharedStreak', client.rpc('respond_shared_streak', { p_id: id, p_accept: accept }));
+    },
+    async endSharedStreak(id: UUID): Promise<void> {
+      await runVoid('endSharedStreak', client.rpc('end_shared_streak', { p_id: id }));
+    },
+  };
+}
+
 export function socialApi(ctx: SupabaseCtx): SocialMethods {
-  return { ...friendsApi(ctx), ...jointApi(ctx), ...togetherApi(ctx), ...feedApi(ctx) };
+  return { ...friendsApi(ctx), ...jointApi(ctx), ...togetherApi(ctx), ...activityApi(ctx), ...streakApi(ctx) };
 }

@@ -23,7 +23,7 @@ function Step({ entry, place, isMe, shown }: { entry: LeagueEntry; place: 0 | 1 
       <FadeInView swapKey={shown ? 'shown' : 'hidden'} style={styles.person}>
         {shown ? (
           <>
-            <Avatar name={entry.profile.displayName || entry.profile.username} size={place === 0 ? 64 : 52} />
+            <Avatar name={entry.profile.displayName || entry.profile.username} photo={entry.profile.avatarUrl} size={place === 0 ? 64 : 52} />
             <Text variant="bodyStrong" numberOfLines={1}>
               {name}
             </Text>

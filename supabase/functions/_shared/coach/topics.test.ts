@@ -17,6 +17,11 @@ test('health words bring the health rules (pain, illness, exams, pádel, trips)'
   }
 });
 
+test('food data only travels with questions about eating', () => {
+  for (const q of ['¿Qué como antes de la tirada larga?', '¿Qué ceno hoy?', '¿Cómo voy de proteína?', '¿Cuánto desayuno mañana?', 'Dame una receta con pollo', '¿Cuánto como antes de la tirada?', '¿Qué tomo después de entrenar?', 'Ideas de cenas', '¿Me tomo un batido de cacahuete?', '¿Qué meriendo?']) assert.ok(topicsOf(q, ctx).has('food'), q);
+  for (const q of ['¿Cómo voy?', '¿Como llego a la carrera?', 'Dime cómo hago las series']) assert.ok(!topicsOf(q, ctx).has('food'), q);
+});
+
 test('weather, season, nutrition and status are detected', () => {
   assert.ok(topicsOf('¿Cuándo salgo a correr esta semana?', ctx).has('weather'));
   assert.ok(topicsOf('Planifica las próximas semanas hasta la carrera', ctx).has('season'));

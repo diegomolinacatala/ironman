@@ -4,7 +4,7 @@ import { createLogger, silentLogger } from '../log.ts';
 import { fixedNow, NOW } from '../testing/fakes.ts';
 import { generateTestP8 } from '../testing/p8.ts';
 import type { UUID } from '../types.ts';
-import { APNS_PRODUCTION_HOST, createApnsSender, DEFAULT_APNS_TOPIC } from './apns.ts';
+import { APNS_PRODUCTION_HOST, apnsPayload, createApnsSender, DEFAULT_APNS_TOPIC } from './apns.ts';
 import type { ApnsMessage, ApnsResult } from './apns.ts';
 import { dispatchPending, foldDeliveries, mapBounded, NOT_CONFIGURED_ERROR, toApnsMessage } from './dispatch.ts';
 import type { DeviceToken, PendingNotification, PushOutcome, PushSender, PushStore } from './dispatch.ts';
@@ -87,6 +87,14 @@ test('toApnsMessage carries the deep-link data, the type as thread and the id as
     collapseId: 'n1',
     data: { url: '/joint/1', notificationId: 'n1', type: 'joint_invite' },
   });
+});
+
+test('a race notice that asks something carries the Sí/No buttons; one that only tells does not', () => {
+  const race = (data: Record<string, unknown>) => ({ ...notification('n1', 'u1'), type: 'race_open', data }) as PendingNotification;
+  const asking = toApnsMessage(race({ url: '/races/near/10k', question: 'openings' }), TOKEN_A);
+  assert.equal(asking.category, 'race_open');
+  assert.equal((apnsPayload(asking).aps as { category?: string }).category, 'race_open');
+  assert.equal('category' in (apnsPayload(toApnsMessage(race({ url: '/races/near/10k' }), TOKEN_A)).aps as object), false);
 });
 
 test('dispatch sends to every iOS device, records outcomes and deletes dead tokens', async () => {

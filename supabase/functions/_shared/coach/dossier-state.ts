@@ -9,8 +9,10 @@ import type { MetricTrend, ProposalView, Trends } from '../planning/trends.ts';
 import { fields, figure, isRecord, minutesText, outOf5, signed, unit } from './dossier-format.ts';
 import type { FieldSpec } from './dossier-format.ts';
 import { runCapText } from './run-cap.ts';
+import { sportLabel } from '../planning/labels.ts';
 import { addDays } from '../dates.ts';
 import type { ISODate, Workout } from '../types.ts';
+import { DIET_LABEL } from '../planning/domain/nutritionTargets.ts';
 
 const CHECKIN_FIELDS: readonly FieldSpec[] = [
   { key: 'sleepQuality', label: 'calidad de sueño', show: outOf5 },
@@ -132,6 +134,17 @@ export function loadHistorySection(context: PlanningContext): string {
   return `SEMANAS ANTERIORES:\n${rows.join('\n')}`;
 }
 
+/** What the athlete has set for the days ahead («Sitios y tiempo», «Máximo por día»); empty without limits. */
+export function dayLimitsSection(context: PlanningContext): string {
+  const rows = (context.dayLimits ?? []).map((l) => {
+    const place = l.noSports ? `está en ${l.city ?? 'otra ciudad'}: no puede hacer ${l.noSports.map((s) => sportLabel(s).toLowerCase()).join(', ')}` : '';
+    const max = l.maxMinutes === undefined ? '' : `máximo ${minutesText(l.maxMinutes)} en total`;
+    const trainer = l.onlyTrainer ? `en ${l.city ?? 'esa ciudad'} solo tiene rodillo` : '';
+    return `  ${dayLabel(l.date)}: ${[place, trainer, max].filter(Boolean).join(' · ')}`;
+  });
+  return rows.length > 0 ? `LÍMITES POR DÍA (respétalos):\n${rows.join('\n')}` : '';
+}
+
 export function lifeEventsSection(context: PlanningContext): string {
   const rows = context.lifeEvents.filter(isRecord).map((e) => {
     const until = e.endDate && e.endDate !== e.startDate ? `–${String(e.endDate)}` : '';
@@ -157,7 +170,32 @@ export function proposalsSection(proposals: readonly ProposalView[]): string {
   return `PROPUESTAS RECIENTES:\n${rows.join('\n')}`;
 }
 
+const rangeText = ({ min, max }: { min: number; max: number }): string => `${min}-${max}`;
+
+/** Diet and allergies alone, in every dossier; nothing when there is nothing to respect. */
+export function dietSection({ food }: PlanningContext): string {
+  if (!food || (food.allergies.length === 0 && food.diet === DIET_LABEL.omnivore)) return '';
+  return `SI HABLÁIS DE COMIDA: dieta ${food.diet}; ALERGIAS E INTOLERANCIAS (nunca recomiendes nada que las lleve): ${food.allergies.join(', ') || 'ninguna indicada'}`;
+}
+
 export function nutritionSection(context: PlanningContext): string {
-  const rows = (context.nutrition ?? []).slice(-8).map((n) => `  ${String(n.date)} ${String(n.meal)}: ${String(n.description)}${n.kcal ? ` · ${String(n.kcal)} kcal` : ''}`);
-  return rows.length > 0 ? `NUTRICIÓN RECIENTE:\n${rows.join('\n')}` : '';
+  const meals = (context.nutrition ?? []).slice(-8).map((n) => {
+    const figures = [n.kcal ? `${String(n.kcal)} kcal` : '', n.carbsG ? `${String(n.carbsG)} g de hidratos` : '', n.proteinG ? `${String(n.proteinG)} g de proteína` : ''];
+    return `  ${String(n.date)} ${String(n.meal)}: ${[String(n.description), ...figures].filter(Boolean).join(' · ')}`;
+  });
+  const { food } = context;
+  const blocks: string[] = [];
+  if (food) {
+    const rows = [
+      `  Dieta: ${food.diet}`,
+      `  ALERGIAS E INTOLERANCIAS (nunca recomiendes nada que las lleve): ${food.allergies.join(', ') || 'ninguna indicada'}`,
+      ...(food.dislikes.length > 0 ? [`  No le gusta: ${food.dislikes.join(', ')}`] : []),
+      ...food.targets
+        .slice(0, 2)
+        .map((t) => `  Objetivo del ${t.date} (${t.level}): ${rangeText(t.carbsG)} g de hidratos, ${rangeText(t.proteinG)} g de proteína, ${rangeText(t.kcal)} kcal en todo el día`),
+    ];
+    blocks.push(`SU ALIMENTACIÓN:\n${rows.join('\n')}`);
+  }
+  if (meals.length > 0) blocks.push(`COMIDAS APUNTADAS (puede faltar alguna):\n${meals.join('\n')}`);
+  return blocks.join('\n');
 }

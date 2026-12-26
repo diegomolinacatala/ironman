@@ -3,7 +3,7 @@
  * The package's own mock loads the native worklets runtime, which crashes under jest-expo,
  * so tests get plain views: entrances render immediately and loops stay still.
  */
-import { ScrollView, Text, View } from 'react-native';
+import { FlatList, ScrollView, Text, View } from 'react-native';
 
 interface LayoutAnimationMock {
   delay: () => LayoutAnimationMock;
@@ -21,7 +21,7 @@ const layoutAnimation: LayoutAnimationMock = {
 
 const identity = <T,>(component: T): T => component;
 
-const Animated = { View, Text, ScrollView, createAnimatedComponent: identity };
+const Animated = { View, Text, ScrollView, FlatList, createAnimatedComponent: identity };
 
 export default Animated;
 export const createAnimatedComponent = identity;

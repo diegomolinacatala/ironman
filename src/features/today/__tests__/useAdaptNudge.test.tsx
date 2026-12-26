@@ -24,6 +24,7 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/lib/storage', () => ({ readJson: async () => null, writeJson: async () => undefined }));
 jest.mock('../adaptNudge', () => ({
   MISSED_LOOKBACK_DAYS: 7,
+  RETURN_LOOKBACK_DAYS: 21,
   adaptNudge: (input: { dismissed: string[] }) => (input.dismissed.includes(NUDGE.key) ? null : NUDGE),
 }));
 jest.mock('@/domain/replanner', () => ({ replanMissed: () => mockReplan(), replanForReadiness: () => mockReplan() }));

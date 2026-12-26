@@ -53,3 +53,8 @@ credentials.json
 
 # Temporary AI worker secret (docs/SETUP.md §1.10)
 ai_secret.tmp
+
+# Garmin watch face: compiled files and the server address (scripts/garmin/build-face.mjs)
+garmin/face/bin/
+garmin/face/source/Server.mc
+*.der

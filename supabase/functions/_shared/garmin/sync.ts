@@ -7,8 +7,8 @@
  * Health → app) are skipped so load and totals are not counted twice. A
  * session the athlete marked done by hand gets the activity's numbers instead
  * (heart rate, load, distance…), keeping their RPE, sensaciones and notes.
- * Then the newest bike and run sessions get the metrics of their FIT file
- * (analysis.ts: NP, IF, power curve, decoupling, HR drift).
+ * Then the newest sessions without them get what their FIT file says (analysis.ts:
+ * heart rate, pace, power… along the session, route, laps, NP, IF, decoupling).
  */
 import { addDays, todayIn } from '../dates.ts';
 import type { Logger } from '../log.ts';
@@ -19,7 +19,7 @@ import { intensityFromEffort } from '../planning/load.ts';
 import { findCompletedLookalikes, matchActivity } from '../planning/match.ts';
 import type { CompletedWorkoutInsert, MetricsUpsert, PlanningStore } from '../planning/store.ts';
 import type { CompletedData, SyncResult, UUID, Workout } from '../types.ts';
-import { analyzeGarminActivities } from './analysis.ts';
+import { analyzeGarminActivities, BACKLOG_DAYS } from './analysis.ts';
 import { GarminApiError } from './api.ts';
 import type { GarminApi, GarminToken } from './api.ts';
 import { mergeDayParts, parseActivities, parseBodyBattery, parseDailySummaries, parseHrv, parseSleepSummaries } from './parse.ts';
@@ -45,7 +45,8 @@ export interface GarminSyncDeps {
 export interface ImportPlan {
   completions: { workoutId: UUID; completed: CompletedData }[];
   /** Sessions marked done by hand that take the activity's numbers (RPE, feel and notes kept). */
-  enrichments: { workoutId: UUID; completed: CompletedData }[];
+  /** `replaces`: the Apple Salud copy the session was linked to. */
+  enrichments: { workoutId: UUID; completed: CompletedData; replaces?: string }[];
   inserts: CompletedWorkoutInsert[];
   skipped: number;
 }
@@ -89,8 +90,17 @@ export function planActivityImport(activities: readonly GarminActivity[], workou
     known.add(`garmin:${a.id}`);
     const completed = completedFor(a, nowIso);
     const lookalike = findCompletedLookalikes(a, current, { garminId: a.id });
-    if (lookalike.linked) {
-      plan.skipped += 1;
+    const { linked } = lookalike;
+    if (linked) {
+      const copy = linked.completed;
+      if (copy?.source !== 'healthkit' || !copy.externalId || used.has(linked.id)) {
+        plan.skipped += 1;
+        continue;
+      }
+      // Apple Salud came first with a copy that has no pace, power nor route: the watch's own takes its place.
+      used.add(linked.id);
+      const { streamsAt: _streamsAt, ...athlete } = copy;
+      plan.enrichments.push({ workoutId: linked.id, completed: enrichManualCompletion(athlete, completed), replaces: copy.externalId });
       continue;
     }
     if (lookalike.manual) {
@@ -188,7 +198,7 @@ async function applyImport(deps: GarminSyncDeps, userId: UUID, plan: ImportPlan)
     if (await tryRow(deps, failures, 'complete', () => deps.store.completeWorkout(userId, c.workoutId, c.completed))) counts.completed += 1;
   }
   for (const e of plan.enrichments) {
-    if (await tryRow(deps, failures, 'enrich', () => deps.store.enrichCompletedWorkout(userId, e.workoutId, e.completed))) counts.enriched += 1;
+    if (await tryRow(deps, failures, 'enrich', () => deps.store.enrichCompletedWorkout(userId, e.workoutId, e.completed, e.replaces)) && !e.replaces) counts.enriched += 1;
   }
   for (const row of plan.inserts) {
     if (await tryRow(deps, failures, 'insert', () => deps.store.insertCompletedWorkout(userId, row))) counts.inserted += 1;
@@ -211,8 +221,9 @@ export interface SyncUserInput {
   timezone: string;
   /** Days back from today, inclusive (default SYNC_DAYS, max 28). */
   days?: number;
-  /** Download the newest activity files for their per-second metrics (default true). */
+  /** Download the newest activity files (default true). */
   analyze?: boolean;
+  maxFiles?: number;
 }
 
 /** Syncs one user. Throws GarminApiError(401) when the key is no longer valid. */
@@ -238,8 +249,7 @@ export async function syncGarminUser(deps: GarminSyncDeps, input: SyncUserInput)
   const activities = parseActivities(data.activities, input.timezone).filter((a) => a.date >= from && a.date <= to);
   const workouts = await deps.store.listWorkouts(input.userId, from, to);
   const counts = await applyImport(deps, input.userId, planActivityImport(activities, workouts, nowIso));
-  // Per-second metrics from the activity files (NP, IF, power curve, decoupling, HR drift).
-  if (input.analyze !== false) await analyzeNewest(deps, input.userId, token, from, to, nowIso);
+  if (input.analyze !== false) await analyzeNewest(deps, input, token, addDays(to, -BACKLOG_DAYS), to, nowIso);
   return {
     metricsDays,
     activitiesImported: counts.inserted,
@@ -248,7 +258,7 @@ export async function syncGarminUser(deps: GarminSyncDeps, input: SyncUserInput)
   };
 }
 
-async function analyzeNewest(deps: GarminSyncDeps, userId: UUID, token: GarminToken, from: string, to: string, nowIso: string): Promise<void> {
+async function analyzeNewest(deps: GarminSyncDeps, { userId, maxFiles }: SyncUserInput, token: GarminToken, from: string, to: string, nowIso: string): Promise<void> {
   const [afterImport, profile] = await Promise.all([deps.store.listWorkouts(userId, from, to), deps.store.getProfile(userId).catch(() => null)]);
-  await analyzeGarminActivities(deps, { userId, token, workouts: afterImport, ftpW: profile?.thresholds?.ftpW, nowIso });
+  await analyzeGarminActivities(deps, { userId, token, workouts: afterImport, thresholds: profile?.thresholds, nowIso, limit: maxFiles });
 }

@@ -6,7 +6,7 @@
  */
 import type { ISODate, Race, WeekPlan } from '../types.ts';
 import { buildSeason } from './domain/season.ts';
-import type { SeasonOverview, SeasonWeek, SeasonWeekKind } from './domain/season.ts';
+import type { AutoVolume, SeasonOverview, SeasonWeek, SeasonWeekKind } from './domain/season.ts';
 import { athleteLevel } from './phase.ts';
 
 export interface SeasonRow {
@@ -39,6 +39,8 @@ export interface SeasonInputs {
   level?: string | null;
   /** Manual weekly hours; null = automatic availability (level × race distance). */
   weeklyHoursTarget: number | null;
+  /** The athlete's days a week and aim, on automatic hours. */
+  autoVolume?: AutoVolume;
   weekPlans: readonly WeekPlan[];
   /** Weeks without a target race (default 8). */
   horizonWeeks?: number;
@@ -53,6 +55,7 @@ export function seasonOf(input: SeasonInputs): SeasonOverview {
     races: input.races,
     level: athleteLevel(input.level),
     weeklyHoursTarget: input.weeklyHoursTarget === null ? null : input.weeklyHoursTarget > 0 ? input.weeklyHoursTarget : 0,
+    autoVolume: input.autoVolume,
     weekPlans: input.weekPlans,
     horizonWeeks: input.horizonWeeks,
     recentWeeklyMinutes: input.recentWeeklyMinutes,

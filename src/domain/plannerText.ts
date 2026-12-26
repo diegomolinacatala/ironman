@@ -26,7 +26,7 @@ export function reasonFor(spec: SessionSpec, info: PhaseInfo, shortened: boolean
       base = 'Brick para acostumbrar las piernas a correr después de la bici';
       break;
     case 'BK_LONG':
-      base = 'Bici larga en tu día largo para construir resistencia aeróbica';
+      base = 'Bici larga para construir resistencia aeróbica';
       break;
     case 'RN_LONG':
       base = runCapped
@@ -102,12 +102,18 @@ export interface SummaryInput {
   restMovedForRace?: boolean;
   /** L05 easy day (≤ 60') when there is no full rest day. */
   easyDay?: Weekday | null;
+  /** «Sobre ti» › días por semana: every date with a session, named instead of the rest day. */
+  trainingDates?: readonly string[];
   existingCount: number;
   warnings: readonly string[];
   notes: readonly string[];
 }
 
 function restSentence(input: SummaryInput): string | null {
+  if (input.trainingDates?.length) {
+    const days = [...new Set(input.trainingDates)].sort().map(dayName);
+    return `Entrenas ${days.length > 1 ? `${days.slice(0, -1).join(', ')} y ` : ''}${days[days.length - 1]}. El resto, descanso.`;
+  }
   if (input.restDay !== null) {
     const day = weekdayLabel(input.restDay);
     return input.restMovedForRace ? `${day} de descanso: lo cambio de día porque te toca competir.` : `${day} de descanso.`;
@@ -131,7 +137,7 @@ export function summaryFor(input: SummaryInput): string {
   const sessions = placed.filter((p) => specClass(p.spec) !== 'RACE');
   if (sessions.length > 0) {
     const minutes = sessions.reduce((s, p) => s + p.spec.durationMin, 0);
-    sentences.push(`Te propongo ${formatDuration(minutes)} en ${sessions.length} sesiones: ${countsText(sessions)}.`);
+    sentences.push(`Te propongo ${formatDuration(minutes)} en ${sessions.length} ${sessions.length === 1 ? 'sesión' : 'sesiones'}: ${countsText(sessions)}.`);
   } else {
     sentences.push(input.dropped.length === 0 ? 'No hace falta añadir nada más a esta semana.' : 'No he encontrado hueco libre para añadir sesiones esta semana.');
   }

@@ -7,7 +7,7 @@
  * never lost.
  */
 import { checkPlan } from '../planning/week-check.ts';
-import type { PlanCheck } from '../planning/week-check.ts';
+import type { PlanCheck, PlanWarningCode } from '../planning/week-check.ts';
 import { CoachAiError } from './ports.ts';
 import type { ClaudeResponse } from './ports.ts';
 import { parseCoachOutput } from './output.ts';
@@ -79,9 +79,15 @@ function changeProblems(output: CoachOutput, validated: Validated, prep: Prepare
   return [];
 }
 
+/** Too many training days: what to do, unless those days are what the athlete has asked for. */
+const DAYS_HINT = 'Pon esas sesiones en un día que ya entrena o quita la menos importante, salvo que te haya pedido él esos días.';
+
 /** The fixes the week check asks for; a run cap that is broken also says how much run each change can keep. */
 function weekProblems(check: PlanCheck | null, validated: Validated, prep: Prepared): Problem[] {
-  const fixes = (check?.warnings ?? []).filter((w) => w.severity === 'fix').map((w) => (w.code === 'run_cap' && check ? [w.text, runCapHint(validated.changes, prep.workouts, prep.context, check.after)].filter(Boolean).join(' ') : w.text));
+  if (!check) return [];
+  const hintFor = (code: PlanWarningCode): string =>
+    code === 'run_cap' ? runCapHint(validated.changes, prep.workouts, prep.context, check.after) : code === 'too_many_days' ? DAYS_HINT : '';
+  const fixes = check.warnings.filter((w) => w.severity === 'fix').map((w) => [w.text, hintFor(w.code)].filter(Boolean).join(' '));
   return fixes.length > 0 ? withProblem('check', fixes) : [];
 }
 

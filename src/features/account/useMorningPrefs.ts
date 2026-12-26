@@ -68,7 +68,8 @@ export function useMorningPrefs(profile: Profile): MorningPrefsState {
     inFlight.current += 1;
     queue.current = queue.current.then(async () => {
       try {
-        await update.mutateAsync({ notificationPrefs: { ...profileRef.current.notificationPrefs, ...wanted.current } });
+        // Without raceOpenings the server keeps its own: a «No» from a notice is not undone from a stale copy.
+        await update.mutateAsync({ notificationPrefs: { ...profileRef.current.notificationPrefs, ...wanted.current, raceOpenings: undefined } });
         haptics.success();
       } catch (err) {
         logger.warn('tú: morning report save failed', err);

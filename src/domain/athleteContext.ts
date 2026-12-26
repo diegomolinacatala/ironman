@@ -1,10 +1,11 @@
 /**
  * «Tu contexto» (`profiles.athlete_context`): what the coach knows about the
- * athlete beyond the numbers — background and goal per sport, studies/work and
+ * athlete beyond the numbers — what they use the app for, how much they want to improve and how many days a
+ * week they train, background and goal per sport, studies/work and
  * their load, periods with less time (exams, work peaks), meal and sleep times
  * and the preferred time of day to train. Everything is optional.
  *
- * The rules planner reads the hints below (sport focus, the volume factor of a
+ * The rules planner reads the hints below (days and hours of the week, sport focus, the volume factor of a
  * heavy life, the waking day, meals, the preferred time) and the coach, the
  * briefing and Claude (get_planning_context) read the summary.
  *
@@ -13,6 +14,7 @@
  */
 import { isISODate } from './dates';
 import type {
+  AppPurpose,
   AthleteContext,
   ContextHabits,
   ContextPeriod,
@@ -26,9 +28,11 @@ import type {
   WorkSchedule,
 } from './types';
 
+export const PURPOSES = ['race', 'improve', 'fitness', 'comeback', 'cross_training', 'friends'] as const satisfies readonly AppPurpose[];
 export const CONTEXT_SPORTS = ['swim', 'bike', 'run'] as const satisfies readonly ContextSport[];
 export const SPORT_BACKGROUNDS = ['new', 'some', 'years', 'lifelong'] as const satisfies readonly SportBackground[];
 export const SPORT_GOALS = ['maintain', 'improve', 'improve_lot'] as const satisfies readonly SportGoal[];
+export const TRAINING_DAYS = [2, 3, 4, 5, 6] as const;
 export const OCCUPATIONS = ['study', 'work', 'both', 'none'] as const satisfies readonly Occupation[];
 export const LIFE_LOADS = ['light', 'medium', 'high'] as const satisfies readonly LifeLoad[];
 export const WORK_SCHEDULES = ['morning', 'afternoon', 'full_day', 'shifts', 'flexible'] as const satisfies readonly WorkSchedule[];
@@ -41,6 +45,15 @@ export const CONTEXT_MAX_NOTES = 5;
 export const CONTEXT_MAX_PERIODS = 8;
 export const CONTEXT_PERIOD_LABEL_MAX = 60;
 export const CONTEXT_MAX_ANSWERED = 40;
+
+export const PURPOSE_LABEL: Readonly<Record<AppPurpose, string>> = {
+  race: 'Preparar una carrera',
+  improve: 'Mejorar mi nivel',
+  fitness: 'Ponerme en forma',
+  comeback: 'Volver tras una lesión o un parón',
+  cross_training: 'Complementar otro deporte',
+  friends: 'Entrenar con amigos',
+};
 
 export const SPORT_BACKGROUND_LABEL: Readonly<Record<SportBackground, string>> = {
   new: 'Empiezo ahora',
@@ -94,6 +107,9 @@ export const EMPTY_HABITS: ContextHabits = {
 };
 
 export const EMPTY_ATHLETE_CONTEXT: AthleteContext = {
+  purpose: null,
+  aim: null,
+  days: null,
   sports: {},
   limitations: null,
   previousRaces: null,
@@ -105,7 +121,6 @@ export const EMPTY_ATHLETE_CONTEXT: AthleteContext = {
   notes: [],
   answered: [],
   completedAt: null,
-  promptDismissed: false,
 };
 
 // ---------------------------------------------------------------------------
@@ -184,6 +199,9 @@ export function parseAthleteContext(raw: unknown): AthleteContext | null {
   }
   const periods = Array.isArray(raw.periods) ? raw.periods.map(period).filter((p): p is ContextPeriod => p !== null) : [];
   return {
+    purpose: oneOf(raw.purpose, PURPOSES),
+    aim: oneOf(raw.aim, SPORT_GOALS),
+    days: TRAINING_DAYS.find((d) => d === raw.days) ?? null,
     sports,
     limitations: text(raw.limitations, CONTEXT_TEXT_MAX),
     previousRaces: text(raw.previousRaces, CONTEXT_TEXT_MAX),
@@ -195,7 +213,6 @@ export function parseAthleteContext(raw: unknown): AthleteContext | null {
     notes: strings(raw.notes, CONTEXT_MAX_NOTES, CONTEXT_NOTE_MAX),
     answered: strings(raw.answered, CONTEXT_MAX_ANSWERED, 40),
     completedAt: typeof raw.completedAt === 'string' && raw.completedAt.length <= 40 ? raw.completedAt : null,
-    promptDismissed: raw.promptDismissed === true,
   };
 }
 
@@ -204,6 +221,9 @@ export function hasAthleteContext(ctx: AthleteContext | null | undefined): boole
   if (!ctx) return false;
   const h = ctx.habits;
   return (
+    ctx.purpose !== null ||
+    ctx.aim !== null ||
+    ctx.days !== null ||
     Object.keys(ctx.sports).length > 0 ||
     ctx.limitations !== null ||
     ctx.previousRaces !== null ||
@@ -217,6 +237,23 @@ export function hasAthleteContext(ctx: AthleteContext | null | undefined): boole
 // ---------------------------------------------------------------------------
 // Planner hints
 // ---------------------------------------------------------------------------
+
+/** Days an automatic week trains (one of rest): fewer days get their part of its hours. */
+const AUTO_TRAINING_DAYS = 6;
+/** Part of the automatic hours by how much the athlete wants to improve: all of them only to improve a lot. [H] */
+const AIM_SHARE: Readonly<Record<SportGoal, number>> = { maintain: 0.8, improve: 0.9, improve_lot: 1 };
+/** With few days a week there is rest enough: a descarga keeps 45' for each of the first three. [H] */
+const MIN_DAY_MINUTES = 45;
+const MIN_DAYS = 3;
+
+/** What the days and the aim of this athlete do to the automatic hours (`AutoVolume`, season.ts); nothing until told. */
+export function autoVolume(ctx: AthleteContext | null | undefined): { share: number; minMinutes: number } {
+  const days = ctx?.days ?? null;
+  return {
+    share: ((days ?? AUTO_TRAINING_DAYS) / AUTO_TRAINING_DAYS) * (ctx?.aim ? AIM_SHARE[ctx.aim] : 1),
+    minMinutes: days ? Math.min(days, MIN_DAYS) * MIN_DAY_MINUTES : 0,
+  };
+}
 
 /**
  * Where the week's time goes for a sport: 'less' = keep it (someone who has
@@ -331,6 +368,15 @@ export function preferredTrainingTime(ctx: AthleteContext | null | undefined): E
 // Words (plan note, coach, briefing)
 // ---------------------------------------------------------------------------
 
+const PURPOSE_WORDS: Readonly<Record<AppPurpose, string>> = {
+  race: 'preparar una carrera',
+  improve: 'mejorar su nivel',
+  fitness: 'ponerse en forma',
+  comeback: 'volver tras una lesión o un parón',
+  cross_training: 'complementar otro deporte',
+  friends: 'entrenar con amigos',
+};
+
 const FOCUS_WORDS: Readonly<Record<SportFocus, string>> = { less: 'para mantener', more: 'para mejorar' };
 
 const OCCUPATION_WORDS: Readonly<Record<Occupation, string>> = {
@@ -423,14 +469,17 @@ function habitsLine(h: ContextHabits): string[] {
 }
 
 /**
- * One compact line for the coach, the briefing and Claude: «natación: desde
- * pequeño, quiere mantener · estudia y trabaja (carga alta, de mañana) ·
+ * One compact line for the coach, the briefing and Claude: «usa la app para
+ * ponerse en forma · quiere mejorar un poco · entrena 3 días a la semana como mucho ·
+ * natación: desde pequeño, quiere mantener · estudia y trabaja (carga alta, de mañana) ·
  * exámenes 12-30 ene · come 14:00, cena 21:30 · prefiere entrenar por la
  * mañana · lesiones: rodilla derecha». null when nothing is known.
  */
 export function athleteContextSummary(ctx: AthleteContext | null | undefined, today?: string): string | null {
   if (!ctx || !hasAthleteContext(ctx)) return null;
-  const parts: string[] = [];
+  const parts: string[] = ctx.purpose ? [`usa la app para ${PURPOSE_WORDS[ctx.purpose]}`] : [];
+  if (ctx.aim) parts.push(`quiere ${GOAL_WORDS[ctx.aim]}`);
+  if (ctx.days) parts.push(`entrena ${ctx.days} días a la semana como mucho`);
   for (const sport of CONTEXT_SPORTS) {
     const s = ctx.sports[sport];
     if (s) parts.push(sportLine(sport, s));

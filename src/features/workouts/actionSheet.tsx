@@ -23,7 +23,7 @@ export interface ActionSheetConfig {
  * and web (where Alert cannot render more than a couple of buttons).
  * Render `element` somewhere in the screen tree.
  */
-export function useActionSheet(): { open: (config: ActionSheetConfig) => void; element: ReactNode } {
+export function useActionSheet(): { open: (config: ActionSheetConfig) => void; element: ReactNode; visible: boolean } {
   const { colors, isDark } = useTheme();
   const sheet = useSheetTarget<ActionSheetConfig>();
   const config = sheet.value;
@@ -72,7 +72,7 @@ export function useActionSheet(): { open: (config: ActionSheetConfig) => void; e
       </View>
     </SheetModal>
   );
-  return { open, element };
+  return { open, element, visible: sheet.visible };
 }
 
 function ActionRow({ action, onSelect }: { action: SheetAction; onSelect: () => void }) {

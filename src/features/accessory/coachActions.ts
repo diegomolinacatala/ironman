@@ -5,7 +5,7 @@ import { haptics } from '@/ui';
 export const TALK_ROUTE = '/talk';
 export const MEAL_CAMERA_ROUTE = '/meal?source=camera';
 
-/** Mic: «Habla con tu coach» → full-screen voice coach. */
+/** The floating coach → the chat. */
 export function openTalk(): void {
   haptics.impact();
   router.push(TALK_ROUTE);

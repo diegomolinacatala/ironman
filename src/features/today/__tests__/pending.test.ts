@@ -9,23 +9,22 @@ function proposal(id: string, createdAt: string): PlanProposal {
   return { id, userId: ME, kind: 'replan', source: 'rules', weekStart: '2026-10-19', summary: id, changes: [], status: 'pending', model: null, createdAt };
 }
 
-const EMPTY: PendingInput = { invites: [], proposals: [], relief: false, adapt: false, question: null, context: false };
+const EMPTY: PendingInput = { invites: [], proposals: [], relief: false, adapt: false, question: null };
 
 describe('rankPending', () => {
   test('returns nothing when nothing waits', () => {
     expect(rankPending(EMPTY)).toEqual([]);
   });
 
-  test('orders invite, proposal, relief, adapt, question and context', () => {
+  test('orders invite, proposal, relief, adapt and question', () => {
     const items = rankPending({
       invites: [makeSession()],
       proposals: [proposal('p1', '2026-10-24T10:00:00.000Z')],
       relief: true,
       adapt: true,
       question: 'sunday',
-      context: true,
     });
-    expect(items.map((i) => i.kind)).toEqual(['invite', 'proposal', 'relief', 'adapt', 'question', 'context']);
+    expect(items.map((i) => i.kind)).toEqual(['invite', 'proposal', 'relief', 'adapt', 'question']);
   });
 
   test('an injury follow-up comes right after what waits for an answer', () => {

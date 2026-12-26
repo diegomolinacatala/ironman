@@ -17,7 +17,8 @@
  * so the rolling windows are in seconds on every watch, not only on the
  * trainer. Pure.
  */
-import type { ActivitySample } from './fit.ts';
+import { resample } from '../planning/domain/activityStreams.ts';
+import type { ActivitySample, ActivitySecond as Second } from '../planning/domain/activityStreams.ts';
 
 export type AnalysedSport = 'run' | 'bike';
 
@@ -32,42 +33,11 @@ export interface StreamMetrics {
   hrDriftBpm?: number;
 }
 
-const MAX_GAP_S = 5;
 const WARMUP_S = 600;
 /** Moving seconds after the warm-up needed for decoupling and drift (camino-703: > 600 samples). */
 const MIN_STEADY_S = 600;
 const MIN_RUN_SPEED = 1.2;
 const MIN_BIKE_POWER = 30;
-
-interface Second {
-  /** Seconds since the first sample. */
-  elapsed: number;
-  hr?: number;
-  powerW?: number;
-  speedMps?: number;
-}
-
-/** One value per second: a sample is held until the next one (≤ 5 s); a longer gap is a pause and counts once. */
-export function resample(samples: readonly ActivitySample[]): Second[] {
-  const sorted = [...samples].sort((a, b) => a.t - b.t);
-  if (!sorted.length) return [];
-  const t0 = sorted[0].t;
-  const out: Second[] = [];
-  for (let i = 0; i < sorted.length; i += 1) {
-    const s = sorted[i];
-    const next = sorted[i + 1];
-    const dt = next ? next.t - s.t : 1;
-    const copies = dt >= 1 && dt <= MAX_GAP_S ? dt : dt < 1 ? 0 : 1;
-    let speed = s.speedMps;
-    if (speed === undefined && next && s.distanceM !== undefined && next.distanceM !== undefined && dt > 0 && dt <= MAX_GAP_S) {
-      speed = Math.max(0, (next.distanceM - s.distanceM) / dt);
-    }
-    for (let k = 0; k < copies; k += 1) {
-      out.push({ elapsed: s.t - t0 + k, hr: s.hr, powerW: s.powerW, speedMps: speed });
-    }
-  }
-  return out;
-}
 
 function rolling(values: readonly number[], n: number): number[] {
   if (values.length < n) return [];
@@ -102,7 +72,7 @@ export interface StreamMetricsInput {
 }
 
 export function computeStreamMetrics({ sport, samples, ftpW }: StreamMetricsInput): StreamMetrics {
-  const secs = resample(samples);
+  const secs = resample(samples, undefined, sport);
   const out: StreamMetrics = {};
   if (!secs.length) return out;
   const hasPower = secs.filter((s) => s.powerW).length > secs.length * 0.5;

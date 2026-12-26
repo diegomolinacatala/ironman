@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { activityInsights } from '@/domain/activityInsights';
+import { activityInsights, decouplingInsight } from '@/domain/activityInsights';
 import type { Compliance } from '@/domain/load';
 import type { RaceDistance, Thresholds, Workout, WorkoutAnalysis } from '@/domain/types';
-import { Button, ErrorNotice, List, Section, Text, space } from '@/ui';
+import { Button, ErrorNotice, InfoButton, List, Row, Section, Text, space } from '@/ui';
 
 import type { CoachVerdictModel } from '../coachAdapters';
 import { complianceMeta } from '../complianceMeta';
@@ -15,6 +15,8 @@ import type { WorkoutAnalysisFlow } from './useWorkoutAnalysisFlow';
 
 export interface DoneSectionProps {
   workout: Workout;
+  /** The charts below carry its power: not told twice. */
+  charted?: boolean;
   compliance: Compliance;
   thresholds: Thresholds | null;
   raceDistance: RaceDistance | null;
@@ -52,14 +54,14 @@ function CompareRowView({ row }: { row: CompareRow }) {
 }
 
 /** A finished session: plan against done in numbers, the coach's first sentence and «Leer más». */
-export function DoneSection({ workout, compliance, thresholds, raceDistance, verdict, flow, onAnalysisLayout }: DoneSectionProps) {
+export function DoneSection({ workout, charted = false, compliance, thresholds, raceDistance, verdict, flow, onAnalysisLayout }: DoneSectionProps) {
   const [open, setOpen] = useState(false);
   if (workout.status === 'skipped') {
     return workout.completed?.notes ? <Text variant="body">{workout.completed.notes}</Text> : null;
   }
   if (workout.status !== 'completed') return null;
   const rows = planVsRealRows(workout, thresholds, { raceDistance });
-  const insights = activityInsights(workout);
+  const insights = charted ? [decouplingInsight(workout)?.text ?? ''].filter(Boolean) : activityInsights(workout);
   const source = completedSourceLabel(workout);
   const text = coachText(flow.analysis, verdict);
   return (
@@ -80,9 +82,12 @@ export function DoneSection({ workout, compliance, thresholds, raceDistance, ver
           ))}
         </List>
         {insights.map((line) => (
-          <Text key={line} variant="callout" color="textMuted">
-            {line}
-          </Text>
+          <Row key={line} gap="xs">
+            <Text variant="callout" color="textMuted" style={styles.insight}>
+              {line}
+            </Text>
+            {line.includes('desacople') ? <InfoButton term="decoupling" /> : null}
+          </Row>
         ))}
         {workout.completed?.notes ? <Text variant="body">{workout.completed.notes}</Text> : null}
         {source ? (
@@ -123,7 +128,8 @@ export function DoneSection({ workout, compliance, thresholds, raceDistance, ver
 const styles = StyleSheet.create({
   compare: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
   head: { paddingVertical: space.xs },
-  label: { width: 96 },
+  insight: { flexShrink: 1 },
+  label: { width: 98 },
   cell: { flex: 1 },
   real: { fontVariant: ['tabular-nums'] },
   tabular: { fontVariant: ['tabular-nums'] },

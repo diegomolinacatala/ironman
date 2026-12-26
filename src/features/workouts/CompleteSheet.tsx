@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { formatDuration } from '@/domain/dates';
+import { formatDuration, todayISO } from '@/domain/dates';
 import type { CompletedData, RaceDistance, Score5, Workout } from '@/domain/types';
 import { formatRpe, sessionRpe } from '@/domain/zones';
 import { useCompleteWorkout } from '@/data/queries';
+import { useWeekProgress } from '@/features/today/useWeekProgress';
+import { weekClose } from '@/features/today/weekProgress';
 import { errorMessage, logger } from '@/lib/logger';
-import { Button, Chip, Disclosure, ErrorNotice, Stepper, Text, TextField, fonts, haptics, radius, space, useTheme } from '@/ui';
+import { Button, Chip, Disclosure, ErrorNotice, InfoButton, Metric, Row, Stepper, Text, TextField, fonts, haptics, radius, space, useTheme } from '@/ui';
 
 import { distanceFromField, distanceInputError, distanceUnit, formatDistanceInput } from './draft';
 import { FEEL_OPTIONS, feelLabel } from './feel';
@@ -44,7 +46,7 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
   const [feel, setFeel] = useState<Score5 | null>(workout.completed?.feel ?? null);
   const [notes, setNotes] = useState('');
   // Once saved, the sheet offers the analysis instead of closing at once.
-  const [saved, setSaved] = useState<Workout | null>(null);
+  const [saved, setSaved] = useState<{ workout: Workout; wasDone: boolean } | null>(null);
   const unit = distanceUnit(workout.sport);
   const plannedRange = workout.sport === 'rest' ? null : sessionRpe(workout, { raceDistance });
   const plannedRpe = plannedRange ? formatRpe(plannedRange) : null;
@@ -71,13 +73,13 @@ export function CompleteSheet({ workout, visible, onClose, onDone, raceDistance 
       const done = await complete.mutateAsync({ id: workout.id, data, workout });
       haptics.success();
       onDone?.(done);
-      setSaved(done);
+      setSaved({ workout: done, wasDone: workout.status === 'completed' });
     } catch (error) {
       logger.warn('complete workout failed', error);
     }
   };
 
-  if (saved) return <AnalyzeOffer workout={saved} visible={visible} onClose={onClose} onAnalyze={onAnalyze ?? openAnalysis} />;
+  if (saved) return <AnalyzeOffer {...saved} visible={visible} onClose={onClose} onAnalyze={onAnalyze ?? openAnalysis} />;
 
   return (
     <SheetModal
@@ -132,12 +134,17 @@ function openAnalysis(workout: Workout): void {
 
 interface AnalyzeOfferProps {
   workout: Workout;
+  /** It was already marked as done: its data were edited. */
+  wasDone: boolean;
   visible: boolean;
   onClose: () => void;
   onAnalyze: (workout: Workout) => void;
 }
 
-function AnalyzeOffer({ workout, visible, onClose, onAnalyze }: AnalyzeOfferProps) {
+/** What the session adds to the week, and the option to analyse it. */
+function AnalyzeOffer({ workout, wasDone, visible, onClose, onAnalyze }: AnalyzeOfferProps) {
+  const today = todayISO();
+  const close = weekClose(useWeekProgress(today, workout), workout, today, wasDone);
   const analyze = () => {
     onClose();
     onAnalyze(workout);
@@ -147,14 +154,14 @@ function AnalyzeOffer({ workout, visible, onClose, onAnalyze }: AnalyzeOfferProp
       visible={visible}
       onClose={onClose}
       overline={workout.title}
-      title="Hecho"
+      title={close?.title ?? 'Hecho'}
       footer={
         <View style={styles.footer}>
           <Button label="Analizar" onPress={analyze} fullWidth size="lg" />
           <Button label="Cerrar" variant="ghost" onPress={onClose} fullWidth />
         </View>
       }>
-      <View />
+      {close ? <Metric value={close.value} label={close.label} /> : <View />}
     </SheetModal>
   );
 }
@@ -172,7 +179,10 @@ export function RpePicker({ value, onChange, planned }: RpePickerProps) {
   return (
     <View style={styles.block}>
       <View style={styles.labelRow}>
-        <FormLabel>Esfuerzo</FormLabel>
+        <Row gap="xs">
+          <FormLabel>Esfuerzo</FormLabel>
+          <InfoButton term="rpe" />
+        </Row>
         {planned ? (
           <Text variant="caption" color="textMuted" style={styles.tabular}>
             {`Previsto: ${planned}`}

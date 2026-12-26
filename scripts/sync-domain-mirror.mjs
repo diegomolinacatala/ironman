@@ -26,7 +26,12 @@ export const MIRROR_DIR = join(ROOT, 'supabase', 'functions', '_shared', 'planni
  * `trainingPrefs`: «Tu forma de entrenar» (parsing, summary) for the planning context.
  * `athleteContext`: «Tu contexto» (parsing, summary) for the planning context, the coach and the briefing.
  * `stressSleep`: stress that is costing the athlete sleep (briefing, coach and Claude contexts).
+ * `whereabouts`: the city of each day and what can be trained there (forecast, week check of the coach and Claude).
+ * `nutritionTargets`: what each day asks for in carbs, protein and kcal (coach and Claude contexts).
+ * `raceFit`: which races near the athlete fit what they train (list of the app, notices of the server).
+ * `watchFace`: what the RoadTo watch face draws (`watch-face` function and the preview in the app).
  * `restrictions` + `hardness`: which days are hard (agenda and week check of the coach and Claude; hardness needs `intensityRank`).
+ * `activityStreams`: series, zones, splits, laps and best efforts of a finished session (Garmin and COROS files).
  */
 const WHOLE = [
   'constants',
@@ -47,6 +52,11 @@ const WHOLE = [
   'restrictions',
   'hardness',
   'stepScale',
+  'whereabouts',
+  'nutritionTargets',
+  'raceFit',
+  'activityStreams',
+  'watchFace',
 ];
 
 /** Declarations of src/domain/dates.ts the mirrored modules use (in source order). */
@@ -66,6 +76,7 @@ const DATE_DECLS = [
   'startOfWeek',
   'weekRange',
   'isoWeekNumber',
+  'formatDuration',
 ];
 
 const header = (source) =>
@@ -114,18 +125,30 @@ const TYPES_MODULE = `${header('the domain types used by the mirrored modules')}
 export { HABIT_IDS } from '../../types.ts';
 
 export type {
+  ActivityClimb,
+  ActivityHeart,
+  ActivitySegment,
+  ActivityStreams,
+  ActivityTotals,
+  AppPurpose,
+  Allergen,
   AthleteContext,
   AthleteLevel,
+  BestEffort,
   BodyArea,
   CompletedData,
   ContextHabits,
   ContextPeriod,
   ContextSport,
+  Diet,
+  FuelLevel,
   LifeLoad,
   Occupation,
+  PointRange,
   SportBackground,
   SportContext,
   SportGoal,
+  StrengthSet,
   TrainingTimeOfDay,
   WorkSchedule,
   IllnessAnswer,
@@ -137,15 +160,25 @@ export type {
   IntensityModel,
   ISODate,
   NumberRange,
+  PowerBest,
   PrefSport,
   Race,
   RaceDistance,
+  RaceEvent,
+  RaceOption,
+  RacePrefs,
   RacePrep,
+  RaceTier,
   Sport,
   StepTarget,
+  StreamSeries,
   Thresholds,
   TrainableSport,
   TrainingPrefs,
+  PlaceGear,
+  TrainingPlace,
+  TrainingPlaces,
+  WeatherPlace,
   WeekPlan,
   WeekPlanDraft,
   WeekPlanKind,
@@ -154,6 +187,7 @@ export type {
   WorkoutStatus,
   WorkoutStep,
   WorkoutStepKind,
+  ZoneTime,
 } from '../../types.ts';
 
 import type { ISODate } from '../../types.ts';

@@ -8,6 +8,7 @@
  */
 import { normalizeCoaching } from '@/domain/changes';
 import { parsePlaces } from '@/domain/places';
+import { parseRacePrefs } from '@/domain/raceFit';
 import { parseTrainingPrefs } from '@/domain/trainingPrefs';
 import { parseAthleteContext } from '@/domain/athleteContext';
 import { parseWeekQuestions } from '@/domain/weekQuestions';
@@ -36,6 +37,7 @@ import {
   type MetricsDraft,
   type NutritionDraft,
   type NutritionLog,
+  type NutritionPatch,
   type PlanProposal,
   type Profile,
   type ProfilePatch,
@@ -133,15 +135,19 @@ export function rowToProfile(row: ProfileRow): Profile {
   const athleteContext = parseAthleteContext(row.athlete_context);
   const places = parsePlaces(row.places);
   const weekQuestions = parseWeekQuestions(row.week_questions);
+  const racePrefs = parseRacePrefs(row.race_prefs);
   const journalHabits = Array.isArray(row.journal_habits) ? row.journal_habits.filter(isHabitId) : [];
   return {
     ...(watchBrand ? { watchBrand } : {}),
     ...(athleteContext ? { athleteContext } : {}),
     ...(places ? { places } : {}),
     ...(weekQuestions ? { weekQuestions } : {}),
+    ...(racePrefs ? { racePrefs } : {}),
     ...(weatherPlace ? { weatherPlace } : {}),
     ...(trainingPrefs ? { trainingPrefs } : {}),
     ...(journalHabits.length > 0 ? { journalHabits } : {}),
+    ...(typeof row.share_heart_rate === 'boolean' ? { shareHeartRate: row.share_heart_rate } : {}),
+    ...(row.coros_files === true ? { corosFiles: true } : {}),
     id: row.id,
     username: row.username,
     displayName: row.display_name,
@@ -184,7 +190,10 @@ export function profileToRow(profile: Profile): ProfileRow {
     weather_lon: profile.weatherPlace?.lon ?? null,
     places: profile.places ?? null,
     week_questions: profile.weekQuestions ?? null,
+    race_prefs: profile.racePrefs ?? null,
     journal_habits: profile.journalHabits ?? null,
+    share_heart_rate: profile.shareHeartRate ?? null,
+    coros_files: profile.corosFiles ?? false,
     created_at: profile.createdAt,
   };
 }
@@ -216,8 +225,11 @@ export function profilePatchToRow(patch: ProfilePatch): Row {
     athlete_context: patch.athleteContext,
     places: patch.places,
     week_questions: patch.weekQuestions,
+    race_prefs: patch.racePrefs,
     ...weatherPlaceColumns(patch.weatherPlace),
     journal_habits: patch.journalHabits,
+    share_heart_rate: patch.shareHeartRate,
+    coros_files: patch.corosFiles,
   });
 }
 
@@ -627,6 +639,8 @@ export function rowToNutrition(row: NutritionRow): NutritionLog {
     carbsG: asNumber(row.carbs_g),
     proteinG: asNumber(row.protein_g),
     fatG: asNumber(row.fat_g),
+    ...(row.needs_review ? { needsReview: true } : {}),
+    ...(row.recipe_id ? { recipeId: row.recipe_id } : {}),
     createdAt: row.created_at,
   };
 }
@@ -642,6 +656,8 @@ export function nutritionToRow(n: NutritionLog): NutritionRow {
     carbs_g: n.carbsG,
     protein_g: n.proteinG,
     fat_g: n.fatG,
+    ...(n.needsReview ? { needs_review: true } : {}),
+    ...(n.recipeId ? { recipe_id: n.recipeId } : {}),
     created_at: n.createdAt,
   };
 }
@@ -652,6 +668,10 @@ function roundOrNull(value: number | null | undefined): number | null {
 
 export function nutritionDraftToInsert(draft: NutritionDraft, userId: string): Row {
   return {
+    ...(draft.id ? { id: draft.id } : {}),
+    // Only when they say something: a database without the nutrition migration still takes a plain meal.
+    ...(draft.needsReview ? { needs_review: true } : {}),
+    ...(draft.recipeId ? { recipe_id: draft.recipeId } : {}),
     user_id: userId,
     date: draft.date,
     meal: draft.meal,
@@ -661,6 +681,20 @@ export function nutritionDraftToInsert(draft: NutritionDraft, userId: string): R
     protein_g: roundOrNull(draft.proteinG),
     fat_g: roundOrNull(draft.fatG),
   };
+}
+
+/** Only the fields of the patch. */
+export function nutritionPatchToRow(patch: NutritionPatch): Row {
+  const row: Row = {};
+  if (patch.date !== undefined) row.date = patch.date;
+  if (patch.meal !== undefined) row.meal = patch.meal;
+  if (patch.description !== undefined) row.description = patch.description.trim();
+  if (patch.kcal !== undefined) row.kcal = roundOrNull(patch.kcal);
+  if (patch.carbsG !== undefined) row.carbs_g = roundOrNull(patch.carbsG);
+  if (patch.proteinG !== undefined) row.protein_g = roundOrNull(patch.proteinG);
+  if (patch.fatG !== undefined) row.fat_g = roundOrNull(patch.fatG);
+  if (patch.needsReview !== undefined) row.needs_review = patch.needsReview;
+  return row;
 }
 
 // ---------------------------------------------------------------------------

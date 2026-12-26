@@ -1,17 +1,22 @@
 /**
- * Meal flow actions: open the camera/library, analyse, save the log and its photo.
+ * Meal flow actions. A photo goes to the queue and the screen closes («foto y
+ * ya»); a description is analysed here and reviewed before saving.
  */
+import { randomUUID } from 'expo-crypto';
 import { useReducer, useRef, useState } from 'react';
 
+import { useAuth } from '@/data/context';
 import { useAnalyzeMeal, useCreateNutrition } from '@/data/queries';
 import type { ISODate, NutritionLog } from '@/domain/types';
 import { defaultSlot, validateNutritionForm } from '@/features/nutrition/nutritionModel';
-import { pickMealPhoto, saveMealPhoto, type MealPhotoSource } from '@/integrations/camera/mealPhoto';
+import { keepMealPhoto, pickMealPhoto, saveMealPhoto, type MealPhoto, type MealPhotoSource } from '@/integrations/camera/mealPhoto';
 import { errorMessage, logger } from '@/lib/logger';
 import { haptics } from '@/ui';
 
 import { initialMealFlow, mealFlowReducer, type MealFlowAction, type MealFlowState, type MealRouteSource } from './mealFlow';
-import { analysisInput } from './mealForm';
+import { analysisInput, mealTime } from './mealForm';
+import { enqueueMeal } from './mealQueue';
+import { useMealConsent, type MealConsent } from './useMealConsent';
 
 const PICK_FAILED = 'No se ha podido abrir la cámara ni tus fotos.';
 const ANALYSIS_FAILED = 'No he podido analizarla. Apúntala tú: con la descripción basta.';
@@ -28,9 +33,14 @@ export interface MealFlow {
   save: () => Promise<NutritionLog | null>;
   saving: boolean;
   saveError: string | null;
+  /** The one-time AI permission, asked with the first photo. */
+  consent: MealConsent;
 }
 
-export function useMealFlow(source: MealRouteSource | null, date: ISODate): MealFlow {
+/** `onQueued`: the photo is safe and will be read and saved by itself, so the screen can go. */
+export function useMealFlow(source: MealRouteSource | null, date: ISODate, onQueued: () => void): MealFlow {
+  const { session } = useAuth();
+  const consent = useMealConsent();
   const [state, dispatch] = useReducer(mealFlowReducer, source, (s) => initialMealFlow(s, defaultSlot(new Date().getHours())));
   const analyze = useAnalyzeMeal();
   const create = useCreateNutrition();
@@ -59,6 +69,20 @@ export function useMealFlow(source: MealRouteSource | null, date: ISODate): Meal
     );
   };
 
+  const queue = async (photo: MealPhoto) => {
+    const id = randomUUID();
+    if (!session) return;
+    try {
+      await keepMealPhoto(id, photo);
+      await enqueueMeal(session.userId, { id, date, time: mealTime() });
+      haptics.success();
+      onQueued();
+    } catch (error) {
+      logger.warn('meal photo queue failed', error);
+      dispatch({ type: 'analysis_failed', message: ANALYSIS_FAILED });
+    }
+  };
+
   const pick = async (from: MealPhotoSource) => {
     generation.current += 1;
     dispatch({ type: 'pick' });
@@ -69,7 +93,11 @@ export function useMealFlow(source: MealRouteSource | null, date: ISODate): Meal
         return;
       }
       dispatch({ type: 'picked', photo });
-      runAnalysis(photo, latest.current.text);
+      consent.ask({
+        onYes: () => void queue(photo),
+        // Without the AI the photo still helps: it stays above the form.
+        onNo: () => dispatch({ type: 'manual' }),
+      });
     } catch (error) {
       logger.warn('meal photo pick failed', error);
       dispatch({ type: 'pick_failed', message: errorMessage(error, PICK_FAILED) });
@@ -114,5 +142,6 @@ export function useMealFlow(source: MealRouteSource | null, date: ISODate): Meal
     save,
     saving: create.isPending,
     saveError,
+    consent,
   };
 }

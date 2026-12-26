@@ -13,7 +13,7 @@ import type { Subphase } from './domain/constants.ts';
 import { phaseFor as domainPhaseFor } from './domain/periodization.ts';
 import type { Phase } from './domain/periodization.ts';
 import { applyWeekPlan, buildSeason, canOverride, weekMinutesFor, weeklyHoursFor } from './domain/season.ts';
-import type { SeasonOverview, SeasonWeek, SeasonWeekKind } from './domain/season.ts';
+import type { AutoVolume, SeasonOverview, SeasonWeek, SeasonWeekKind } from './domain/season.ts';
 
 export { nextRace } from './domain/periodization.ts';
 export type { Phase };
@@ -57,6 +57,8 @@ export interface PhaseOptions {
    * null/absent = automatic availability: the hours for the level and the target race distance.
    */
   weeklyHoursTarget?: number | null;
+  /** The athlete's days a week and aim (`autoVolume(profile.athleteContext)`), on automatic hours. */
+  autoVolume?: AutoVolume;
   /** Week-level plans ("Plan → General"). */
   weekPlans?: readonly WeekPlan[];
   /** The athlete's today: weeks from this one on are labelled like the app's season view. */
@@ -105,6 +107,7 @@ function seasonWeekOf(monday: ISODate, races: readonly Race[], opts: PhaseOption
     races,
     level: athleteLevel(opts.level),
     weeklyHoursTarget: manualOf(opts.weeklyHoursTarget),
+    autoVolume: opts.autoVolume,
     weekPlans: opts.weekPlans ?? [],
     recentWeeklyMinutes: opts.recentWeeklyMinutes,
   };
@@ -126,9 +129,17 @@ export function phaseFor(date: ISODate, races: readonly Race[], opts: PhaseOptio
   const monday = startOfWeek(date);
   const raw = domainPhaseFor(date, races, { level: athleteLevel(opts.level), recentWeeklyMinutes: opts.recentWeeklyMinutes });
   const plan = canOverride(raw) ? ((opts.weekPlans ?? []).find((p) => p.weekStart === monday) ?? null) : null;
-  const hours = weeklyHoursFor(manualOf(opts.weeklyHoursTarget), athleteLevel(opts.level), raw.targetRace?.distance ?? null);
+  const hours = weeklyHoursFor(manualOf(opts.weeklyHoursTarget), athleteLevel(opts.level), raw.targetRace?.distance ?? null, opts.autoVolume);
   const info = applyWeekPlan(raw, plan, hours);
   const week = seasonWeekOf(monday, races, opts);
+  const minutes = weekMinutesFor({
+    weeklyHours: hours,
+    info,
+    auto: manualOf(opts.weeklyHoursTarget) === null,
+    recentWeeklyMinutes: opts.recentWeeklyMinutes,
+    plan,
+    minMinutes: opts.autoVolume?.minMinutes,
+  });
   return {
     phase: info.phase,
     label: week?.phaseLabel ?? PHASE_LABELS[info.phase],
@@ -142,10 +153,7 @@ export function phaseFor(date: ISODate, races: readonly Race[], opts: PhaseOptio
     subphase: info.subphase,
     weekKind: week?.kind ?? (info.isRecoveryWeek ? 'recovery' : 'load'),
     weekLabel: week?.label ?? (info.isRecoveryWeek ? 'Descarga' : 'Carga'),
-    targetMinutes:
-      hours > 0
-        ? Math.max(0, Math.round(weekMinutesFor({ weeklyHours: hours, info, auto: manualOf(opts.weeklyHoursTarget) === null, recentWeeklyMinutes: opts.recentWeeklyMinutes, plan }) / 5) * 5)
-        : null,
+    targetMinutes: hours > 0 ? Math.max(0, Math.round(minutes / 5) * 5) : null,
     adjusted: plan !== null,
     raceInWeek: raceRef(info.raceInWeek),
     warnings: info.warnings,

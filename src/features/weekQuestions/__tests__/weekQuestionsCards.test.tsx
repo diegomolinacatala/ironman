@@ -104,6 +104,8 @@ jest.mock('@/data/queries', () => {
     useJointSessions: () => ok([]),
     useLifeEvents: () => ok([]),
     useRaces: () => ok([]),
+    useProposals: () => ok([]),
+    useSetProposalStatus: () => ({ mutateAsync: jest.fn(), isPending: false }),
     useCreateProposal: () => ({ mutateAsync: mockCreateProposal, isPending: false }),
   };
 });

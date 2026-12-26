@@ -6,7 +6,9 @@ import { todayISO } from '@/domain/dates';
 import type { RaceDraft } from '@/domain/types';
 import { confirmAction } from '@/features/coach/confirm';
 import { RaceForm } from '@/features/races/RaceForm';
+import { racePreset } from '@/features/races/nearModel';
 import { changesSeason } from '@/features/races/raceFormModel';
+import { useNearby } from '@/features/races/useNearby';
 import { SEASON_HREF } from '@/features/season/links';
 import { ModalCancel, leaveTo } from '@/features/workouts/ModalClose';
 import { errorMessage, logger } from '@/lib/logger';
@@ -44,7 +46,10 @@ function CloseHeader({ label }: { label: 'Cancelar' | 'Cerrar' }) {
 }
 
 export default function RaceEditScreen() {
-  const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
+  const { id, from, near } = useLocalSearchParams<{ id?: string; from?: string; near?: string }>();
+  // Added from «Cerca de ti»: its name, day and distance come filled in.
+  const found = useNearby(todayISO());
+  const chosen = near ? found.nearby.find((n) => n.race.id === near) : undefined;
   const races = useRaces();
   const create = useCreateRace();
   const update = useUpdateRace();
@@ -52,7 +57,7 @@ export default function RaceEditScreen() {
   const [error, setError] = useState<string | null>(null);
   const race = id ? (races.data?.find((r) => r.id === id) ?? null) : null;
 
-  if (id && races.isLoading) {
+  if ((id && races.isLoading) || (near && found.isLoading)) {
     return (
       <Screen inSheet>
         <Loading label="Cargando la carrera…" />
@@ -127,6 +132,7 @@ export default function RaceEditScreen() {
         error={error}
         onSave={(draft) => void save(draft)}
         onDelete={race ? () => void destroy() : undefined}
+        preset={chosen ? racePreset(chosen) : undefined}
         isFirstRace={!race && races.data !== undefined && races.data.length === 0}
       />
     </>

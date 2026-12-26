@@ -38,8 +38,13 @@ export interface ProfileRow {
   /** `20261128000800_week_questions_places.sql`: «Mis sitios» and the Sunday/Wednesday questions (jsonb or null). */
   places?: unknown;
   week_questions?: unknown;
+  /** `20261226000500_races_nearby.sql`: more cities and the distances answered (jsonb or null). */
+  race_prefs?: unknown;
   /** Morning journal habits (null = defaults); absent before the journal migration. */
   journal_habits?: string[] | null;
+  /** `20261226000100_workout_streams.sql`: heart rate shown to friends, and the file of each COROS session. */
+  share_heart_rate?: boolean | null;
+  coros_files?: boolean;
   created_at: string;
   updated_at?: string;
 }
@@ -182,6 +187,9 @@ export interface NutritionRow {
   carbs_g: number | null;
   protein_g: number | null;
   fat_g: number | null;
+  /** `20261224000100_nutrition.sql`. */
+  needs_review?: boolean;
+  recipe_id?: string | null;
   created_at: string;
 }
 
@@ -282,24 +290,6 @@ export interface FriendWeekRpcRow {
   title: string | null;
   status: string | null;
   joint_session_id: string | null;
-}
-
-/** `list_feed(p_limit)` */
-export interface FeedRpcRow {
-  id: string;
-  actor_id: string;
-  actor_username: string;
-  actor_display_name: string;
-  actor_avatar_url: string | null;
-  actor_sports: string[] | null;
-  type: string;
-  payload: unknown;
-  created_at: string;
-  kudos_count: number | string;
-  has_kudoed: boolean;
-  /** Absent on a backend older than 20261222000100. */
-  my_sticker?: string | null;
-  reactions?: unknown;
 }
 
 /** `week_standings(p_week_start, p_weeks)` */

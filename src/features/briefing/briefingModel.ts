@@ -235,7 +235,7 @@ export function sleepFacts(sleep: SleepSnapshot | null | undefined): SleepFact[]
       key: 'hrv',
       icon: 'hrv',
       value: `${hrv} ms`,
-      label: trend ? trend.text : 'VFC',
+      label: trend ? `VFC · ${trend.text.toLowerCase()}` : 'VFC',
       trend: trend?.direction,
       a11y: `Variabilidad cardiaca: ${hrv} milisegundos${trend ? `, ${trend.text.toLowerCase()}` : ''}`,
     });

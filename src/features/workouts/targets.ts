@@ -9,6 +9,8 @@ import type { StepLine } from '@/domain/prescription';
 import type { Intensity, NumberRange, Sport, Thresholds, Workout, WorkoutPatch } from '@/domain/types';
 import {
   formatHrRange,
+  formatPaceRange,
+  formatPowerRange,
   mainTargets,
   sessionHrRange,
   sessionRpe,
@@ -84,6 +86,36 @@ export function cardTargetCaption(workout: SessionShape, thresholds?: Thresholds
   const { zone, parts } = mainTarget(workout, thresholds, opts);
   const caption = [zone, parts[0] ?? ''].filter(Boolean).join(' · ');
   return caption || null;
+}
+
+export interface KeyTarget {
+  /** Index of the step it belongs to (0 for a session without steps). */
+  step: number;
+  /** One figure, the middle of the range: "4:35 /km", "1:42 /100 m", "230 W". */
+  text: string;
+}
+
+/**
+ * The one figure worth seeing at a glance over the step graph: pace or power of the main set.
+ * Null when the session is not about speed: easy (Z1-Z2, goes by heart rate), or a main set
+ * whose explicit target is only effort or heart rate (hills).
+ */
+export function keyTarget(workout: SessionShape, thresholds?: Thresholds | null, opts: ZoneOptions = {}): KeyTarget | null {
+  const { set, targets } = mainTargets(workout, thresholds, opts);
+  if (!set && workout.steps.length > 0) return null;
+  const intensity = set?.intensity ?? workout.intensity;
+  if (intensity === 'recovery' || intensity === 'endurance') return null;
+  const explicit = set?.step.target;
+  if (explicit && !explicit.pace && !explicit.power) return null;
+  const zs = zoneSportOf(workout.sport, set?.step.leg);
+  const middle = (r: NumberRange, unit: number): NumberRange => {
+    const n = Math.round((r.min + r.max) / 2 / unit) * unit;
+    return { min: n, max: n };
+  };
+  const step = set ? workout.steps.indexOf(set.step) : 0;
+  if (zs === 'bike' && targets.power) return { step, text: formatPowerRange(middle(targets.power, 5)) };
+  if ((zs === 'run' || zs === 'swim') && targets.pace) return { step, text: formatPaceRange(middle(targets.pace, 1), zs) };
+  return null;
 }
 
 /** "Z4 · 162–168 ppm · 4:27–4:44 /km · RPE 7–8" for one structured step. */

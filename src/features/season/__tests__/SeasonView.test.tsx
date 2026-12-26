@@ -16,6 +16,8 @@ let mockPlans: WeekPlan[] = [];
 let mockWorkouts: Workout[] = [];
 let mockRaceError: Error | null = null;
 
+// Everything in sight: the phases of whoever has just signed up have their own test (guide/stage).
+jest.mock('@/features/guide/stage', () => ({ useInSight: () => () => true, useNewcomer: () => false }));
 jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;

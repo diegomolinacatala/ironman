@@ -1,8 +1,12 @@
+import { useEffect } from 'react';
+
 import { useAuth } from '@/data/context';
 import { useLeague } from '@/features/social/LeagueSection';
-import { groupLine, LEAGUE_RULES, leagueRow, myPlaceLine, podiumOf } from '@/features/social/leagueModel';
+import { groupLine, leagueRow, leagueWeek, myPlaceLine, podiumOf } from '@/features/social/leagueModel';
 import { Podium } from '@/features/social/Podium';
+import { setPendingFlags, usePendingFlags } from '@/features/today/pendingFlags';
 import { closeModal } from '@/features/workouts/ModalClose';
+import { claimEntry } from '@/lib/entry';
 import { useToday } from '@/lib/useToday';
 import { Avatar, Button, EmptyState, List, ListRow, Screen, Section, Text } from '@/ui';
 
@@ -13,7 +17,17 @@ import { Avatar, Button, EmptyState, List, ListRow, Screen, Section, Text } from
  */
 export default function RankingScreen() {
   const myId = useAuth().session?.userId ?? null;
-  const entries = useLeague(useToday());
+  const today = useToday();
+  const entries = useLeague(today);
+  // Opened from its notification or from Juntos, it is seen: Hoy does not open it again by itself this week.
+  // Only once the flags are read: writing before would drop the stored ones (`setPendingFlags`).
+  const week = leagueWeek(today);
+  const known = usePendingFlags() !== null;
+  useEffect(() => {
+    if (!known) return;
+    claimEntry();
+    setPendingFlags({ leagueSeen: week });
+  }, [known, week]);
   const { steps, rest, mine } = podiumOf(entries, myId);
   const group = groupLine(entries);
   const close = <Button label="Cerrar" size="lg" fullWidth onPress={closeModal} />;
@@ -30,18 +44,18 @@ export default function RankingScreen() {
       <Podium steps={steps} myId={myId} />
       {mine ? (
         <List>
-          <ListRow left={<Avatar name={mine.profile.displayName || mine.profile.username} size={36} />} title={myPlaceLine(mine, entries)} subtitle={leagueRow(mine, myId).subtitle} value={mine.status === 'ranked' ? `${mine.points} pts` : undefined} />
+          <ListRow left={<Avatar name={mine.profile.displayName || mine.profile.username} photo={mine.profile.avatarUrl} size={36} />} title={myPlaceLine(mine, entries)} subtitle={leagueRow(mine, myId).subtitle} value={mine.status === 'ranked' ? `${mine.points} pts` : undefined} />
         </List>
       ) : null}
-      <Section title="Todos">
+      <Section title="Todos" info="league">
         <List inset={68}>
           {[...steps, ...rest].map((e) => {
             const row = leagueRow(e, myId);
-            return <ListRow key={e.profile.id} left={<Avatar name={e.profile.displayName || e.profile.username} size={36} />} title={row.title} subtitle={row.subtitle} value={row.value} />;
+            return <ListRow key={e.profile.id} left={<Avatar name={e.profile.displayName || e.profile.username} photo={e.profile.avatarUrl} size={36} />} title={row.title} subtitle={row.subtitle} value={row.value} />;
           })}
         </List>
         <Text variant="caption" color="textMuted">
-          {[group, LEAGUE_RULES].filter(Boolean).join('. ')}
+          {[group, 'Una lesión o enfermedad registrada no penaliza.'].filter(Boolean).join('. ')}
         </Text>
       </Section>
     </Screen>

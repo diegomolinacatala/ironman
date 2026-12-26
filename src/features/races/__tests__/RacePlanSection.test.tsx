@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import RacesScreen from '@/app/races/index';
 import { addDays, todayISO } from '@/domain/dates';
+import { GLOSSARY } from '@/domain/glossary';
 import type { Race, Thresholds, Workout } from '@/domain/types';
 
 import { RACE_PLAN_HIGHLIGHT_DAYS, nextARace, racePlanView, ridePoints } from '../racePlanModel';
@@ -23,8 +24,9 @@ jest.mock(
 );
 jest.mock('@/data/queries', () => ({
   useRaces: () => ({ data: mockRaces, isLoading: false, error: null, refetch: jest.fn(), isRefetching: false }),
-  useProfile: () => ({ data: { thresholds: mockThresholds, level: 'intermediate' }, isLoading: false }),
+  useProfile: () => ({ data: { thresholds: mockThresholds, level: 'intermediate', sports: ['run'], notificationPrefs: {} }, isLoading: false }),
   useWorkouts: () => ({ data: mockWorkouts, isLoading: false }),
+  useRaceEvents: () => ({ data: [], isLoading: false, error: null }),
 }));
 
 jest.setTimeout(30000);
@@ -143,11 +145,50 @@ describe('Carreras', () => {
     expect(screen.getByRole('button', { name: /^Carrera b/ })).toBeTruthy();
   });
 
+  test('the «i» of Previsión explains it without opening the race, and the card still opens it', async () => {
+    mockRaces = [race('a', 60)];
+    await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: `Información sobre ${GLOSSARY.prediction.title}` }));
+    expect(await screen.findByText(GLOSSARY.prediction.text)).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: /^Carrera a\. Faltan 60 días\. .*Previsión/, hidden: true }));
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
   test('a leg row opens its sensations and steps', async () => {
     mockRaces = [race('a', 12)];
     await render(<RacesScreen />);
     await fireEvent.press(screen.getByRole('button', { name: /^Natación\./ }));
     expect(await screen.findByText('Patada suave para despertar las piernas antes de la transición.')).toBeTruthy();
+  });
+
+  test('the food sheet explains its grams and its salt, and not the salt of a short race', async () => {
+    const info = (term: 'carbsPerHour' | 'sodium') => screen.queryAllByRole('button', { name: `Información sobre ${GLOSSARY[term].title}` });
+    mockRaces = [race('a', 12)];
+    await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Nutrición\./ }));
+    expect(await screen.findByText('En la bici · 70 g/h')).toBeTruthy();
+    expect([info('carbsPerHour').length, info('sodium').length]).toEqual([1, 1]);
+  });
+
+  test('the sheet of a leg explains the word of its target: FTP, or RPE without thresholds', async () => {
+    mockRaces = [race('a', 12)];
+    const { unmount } = await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Bici\./ }));
+    expect(await screen.findByRole('button', { name: 'Información sobre FTP' })).toBeTruthy();
+    await unmount();
+    mockThresholds = {};
+    await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Bici\./ }));
+    expect(await screen.findByRole('button', { name: 'Información sobre Esfuerzo (RPE)' })).toBeTruthy();
+  });
+
+  test('a short race drinks water: nothing to explain', async () => {
+    mockRaces = [race('s', 12, { distance: 'run_5k' })];
+    await render(<RacesScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: /^Nutrición\./ }));
+    expect(await screen.findByText('Durante la carrera')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Información sobre (Hidratos|Sodio)/ })).toBeNull();
   });
 
   test('without thresholds: a link to add them', async () => {

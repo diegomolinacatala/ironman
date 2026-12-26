@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/data/context';
+import { forgetGuide } from '@/features/guide/guideStore';
 import { errorMessage, logger } from '@/lib/logger';
 import { ErrorNotice, List, ListRow, Section, Text, haptics, space } from '@/ui';
 
@@ -22,7 +23,7 @@ function appVersion(): string {
 
 /** Cuenta: sign out (confirmed) and delete account (double confirmation, App Store 5.1.1). */
 export function AccountActions({ isDemo }: { isDemo: boolean }) {
-  const { auth } = useAuth();
+  const { auth, session } = useAuth();
   const [busy, setBusy] = useState<'signout' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,6 +67,7 @@ export function AccountActions({ isDemo }: { isDemo: boolean }) {
     setError(null);
     try {
       await auth.deleteAccount();
+      if (session) await forgetGuide(session.userId);
       haptics.success();
       router.replace('/sign-in');
     } catch (err) {

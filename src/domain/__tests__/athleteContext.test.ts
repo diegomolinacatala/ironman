@@ -51,6 +51,9 @@ describe('athleteContext (pure)', () => {
     expect(parseAthleteContext([1])).toBeNull();
     expect(parseAthleteContext({})).toEqual(EMPTY_ATHLETE_CONTEXT);
     const parsed = parseAthleteContext({
+      purpose: 'fitness',
+      aim: 'improve',
+      days: 3,
       sports: { swim: { background: 'lifelong', goal: 'maintain' }, bike: { background: 'pro' }, tennis: { goal: 'maintain' } },
       occupation: 'both',
       load: 'extreme',
@@ -63,6 +66,10 @@ describe('athleteContext (pure)', () => {
       notes: ['  Tengo dos hijos  ', 'Tengo dos hijos', 42],
     });
     expect(parsed?.sports).toEqual({ swim: { background: 'lifelong', goal: 'maintain' } });
+    expect(parsed?.purpose).toBe('fitness');
+    expect(parsed).toMatchObject({ aim: 'improve', days: 3 });
+    expect(parseAthleteContext({ purpose: 'win', aim: 'win', days: 9 })).toMatchObject({ purpose: null, aim: null, days: null });
+    expect(hasAthleteContext(context({ days: 3 })) && hasAthleteContext(context({ aim: 'maintain' }))).toBe(true);
     expect(parsed?.occupation).toBe('both');
     expect(parsed?.load).toBeNull();
     expect(parsed?.periods).toEqual([{ kind: 'exams', from: '2027-01-12', to: '2027-01-30', label: 'Exámenes de enero', eventId: 'e1' }]);
@@ -129,6 +136,11 @@ describe('athleteContext (pure)', () => {
       'natación: desde pequeño, quiere mantener · estudia y trabaja (carga alta, de mañana) · exámenes 12-30 ene · come 14:00 · prefiere entrenar por la mañana · lesiones o límites: Rodilla derecha',
     );
     expect(athleteContextSummary(ctx, '2027-02-01')).not.toContain('exámenes');
+    expect(athleteContextSummary(context({ purpose: 'fitness', load: 'high' }))).toMatch(/^usa la app para ponerse en forma/);
+    expect(athleteContextSummary(context({ purpose: 'friends' }))).toBe('usa la app para entrenar con amigos');
+    expect(athleteContextSummary(context({ purpose: 'fitness', aim: 'maintain', days: 3 }))).toBe(
+      'usa la app para ponerse en forma · quiere mantener · entrena 3 días a la semana como mucho',
+    );
     expect(athleteContextSummary(EMPTY_ATHLETE_CONTEXT)).toBeNull();
     expect(athleteContextPlanSentence(ctx, { volumeApplied: true })).toBe(
       'Según tu contexto: natación para mantener, estudios y trabajo con carga alta (un 15 % menos de horas por defecto), sin entrenar justo después de comer y mejor por la mañana.',

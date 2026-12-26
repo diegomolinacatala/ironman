@@ -25,7 +25,7 @@ function rangeText(min: number, max: number): string {
   return min === max ? String(min) : `${min}–${max}`;
 }
 
-/** "70 g/h de hidratos · 500–800 ml/h · sodio 300–600 mg/h" (water only: "Agua · 400–750 ml/h"). */
+/** "70 g/h de hidratos · 500–700 ml/h · sodio 300–600 mg/h" (water only: "Agua · 400–700 ml/h"). */
 export function fuelHeadline(fuel: FuelPlan): string {
   const carbs = fuel.targetCarbsPerHour > 0 ? `${fuel.targetCarbsPerHour} g/h de hidratos` : 'Agua';
   const fluid = fuel.fluidMlPerHour.max > 0 ? `${rangeText(fuel.fluidMlPerHour.min, fuel.fluidMlPerHour.max)} ml/h` : null;

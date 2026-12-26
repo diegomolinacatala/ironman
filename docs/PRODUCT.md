@@ -58,7 +58,7 @@ Resumen ejecutivo de `docs/research/01..05`. Fecha: 25-oct-2026.
   calendario suscribible (ICS) para verlo en Calendario de Apple/Google.
 
 **Fuera del MVP (siguiente)**
-- Enviar entrenos estructurados al reloj desde la app (Garmin Training API, nivel Starter).
+- Enviar entrenos estructurados a relojes Garmin: hecho y apagado hasta la aprobación de Garmin (`docs/GARMIN_STARTER.md`). A COROS ya se envían.
 - OAuth para el conector de Claude (hoy URL personal secreta, revocable).
 - Live Activity para quedadas, widgets interactivos ("Hecho" desde el widget).
 - Grupos de más de 2 con quedadas abiertas, mensajes por quedada.

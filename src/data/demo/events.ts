@@ -52,6 +52,8 @@ export function addFeedEvent(
 export function feedForCompletion(db: DemoDb, workout: Workout, clock: DemoClock, createdAt?: string): DemoDb {
   const visibility = profileOf(db, workout.userId)?.visibility ?? 'full';
   if (visibility === 'busy') return db;
+  // Only Diego keeps sports out of the feed in the demo.
+  if (workout.userId === db.meId && db.hiddenSports?.includes(workout.sport)) return db;
   const distanceM = workout.completed?.distanceM ?? workout.distanceM;
   const payload: Record<string, unknown> = {
     workoutId: workout.id,

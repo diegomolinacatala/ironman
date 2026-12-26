@@ -99,6 +99,7 @@ const ICONS = {
   calendarPlus: { ios: 'calendar.badge.plus', md: 'event' },
   calendarCheck: { ios: 'calendar.badge.checkmark', md: 'event_available' },
   plug: { ios: 'powerplug.fill', md: 'power' },
+  expand: { ios: 'arrow.up.left.and.arrow.down.right', md: 'open_in_full' },
   externalLink: { ios: 'arrow.up.right.square', md: 'open_in_new' },
   clipboard: { ios: 'doc.on.clipboard.fill', md: 'content_paste' },
   target: { ios: 'scope', md: 'my_location' },
@@ -117,6 +118,10 @@ const ICONS = {
   rain: { ios: 'cloud.rain.fill', md: 'rainy' },
   cloudSun: { ios: 'cloud.sun.fill', md: 'partly_cloudy_day' },
   wind: { ios: 'wind', md: 'air' },
+  // Social feed (2026-12-24)
+  comment: { ios: 'bubble.left', md: 'chat_bubble' },
+  react: { ios: 'face.smiling', md: 'add_reaction' },
+  filter: { ios: 'line.3.horizontal.decrease', md: 'filter_list' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

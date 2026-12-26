@@ -67,8 +67,8 @@ describe('demo Juntos v3', () => {
       result: undefined,
     }));
     await repo.completeWorkout(myWorkout, { durationMin: 180 } as never);
-    const feed = await repo.listFeed(50);
-    const events = feed.filter((f) => f.type === 'joint_completed');
+    const feed = await repo.listFeedPage({ limit: 50 });
+    const events = feed.filter((f) => f.payload.jointSessionId === ride!.id && f.type !== 'joint_confirmed');
     expect(events).toHaveLength(1);
     expect(events[0]?.payload.participants).toEqual(['Álex', 'Diego']);
     await repo.store.dispose();

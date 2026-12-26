@@ -64,6 +64,8 @@ function profileMethods({ store }: DemoDeps): Pick<Repository, 'getMyProfile' | 
         const updated: Profile = {
           ...current,
           ...definedOnly(patch),
+          // Like the trigger of 20261226000500: a form that does not send it keeps the answer of a race notice.
+          ...(patch.notificationPrefs ? { notificationPrefs: { ...patch.notificationPrefs, raceOpenings: patch.notificationPrefs.raceOpenings ?? current.notificationPrefs.raceOpenings } } : {}),
           ...(username ? { username } : {}),
           ...(patch.displayName !== undefined ? { displayName: patch.displayName.trim() || current.displayName } : {}),
         };

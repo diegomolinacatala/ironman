@@ -23,7 +23,6 @@ export interface ProgressData {
   recovery: RecoverySeries[] | null;
   racesLoaded: boolean;
   /** Races from today on. */
-  upcomingRaces: number;
   race: Race | null;
   /** Predicted finish of the next race («5:01–5:29»), null without thresholds or legs. */
   predicted: string | null;
@@ -84,7 +83,6 @@ export function useProgressData(today: ISODate): ProgressData {
     race,
     predicted,
     racesLoaded: races.data != null,
-    upcomingRaces: raceList.filter((r) => r.date >= today).length,
     phase,
     zoneTrend,
     nutrition,

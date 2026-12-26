@@ -1,7 +1,9 @@
 /** Pure helpers for structured workout steps (visualisation + editor). */
-import { stepLines } from '@/domain/prescription';
+import { stepLines, stepWeight } from '@/domain/prescription';
 import type { Intensity, Sport, WorkoutStep, WorkoutStepKind } from '@/domain/types';
 import { formatStepAmount } from '@/domain/zones';
+
+export { stepBlocks, stepWeight, type StepBlock } from '@/domain/prescription';
 
 export const STEP_KINDS: readonly WorkoutStepKind[] = ['warmup', 'work', 'recovery', 'cooldown', 'rest'];
 
@@ -21,18 +23,13 @@ export function stepKindLabel(kind: WorkoutStepKind): string {
 
 export interface StepSegment {
   key: string;
+  /** Index of the step it draws. */
+  step: number;
   intensity: Intensity;
   /** Relative width weight (minutes × repeats, or distance proxy). */
   weight: number;
   /** Legend: "3×8' · Series · Z4", "60' · Parte principal · bici · Z2". */
   label: string;
-}
-
-/** Relative weight of one step; distance-only steps use ~2 min / 100 m (swim pace proxy). */
-export function stepWeight(step: WorkoutStep): number {
-  const repeat = Math.max(1, step.repeat ?? 1);
-  const base = step.durationMin ?? (step.distanceM != null ? step.distanceM / 50 : 1);
-  return Math.max(0.5, base) * repeat;
 }
 
 /**
@@ -54,38 +51,12 @@ export function stepSegments(steps: readonly WorkoutStep[], fallback: Intensity,
     const label = line ? [line.amount, line.label, line.zone].filter(Boolean).join(' · ') : stepLabel(step);
     return {
       key: `${index}-${step.kind}`,
+      step: index,
       intensity: line?.intensity ?? (step.intensity ?? (step.kind === 'work' ? fallback : 'recovery')),
       weight: stepWeight(step),
       label,
     };
   });
-}
-
-/** Above this many blocks the graph would be a comb: series stay as one block each. */
-const MAX_BLOCKS = 48;
-
-export type StepBlock = Omit<StepSegment, 'label'>;
-
-/**
- * Blocks to draw, one per repetition: «3×10' + 3×4'» alternates work and recovery three times.
- * Consecutive steps that share `repeat` are one series (same rule as the watch export).
- */
-export function stepBlocks(steps: readonly WorkoutStep[], fallback: Intensity, sport: Sport): StepBlock[] {
-  const segments = stepSegments(steps, fallback, sport);
-  const repeatOf = (index: number) => Math.max(1, Math.round(steps[index]?.repeat ?? 1));
-  const blocks: StepBlock[] = [];
-  for (let start = 0; start < segments.length; ) {
-    const repeat = repeatOf(start);
-    let end = start + 1;
-    while (repeat > 1 && end < segments.length && repeatOf(end) === repeat) end += 1;
-    for (let round = 0; round < repeat; round += 1) {
-      for (const segment of segments.slice(start, end)) {
-        blocks.push({ key: `${segment.key}-${round}`, intensity: segment.intensity, weight: segment.weight / repeat });
-      }
-    }
-    start = end;
-  }
-  return blocks.length > MAX_BLOCKS ? segments : blocks;
 }
 
 /** Total planned minutes of the steps (null when any step lacks a duration). */

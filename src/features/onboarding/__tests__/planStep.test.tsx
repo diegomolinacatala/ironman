@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import { todayISO } from '@/domain/dates';
+import { addDays, startOfWeek, todayISO } from '@/domain/dates';
 import type { Workout } from '@/domain/types';
 import { makeWorkout } from '@/features/workouts/__tests__/fixtures';
 
@@ -32,7 +32,7 @@ function generation(overrides: Partial<PlanGeneration> = {}): PlanGeneration {
 }
 
 async function renderStep() {
-  await render(<PlanStep nav={NAV} plannedWeeks={[]} onWeekPlanned={jest.fn()} onFinish={onFinish} />);
+  await render(<PlanStep nav={NAV} plannedWeeks={[]} onWeekPlanned={jest.fn()} prepare={async () => undefined} onFinish={onFinish} />);
 }
 
 beforeEach(() => {
@@ -87,8 +87,15 @@ describe('PlanStep', () => {
     mockWorkouts = [makeWorkout({ id: 'w1', date: todayISO(), title: 'Rodaje suave' })];
     await renderStep();
     expect(screen.getByText('Rodaje suave')).toBeTruthy();
+    expect(screen.getByText('1 sesión esta semana')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Empezar' }));
     expect(onFinish).toHaveBeenCalledTimes(1);
+  });
+
+  test('a plan that begins next week says which day', async () => {
+    mockWorkouts = [makeWorkout({ id: 'w1', date: addDays(startOfWeek(todayISO()), 7) })];
+    await renderStep();
+    expect(screen.getByText('Empiezas el lunes')).toBeTruthy();
   });
 
   test('with no sessions to show it falls back to the plan summary', async () => {

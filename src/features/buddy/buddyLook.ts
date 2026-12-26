@@ -1,5 +1,5 @@
 /**
- * The athlete's chosen look for the coach figure (skin, hair), remembered on the device.
+ * The athlete's chosen look for the coach figure (name, body, hair, clothes), remembered on the device.
  * Same shape as `ui/appearance.ts`: one in-memory value, so the picker and the floating figure
  * change together.
  */
@@ -8,7 +8,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
-import { DEFAULT_LOOK, parseBuddyLook, type BuddyLook } from './buddyModel';
+import { DEFAULT_LOOK, parseBuddyLook, type BuddyLook } from './lookModel';
 
 export const BUDDY_LOOK_STORAGE_KEY = 'rti.coachBuddy.look.v1';
 

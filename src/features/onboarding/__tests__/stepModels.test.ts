@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import { RepositoryError } from '@/data/repository';
+import { EMPTY_ATHLETE_CONTEXT } from '@/domain/athleteContext';
 import type { DailyMetrics, PersonalToken, PlanChange, Profile, Race, Workout, WorkoutDraft } from '@/domain/types';
 
 import { defaultReadCalendarIds, alarmLabel } from '../calendarModel';
@@ -10,11 +11,8 @@ import {
   claudeLinkState,
   demoSafeKey,
   garminErrorMessage,
-  importSummary,
-  importSummaryLine,
   joinEs,
   latestUsedClaudeToken,
-  reusableClaudeTokenForOnboarding,
   reusableClaudeTokenForSettings,
   tokensToRevokeBeforeCreate,
 } from '../connectModel';
@@ -49,24 +47,44 @@ describe('goal', () => {
     const races = [race({ id: 'past', date: '2026-05-01' }), race({ id: 'b', priority: 'B', date: '2026-12-01' }), race({ id: 'a' })];
     expect(nextRace(races, TODAY)?.id).toBe('a');
     const goal = initialGoal(profile, races, TODAY);
-    expect(goal).toMatchObject({ hasRace: true, raceId: 'a', sports: ['swim', 'bike', 'run'] });
+    expect(goal).toMatchObject({ purpose: 'race', raceId: 'a', sports: ['swim', 'bike', 'run'] });
     expect(goal.race).toEqual({ name: 'Valencia', date: '2027-04-18', distance: 'olympic' });
   });
 
-  test('without races or profile: no race yet, triathlon sports', () => {
-    const goal = initialGoal(null, [], TODAY);
-    expect(goal).toMatchObject({ hasRace: false, raceId: null, sports: ['swim', 'bike', 'run'] });
+  test('a new account: the purpose is asked, and the default sports of the profile are nobody’s choice', () => {
+    const goal = initialGoal(profile, [], TODAY);
+    expect(profile.sports.length).toBeGreaterThan(0);
+    expect(goal).toMatchObject({ purpose: null, raceId: null, sports: [] });
+    expect(goalError(goal, TODAY)).toBe('Elige para qué quieres usar la app');
+    expect(initialGoal(null, [], TODAY).sports).toEqual([]);
   });
 
-  test('validation: sports, then the race only when "Tengo carrera"', () => {
-    const base: GoalInput = { ...initialGoal(profile, [], TODAY), hasRace: true };
+  test('coming back keeps the chosen purpose; with another one a race already saved is left alone', () => {
+    const chosen = { ...profile, athleteContext: { ...EMPTY_ATHLETE_CONTEXT, purpose: 'friends' as const } };
+    const goal = initialGoal(chosen, [race({})], TODAY);
+    expect(goal).toMatchObject({ purpose: 'friends', raceId: 'r1', sports: profile.sports });
+    expect(goalError({ ...goal, race: { ...goal.race, name: '' } }, TODAY)).toBeNull();
+    expect(raceNeedsSave({ ...goal, race: { ...goal.race, name: 'Otra' } }, [race({})])).toBe(false);
+  });
+
+  test('validation: sports, then the race only when preparing one', () => {
+    const base: GoalInput = { ...initialGoal(profile, [], TODAY), purpose: 'race', sports: ['run'] };
     expect(goalError({ ...base, sports: [] }, TODAY)).toBe('Elige al menos un deporte');
-    expect(goalError(base, TODAY)).toBe('Ponle un nombre a la carrera');
-    expect(goalError({ ...base, race: { ...base.race, name: 'X' } }, TODAY)).toBe('Elige la fecha de la carrera');
+    expect(goalError({ ...base, race: { ...base.race, date: '2027-06-01' } }, TODAY)).toBe('Ponle un nombre a la carrera');
+    expect(goalError({ ...base, race: { ...base.race, name: 'X' } }, TODAY)).toMatch(/^Elige la fecha de la carrera/);
     expect(goalError({ ...base, race: { name: 'X', date: '2026-01-01', distance: 'half' } }, TODAY)).toBe('Esa fecha ya ha pasado');
     expect(goalError({ ...base, race: { name: 'X', date: '2027-06-01', distance: 'half' } }, TODAY)).toBeNull();
-    expect(goalError({ ...base, hasRace: false }, TODAY)).toBeNull();
-    expect(goalRaceDraft({ ...base, hasRace: false })).toBeNull();
+    expect(goalError({ ...base, purpose: 'fitness' }, TODAY)).toBeNull();
+    expect(goalRaceDraft({ ...base, purpose: 'fitness' })).toBeNull();
+  });
+
+  test('preparing a race without knowing which one yet: nothing to fill in, no race saved', () => {
+    const blank: GoalInput = { ...initialGoal(profile, [], TODAY), purpose: 'race', sports: ['run'] };
+    expect(goalError(blank, TODAY)).toBeNull();
+    expect(raceNeedsSave(blank, [])).toBe(false);
+    // One already saved cannot be blanked by mistake.
+    const saved = initialGoal(profile, [race({})], TODAY);
+    expect(goalError({ ...saved, race: { ...saved.race, name: ' ' } }, TODAY)).toBe('Ponle un nombre a la carrera');
   });
 
   test('an edited race keeps its own priority', () => {
@@ -83,13 +101,13 @@ describe('goal', () => {
     expect(raceNeedsSave(goal, races)).toBe(false);
     expect(raceNeedsSave({ ...goal, race: { ...goal.race, name: 'Valencia 2027' } }, races)).toBe(true);
     expect(raceNeedsSave({ ...goal, raceId: null }, races)).toBe(true);
-    expect(raceNeedsSave({ ...goal, hasRace: false }, races)).toBe(false);
+    expect(raceNeedsSave({ ...goal, raceId: null, purpose: 'fitness' }, races)).toBe(false);
   });
 
-  test('saves only the sports: no weekly hours to ask, the availability stays automatic', () => {
-    const patch = goalProfilePatch({ ...initialGoal(profile, [], TODAY), sports: ['run'] });
-    expect(patch).toEqual({ sports: ['run'] });
-    expect(patch.availability).toBeUndefined();
+  test('saves the sports and the purpose, keeping what the context already had: the availability stays automatic', () => {
+    const athleteContext = { ...EMPTY_ATHLETE_CONTEXT, load: 'high' as const, answered: ['load'] };
+    const patch = goalProfilePatch({ ...initialGoal(profile, [], TODAY), purpose: 'fitness', sports: ['run'] }, { athleteContext });
+    expect(patch).toEqual({ sports: ['run'], athleteContext: { ...athleteContext, purpose: 'fitness', answered: ['load', 'purpose'] } });
   });
 });
 
@@ -105,28 +123,6 @@ describe('Garmin', () => {
   test('demo accepts any key', () => {
     expect(demoSafeKey('abc')).toBe(DEMO_GARMIN_KEY);
     expect(demoSafeKey(' abcdefghijklmnopqr ')).toBe('abcdefghijklmnopqr');
-  });
-
-  test('import summary counts Garmin days, kinds and activities', () => {
-    const metric = (date: string, patch: Partial<DailyMetrics>): DailyMetrics =>
-      ({ userId: 'u1', date, source: 'garmin', hrvMs: null, restingHr: null, sleepHours: null, sleepScore: null, bodyBattery: null, ...patch }) as DailyMetrics;
-    const metrics = [
-      metric('2026-10-25', { sleepHours: 7, hrvMs: 60 }),
-      metric('2026-10-26', { sleepHours: 6.5, restingHr: 48 }),
-      metric('2026-10-26', { source: 'healthkit', bodyBattery: 50 }),
-      metric('2026-10-27', {}),
-    ];
-    const workouts = [
-      { source: 'garmin', completed: null, externalId: null },
-      { source: 'manual', completed: { source: 'garmin' }, externalId: null },
-      { source: 'rules', completed: null, externalId: 'garmin:123' },
-      { source: 'rules', completed: null, externalId: null },
-    ] as unknown as Workout[];
-    const summary = importSummary(metrics, workouts);
-    expect(summary).toEqual({ days: 2, activities: 3, kinds: ['sueño', 'VFC', 'pulso en reposo'] });
-    expect(importSummaryLine(summary)).toBe('2 días de sueño, VFC y pulso en reposo · 3 actividades');
-    expect(importSummaryLine({ days: 0, activities: 0, kinds: [] })).toMatch(/irán llegando/);
-    expect(importSummaryLine({ days: 1, activities: 1, kinds: ['sueño'] })).toBe('1 día de sueño · 1 actividad');
   });
 
   test('joinEs', () => {
@@ -177,17 +173,6 @@ describe('Claude', () => {
     expect(reusableClaudeTokenForSettings([t('2'), t('3')])?.id).toBe('3');
     expect(reusableClaudeTokenForSettings([t('1', { lastUsedAt: '2026-10-26T10:00:00Z' }), t('3')])).toBeNull();
     expect(reusableClaudeTokenForSettings([])).toBeNull();
-  });
-
-  test('onboarding reuses only its own stored link, unused and younger than 10 minutes', () => {
-    const now = new Date('2026-10-27T10:00:00Z');
-    const fresh = t('7', { createdAt: '2026-10-27T09:55:00Z' });
-    const old = t('8', { createdAt: '2026-10-27T09:45:00Z' });
-    expect(reusableClaudeTokenForOnboarding([fresh, old], '7', now)?.id).toBe('7');
-    expect(reusableClaudeTokenForOnboarding([fresh, old], '8', now)).toBeNull();
-    expect(reusableClaudeTokenForOnboarding([fresh], null, now)).toBeNull();
-    expect(reusableClaudeTokenForOnboarding([{ ...fresh, lastUsedAt: '2026-10-27T09:58:00Z' }], '7', now)).toBeNull();
-    expect(reusableClaudeTokenForOnboarding([{ ...fresh, revokedAt: '2026-10-27T09:58:00Z' }], '7', now)).toBeNull();
   });
 });
 

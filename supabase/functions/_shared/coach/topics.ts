@@ -11,7 +11,7 @@ import { wantsPlanChange, wantsUndo } from './intent.ts';
  * change = the message asks to touch the plan (plan rules); build = it may add or restructure a
  * session (prescription rules); undo = «deshaz lo último» (the inverse changes travel in the dossier).
  */
-export type CoachTopic = 'change' | 'build' | 'undo' | 'health' | 'friends' | 'weather' | 'season' | 'status' | 'nutrition';
+export type CoachTopic = 'change' | 'build' | 'undo' | 'health' | 'friends' | 'weather' | 'season' | 'status' | 'nutrition' | 'food';
 
 /** The slice of the planning context that tells whether health rules matter even if the message does not say it. */
 export interface TopicContext {
@@ -36,7 +36,17 @@ const STATUS_RE =
 const BUILD_RE =
   /\b(?:a[nñ]ad\w*|agreg\w*|m[eé]t(?:e|eme|er|elo|ela)|pon(?:me|er)?\s+(?:un|una|otro|otra|algo)|sustitu\w*|reemplaz\w*|cambia\w*\s+(?:\w+\s+){1,5}por|suaviz\w*|mas\s+(?:suave|facil|ligero|tranquilo)|nuev[oa]s?|planific\w*|prepar\w*|organiz\w*|genera\w*|dise[nñ]a\w*|lesi\w*|duele\w*|dolor\w*|molest\w*|viaj\w*|vuelo|enferm\w*|fiebre|fatal|gripe|resfri\w*)\b/;
 const NUTRITION_RE =
-  /\b(?:com(?:er|o|ida|idas|i|ido)|nutri\w*|hidrat\w*|beb(?:er|o|e)|agua|desayun\w*|almuerz\w*|cena|merend\w*|gel(?:es)?|carbohidr\w*|proteina\w*|dieta|calori\w*|peso|ayun\w*|suplement\w*|cafe\w*|cafeina|sales|isoton\w*|barrita\w*|ingesta|energia)\b/;
+  /\b(?:com(?:er|o|ida|idas|i|ido)|nutri\w*|hidrat\w*|beb(?:er|o|e)|agua|desayun\w*|almuerz\w*|cen(?:a|ar|o)|merend\w*|gel(?:es)?|carbohidr\w*|proteina\w*|dieta|calori\w*|peso|ayun\w*|suplement\w*|cafe\w*|cafeina|sales|isoton\w*|barrita\w*|ingesta|energia)\b/;
+
+const FOOD_RE = /\b(?:recetas?|menus?|cen\w+|merien\w*|almuerz\w*|snacks?|pic(?:ar|oteo)|batidos?|alergi\w*|intoleran\w*|(?:que|puedo|me) tom(?:o|ar)|nevera|compra|cocin\w*)\b/;
+
+/**
+ * Really about eating, not just a «¿cómo voy?» (which folds to «como»): only then do the athlete's meals,
+ * weight and targets travel to the AI (diet and allergies always do, dossier.ts). The looser `nutrition` topic keeps choosing the prompt's rules.
+ */
+function asksAboutFood(folded: string): boolean {
+  return /\b(?:que|cuanto) (?:\w+ )?como\b/.test(folded) || FOOD_RE.test(folded) || NUTRITION_RE.test(folded.replace(/\bcomo\b/g, ' '));
+}
 
 function mentionsFriend(folded: string, friends: readonly { name: string }[]): boolean {
   return friends.some((f) => {
@@ -67,6 +77,7 @@ export function topicsOf(message: string | undefined, context: TopicContext): Se
   if (SEASON_RE.test(folded)) topics.add('season');
   if (STATUS_RE.test(folded)) topics.add('status');
   if (NUTRITION_RE.test(folded)) topics.add('nutrition');
+  if (asksAboutFood(folded)) topics.add('food');
   if (topics.size === 0) topics.add('status');
   // A health signal in the data (injury logged, illness flag, relief to ask) always brings the health rules.
   if (healthSignal(context)) topics.add('health');

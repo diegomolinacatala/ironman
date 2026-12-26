@@ -21,6 +21,8 @@ export interface ChipProps {
    */
   color?: string;
   disabled?: boolean;
+  /** Only when the label says too little on its own; it must contain it (Control por voz). */
+  accessibilityLabel?: string;
 }
 
 const CHIP_HEIGHT = 34;
@@ -33,7 +35,7 @@ const DOT = 8;
  * the same treatment as the primary button, so "chosen" always looks the same. Unselected chips
  * are `surfaceAlt` without border.
  */
-export function Chip({ label, selected = false, onPress, icon, color, disabled }: ChipProps) {
+export function Chip({ label, selected = false, onPress, icon, color, disabled, accessibilityLabel = label }: ChipProps) {
   const { colors } = useTheme();
   const fg = selected ? colors.onAccent : colors.text;
   const iconColor = selected ? colors.onAccent : (color ?? colors.textMuted);
@@ -43,7 +45,7 @@ export function Chip({ label, selected = false, onPress, icon, color, disabled }
     <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       disabled={disabled || !onPress}
       // Visual height is 34 pt; the hit area reaches the 44 pt minimum.
       hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}

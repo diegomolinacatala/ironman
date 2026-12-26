@@ -24,9 +24,6 @@ export const COROS_HEALTH_STEPS: readonly GuideItem[] = [
   { text: 'Vuelve y pulsa «Conectar Apple Salud»' },
 ];
 
-/** What COROS does not send to Apple Salud, and who brings it. */
-export const COROS_CLAUDE_NOTE = 'La VFC, la recuperación y la carga de COROS llegan por tu Claude.';
-
 /** Where to look when nothing from COROS arrives (iOS Salud app). */
 export const COROS_PERMISSION_CHECKS: readonly string[] = [
   'Salud › tu foto › Apps › COROS: que pueda escribir entrenos y sueño.',

@@ -19,7 +19,16 @@ export interface FlatStep {
   cue: string | null;
   /** Brick leg of the step (optional in older outputs). */
   leg?: 'bike' | 'run' | null;
+  /** Exercise of a table (name, reps): never written by the model, only kept when the code rescales a session. */
+  note?: string;
+  dose?: string;
+  exercise?: string;
+  restSec?: number;
 }
+
+/** What makes a step an exercise of a table; nothing for the others. */
+export const exerciseOf = (s: Pick<FlatStep, 'note' | 'dose' | 'exercise' | 'restSec'>): Pick<FlatStep, 'note' | 'dose' | 'exercise' | 'restSec'> =>
+  s.dose ? { note: s.note, dose: s.dose, ...(s.exercise ? { exercise: s.exercise } : {}), ...(s.restSec !== undefined ? { restSec: s.restSec } : {}) } : {};
 
 export const MAX_COACH_STEPS = 30;
 const STEP_MAX_MINUTES = 720;
@@ -132,6 +141,7 @@ export function toWorkoutSteps(steps: readonly FlatStep[] | null | undefined): W
     ...(s.intensity !== null ? { intensity: s.intensity } : {}),
     ...(s.cue !== null ? { cue: s.cue } : {}),
     ...(s.leg ? { leg: s.leg } : {}),
+    ...exerciseOf(s),
   }));
 }
 

@@ -174,7 +174,7 @@ describe('sleepFacts', () => {
     const facts = sleepFacts(SLEEP);
     expect(facts.map((f) => f.key)).toEqual(['hours', 'score', 'hrv', 'battery']);
     expect(facts[0]).toMatchObject({ value: "7h 20'", a11y: 'Sueño: 7 horas y 20 minutos' });
-    expect(facts[2]).toMatchObject({ value: '52 ms', label: 'Por encima de tu media', trend: 'up' });
+    expect(facts[2]).toMatchObject({ value: '52 ms', label: 'VFC · por encima de tu media', trend: 'up' });
     expect(facts[3]).toMatchObject({ value: '76', a11y: 'Body Battery: 76 de 100' });
   });
 

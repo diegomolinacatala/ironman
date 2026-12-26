@@ -48,7 +48,7 @@ export function FriendRequestRow({ friend }: { friend: Friend }) {
           disabled={!incoming}
           onPress={() => showActionMenu(friend.profile.displayName, moderation.actions(target, 'request'))}
           style={({ pressed }) => [styles.who, pressed && styles.pressed]}>
-          <Avatar name={friend.profile.displayName} size={40} />
+          <Avatar name={friend.profile.displayName} photo={friend.profile.avatarUrl} size={40} />
           <View style={styles.text}>
             <Text variant="bodyStrong" numberOfLines={1}>
               {friend.profile.displayName}

@@ -28,6 +28,7 @@ export type ErrorCode =
   | 'garmin_expired'
   | 'garmin_unavailable'
   | 'weather_unavailable'
+  | 'routes_unavailable'
   | 'coros_expired'
   | 'coros_unavailable'
   | 'server_misconfigured'

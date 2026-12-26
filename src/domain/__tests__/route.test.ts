@@ -1,4 +1,4 @@
-import { decodePolyline, routeDrawing } from '../route';
+import { decodePolyline, routeCamera, routeDrawing, routeTrack, trackAt, trackBetween } from '../route';
 
 describe('route', () => {
   it("decodes Google's documented example", () => {
@@ -37,11 +37,47 @@ describe('route', () => {
     expect(tiles.length).toBeLessThanOrEqual(12);
   });
 
+  it('finds the point at any metre of the track, and the piece between two of them', () => {
+    // 111,3 km per degree of latitude; the second leg goes from 40.7 to 43.252 and west.
+    const track = routeTrack('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+    expect(track.metres[0]).toBe(0);
+    expect(track.metres[1] / 1000).toBeCloseTo(253, 0);
+    expect(trackAt(track, 0)).toEqual(track.points[0]);
+    expect(trackAt(track, 1e9)).toEqual(track.points[2]);
+    const half = trackAt(track, track.metres[1] / 2);
+    expect([half.lat, half.lng]).toEqual([expect.closeTo(39.6, 5), expect.closeTo(-120.575, 5)]);
+    const piece = trackBetween(track, track.metres[1] / 2, track.metres[1] + 1);
+    expect(piece).toHaveLength(3);
+    expect([piece[0], piece[1]]).toEqual([half, track.points[1]]);
+    // The box and the track agree on where a point falls.
+    const drawing = routeDrawing(track.points, 300, 200, 10);
+    expect(drawing?.project(track.points[2])).toEqual(drawing?.end);
+  });
+
   it('draws nothing without two points; a straight or tiny track stops at the deepest zoom', () => {
     expect(routeDrawing([{ lat: 1, lng: 1 }], 100, 100, 10)).toBeNull();
     expect(routeDrawing([{ lat: 1, lng: 1 }, { lat: 1, lng: 1.001 }], 100, 100, 10)?.d).toBe('M10 50 L90 50');
     const still = routeDrawing([{ lat: 1, lng: 1 }, { lat: 1, lng: 1 }], 100, 100, 10);
     expect(still?.tiles[0].z).toBe(17);
     expect(still?.d).toBe('M50 50 L50 50');
+  });
+
+  it('frames the whole track for Apple Maps: centred, with a margin, never closer than ~200 m', () => {
+    // 0,02° tall and narrow: the height decides.
+    const tall = routeCamera([{ lat: 39.46, lng: -0.37 }, { lat: 39.48, lng: -0.371 }], 16 / 9);
+    expect(tall).toMatchObject({ lat: 39.47, lng: -0.3705 });
+    expect(360 / 2 ** (tall?.zoom ?? 0)).toBeCloseTo(0.027, 3);
+    // 0,2° wide and flat: the width decides (a degree of longitude is shorter at 39° N, and the box is wide).
+    const wide = routeCamera([{ lat: 39.47, lng: -0.5 }, { lat: 39.471, lng: -0.3 }], 16 / 9);
+    expect(360 / 2 ** (wide?.zoom ?? 0)).toBeCloseTo((1.35 * 0.2 * Math.cos((39.4705 * Math.PI) / 180) * 9) / 16, 4);
+    expect(360 / 2 ** (routeCamera([{ lat: 1, lng: 1 }, { lat: 1, lng: 1 }], 16 / 9)?.zoom ?? 0)).toBeCloseTo(0.0027, 4);
+    // On its own screen the box is tall: a wide track fills the width, a tall one the height.
+    const [wideFull, tallFull] = [
+      [{ lat: 39.47, lng: -0.5 }, { lat: 39.471, lng: -0.3 }],
+      [{ lat: 39.4, lng: -0.37 }, { lat: 39.6, lng: -0.371 }],
+    ].map((points) => 360 / 2 ** (routeCamera(points, 0.5)?.zoom ?? 0));
+    expect(wideFull).toBeCloseTo(1.35 * 0.2, 4);
+    expect((tallFull * Math.cos((39.5 * Math.PI) / 180)) / 0.5).toBeCloseTo(1.35 * 0.2, 4);
+    expect(routeCamera([{ lat: 1, lng: 1 }], 16 / 9)).toBeNull();
   });
 });

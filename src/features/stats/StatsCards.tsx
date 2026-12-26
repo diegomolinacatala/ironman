@@ -171,7 +171,7 @@ export function IntensityCard({ stats }: { stats: PeriodStats }) {
   const splits = [all, ...stats.intensity.filter((s) => s.sport !== null)];
   const spoken = `Intensidad. ${stats.intensity.map((s) => intensitySpoken(s.sport, s.parts)).join('. ')}.`;
   return (
-    <StatCard title="Intensidad" aside={polarizationText(all.easyShare)} accessibilityLabel={spoken}>
+    <StatCard title="Intensidad" info="intensitySplit" aside={polarizationText(all.easyShare)} accessibilityLabel={spoken}>
       {splits.map((split) => (
         <View key={split.sport ?? 'all'} style={styles.intensityBlock}>
           <View style={styles.intensityHead}>
@@ -215,7 +215,7 @@ export function EasyRunsCard({ stats, previous }: { stats: PeriodStats; previous
   const deltaLine = efficiencyText(paceDelta, hrDelta, previous);
   const spoken = `Rodajes suaves: ${easy.count}, ritmo medio ${paceLabel(easy.pace)}${easy.avgHr != null ? ` a ${Math.round(easy.avgHr)} pulsaciones` : ''}.${deltaLine ? ` ${deltaLine}.` : ''}`;
   return (
-    <StatCard title="Rodajes suaves" aside={`${easy.count} ${easy.count === 1 ? 'rodaje' : 'rodajes'}`} accessibilityLabel={spoken}>
+    <StatCard title="Rodajes suaves" info="easyRuns" aside={`${easy.count} ${easy.count === 1 ? 'rodaje' : 'rodajes'}`} accessibilityLabel={spoken}>
       <View style={styles.easyFigures}>
         <Metric value={paceLabel(easy.pace)} unit="/km" label="ritmo medio" size="small" />
         {easy.avgHr != null ? <Metric value={String(Math.round(easy.avgHr))} unit="ppm" label="pulso medio" size="small" /> : null}
@@ -293,12 +293,11 @@ export function TotalsCard({ stats }: { stats: PeriodStats }) {
       label: 'kcal',
     });
   const planShare = stats.plan.due > 0 ? stats.plan.done / stats.plan.due : null;
-  const spoken = `${items.map((i) => `${i.value} ${i.label}`).join(', ')}.${planShare != null ? ` Plan cumplido: ${stats.plan.done} de ${stats.plan.due} sesiones.` : ''}`;
   if (items.length === 0 && planShare == null) return null;
   return (
-    <StatCard title="En números" accessibilityLabel={spoken}>
+    <StatCard title="En números">
       {planShare != null ? (
-        <View style={styles.ringRow}>
+        <View style={styles.ringRow} accessible accessibilityLabel={`Plan cumplido: ${stats.plan.done} de ${stats.plan.due} sesiones`}>
           <ProgressRing value={planShare} size={64} stroke={7} color={colors.success}>
             <Text variant="caption">{percent(planShare)}</Text>
           </ProgressRing>
@@ -311,7 +310,7 @@ export function TotalsCard({ stats }: { stats: PeriodStats }) {
       <View style={styles.totals}>
         {items.map((i) => (
           <View key={i.key} style={styles.total}>
-            <Metric value={i.value} label={i.label} size="small" />
+            <Metric value={i.value} label={i.label} size="small" info={i.key === 'load' ? 'load' : undefined} />
           </View>
         ))}
       </View>

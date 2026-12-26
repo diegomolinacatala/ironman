@@ -13,7 +13,7 @@ const NOW: LocalNow = { date: '2026-12-15', time: '16:01' };
 const JOINT = '44444444-4444-4444-8444-444444444444';
 
 /** A context for the week of Monday 14 Dec with the volume figures the tests need. */
-async function contextOf(over: { target?: number | null; runCap?: number | null } = {}): Promise<PlanningContext> {
+async function contextOf(over: { target?: number | null; runCap?: number | null; maxDays?: number } = {}): Promise<PlanningContext> {
   const state = emptyState();
   state.profiles = [profile()];
   state.busy.push({ id: 'b1', userId: USER, start: '2026-12-16T08:00:00.000Z', end: '2026-12-16T09:30:00.000Z', title: 'Reunión secreta' }); // Wed 09:00-10:30
@@ -40,6 +40,7 @@ async function contextOf(over: { target?: number | null; runCap?: number | null 
       ...ctx.phase,
       targetMinutes: over.target === undefined ? 300 : over.target,
       runMaxMinutes: over.runCap === undefined ? null : over.runCap,
+      maxDays: over.maxDays ?? null,
     },
   };
 }
@@ -423,4 +424,29 @@ test('every duration in the texts uses the same format («2 h 30», «45\'»)', 
   const twice = checkPlan(week(), [add('2026-12-15', { sport: 'swim', title: 'Larga', durationMin: 100 })], ctx, NOW).warnings.map((x) => x.text).join(' ');
   assert.match(twice, /\(1 h 40\)/);
   assert.match(twice, /\(45'\)/);
+});
+
+// ---------------------------------------------------------------------------
+// Days a week («Sobre ti»)
+// ---------------------------------------------------------------------------
+
+test('too_many_days: several changes that open more days than the athlete wants; one alone is what they asked for', async () => {
+  const ctx = await contextOf({ maxDays: 4 }); // the week already trains Mon, Tue, Wed and Thu
+  const fri = add('2026-12-18');
+  const warning = only(checkPlan(week(), [fri, add('2026-12-19')], ctx, NOW).warnings, 'too_many_days');
+  assert.equal(warning.severity, 'fix');
+  assert.equal(warning.text, 'La semana del lunes 14 dic tendría 6 días de entreno, y quieres entrenar 4 como mucho.');
+  assert.equal(only(checkPlan(week(), [fri], ctx, NOW).warnings, 'too_many_days').severity, 'note');
+  // A second session on a day that already trains, or a move that empties its day, opens nothing.
+  assert.deepEqual(checkPlan(week(), [add('2026-12-16', { sport: 'swim' }), move('w-tue', '2026-12-18')], ctx, NOW).warnings, []);
+  assert.deepEqual(checkPlan(week(), [fri, add('2026-12-19')], await contextOf(), NOW).warnings, [], 'without a limit, nothing');
+});
+
+test('too_many_days: a week already over is not the proposal\'s fault, and a missed day does not count', async () => {
+  const ctx = await contextOf({ maxDays: 3 });
+  assert.deepEqual(checkPlan(week(), [move('w-wed', '2026-12-18')], ctx, NOW).warnings, []);
+  // On Thursday, Tuesday and Wednesday were missed: Monday done and Thursday leave room for one more day.
+  const thursday: LocalNow = { date: '2026-12-17', time: '08:00' };
+  assert.deepEqual(checkPlan(week(), [add('2026-12-18')], ctx, thursday).warnings, []);
+  assert.deepEqual(codes(checkPlan(week(), [add('2026-12-18'), add('2026-12-19')], ctx, thursday).warnings), ['too_many_days']);
 });

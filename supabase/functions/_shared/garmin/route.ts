@@ -3,6 +3,7 @@
  * algorithm, 5 decimals ≈ 1 m), simplified with Douglas-Peucker so a long ride
  * stays in a few KB. Two versions: the whole track for the athlete and one
  * without the surroundings of the start and the end (home) for friends.
+ * And WAYPOINTS positions along it, to recognise the same route on another day.
  * The app decodes it in `src/domain/route.ts`. Pure.
  */
 import type { ActivitySample } from './fit.ts';
@@ -16,6 +17,8 @@ export interface ActivityRoute {
   polyline: string;
   /** Without the first and last HIDE_RADIUS_M; null when nothing is left to show. */
   shared: string | null;
+  /** [lat, lng] at equal shares of the way, from the start to the end. */
+  waypoints: [number, number][];
 }
 
 export const HIDE_RADIUS_M = 200;
@@ -24,6 +27,8 @@ const MAX_POINTS = 1000;
 const MIN_POINTS = 10;
 const MIN_LENGTH_M = 200;
 const M_PER_DEG = 111_320;
+/** `private.same_route()` compares them one by one: change both. */
+export const WAYPOINTS = 9;
 
 /** Metres between two close points (equirectangular: exact enough under a few hundred km). */
 export function distanceM(a: LatLng, b: LatLng): number {
@@ -86,16 +91,38 @@ export function simplify(points: readonly LatLng[], toleranceM: number): LatLng[
   return points.filter((_, i) => keep[i] === 1);
 }
 
-/** Drops the points from the start until the track leaves `radiusM` around it, and the same from the end. */
+/** Side of the squares the hidden circles are centred on, degrees of latitude (≈ 220 m). */
+const GRID_DEG = 0.002;
+
+/**
+ * The centre of the square a point is in. A circle around the door itself would give the door away (it is the
+ * centre of the hole); this one only says which square of ≈ 200 m it is in, the same one every day.
+ */
+function squareOf(p: LatLng): LatLng {
+  const lat = (Math.floor(p.lat / GRID_DEG) + 0.5) * GRID_DEG;
+  const width = GRID_DEG / Math.max(0.01, Math.cos((lat * Math.PI) / 180));
+  return { lat, lng: (Math.floor(p.lng / width) + 0.5) * width };
+}
+
+/** Points at each end that vote for where the door is: one stray first fix must not move the hidden circle off it. */
+const END_POINTS = 9;
+
+function middle(points: readonly LatLng[]): LatLng {
+  const mid = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+  return { lat: mid(points.map((p) => p.lat)), lng: mid(points.map((p) => p.lng)) };
+}
+
+/**
+ * Drops every point within `radiusM` of the squares the track starts and ends in, also when it comes back past the
+ * door halfway. Each end counts twice, its very point and the middle of its first few: with only the first one, a fix
+ * 300 m off left the door outside the hole.
+ */
 export function trimEnds(points: readonly LatLng[], radiusM: number): LatLng[] {
   if (!points.length) return [];
-  const first = points[0];
-  const last = points[points.length - 1];
-  const from = points.findIndex((p) => distanceM(first, p) > radiusM);
-  if (from < 0) return [];
-  let to = points.length - 1;
-  while (to > from && distanceM(last, points[to]) <= radiusM) to -= 1;
-  return points.slice(from, to + 1);
+  const doors = [points[0], middle(points.slice(0, END_POINTS)), points[points.length - 1], middle(points.slice(-END_POINTS))].map(squareOf);
+  // Half a diagonal of the square: whoever starts at a corner also has `radiusM` around.
+  const hidden = radiusM + (GRID_DEG * M_PER_DEG) / Math.SQRT2;
+  return points.filter((p) => doors.every((door) => distanceM(door, p) > hidden));
 }
 
 function compact(points: readonly LatLng[]): string | null {
@@ -106,6 +133,18 @@ function compact(points: readonly LatLng[]): string | null {
     out = simplify(points, tolerance);
   }
   return out.length >= 2 ? encodePolyline(out) : null;
+}
+
+function waypointsOf(points: readonly LatLng[]): [number, number][] {
+  const done = [0];
+  for (let i = 1; i < points.length; i += 1) done.push(done[i - 1] + distanceM(points[i - 1], points[i]));
+  const total = done[done.length - 1];
+  const round = (x: number) => Math.round(x * 1e4) / 1e4;
+  let i = 0;
+  return Array.from({ length: WAYPOINTS }, (_, k) => {
+    while (i < points.length - 1 && done[i] < (total * k) / (WAYPOINTS - 1)) i += 1;
+    return [round(points[i].lat), round(points[i].lng)];
+  });
 }
 
 /** null for an indoor session or one without a usable GPS track. */
@@ -119,5 +158,5 @@ export function routeFromSamples(samples: readonly ActivitySample[]): ActivityRo
   for (let i = 1; i < points.length && length < MIN_LENGTH_M; i += 1) length += distanceM(points[i - 1], points[i]);
   const polyline = length >= MIN_LENGTH_M ? compact(points) : null;
   if (!polyline) return null;
-  return { polyline, shared: compact(trimEnds(points, HIDE_RADIUS_M)) };
+  return { polyline, shared: compact(trimEnds(points, HIDE_RADIUS_M)), waypoints: waypointsOf(points) };
 }

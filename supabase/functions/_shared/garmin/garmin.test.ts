@@ -152,10 +152,21 @@ test('planActivityImport fills RPE and notes only when the athlete left them emp
 });
 
 test('planActivityImport keeps skipping a look-alike linked to another activity, even next to a manual one', () => {
-  const hk = manualRun({ id: 'w-hk', completed: { source: 'healthkit', externalId: 'HK-1', durationMin: 51 } });
+  const hk = manualRun({ id: 'w-hk', completed: { source: 'coros', externalId: 'coros:1', durationMin: 51 } });
   const plan = planActivityImport(parseActivities(FIXTURES.activities, 'Europe/Madrid'), [manualRun(), hk], '2026-10-24T10:00:00.000Z');
-  assert.deepEqual(plan.enrichments, [], 'the activity is already imported (Apple Salud): nothing to enrich');
+  assert.deepEqual(plan.enrichments, [], 'the activity is already imported (COROS): nothing to enrich');
   assert.ok(!plan.inserts.some((i) => i.externalId === 'garmin:9001'));
+});
+
+test('the copy Apple Salud brought first gives way to the watch: its numbers and, next, its file', async () => {
+  const state = emptyState();
+  state.workouts.push(manualRun({ completed: { source: 'healthkit', externalId: 'HK-1', durationMin: 51, rpe: 6, streamsAt: '2026-10-24T09:00:00.000Z' } }));
+  const deps = { api: createGarminApi(fakeFetch(okGarmin), 'https://garmin.test'), store: fakeStore(state), now: fixedNow, logger: silentLogger };
+  await syncGarminUser(deps, { userId: USER, apiKey: KEY, timezone: 'Europe/Madrid', analyze: false });
+  const runs = state.workouts.filter((w) => w.date === '2026-10-24' && w.sport === 'run');
+  assert.equal(runs.length, 1);
+  const { source, externalId, rpe, streamsAt } = runs[0].completed ?? {};
+  assert.deepEqual({ source, externalId, rpe, streamsAt }, { source: 'garmin', externalId: '9001', rpe: 6, streamsAt: undefined });
 });
 
 test('planActivityImport enriches one manual session per activity: a second real run is imported', () => {
@@ -222,7 +233,8 @@ test('planActivityImport skips activities already imported from Apple Health (no
   const plan = planActivityImport(parseActivities(FIXTURES.activities, 'Europe/Madrid'), [healthPlanned, healthPadel], '2026-10-24T10:00:00.000Z');
   assert.deepEqual(plan.completions, []);
   assert.deepEqual(plan.inserts.map((i) => i.externalId), ['garmin:9004'], 'only the swim is new');
-  assert.equal(plan.skipped, 2);
+  assert.deepEqual(plan.enrichments.map((e) => [e.workoutId, e.completed.externalId, e.replaces]), [['w-hk', '9001', HK_UUID]], 'the copy gives way to the watch');
+  assert.equal(plan.skipped, 1);
 });
 
 test('planActivityImport keeps two real Garmin sessions with the same shape', () => {
@@ -490,6 +502,22 @@ test('the first sync after connecting covers 28 days; later syncs 14', async () 
   assert.ok(never);
   await syncWithCredential({ api, store: fakeStore(emptyState()), credentials: store, keySecret: SECRET, now: fixedNow, logger: silentLogger }, never);
   assert.equal(sleepRange(), '2026-09-27', 'a credential that never synced also gets 28 days');
+});
+
+test('the scheduled sync of everybody reads one file per athlete; their own, a few', async () => {
+  const seen: { url: string; init: RequestInit }[] = [];
+  const { store } = credentialStore();
+  const state = emptyState();
+  const deps = garminDeps(state, store, createGarminApi(fakeFetch(okGarmin, seen), 'https://garmin.test'));
+  await handleGarminHttp(post({ action: 'connect', apiKey: KEY }), deps);
+  for (const w of state.workouts) if (w.completed) delete w.completed.streamsAt;
+  assert.ok(state.workouts.filter((w) => w.completed?.source === 'garmin').length > 1);
+  const files = (): number => seen.filter((s) => s.url.includes('/download-service/')).length;
+  seen.length = 0;
+  await handleGarminHttp(new Request('https://proj.supabase.co/functions/v1/garmin', { method: 'POST', headers: { apikey: deps.secretKeys[0] }, body: JSON.stringify({ action: 'sync_all' }) }), deps);
+  assert.equal(files(), 1);
+  await handleGarminHttp(post({ action: 'sync' }), deps);
+  assert.ok(files() > 2);
 });
 
 test('analyze: false (the coach refresh) imports activities without downloading activity files', async () => {

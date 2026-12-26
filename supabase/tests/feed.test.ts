@@ -143,8 +143,8 @@ describe('feed and kudos', () => {
       `select title, body, data from public.notifications where type = 'kudos'`,
     );
     assert.equal(notifications.length, 1);
-    assert.equal(notifications[0]?.title, 'Álex te ha dado kudos');
-    assert.equal(notifications[0]?.body, 'Por «Series en pista»');
+    assert.equal(notifications[0]?.title, 'Álex ha reaccionado a tu entreno');
+    assert.equal(notifications[0]?.body, '👏 Series en pista');
     assert.equal(notifications[0]?.data.eventId, event.id);
 
     const [off] = await t.asUser<{ k: boolean }>(alex, 'select public.toggle_kudos($1) as k', [event.id]);

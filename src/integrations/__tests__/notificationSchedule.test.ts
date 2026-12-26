@@ -1,6 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
 
 import { addDays } from '@/domain/dates';
+import type { Race } from '@/domain/types';
 
 import {
   buildSchedule,
@@ -26,6 +27,33 @@ function dateOf(spec: NotificationSpec | undefined): Date {
 }
 
 describe('buildSchedule', () => {
+  test('a week without opening the app gets one notice, with no streak or days lost in it', () => {
+    const build = (o: object = {}) => buildSchedule({ workouts: [], prefs, today: TODAY, now: NOW, comeback: true, ...o }).filter((s) => s.kind === 'comeback');
+    expect(build()).toHaveLength(1);
+    expect(dateOf(build()[0])).toEqual(new Date(2026, 10, 2, 19, 0));
+    expect(`${build()[0]?.title} ${build()[0]?.body}`).not.toMatch(/seguidas|perd|racha/i);
+    // Rebuilding cancels it: it only fires when nobody opens the app.
+    expect(isLocalNotificationKind('comeback')).toBe(true);
+    expect(build({ comeback: false })).toEqual([]);
+    expect(build({ prefs: { ...prefs, workoutReminders: false } })).toEqual([]);
+    // Opened on a Sunday: «Planifica tu semana» already goes out at that very time.
+    expect(build({ today: '2026-11-01', now: new Date(2026, 10, 1, 10, 0) })).toEqual([]);
+  });
+
+  test('«Tu racha peligra» goes in the first reminder of its day, and can be turned off', () => {
+    const day = '2026-10-27';
+    const workouts = [workout({ id: 'a', date: day, startTime: '18:00' }), workout({ id: 'b', date: day, startTime: '20:00' }), workout({ id: 'c', date: '2026-10-28', startTime: null })];
+    const bodies = (o: object = {}, p: object = {}) =>
+      buildSchedule({ workouts, prefs: { ...prefs, morningSummary: true, ...p }, today: TODAY, now: NOW, weekPush: { date: day, text: 'Tu racha peligra: te falta 1 sesión' }, ...o })
+        .filter((s) => s.kind === 'workout_reminder')
+        .map((s) => s.body.startsWith('Tu racha peligra: te falta 1 sesión. '));
+    expect(bodies()).toEqual([true, false]);
+    // A session without a time only has the morning report: it gets its own reminder that day.
+    expect(bodies({ weekPush: { date: '2026-10-28', text: 'Tu racha peligra: te falta 1 sesión' } })).toEqual([false, false, true]);
+    expect(bodies({}, { streakReminder: false })).toEqual([false, false]);
+    expect(bodies({}, { workoutReminders: false })).toEqual([]);
+  });
+
   test('schedules a reminder reminderMinutesBefore a timed workout', () => {
     const w = workout({ id: 'w1', date: TODAY, startTime: '18:30', title: 'Series 6x1000' });
     const specs = buildSchedule({ workouts: [w], prefs, today: TODAY, now: NOW });
@@ -76,6 +104,17 @@ describe('buildSchedule', () => {
     const reminder = noSummary.find((s) => s.kind === 'workout_reminder');
     expect(dateOf(reminder)).toEqual(new Date(2026, 9, 26, 7, 30));
     expect(reminder?.title).toBe('Hoy toca: Rodaje Z2');
+  });
+
+  test('the evening before an important race: the mental preparation, inside the window and with the reminders on', () => {
+    const race = (id: string, date: string) => ({ id, date, name: 'Triatlón de Valencia' }) as Race;
+    const mindset = [race('soon', addDays(TODAY, 1)), race('today', TODAY), race('far', addDays(TODAY, 30))];
+    const specs = buildSchedule({ workouts: [], prefs, today: TODAY, now: NOW, mindset }).filter((s) => s.kind === 'race_mindset');
+    expect(specs).toHaveLength(1);
+    expect(specs[0]).toMatchObject({ title: 'Mañana es Valencia', url: '/mindset?race=soon' });
+    expect(dateOf(specs[0])).toEqual(new Date(2026, 9, 26, 20, 0));
+    const off = buildSchedule({ workouts: [], prefs: { ...prefs, workoutReminders: false }, today: TODAY, now: NOW, mindset });
+    expect(off.some((s) => s.kind === 'race_mindset')).toBe(false);
   });
 
   test('skips past, completed, skipped and rest sessions', () => {

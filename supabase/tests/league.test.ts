@@ -79,6 +79,7 @@ describe('nota, stickers and the weekly league', () => {
   test('a feed session opens with its numbers for a full friend, without them for a summary one, never the notes', async () => {
     const [w] = await t.asUser<{ id: string }>(alex, `insert into public.workouts (date, start_time, sport, title, duration_min, intensity) values ($1, '07:00', 'run', 'Series', 60, 'threshold') returning id`, ['2026-05-20']);
     await t.asUser(alex, `update public.workouts set status = 'completed', completed = $2::jsonb where id = $1`, [w?.id, JSON.stringify({ durationMin: 58, avgHr: 162, rpe: 8, notes: 'privado', externalId: 'x' })]);
+    await t.asUser(alex, 'update public.profiles set share_heart_rate = true where id = $1', [alex]);
     const event = (await feedOf(diego)).find((f) => f.payload['workoutId'] === w?.id);
     assert.ok(event);
     const open = async (user: string) => (await t.asUser<{ a: Record<string, unknown> | null }>(user, 'select public.get_feed_activity($1) as a', [event.id]))[0]?.a;
@@ -94,7 +95,7 @@ describe('nota, stickers and the weekly league', () => {
 
   test('the route: whole for its owner, trimmed for a full friend, never for summary, busy or a stranger', async () => {
     const id = await plan(alex, '2026-05-21', { durationMin: 40, distanceM: 8000 });
-    await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline) values ($1, $2, 'WHOLE', 'TRIMMED')`, [id, alex]);
+    await t.admin(`insert into public.workout_routes (workout_id, user_id, polyline, shared_polyline, waypoints) values ($1, $2, 'WHOLE', 'TRIMMED', $3::jsonb)`, [id, alex, JSON.stringify(Array(9).fill([0, 0]))]);
     const event = (await feedOf(diego)).find((f) => f.payload['workoutId'] === id);
     assert.ok(event);
     const routeFor = async (user: string) =>
@@ -145,7 +146,7 @@ describe('nota, stickers and the weekly league', () => {
     await assert.rejects(react(stranger, event.id, 'fire'), /Publicación no encontrada/);
   });
 
-  test('week_standings counts planned sessions only, excuses injured days and hides busy friends', async () => {
+  test('week_standings counts planned sessions only, excuses injured days to their owner alone and hides busy friends', async () => {
     // Álex: Monday done above (nota unreadable), + one done with nota 80, one missed, one missed while injured.
     await plan(alex, day(1), { durationMin: 50, score: 80 });
     await plan(alex, day(2));
@@ -161,11 +162,12 @@ describe('nota, stickers and the weekly league', () => {
 
     const rows = await standings(diego, 2);
     assert.equal(rows.length, 4, 'two people × two weeks');
-    const mine = rows.find((r) => r.user_id === alex && r.week_start === WEEK);
-    assert.deepEqual(
-      [mine?.planned, mine?.completed, mine?.excused, mine?.excused_days, Number(mine?.avg_score)],
-      [4, 2, 1, 3, 80],
-    );
+    const alexWeek = (list: typeof rows) => {
+      const r = list.find((s) => s.user_id === alex && s.week_start === WEEK);
+      return [r?.planned, r?.completed, r?.excused, r?.excused_days, Number(r?.avg_score)];
+    };
+    assert.deepEqual(alexWeek(await standings(alex)), [4, 2, 1, 3, 80], 'my own injured days');
+    assert.deepEqual(alexWeek(rows), [3, 2, 0, 0, 80], 'a friend never gets them, and what counts (3) is the same');
     const empty = rows.find((r) => r.user_id === diego && r.week_start === '2026-05-25');
     assert.deepEqual([empty?.planned, empty?.completed, empty?.avg_score], [0, 0, null]);
 

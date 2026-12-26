@@ -3,9 +3,9 @@ import type { DateRange, FriendWeekItem, JointSession, JointSessionDraft, JointS
 import { RepositoryError, type Repository } from '../../repository';
 import { profileOf } from '../db';
 import { maskFriendWeek } from '../friendWeek';
+import { reportIn } from '../feedOps';
 import { areFriends, cancelJoint, getJointFor, listJointFor, proposeJoint, respondJoint } from '../jointOps';
 import {
-  feedFor,
   listFriendsFor,
   removeFriendship,
   blockIn,
@@ -13,12 +13,14 @@ import {
   searchProfilesIn,
   sendRequest,
   feedActivityFor,
-  reactIn,
   weekStandingsFor,
 } from '../socialOps';
+import { endStreak, listStreaksFor, proposeStreak, respondStreak } from '../streakOps';
 import { addComment, friendRacesFor, joinJoint, listCommentsFor, listOpenFor, updateJoint, updatedJointFor } from '../togetherOps';
 import { assertFriendRange, assertReport } from '../validation';
 import { requireMe, type DemoDeps } from './common';
+
+type StreakMethod = 'listSharedStreaks' | 'proposeSharedStreak' | 'respondSharedStreak' | 'endSharedStreak';
 
 type SocialMethods = Pick<
   Repository,
@@ -41,11 +43,10 @@ type SocialMethods = Pick<
   | 'listJointComments'
   | 'addJointComment'
   | 'listFriendRaces'
-  | 'listFeed'
   | 'getFeedActivity'
   | 'setWorkoutScore'
-  | 'reactToFeedItem'
   | 'listWeekStandings'
+  | StreakMethod
 >;
 
 /** Simulated friends: they accept quedada invites after `friendDelayMs`. */
@@ -110,9 +111,10 @@ function friendMethods(
     async reportUser(report: UserReportDraft) {
       const me = await requireMe(store);
       const draft = assertReport(report);
-      // The demo has no moderator: validate like the server and drop it.
+      // The demo has no moderator: validate like the server; a reported photo disappears at once.
       if (draft.userId === me) throw new RepositoryError('validation', 'No puedes denunciarte a ti mismo.');
       if (!profileOf(await store.read(), draft.userId)) throw new RepositoryError('not_found', 'No encontramos a esa persona.');
+      await store.update((db) => ({ db: reportIn(db, draft), result: undefined }));
     },
     async getFriendWeek(friendId: UUID, range: DateRange): Promise<FriendWeekItem[]> {
       assertFriendRange(range);
@@ -230,12 +232,8 @@ function togetherMethods(deps: DemoDeps): TogetherMethods {
   };
 }
 
-function feedMethods({ store }: DemoDeps): Pick<Repository, 'listFeed' | 'getFeedActivity' | 'setWorkoutScore' | 'reactToFeedItem' | 'listWeekStandings'> {
+function feedMethods({ store }: DemoDeps): Pick<Repository, 'getFeedActivity' | 'setWorkoutScore' | 'listWeekStandings'> {
   return {
-    async listFeed(limit = 30) {
-      const me = await requireMe(store);
-      return feedFor(await store.read(), me, limit);
-    },
     async getFeedActivity(feedItemId) {
       const me = await requireMe(store);
       return feedActivityFor(await store.read(), me, feedItemId);
@@ -252,10 +250,6 @@ function feedMethods({ store }: DemoDeps): Pick<Repository, 'listFeed' | 'getFee
         result: undefined,
       }));
     },
-    async reactToFeedItem(feedItemId, sticker) {
-      const me = await requireMe(store);
-      await store.update((db, clock) => ({ db: reactIn(db, me, feedItemId, sticker, clock), result: undefined }));
-    },
     async listWeekStandings(weekStart, weeks = 1) {
       const me = await requireMe(store);
       return weekStandingsFor(await store.read(), me, weekStart, weeks);
@@ -263,6 +257,35 @@ function feedMethods({ store }: DemoDeps): Pick<Repository, 'listFeed' | 'getFee
   };
 }
 
+function streakMethods({ store, friendDelayMs }: DemoDeps): Pick<Repository, StreakMethod> {
+  return {
+    async listSharedStreaks() {
+      const me = await requireMe(store);
+      return listStreaksFor(await store.read(), me, store.clock().today);
+    },
+    async proposeSharedStreak(friendId) {
+      const me = await requireMe(store);
+      await store.update((db, clock) => ({ db: proposeStreak(db, me, friendId, clock), result: undefined }));
+      // Simulated friends say yes.
+      store.later(friendDelayMs, async () => {
+        await store.update((db, clock) => {
+          const asked = (db.streaks ?? []).find((s) => s.requesterId === me && s.addresseeId === friendId && !s.startedOn);
+          return { db: asked ? respondStreak(db, friendId, asked.id, true, clock) : db, result: undefined };
+        });
+        store.emit(['friends', 'notifications']);
+      });
+    },
+    async respondSharedStreak(id, accept) {
+      const me = await requireMe(store);
+      await store.update((db, clock) => ({ db: respondStreak(db, me, id, accept, clock), result: undefined }));
+    },
+    async endSharedStreak(id) {
+      const me = await requireMe(store);
+      await store.update((db) => ({ db: endStreak(db, me, id), result: undefined }));
+    },
+  };
+}
+
 export function socialDemo(deps: DemoDeps): SocialMethods {
-  return { ...friendMethods(deps), ...jointMethods(deps), ...togetherMethods(deps), ...feedMethods(deps) };
+  return { ...friendMethods(deps), ...jointMethods(deps), ...togetherMethods(deps), ...feedMethods(deps), ...streakMethods(deps) };
 }

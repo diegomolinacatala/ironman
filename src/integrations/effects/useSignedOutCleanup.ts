@@ -3,7 +3,7 @@
  * sign-out, an account deletion, or a session dropped at launch because it was
  * revoked elsewhere — removes the previous account's data from the device:
  * - our scheduled local notifications, delivered ones, and the widgets' timelines;
- * - the stored meal photos (`meals/`);
+ * - the stored meal photos (`meals/`) and the queue of those still waiting for the AI;
  * - our training-calendar events (and our calendar, if this app created it and it holds
  *   nothing else) plus that account's training-calendar settings. When the account is not
  *   known (session dropped before this run saw it), every account's leftovers go.
@@ -12,6 +12,7 @@
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
+import { clearMealQueues } from '@/features/meal/mealQueue';
 import { logger } from '@/lib/logger';
 
 import { clearTrainingCalendarData } from '../calendar/trainingCalendarSync';
@@ -24,7 +25,7 @@ const isNative = Platform.OS === 'ios' || Platform.OS === 'android';
 
 async function clearDeviceData(previousUserId: string | null): Promise<void> {
   // stopSleepWatch: no more background wakes for the wake-up briefing of an account that left.
-  const results = await Promise.allSettled([clearMealPhotos(), clearTrainingCalendarData(previousUserId), stopSleepWatch()]);
+  const results = await Promise.allSettled([clearMealPhotos(), clearMealQueues(), clearTrainingCalendarData(previousUserId), stopSleepWatch()]);
   results.forEach((r) => {
     if (r.status === 'rejected') logger.warn('sign-out: device cleanup failed', r.reason);
   });
